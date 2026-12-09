@@ -153,7 +153,7 @@ Build and serve the site from a worktree of osa-website, on a `feature/` branch 
 
 The checks read what they expect from the data, so a data change can change how many run, and a check that assumes something about the data can fail, such as which frameworks keep pairs of OSA's own. Change such a check in a website pull request that merges with the data one, and say in both pull requests why the count moved.
 
-Look at the page sizes in `dist/frameworks/{slug}/`. The Grundschutz++ coverage page, with 652 clauses, is 1.7 MB, so raise splitting with a founder for a framework of that size.
+Look at the page sizes in `dist/frameworks/{slug}/`. The Grundschutz++ coverage page, with 657 clauses, is 1.9 MB, so raise splitting with a founder for a framework of that size.
 
 ## 8. Report
 
@@ -167,5 +167,6 @@ Check a mapping against the edition in force before you change it. A rebuild the
 - While a rebuild is under way, give the framework's entry in osa-website's `content/frameworks.json` the `status` `updating`, a `statusNote` naming the document the mapping is moving to, and `replacedBy` linking it. Keep the id and slug, so links keep working, and remove the status when the rebuild lands.
 - To retire a framework, delete its coverage file and take its key out of each control file in place, so a file loses only those lines. Remove its registry entry, lower the counts (step 6), and send its pages and cards to its successor with 301s in osa-website's `public/_redirects`, as `eba_ict` went to DORA.
 - When the registry gains a field or a status value, raise the API's version as osa-website's `CLAUDE.md` says.
+- Some publishers keep changing a catalogue in place, as BSI does with Grundschutz++ in its repository. Compare the new version with the one the file follows, matching requirements by the publisher's own stable id (BSI's uuid), and read every field: ids, titles, statements, guidance, parameters and enhancements. Rate the added requirements and the ones whose wording or enhancements changed, by three raters as in step 3b. Keep the rest as rated, under their new ids where the publisher renumbered them. Record the renumbering in `edition_check` (`ids_changed`) and tell readers to match an older copy by the stable id, because a reused id names a different requirement. `data/framework-coverage/bsi-grundschutz-plus-plus.json` is the model, from the update of 9 December 2026: 11 of 657 requirements rated, 646 kept.
 - For a small edit, such as new titles, change the lines themselves and check that the file still parses. A re-save with `json.dump` spreads arrays that some files keep on one line, such as `crosswalk_check.added_from_source`, over many lines, and the real change gets lost in the diff. Read `git diff --stat` before committing.
 - When you retitle clauses, search every coverage file for the old titles, because other files copy them: BIO2 had ISO/IEC 27002's titles with "(BIO2)" added.

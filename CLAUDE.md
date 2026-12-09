@@ -180,6 +180,12 @@ Two kinds, kept apart.
 - **Published, for anyone's agent**: `skills/` in this repo. `skills/osa-security-patterns/SKILL.md` teaches an agent to use the site in a few requests. `skills/osa-control-mapping/SKILL.md` teaches it to map an organisation's own controls to SP 800-53 and carry them to frameworks through `/api/v1/crosswalk`. The website serves each at `/skills/{name}/SKILL.md` and links them from `llms.txt`. Each names routes on the live site, so change one only when the routes it names are live, and keep its numbers (limits, sizes) in step with `llms.txt`.
 - **For maintaining OSA**: `.claude/skills/` in this repo: `new-pattern` and `add-framework-mapping`, rewritten on 29 October 2026 to the rules in this file. The older `enrich-pattern`, `generate-coverage` and `pattern-audit` stay in osa-trident's `.claude/skills/`, archived and last changed in March 2026, so check each step against this file before following one. `review-spec` and `review-tests` are user-level skills.
 
+The published skills are also a Claude Code plugin, `open-security-architecture` (December 2026). The plugin's folder is `skills/` itself, so an install copies the skills and leaves the data. Its manifest is `skills/.claude-plugin/plugin.json`, and `.claude-plugin/marketplace.json` at the top of the repo offers it. `scripts/check_skills.py`, which `validate_json.py` runs, fails when the skills, the two manifests and `skills/README.md` disagree.
+
+- Claude Code keeps the copy a person installed until `version` in the manifest changes. When a published skill changes, raise `version` and record the digest the check prints.
+- A new published skill goes in the manifest's `skills` list and in `skills/README.md`.
+- A maintainer skill carries `metadata.internal: "true"` in its frontmatter. Skill installers such as `npx skills add` read every skills folder in a repo, and that field keeps them to the published ones.
+
 **Iterative improvement:** Skills should be improved in-context as issues are found. If a skill produces output that needs manual correction, or misses an edge case, fix the SKILL.md in the same session. Do not work around skill bugs — fix them.
 
 ## Writing

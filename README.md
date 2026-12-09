@@ -19,7 +19,7 @@ Each pattern names the controls that matter for a kind of system, says which are
 - **ArchiMate views** in `data/archimate/`, starting with SP-030, and earlier releases of patterns in `data/patterns/archive/`.
 - **An industry profile** in `data/verticals/`: financial services, with its threat profiles.
 - **Schemas** in `data/schema/` for patterns, controls, coverage files and the system architecture model (SAM).
-- **Two skills for AI agents** in `skills/`. `osa-security-patterns` teaches a coding agent to answer a question from OSA in a few requests. `osa-control-mapping` teaches it to map an organisation's own controls to SP 800-53 and line them up against any framework OSA maps. See [skills/README.md](skills/README.md).
+- **Two skills for AI agents** in `skills/`. `osa-security-patterns` teaches a coding agent to answer a question from OSA in a few requests. `osa-control-mapping` teaches it to map an organisation's own controls to SP 800-53 and line them up against any framework OSA maps. Claude Code installs both as one plugin, and other agents can use the same files. See [skills/README.md](skills/README.md) for the commands.
 
 [CLAUDE.md](CLAUDE.md) documents the data model and the conventions for patterns and diagrams.
 
@@ -55,7 +55,8 @@ data/
 ├── templates/            # policy templates
 └── schema/               # JSON schemas
 scripts/                  # validation, the NIST sync and the builders for nist/ and mitre-attack/
-skills/                   # skill files for AI agents
+skills/                   # skill files for AI agents, and the plugin manifest that lists them
+.claude-plugin/           # marketplace file, which offers the skills to Claude Code as a plugin
 ```
 
 The one-off scripts that built the first mappings and diagrams, from January to March 2026, left `scripts/` in October 2026. They are in the history of that folder.
@@ -69,7 +70,7 @@ pip install jsonschema
 python3 scripts/validate_json.py
 ```
 
-The same check runs on every pull request that changes the data.
+The same check runs on every pull request that changes the data. It also checks that the plugin manifests agree with the `skills/` folder.
 
 ## What we're working on
 

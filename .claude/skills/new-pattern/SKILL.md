@@ -1,6 +1,8 @@
 ---
 name: new-pattern
 description: Add a new OSA security pattern to osa-data, with its manifest entry, control names from NIST, threats, references that serve the documents they name, and the diagram that goes with it on the website. Use when a founder asks for a new pattern or a draft of one on a topic.
+metadata:
+  internal: "true"
 ---
 
 # New pattern

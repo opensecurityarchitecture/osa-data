@@ -250,6 +250,18 @@ def main():
             print("  OK: patterns match their manifest, and every mapping's coverage file matches the control files")
         errors += len(problems)
 
+    # The published skills are listed in the plugin manifest and the marketplace
+    # file. check_skills.py finds where the three disagree.
+    sys.path.insert(0, str(Path(__file__).parent))
+    import check_skills
+    print("\nSkills and plugin manifests:")
+    problems = check_skills.check()
+    for line in problems:
+        print(f"  FAIL: {line}")
+    if not problems:
+        print("  OK: the skills, the plugin manifest, the marketplace file and skills/README.md agree")
+    errors += len(problems)
+
     # Summary
     print(f"\nValidation complete: {validated} files OK, {errors} errors")
 

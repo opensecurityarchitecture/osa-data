@@ -1,6 +1,8 @@
 ---
 name: add-framework-mapping
 description: Add or rebuild an OSA framework mapping to NIST SP 800-53 in osa-data. Start from a published crosswalk where one exists, otherwise map from the official text by three ratings; write the coverage file and the control files' clauses; register the framework on the website. Use when a founder asks for a new framework, or to check or rebuild an existing mapping.
+metadata:
+  internal: "true"
 ---
 
 # Add a framework mapping

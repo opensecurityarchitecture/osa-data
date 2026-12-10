@@ -19,7 +19,7 @@ Each pattern names the controls that matter for a kind of system, says which are
 - **ArchiMate views** in `data/archimate/`, starting with SP-030, and earlier releases of patterns in `data/patterns/archive/`.
 - **An industry profile** in `data/verticals/`: financial services, with its threat profiles.
 - **Schemas** in `data/schema/` for patterns, controls, coverage files and the system architecture model (SAM).
-- **Two skills for AI agents** in `skills/`. `osa-security-patterns` teaches a coding agent to answer a question from OSA in a few requests. `osa-control-mapping` teaches it to map an organisation's own controls to SP 800-53 and line them up against any framework OSA maps. Claude Code installs both as one plugin, and other agents can use the same files. See [skills/README.md](skills/README.md) for Claude Code, and [Skills for other tools](#skills-for-other-tools) below.
+- **Two skills for AI agents** in `skills/`. `osa-security-patterns` teaches a coding agent to answer a question from OSA in a few requests. `osa-control-mapping` teaches it to map an organisation's own controls to SP 800-53 and line them up against any framework OSA maps. Claude Code installs both as one plugin, and other agents can use the same files. [Installing the skills](#installing-the-skills) below has the commands.
 
 [CLAUDE.md](CLAUDE.md) documents the data model and the conventions for patterns and diagrams.
 
@@ -76,9 +76,30 @@ The same check runs on every pull request that changes the data. It also checks 
 
 Our focus is the patterns and their data, for usability, accuracy and coverage. New framework mappings start from a published crosswalk wherever one exists, and we add the frameworks people ask for. We're also making OSA easy for AI agents to use, through short cards, a JSON API and skills. Ideas and requests are welcome as issues.
 
-## Skills for other tools
+## Installing the skills
 
 Any tool that reads the Agent Skills format (`SKILL.md`) can use the two skills in `skills/`.
+
+### Claude Code
+
+The plugin is called `open-security-architecture` and holds both skills. Run these two commands in your shell:
+
+```bash
+claude plugin marketplace add opensecurityarchitecture/osa-data --sparse .claude-plugin skills
+claude plugin install open-security-architecture@opensecurityarchitecture
+```
+
+`--sparse` checks out the two folders the plugin needs and leaves the data files out. Start a new session and ask something the skills cover, such as which controls matter most for a card payment system.
+
+Inside a session on Claude Code 2.1.275 or later, one line adds the marketplace and installs the plugin. It clones the whole repository, data included:
+
+```text
+/plugin install open-security-architecture --marketplace opensecurityarchitecture/osa-data
+```
+
+To get a newer version later, run `claude plugin update open-security-architecture@opensecurityarchitecture`.
+
+### Other tools
 
 The `skills` installer from Vercel Labs copies both skills into the folder your agent reads. It works with Codex, Cursor, OpenCode and many more:
 

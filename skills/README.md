@@ -1,6 +1,6 @@
 # Open Security Architecture skills
 
-Two skills that teach an AI agent to use OSA in a few requests instead of working the site out page by page. Claude Code installs both as one plugin.
+Two skills that teach an AI agent to use OSA in a few requests instead of working the site out page by page. This plugin holds both.
 
 ## osa-security-patterns
 
@@ -11,25 +11,6 @@ How to find the pattern for a kind of system, get its critical controls with the
 How to map an organisation's own controls to NIST SP 800-53 and then line them up against any of the frameworks OSA maps, up to five a request, to see the matching clauses and the gaps. The agent quotes the control text behind every pair, maps in both directions separately, checks against a published crosswalk and challenges its strongest pairs, and then a person reviews the table. The agent sends OSA only the SP 800-53 ids, and the organisation's control text stays with it.
 
 A guide for people is at https://www.opensecurityarchitecture.org/foundations/map-your-controls/.
-
-## Install in Claude Code
-
-The plugin is called `open-security-architecture` and holds both skills. Run these two commands in your shell:
-
-```bash
-claude plugin marketplace add opensecurityarchitecture/osa-data --sparse .claude-plugin skills
-claude plugin install open-security-architecture@opensecurityarchitecture
-```
-
-`--sparse` checks out the two folders the plugin needs and leaves the data files out. Start a new session and ask something the skills cover, such as which controls matter most for a card payment system.
-
-Inside a session on Claude Code 2.1.275 or later, one line adds the marketplace and installs the plugin. It clones the whole repository, data included:
-
-```text
-/plugin install open-security-architecture --marketplace opensecurityarchitecture/osa-data
-```
-
-To get a newer version later, run `claude plugin update open-security-architecture@opensecurityarchitecture`.
 
 ## What the skills send
 

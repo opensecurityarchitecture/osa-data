@@ -184,6 +184,7 @@ The published skills are also a Claude Code plugin, `open-security-architecture`
 
 - Claude Code keeps the copy a person installed until `version` in the manifest changes. When a published skill changes, raise `version` and record the digest the check prints.
 - A new published skill goes in the manifest's `skills` list and in `skills/README.md`.
+- Anthropic's plugin directory checks every file in the plugin by its words. It refuses install steps, download and shell commands, package manager names, variables, settings file names and web addresses, outside link fields such as `homepage` (December 2026). So the install commands live in this repository's README, and the skills name no address beyond the site they read. Those addresses are what the skills need, and an appeal has to say so.
 - A maintainer skill carries `metadata.internal: "true"` in its frontmatter. Skill installers such as `npx skills add` read every skills folder in a repo, and that field keeps them to the published ones.
 
 **Iterative improvement:** Skills should be improved in-context as issues are found. If a skill produces output that needs manual correction, or misses an edge case, fix the SKILL.md in the same session. Do not work around skill bugs — fix them.

@@ -18,7 +18,7 @@ Work from each control's own wording, never its title. A control called "Access 
 1. **Forward pass.** For each control, propose the SP 800-53 base controls (AC-02, not AC-2(1)) whose purpose it meets. For each pair, record one quote from the control's text that supports it and one sentence of reasoning. Mark a pair `partial` when the control meets only part of the SP 800-53 control. When in doubt, leave the pair out.
 2. **Reverse pass, kept apart.** Without looking at the forward result, go through the SP 800-53 families that apply and name the organisation's controls that meet each control. If you can run a sub-agent, give it this pass.
 3. **Compare.** Keep the pairs both passes found. For a pair only one pass found, reread the control's text and keep the pair only if the text supports it. Two passes by the same model agreeing shows consistency, not accuracy.
-4. **Check against a published crosswalk** where the organisation's controls follow a standard, such as NIST's crosswalk of SP 800-53 to ISO/IEC 27001:2022. Use one its publisher released, not one an agent wrote out. Use it to find pairs you missed and to question pairs it lacks, but never add a pair the organisation's text does not support. If more than one applies, keep one aside and use it only to test the finished table.
+4. **Check against a published crosswalk** where the organisation's controls follow a standard, such as NIST's crosswalk of SP 800-53 to ISO/IEC 27001:2022. Use one its publisher released, not one an agent wrote out. Ask the person for the publisher's file. Use it to find pairs you missed and to question pairs it lacks, but never add a pair the organisation's text does not support. If more than one applies, keep one aside and use it only to test the finished table.
 5. **Challenge the strongest pairs.** Reread each against the control's text, not your summary of it, as if arguing that it does not hold. Remove what does not survive.
 6. **Keep what is written apart from what is done.** A practice the text does not state is not a pair. List it for the person to confirm.
 
@@ -48,4 +48,4 @@ Fetch the JSON with `curl` if you can. Summarising fetch tools have dropped rows
 ## Rules
 
 - 60 API requests a minute without a key. A 429 response says how long to wait in `Retry-After`.
-- Found a mapping that differs from its source? Open an issue at https://github.com/opensecurityarchitecture/osa-data/issues with the ids, what OSA says and what the source says.
+- Found a mapping that differs from its source? Tell the person, and that they can report it at https://github.com/opensecurityarchitecture/osa-data/issues with the ids, what OSA says and what the source says.

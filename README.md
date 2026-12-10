@@ -19,7 +19,7 @@ Each pattern names the controls that matter for a kind of system, says which are
 - **ArchiMate views** in `data/archimate/`, starting with SP-030, and earlier releases of patterns in `data/patterns/archive/`.
 - **An industry profile** in `data/verticals/`: financial services, with its threat profiles.
 - **Schemas** in `data/schema/` for patterns, controls, coverage files and the system architecture model (SAM).
-- **Two skills for AI agents** in `skills/`. `osa-security-patterns` teaches a coding agent to answer a question from OSA in a few requests. `osa-control-mapping` teaches it to map an organisation's own controls to SP 800-53 and line them up against any framework OSA maps. Claude Code installs both as one plugin, and other agents can use the same files. See [skills/README.md](skills/README.md) for the commands.
+- **Two skills for AI agents** in `skills/`. `osa-security-patterns` teaches a coding agent to answer a question from OSA in a few requests. `osa-control-mapping` teaches it to map an organisation's own controls to SP 800-53 and line them up against any framework OSA maps. Claude Code installs both as one plugin, and other agents can use the same files. See [skills/README.md](skills/README.md) for Claude Code, and [Skills for other tools](#skills-for-other-tools) below.
 
 [CLAUDE.md](CLAUDE.md) documents the data model and the conventions for patterns and diagrams.
 
@@ -75,6 +75,34 @@ The same check runs on every pull request that changes the data. It also checks 
 ## What we're working on
 
 Our focus is the patterns and their data, for usability, accuracy and coverage. New framework mappings start from a published crosswalk wherever one exists, and we add the frameworks people ask for. We're also making OSA easy for AI agents to use, through short cards, a JSON API and skills. Ideas and requests are welcome as issues.
+
+## Skills for other tools
+
+Any tool that reads the Agent Skills format (`SKILL.md`) can use the two skills in `skills/`.
+
+The `skills` installer from Vercel Labs copies both skills into the folder your agent reads. It works with Codex, Cursor, OpenCode and many more:
+
+```bash
+npx skills add opensecurityarchitecture/osa-data
+```
+
+The installer sends skills.sh an anonymous count of each install. Set `DISABLE_TELEMETRY=1` to turn that off.
+
+To install one skill by hand, save its file where your tool looks for skills. For Claude Code, for one user:
+
+```bash
+mkdir -p ~/.claude/skills/osa-security-patterns
+curl -fsS https://www.opensecurityarchitecture.org/skills/osa-security-patterns/SKILL.md \
+  -o ~/.claude/skills/osa-security-patterns/SKILL.md
+```
+
+For one project, put it under `.claude/skills/` in that project. Codex reads `~/.agents/skills/`, and `.agents/skills/` in a project. For the other skill, use `osa-control-mapping` in place of `osa-security-patterns`.
+
+### Changing a skill
+
+The site serves each file at `https://www.opensecurityarchitecture.org/skills/{name}/SKILL.md`, so there is one address to give an agent. A change here reaches the site on the next build.
+
+Claude Code keeps the copy a person installed until the plugin's version changes. So raise `version` in `skills/.claude-plugin/plugin.json` with every change to a skill. `python3 scripts/check_skills.py` fails until you do, and prints the digest to record beside it.
 
 ## Contributing
 

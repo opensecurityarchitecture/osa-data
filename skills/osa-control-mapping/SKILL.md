@@ -36,7 +36,7 @@ Produce a table: organisation control id, SP 800-53 id, full or partial, quote, 
 - For each control: its clauses in each framework. Where OSA's mapping takes a published crosswalk as its base, `based_on` names it and a control's `osa_own` lists the clauses OSA adds.
 - `withdrawn_by_nist` and `unknown_controls` name the ids that were not used, and say why.
 
-Fetch the JSON with `curl` if you can. Summarising fetch tools have dropped rows from large responses.
+Read the JSON as returned. Summarising fetch tools have dropped rows from large responses.
 
 ## Reading the result
 
@@ -48,4 +48,4 @@ Fetch the JSON with `curl` if you can. Summarising fetch tools have dropped rows
 ## Rules
 
 - 60 API requests a minute without a key. A 429 response says how long to wait in `Retry-After`.
-- Found a mapping that differs from its source? Tell the person, and that they can report it at https://github.com/opensecurityarchitecture/osa-data/issues with the ids, what OSA says and what the source says.
+- Found a mapping that differs from its source? Tell the person, and that they can report it as an issue on OSA's data repository on GitHub, osa-data, with the ids, what OSA says and what the source says.

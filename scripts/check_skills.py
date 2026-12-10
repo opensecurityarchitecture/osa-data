@@ -27,6 +27,9 @@ SKILLS_DIR = ROOT / "skills"
 PLUGIN_MANIFEST = SKILLS_DIR / ".claude-plugin" / "plugin.json"
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
 README = SKILLS_DIR / "README.md"
+# The repository's README carries the install commands. Anthropic's plugin directory
+# refuses install steps, commands and most web addresses inside a plugin's files.
+REPO_README = ROOT / "README.md"
 MAINTAINER_SKILLS_DIR = ROOT / ".claude" / "skills"
 
 # The marketplace entry points at this folder, which holds the plugin manifest
@@ -218,16 +221,19 @@ def check() -> list:
         for count in sorted(set(FRAMEWORK_COUNT.findall(text)) - stated):
             problems.append(f"{where}: says {count} frameworks, the skills say {' and '.join(sorted(stated)) or 'no number'}")
 
-    # The README names each skill and gives the line that installs the plugin
+    # The plugin's README names each skill, and the repository's README gives the line that installs the plugin
     if not readme:
         problems.append("skills/README.md is missing: it is the plugin's README")
     else:
         for skill in published:
             if skill.name not in readme:
                 problems.append(f"skills/README.md does not mention {skill.name}")
-        install = f"plugin install {plugin_name}@{marketplace.get('name')}"
-        if install not in readme:
-            problems.append(f"skills/README.md has no install line: {install}")
+    install = f"plugin install {plugin_name}@{marketplace.get('name')}"
+    repo_readme = REPO_README.read_text(encoding="utf-8") if REPO_README.exists() else ""
+    if install not in repo_readme:
+        problems.append(f"README.md has no install line: {install}")
+    if "plugin install" in readme:
+        problems.append("skills/README.md gives install steps: keep them in the repository's README, since the plugin directory refuses them inside a plugin")
 
     # Maintainer skills stay out of installers that read every skills folder in a repository
     if MAINTAINER_SKILLS_DIR.is_dir():

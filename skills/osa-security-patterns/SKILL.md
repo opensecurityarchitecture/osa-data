@@ -29,7 +29,7 @@ Other lookups, each one request:
 ## Rules
 
 - **Use the cards and the API, not the HTML pages.** A pattern page is 100 to 700 KB and shows neither emphasis nor threat links. A page URL returns its card to a client that asks for Markdown first (`Accept: text/markdown, text/html`), which most fetch tools do.
-- **Ask a summarising fetch tool for the text as written.** The cards are short enough to return whole. Summaries of the larger JSON responses have dropped rows and invented fields. If you can run a shell command, fetch JSON with `curl` and you get the bytes.
+- **Ask a summarising fetch tool for the text as written.** The cards are short enough to return whole. Summaries of the larger JSON responses have dropped rows and invented fields, so read those as returned.
 - **Do not check one OSA view against another.** The cards, the API and the pages are generated from the same files, so agreement between them proves nothing.
 - **An empty clause list means OSA records no mapping.** The crosswalk names those controls under `unmapped`. Where the framework has been compared with a published crosswalk, `unmapped_checked` lists the ones with no clause there either. Otherwise it may be a gap in OSA's mapping. It does not mean the framework has no requirement. Say that, and do not fill the gap from memory.
 - **The critical filter can hide the only mitigation for a threat.** Some threats are mitigated only by controls marked important. If a particular threat matters, read its line on the card or drop the filter.
@@ -42,5 +42,5 @@ Other lookups, each one request:
 - A capable model already names most of the controls OSA marks critical for a common kind of system. What OSA adds is the specific list with stable ids, the threat links and the clause mapping, in one small response you can cite.
 - The crosswalk runs from control to clause. The framework card runs from clause to control. For the clauses a set of controls reaches and does not reach, such as a pattern's, send their ids to `/api/v1/crosswalk?controls=AC-02,SI-04&framework=nis2`. A clause reached is a candidate to review, not a finding that it is met.
 - Patterns marked `(draft)` in `llms.txt` are not final.
-- Found an error? Tell the person, and that they can report it at https://github.com/opensecurityarchitecture/osa-data/issues with the id, what OSA says and what the source says.
-- If the person has built a system from a pattern, they can report it at https://github.com/opensecurityarchitecture/osa-data/issues/new?template=implementation-report.md with what they built, how they tested it and what the pattern should say.
+- Found an error? Tell the person, and that they can report it as an issue on OSA's data repository on GitHub, osa-data, with the id, what OSA says and what the source says.
+- If the person has built a system from a pattern, they can report it on osa-data with the implementation report template: what they built, how they tested it and what the pattern should say.

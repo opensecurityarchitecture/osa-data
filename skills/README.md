@@ -1,6 +1,6 @@
 # Open Security Architecture skills
 
-Two skills that teach an AI agent to use OSA in a few requests instead of working the site out page by page. Claude Code installs both as one plugin. Any other tool that reads the Agent Skills format (`SKILL.md`) can use the same files.
+Two skills that teach an AI agent to use OSA in a few requests instead of working the site out page by page. Claude Code installs both as one plugin.
 
 ## osa-security-patterns
 
@@ -31,39 +31,15 @@ Inside a session on Claude Code 2.1.275 or later, one line adds the marketplace 
 
 To get a newer version later, run `claude plugin update open-security-architecture@opensecurityarchitecture`.
 
-## Use the skills in other tools
-
-The `skills` installer from Vercel Labs copies both skills into the folder your agent reads. It works with Codex, Cursor, OpenCode and many more:
-
-```bash
-npx skills add opensecurityarchitecture/osa-data
-```
-
-The installer sends skills.sh an anonymous count of each install. Set `DISABLE_TELEMETRY=1` to turn that off.
-
-To install one skill by hand, save its file where your tool looks for skills. For Claude Code, for one user:
-
-```bash
-mkdir -p ~/.claude/skills/osa-security-patterns
-curl -fsS https://www.opensecurityarchitecture.org/skills/osa-security-patterns/SKILL.md \
-  -o ~/.claude/skills/osa-security-patterns/SKILL.md
-```
-
-For one project, put it under `.claude/skills/` in that project. Codex reads `~/.agents/skills/`, and `.agents/skills/` in a project. For the other skill, use `osa-control-mapping` in place of `osa-security-patterns`.
-
 ## What the skills send
 
-The skills need no key and hold no code. Each is one Markdown file of instructions.
+The skills hold no code and need no key, account or sign-in. Each is one Markdown file of instructions, and every instruction your agent follows is in this plugin.
 
-With `osa-security-patterns`, your agent makes requests to `www.opensecurityarchitecture.org` only. It sends search words and the ids of what it looks up: patterns, controls, frameworks and ATT&CK techniques.
+Your agent reads OSA's public catalogue at `www.opensecurityarchitecture.org` with plain GET requests. It sends search words and the ids of what it looks up: patterns, controls, frameworks and ATT&CK techniques. The site answers with reference data.
 
-With `osa-control-mapping`, your control text stays on your machine. Your agent sends OSA just the SP 800-53 ids and the frameworks you chose. Where your controls follow a standard, the skill also asks your agent to check its table against a crosswalk from the standard's publisher, which your agent may fetch from that publisher.
+With `osa-control-mapping`, your control text stays on your machine. Your agent sends OSA just the SP 800-53 ids and the frameworks you chose.
 
-## Changing a skill
-
-The site serves each file at `https://www.opensecurityarchitecture.org/skills/{name}/SKILL.md`, so there is one address to give an agent. A change here reaches the site on the next build.
-
-Claude Code keeps the copy a person installed until the plugin's version changes. So raise `version` in `.claude-plugin/plugin.json` in this folder with every change to a skill. `python3 scripts/check_skills.py` fails until you do, and prints the digest to record beside it.
+OSA keeps none of what a request asks for. It counts requests for each IP address to apply a limit of 60 a minute. OSA's privacy policy is at https://www.opensecurityarchitecture.org/about/privacy-policy/.
 
 ## Licence
 

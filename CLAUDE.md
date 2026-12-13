@@ -83,6 +83,18 @@ How a framework is mapped to SP 800-53, as practised since October 2026. The `ad
 
 The method, the figures and each decision are recorded in osa-strategy, `docs/research/agents-first/` (V1 to V12).
 
+## Threat intelligence
+
+The website's Cyber Threat Intelligence page shows new CVE records, CISA's exploited vulnerabilities and leak-site posts against 2023 to 2025, and points from each figure to controls and patterns. `data/threat-intelligence/README.md` has the sources, the method and the terms. The plan and its predictions are in osa-strategy, `docs/research/agents-first/V14-threat-intelligence/`.
+
+- `main` holds what people decide: `exposure-classes.json` (six kinds of system, the keywords that sort a product into one, and the techniques, controls and patterns for each) and `sector-rules.json` (industries and the keywords that find them in MITRE's group descriptions). Both carry a `review` field and change by pull request. `scripts/build_threat_extract.py groups` writes `group-sectors.json` from the second.
+- The `threat-data` branch holds what the daily run counts: `series.json`, `signals.json` and `leak-groups.json`. The workflow `threat-extract.yml` writes them each morning. Do not edit them, and do not merge the branch.
+- The daily figures stay off `main` because the plugin directory takes every commit on `main` as a new version of the plugin, and because the workflow that reads other people's data should not write to `main`.
+- The script keeps numbers, dates and ids from fixed lists, and drops every free text it reads. Leak-site titles name organisations that criminals claim as victims. Keep titles, descriptions, links and group names out of every file, and add no field that could carry one.
+- The validator fails when a rule file names a technique, control, pattern, framework or group that does not exist, or lists a control that CTID's mapping joins to none of the kind's techniques.
+- A source that fails keeps its last figures and is marked `stale`. It never shows as zero.
+- `python3 -m unittest discover -s tests` runs the collector on recorded answers. After a change that is meant to move the figures, write the expected file again with `UPDATE_EXPECTED=1`.
+
 ## Naming Conventions
 
 - **Pattern JSON**: `SP-NNN-descriptive-title.json` (e.g., `SP-029-zero-trust-architecture.json`)
@@ -159,6 +171,9 @@ When creating issues in any OSA repo, **always add them to the "OSA Delivery Boa
 ```bash
 # Validate all JSON against schemas
 python3 scripts/validate_json.py
+
+# Test the builder of the threat figures
+python3 -m unittest discover -s tests
 
 # Website build (from workspace root ~/osa/)
 npm --prefix ~/osa/website run build

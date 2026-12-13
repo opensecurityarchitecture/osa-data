@@ -142,6 +142,92 @@ def consistency_checks() -> list:
     return problems
 
 
+def threat_checks() -> list:
+    """The threat intelligence rule files: their form, and that every technique, control,
+    pattern, framework and group they name exists. A control is listed for a kind of
+    system only where CTID's mapping joins it to one of that kind's techniques."""
+    import build_threat_extract as threat
+    problems = []
+    folder = DATA_DIR / "threat-intelligence"
+    schema_dir = DATA_DIR / "schema"
+
+    def load(path):
+        return json.load(open(path, encoding="utf-8"))
+
+    def form(path, schema_name):
+        """Both validators: the small one the publishing job uses, and jsonschema where it is installed."""
+        doc, schema = load(path), load(schema_dir / schema_name)
+        found = [f"{path.name}: {e}" for e in threat.validate(doc, schema)]
+        if HAS_JSONSCHEMA:
+            theirs = sorted(jsonschema.Draft202012Validator(schema).iter_errors(doc), key=lambda e: list(e.path))
+            if bool(theirs) != bool(found):
+                found.append(f"{path.name}: the small validator and jsonschema disagree "
+                             f"({len(found)} and {len(theirs)} errors)")
+            found += [f"{path.name}: {e.message}" for e in theirs[:5]]
+        return doc, found
+
+    exposure, found = form(folder / "exposure-classes.json", "threat-exposure-classes.schema.json")
+    problems += found
+    sectors, found = form(folder / "sector-rules.json", "threat-sector-rules.schema.json")
+    problems += found
+    expected = Path(__file__).parent.parent / "tests" / "threat_extract" / "expected-signals.json"
+    if expected.exists():
+        problems += form(expected, "threat-signals.schema.json")[1]
+    if problems:
+        return problems
+
+    attack = load(DATA_DIR / "mitre-attack" / "enterprise-attack.json")
+    techniques = {t["id"] for t in attack["techniques"]}
+    groups = {g["id"] for g in attack["groups"]}
+    mapped = {}
+    for pair in load(DATA_DIR / "mitre-attack" / "sp800-53-to-attack.json")["pairs"]:
+        mapped.setdefault(pair["technique"], set()).add(pair["control"])
+    controls = {c["id"] for c in load(DATA_DIR / "controls" / "_manifest.json")["controls"]}
+    patterns = {p["id"] for p in load(DATA_DIR / "patterns" / "_manifest.json")["patterns"]}
+    frameworks = {load(p).get("framework_id") for p in (DATA_DIR / "framework-coverage").glob("*.json")}
+
+    def keywords_compile(where, words):
+        for word in words:
+            try:
+                re.compile(word, re.I)
+            except re.error as e:
+                problems.append(f"{where}: the keyword {word!r} is not a regular expression ({e})")
+
+    for cls in exposure["classes"]:
+        where = f"exposure-classes.json, {cls['id']}"
+        reach = set().union(*(mapped.get(t, set()) for t in cls["techniques"]))
+        problems += [f"{where}: technique {t} is not in enterprise-attack.json" for t in cls["techniques"] if t not in techniques]
+        problems += [f"{where}: control {c} is not in the catalogue" for c in cls["controls"] if c not in controls]
+        problems += [f"{where}: CTID's mapping joins control {c} to none of {', '.join(cls['techniques'])}"
+                     for c in cls["controls"] if c in controls and c not in reach]
+        problems += [f"{where}: pattern {p} is not in the manifest" for p in cls["patterns"] if p not in patterns]
+        if not any(r["class"] == cls["id"] for r in exposure["rules"]):
+            problems.append(f"{where}: no rule sorts a product into it")
+    for i, rule in enumerate(exposure["rules"]):
+        keywords_compile(f"exposure-classes.json, rule {i + 1}", rule["keywords"])
+
+    for sector in sectors["sectors"]:
+        where = f"sector-rules.json, {sector['id']}"
+        keywords_compile(where, sector["keywords"])
+        problems += [f"{where}: pattern {p} is not in the manifest" for p in sector["patterns"] if p not in patterns]
+        problems += [f"{where}: framework {f} has no coverage file" for f in sector["frameworks"] if f not in frameworks]
+    for entry in sectors["framework_sectors"]:
+        problems += [f"sector-rules.json, framework_sectors {entry['sector']}: framework {f} has no coverage file"
+                     for f in entry["frameworks"] if f not in frameworks]
+
+    tagged = load(folder / "group-sectors.json")
+    if [(s["id"], s["name"]) for s in tagged["sectors"]] != [(s["id"], s["name"]) for s in sectors["sectors"]]:
+        problems.append("group-sectors.json: its industries are not those of sector-rules.json. "
+                        "Run: python3 scripts/build_threat_extract.py groups")
+    if tagged["source"]["version"] != attack["source"]["version"]:
+        problems.append(f"group-sectors.json: built from ATT&CK {tagged['source']['version']}, and enterprise-attack.json "
+                        f"is {attack['source']['version']}. Run: python3 scripts/build_threat_extract.py groups")
+    for sector in tagged["sectors"]:
+        problems += [f"group-sectors.json, {sector['id']}: group {g['id']} is not in enterprise-attack.json"
+                     for g in sector["groups"] if g["id"] not in groups]
+    return problems
+
+
 def main():
     """Validate all JSON files."""
     print("Validating OSA JSON data files\n")
@@ -239,6 +325,19 @@ def main():
                     continue
             validated += 1
             print(f"  OK: {filepath.name} ({len(data.get('clauses', []))} clauses, {data.get('summary', {}).get('average_coverage', 0)}%)")
+
+    # Threat intelligence: the rule files and what they name. The daily figures
+    # live on the threat-data branch and are tested by the job that writes them.
+    if (DATA_DIR / "threat-intelligence").exists():
+        sys.path.insert(0, str(Path(__file__).parent))
+        print("\nThreat intelligence:")
+        problems = threat_checks()
+        for line in problems:
+            print(f"  FAIL: {line}")
+        if not problems:
+            print("  OK: the rule files have the right form, and every technique, control, pattern, framework and group they name exists")
+        validated += 3
+        errors += len(problems)
 
     # Patterns against their manifest, and each mapping's two sides
     if errors == 0:

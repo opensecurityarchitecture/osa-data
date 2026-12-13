@@ -298,7 +298,7 @@ class Recorded(Web):
         return hashlib.sha256(body).hexdigest()
 
     def pause(self):
-        pass
+        """Recorded answers need no pause between them."""
 
 
 def sha256_of(path):

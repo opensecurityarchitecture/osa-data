@@ -9,9 +9,10 @@ This folder is on `main` and holds what people decide. Change it by pull request
 - `exposure-classes.json` holds six kinds of system, the keywords that sort a product of CISA's catalogue into one of them, and the ATT&CK techniques, SP 800-53 controls and patterns OSA points to for each.
 - `sector-rules.json` holds the industries, the keywords that find them in MITRE's descriptions of ATT&CK groups, and the patterns and frameworks OSA points to for each.
 - `group-sectors.json` lists the groups those keywords find, each with the words that matched. `python3 scripts/build_threat_extract.py groups` writes it, so change the keywords and run the script.
+- `country-facts.json` holds what national authorities publish about incidents, for the countries OSA has checked a source for. Each figure names its source, the page and the day OSA checked it.
 - `README-threat-data.md` is the note the daily run puts on the data branch.
 
-Both rule files carry a `review` field. They are a proposal until a founder has reviewed them.
+The two rule files and the country facts carry a `review` field. They are a proposal until a founder has reviewed them.
 
 The `threat-data` branch holds what the daily run counts. A workflow writes it each morning, and nobody edits it.
 
@@ -31,6 +32,7 @@ The daily figures have a branch of their own for two reasons. Every commit on `m
 | [CISA Known Exploited Vulnerabilities Catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Entries by the day CISA added them, the days CISA allows until the due date, and its forensic triage flag | CC0 1.0 |
 | [RansomLook](https://www.ransomlook.io/) | Leak-site posts by the day the tracker found them, and the day each group first posted | CC BY 4.0 |
 | [MITRE ATT&CK](https://attack.mitre.org/) Enterprise, as `data/mitre-attack/` holds it | Group ids, and single words of MITRE's descriptions that name an industry | MITRE's licence, in `group-sectors.json` |
+| [NCSC Annual Review 2026](https://www.ncsc.gov.uk/sites/default/files/2026-11/ncsc-annual-review-2026.pdf), United Kingdom | Three figures of the incident management team and one sentence, in `country-facts.json` | Open Government Licence |
 
 The CVE Program's terms say: "MITRE hereby grants you a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute Common Vulnerabilities and Exposures (CVE™). Any copy you make for such purposes is authorized provided that you reproduce MITRE's copyright designation and this license in any such copy." Copyright © 1999-2026, The MITRE Corporation. CVE is a trademark and the CVE logo is a registered trademark of The MITRE Corporation.
 

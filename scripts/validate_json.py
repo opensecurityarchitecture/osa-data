@@ -170,6 +170,8 @@ def threat_checks() -> list:
     problems += found
     sectors, found = form(folder / "sector-rules.json", "threat-sector-rules.schema.json")
     problems += found
+    countries, found = form(folder / "country-facts.json", "threat-country-facts.schema.json")
+    problems += found
     expected = Path(__file__).parent.parent / "tests" / "threat_extract" / "expected-signals.json"
     if expected.exists():
         problems += form(expected, "threat-signals.schema.json")[1]
@@ -214,6 +216,13 @@ def threat_checks() -> list:
     for entry in sectors["framework_sectors"]:
         problems += [f"sector-rules.json, framework_sectors {entry['sector']}: framework {f} has no coverage file"
                      for f in entry["frameworks"] if f not in frameworks]
+
+    codes = [c["code"] for c in countries["countries"]]
+    if len(codes) != len(set(codes)):
+        problems.append("country-facts.json: a country is listed twice")
+    for country in countries["countries"]:
+        if country["figures"] and not (country["source"] and country["period"]):
+            problems.append(f"country-facts.json, {country['code']}: figures need a source and a period")
 
     tagged = load(folder / "group-sectors.json")
     if [(s["id"], s["name"]) for s in tagged["sectors"]] != [(s["id"], s["name"]) for s in sectors["sectors"]]:
@@ -336,7 +345,7 @@ def main():
             print(f"  FAIL: {line}")
         if not problems:
             print("  OK: the rule files have the right form, and every technique, control, pattern, framework and group they name exists")
-        validated += 3
+        validated += 4
         errors += len(problems)
 
     # Patterns against their manifest, and each mapping's two sides

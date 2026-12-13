@@ -396,7 +396,7 @@ def read_kev(body):
             skipped += 1
             continue
         due = day(r.get("dueDate"))
-        entries.append({"added": added, "due": due if due and due >= added else None,
+        entries.append({"id": r["cveID"], "added": added, "due": due if due and due >= added else None,
                         "triage": r.get("forensicTriage") == "Yes",
                         "vendor": str(r.get("vendorProject") or ""), "product": str(r.get("product") or "")})
     if skipped > len(rows) / 100:
@@ -463,6 +463,10 @@ def collect_kev(web, today):
         "unclassified": {"window_90": sum(1 for e in recent if e["class"] == "other"),
                          "since_2023": sum(1 for e in entries if e["class"] == "other" and e["added"] >= SERIES_START)},
         "exposure_triage": {cls: sum(1 for e in recent if e["class"] == cls and e["triage"]) for cls in EXPOSURE_CLASSES},
+        # The newest entries of each kind, as CVE ids. A reader can look each one up.
+        "exposure_recent": {cls: [e["id"] for e in sorted((e for e in recent if e["class"] == cls),
+                                                         key=lambda e: (e["added"], e["id"]), reverse=True)[:3]]
+                            for cls in EXPOSURE_CLASSES},
     }
     return {
         "series": {k: {"end": end, "values": as_values(v, end)} for k, v in series.items()},
@@ -657,7 +661,7 @@ def derive_metrics(series):
     return out
 
 
-def derive_exposure(series, triage):
+def derive_exposure(series, triage, recent):
     out = []
     for cls in EXPOSURE_CLASSES:
         s = series["kev_" + cls]
@@ -665,6 +669,7 @@ def derive_exposure(series, triage):
         for i, v in enumerate(s["values"]):
             years[(SERIES_START + dt.timedelta(days=i)).year] += v
         out.append({"id": cls, **figure(s["values"], s["end"], EXPOSURE_DAYS), "triage": triage.get(cls, 0),
+                    "recent": recent.get(cls, []),
                     "by_year": [{"year": y, "value": n} for y, n in sorted(years.items())]})
     return out
 
@@ -755,11 +760,12 @@ def run(web, today, now, previous=None, workdir=None, cve_cache=None, full=False
             if sid == "cisa_kev":
                 kev = dict(previous["signals"]["kev"])
                 kev["exposure_triage"] = {e["id"]: e["triage"] for e in previous["signals"]["exposure"]}
+                kev["exposure_recent"] = {e["id"]: e["recent"] for e in previous["signals"]["exposure"]}
             if sid == "ransomlook":
                 groups = {"first_seen": previous["groups"]["first_seen"]}
                 leak_latest = previous["signals"]["leak"]["latest"]
 
-    exposure_triage = kev.pop("exposure_triage")
+    exposure_triage, exposure_recent = kev.pop("exposure_triage"), kev.pop("exposure_recent")
     signals = {
         "schema_version": SCHEMA_VERSION,
         "about": ABOUT_SIGNALS,
@@ -771,7 +777,7 @@ def run(web, today, now, previous=None, workdir=None, cve_cache=None, full=False
         "sources": sources,
         "metrics": derive_metrics(series),
         "kev": kev,
-        "exposure": derive_exposure(series, exposure_triage),
+        "exposure": derive_exposure(series, exposure_triage, exposure_recent),
         "leak": {**derive_leak(series), "latest": leak_latest},
     }
     order = [k for sid in SERIES_OF for k in SERIES_OF[sid]]
@@ -940,7 +946,8 @@ def check(folder):
     if signals["metrics"] != derive_metrics(series):
         problems.append("signals.json: the metrics differ from what series.json gives")
     triage = {e["id"]: e["triage"] for e in signals["exposure"]}
-    if signals["exposure"] != derive_exposure(series, triage):
+    recent = {e["id"]: e["recent"] for e in signals["exposure"]}
+    if signals["exposure"] != derive_exposure(series, triage, recent):
         problems.append("signals.json: the exposure figures differ from what series.json gives")
     if {k: v for k, v in signals["leak"].items() if k != "latest"} != derive_leak(series):
         problems.append("signals.json: the leak-site shares differ from what series.json gives")

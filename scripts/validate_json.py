@@ -16,6 +16,7 @@ except ImportError:
     print("Warning: jsonschema not installed, skipping schema validation")
 
 DATA_DIR = Path(__file__).parent.parent / "data"
+MANIFEST = "_manifest.json"
 
 
 def validate_json_syntax(filepath: Path) -> bool:
@@ -57,7 +58,7 @@ def consistency_checks() -> list:
 
     # Patterns against the pattern manifest, and the counts their descriptions state
     stated_count = re.compile(r'(?<![\d-])(\d+) NIST (?:SP )?800-53 controls')
-    manifest = json.load(open(DATA_DIR / "patterns" / "_manifest.json", encoding="utf-8"))
+    manifest = json.load(open(DATA_DIR / "patterns" / MANIFEST, encoding="utf-8"))
     for entry in manifest.get("patterns", []):
         path = DATA_DIR / "patterns" / entry["file"]
         if not path.exists():
@@ -117,7 +118,7 @@ def consistency_checks() -> list:
                     problems.append(f"{entry['id']}: a precondition removes threat {tid}, which the pattern does not list")
 
     # Each mapping: the coverage file's pairs and the control files' pairs are the same
-    control_manifest = json.load(open(DATA_DIR / "controls" / "_manifest.json", encoding="utf-8"))
+    control_manifest = json.load(open(DATA_DIR / "controls" / MANIFEST, encoding="utf-8"))
     mappings = {}
     for entry in control_manifest.get("controls", []):
         control = json.load(open(DATA_DIR / "controls" / entry["file"], encoding="utf-8"))
@@ -142,99 +143,130 @@ def consistency_checks() -> list:
     return problems
 
 
+def threat_form(path: Path, schema_name: str):
+    """A threat intelligence file and what is wrong with its form. Both validators run: the
+    small one the publishing job uses, and jsonschema where it is installed."""
+    import build_threat_extract as threat
+    doc = json.load(open(path, encoding="utf-8"))
+    schema = json.load(open(DATA_DIR / "schema" / schema_name, encoding="utf-8"))
+    found = [f"{path.name}: {e}" for e in threat.validate(doc, schema)]
+    if HAS_JSONSCHEMA:
+        theirs = sorted(jsonschema.Draft202012Validator(schema).iter_errors(doc), key=lambda e: list(e.path))
+        if bool(theirs) != bool(found):
+            found.append(f"{path.name}: the small validator and jsonschema disagree ({len(found)} and {len(theirs)} errors)")
+        found += [f"{path.name}: {e.message}" for e in theirs[:5]]
+    return doc, found
+
+
+def keyword_problems(where: str, words: list) -> list:
+    """Keywords that are not regular expressions."""
+    problems = []
+    for word in words:
+        try:
+            re.compile(word, re.I)
+        except re.error as e:
+            problems.append(f"{where}: the keyword {word!r} is not a regular expression ({e})")
+    return problems
+
+
+def threat_names() -> dict:
+    """The techniques, groups, controls, patterns and frameworks a rule file may name, and
+    the controls CTID's mapping joins to each technique."""
+    def load(*parts):
+        return json.load(open(DATA_DIR.joinpath(*parts), encoding="utf-8"))
+    attack = load("mitre-attack", "enterprise-attack.json")
+    mapped = {}
+    for pair in load("mitre-attack", "sp800-53-to-attack.json")["pairs"]:
+        mapped.setdefault(pair["technique"], set()).add(pair["control"])
+    return {
+        "attack_version": attack["source"]["version"],
+        "techniques": {t["id"] for t in attack["techniques"]},
+        "groups": {g["id"] for g in attack["groups"]},
+        "mapped": mapped,
+        "controls": {c["id"] for c in load("controls", MANIFEST)["controls"]},
+        "patterns": {p["id"] for p in load("patterns", MANIFEST)["patterns"]},
+        "frameworks": {json.load(open(p, encoding="utf-8")).get("framework_id") for p in (DATA_DIR / "framework-coverage").glob("*.json")},
+    }
+
+
+def exposure_problems(exposure: dict, names: dict) -> list:
+    """Kinds of system that name something that does not exist, or a control CTID's mapping
+    joins to none of the kind's techniques."""
+    problems = []
+    for cls in exposure["classes"]:
+        where = f"exposure-classes.json, {cls['id']}"
+        reach = set().union(*(names["mapped"].get(t, set()) for t in cls["techniques"]))
+        problems += [f"{where}: technique {t} is not in enterprise-attack.json" for t in cls["techniques"] if t not in names["techniques"]]
+        problems += [f"{where}: control {c} is not in the catalogue" for c in cls["controls"] if c not in names["controls"]]
+        problems += [f"{where}: CTID's mapping joins control {c} to none of {', '.join(cls['techniques'])}"
+                     for c in cls["controls"] if c in names["controls"] and c not in reach]
+        problems += [f"{where}: pattern {p} is not in the manifest" for p in cls["patterns"] if p not in names["patterns"]]
+        if not any(r["class"] == cls["id"] for r in exposure["rules"]):
+            problems.append(f"{where}: no rule sorts a product into it")
+    for i, rule in enumerate(exposure["rules"]):
+        problems += keyword_problems(f"exposure-classes.json, rule {i + 1}", rule["keywords"])
+    return problems
+
+
+def sector_problems(sectors: dict, names: dict) -> list:
+    """Industries that name a pattern or a framework that does not exist."""
+    problems = []
+    for sector in sectors["sectors"]:
+        where = f"sector-rules.json, {sector['id']}"
+        problems += keyword_problems(where, sector["keywords"])
+        problems += [f"{where}: pattern {p} is not in the manifest" for p in sector["patterns"] if p not in names["patterns"]]
+        problems += [f"{where}: framework {f} has no coverage file" for f in sector["frameworks"] if f not in names["frameworks"]]
+    for entry in sectors["framework_sectors"]:
+        problems += [f"sector-rules.json, framework_sectors {entry['sector']}: framework {f} has no coverage file"
+                     for f in entry["frameworks"] if f not in names["frameworks"]]
+    return problems
+
+
+def country_problems(countries: dict) -> list:
+    """Countries listed twice, and figures without a source."""
+    problems = []
+    codes = [c["code"] for c in countries["countries"]]
+    if len(codes) != len(set(codes)):
+        problems.append("country-facts.json: a country is listed twice")
+    problems += [f"country-facts.json, {c['code']}: figures need a source and a period"
+                 for c in countries["countries"] if c["figures"] and not (c["source"] and c["period"])]
+    return problems
+
+
+def group_sector_problems(tagged: dict, sectors: dict, names: dict) -> list:
+    """A group file that no longer follows the industry rules or the ATT&CK extract."""
+    rebuild = "Run: python3 scripts/build_threat_extract.py groups"
+    problems = []
+    if [(s["id"], s["name"]) for s in tagged["sectors"]] != [(s["id"], s["name"]) for s in sectors["sectors"]]:
+        problems.append(f"group-sectors.json: its industries are not those of sector-rules.json. {rebuild}")
+    if tagged["source"]["version"] != names["attack_version"]:
+        problems.append(f"group-sectors.json: built from ATT&CK {tagged['source']['version']}, and enterprise-attack.json "
+                        f"is {names['attack_version']}. {rebuild}")
+    for sector in tagged["sectors"]:
+        problems += [f"group-sectors.json, {sector['id']}: group {g['id']} is not in enterprise-attack.json"
+                     for g in sector["groups"] if g["id"] not in names["groups"]]
+    return problems
+
+
 def threat_checks() -> list:
     """The threat intelligence rule files: their form, and that every technique, control,
     pattern, framework and group they name exists. A control is listed for a kind of
     system only where CTID's mapping joins it to one of that kind's techniques."""
-    import build_threat_extract as threat
-    problems = []
     folder = DATA_DIR / "threat-intelligence"
-    schema_dir = DATA_DIR / "schema"
-
-    def load(path):
-        return json.load(open(path, encoding="utf-8"))
-
-    def form(path, schema_name):
-        """Both validators: the small one the publishing job uses, and jsonschema where it is installed."""
-        doc, schema = load(path), load(schema_dir / schema_name)
-        found = [f"{path.name}: {e}" for e in threat.validate(doc, schema)]
-        if HAS_JSONSCHEMA:
-            theirs = sorted(jsonschema.Draft202012Validator(schema).iter_errors(doc), key=lambda e: list(e.path))
-            if bool(theirs) != bool(found):
-                found.append(f"{path.name}: the small validator and jsonschema disagree "
-                             f"({len(found)} and {len(theirs)} errors)")
-            found += [f"{path.name}: {e.message}" for e in theirs[:5]]
-        return doc, found
-
-    exposure, found = form(folder / "exposure-classes.json", "threat-exposure-classes.schema.json")
+    exposure, problems = threat_form(folder / "exposure-classes.json", "threat-exposure-classes.schema.json")
+    sectors, found = threat_form(folder / "sector-rules.json", "threat-sector-rules.schema.json")
     problems += found
-    sectors, found = form(folder / "sector-rules.json", "threat-sector-rules.schema.json")
-    problems += found
-    countries, found = form(folder / "country-facts.json", "threat-country-facts.schema.json")
+    countries, found = threat_form(folder / "country-facts.json", "threat-country-facts.schema.json")
     problems += found
     expected = Path(__file__).parent.parent / "tests" / "threat_extract" / "expected-signals.json"
     if expected.exists():
-        problems += form(expected, "threat-signals.schema.json")[1]
+        problems += threat_form(expected, "threat-signals.schema.json")[1]
     if problems:
         return problems
-
-    attack = load(DATA_DIR / "mitre-attack" / "enterprise-attack.json")
-    techniques = {t["id"] for t in attack["techniques"]}
-    groups = {g["id"] for g in attack["groups"]}
-    mapped = {}
-    for pair in load(DATA_DIR / "mitre-attack" / "sp800-53-to-attack.json")["pairs"]:
-        mapped.setdefault(pair["technique"], set()).add(pair["control"])
-    controls = {c["id"] for c in load(DATA_DIR / "controls" / "_manifest.json")["controls"]}
-    patterns = {p["id"] for p in load(DATA_DIR / "patterns" / "_manifest.json")["patterns"]}
-    frameworks = {load(p).get("framework_id") for p in (DATA_DIR / "framework-coverage").glob("*.json")}
-
-    def keywords_compile(where, words):
-        for word in words:
-            try:
-                re.compile(word, re.I)
-            except re.error as e:
-                problems.append(f"{where}: the keyword {word!r} is not a regular expression ({e})")
-
-    for cls in exposure["classes"]:
-        where = f"exposure-classes.json, {cls['id']}"
-        reach = set().union(*(mapped.get(t, set()) for t in cls["techniques"]))
-        problems += [f"{where}: technique {t} is not in enterprise-attack.json" for t in cls["techniques"] if t not in techniques]
-        problems += [f"{where}: control {c} is not in the catalogue" for c in cls["controls"] if c not in controls]
-        problems += [f"{where}: CTID's mapping joins control {c} to none of {', '.join(cls['techniques'])}"
-                     for c in cls["controls"] if c in controls and c not in reach]
-        problems += [f"{where}: pattern {p} is not in the manifest" for p in cls["patterns"] if p not in patterns]
-        if not any(r["class"] == cls["id"] for r in exposure["rules"]):
-            problems.append(f"{where}: no rule sorts a product into it")
-    for i, rule in enumerate(exposure["rules"]):
-        keywords_compile(f"exposure-classes.json, rule {i + 1}", rule["keywords"])
-
-    for sector in sectors["sectors"]:
-        where = f"sector-rules.json, {sector['id']}"
-        keywords_compile(where, sector["keywords"])
-        problems += [f"{where}: pattern {p} is not in the manifest" for p in sector["patterns"] if p not in patterns]
-        problems += [f"{where}: framework {f} has no coverage file" for f in sector["frameworks"] if f not in frameworks]
-    for entry in sectors["framework_sectors"]:
-        problems += [f"sector-rules.json, framework_sectors {entry['sector']}: framework {f} has no coverage file"
-                     for f in entry["frameworks"] if f not in frameworks]
-
-    codes = [c["code"] for c in countries["countries"]]
-    if len(codes) != len(set(codes)):
-        problems.append("country-facts.json: a country is listed twice")
-    for country in countries["countries"]:
-        if country["figures"] and not (country["source"] and country["period"]):
-            problems.append(f"country-facts.json, {country['code']}: figures need a source and a period")
-
-    tagged = load(folder / "group-sectors.json")
-    if [(s["id"], s["name"]) for s in tagged["sectors"]] != [(s["id"], s["name"]) for s in sectors["sectors"]]:
-        problems.append("group-sectors.json: its industries are not those of sector-rules.json. "
-                        "Run: python3 scripts/build_threat_extract.py groups")
-    if tagged["source"]["version"] != attack["source"]["version"]:
-        problems.append(f"group-sectors.json: built from ATT&CK {tagged['source']['version']}, and enterprise-attack.json "
-                        f"is {attack['source']['version']}. Run: python3 scripts/build_threat_extract.py groups")
-    for sector in tagged["sectors"]:
-        problems += [f"group-sectors.json, {sector['id']}: group {g['id']} is not in enterprise-attack.json"
-                     for g in sector["groups"] if g["id"] not in groups]
-    return problems
+    names = threat_names()
+    tagged = json.load(open(folder / "group-sectors.json", encoding="utf-8"))
+    return (exposure_problems(exposure, names) + sector_problems(sectors, names) + country_problems(countries)
+            + group_sector_problems(tagged, sectors, names))
 
 
 def main():

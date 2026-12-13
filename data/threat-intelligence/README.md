@@ -69,6 +69,8 @@ python3 scripts/build_threat_extract.py groups
 python3 -m unittest discover -s tests -v
 ```
 
+Each folder named on the command line has to lie inside the folder the script is run from. The script reads and writes nowhere else, so a wrong argument cannot send it to another part of the machine.
+
 The first run reads every leak-site post back to 2021, which takes about three minutes. A daily run reads the last 35 days. The CVE Program's daily file is about 700 MB, and `--cve-cache DIR` keeps it between runs on your own machine.
 
 A change to a schema makes the next run set the last run's files aside and read everything again.

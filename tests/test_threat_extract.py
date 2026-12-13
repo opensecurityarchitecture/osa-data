@@ -9,6 +9,7 @@ To write the expected figures again after a change that is meant to move them:
     UPDATE_EXPECTED=1 python3 -m unittest discover -s tests
 """
 
+import contextlib
 import copy
 import datetime as dt
 import io
@@ -342,9 +343,9 @@ class Extract(unittest.TestCase):
         self.assertEqual(len(problems), 1)
 
     def test_first_run_needs_every_source(self):
-        answers = Answers(self.root / "no-leak-answers").cve().kev()
+        web = Answers(self.root / "no-leak-answers").cve().kev().web()
         with self.assertRaises(SystemExit):
-            t.run(answers.web(), TODAY, NOW, None, self.root)
+            t.run(web, TODAY, NOW, None, self.root)
 
     # ---- the check the publishing job runs
 
@@ -384,6 +385,55 @@ class Extract(unittest.TestCase):
         path = folder / "signals.json"
         path.write_text(path.read_text().replace('"ratio_to_median": ', '"ratio_to_median": NaN, "x": ', 1))
         self.assertTrue(t.check(folder))
+
+
+class CommandLine(unittest.TestCase):
+    """The script as the workflow runs it, in a folder of its own."""
+
+    def setUp(self):
+        self.floors = (t.CVE_MIN_PUBLISHED, t.KEV_MIN_ENTRIES)
+        t.CVE_MIN_PUBLISHED, t.KEV_MIN_ENTRIES = 1000, 100
+        self.tmp = tempfile.TemporaryDirectory()
+        self.before = os.getcwd()
+        os.chdir(self.tmp.name)
+
+    def tearDown(self):
+        os.chdir(self.before)
+        t.CVE_MIN_PUBLISHED, t.KEV_MIN_ENTRIES = self.floors
+        self.tmp.cleanup()
+
+    def test_collect_then_check(self):
+        Answers(Path("answers")).cve().kev().leak(t.LEAK_HISTORY_START).web()
+        run = ["collect", "--out", "out", "--recorded", "answers", "--today", TODAY.isoformat(), "--now", NOW]
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(t.main(run), 0)
+            self.assertEqual(t.main(["check", "out"]), 0)
+        self.assertIn("cve_published", said.getvalue())
+        self.assertEqual(json.loads(Path("out", "signals.json").read_text(encoding="utf-8")), json.loads(EXPECTED.read_text(encoding="utf-8")))
+
+    def test_a_run_falls_back_on_the_folder_of_the_last_run(self):
+        Answers(Path("answers")).cve().kev().leak(t.LEAK_HISTORY_START).web()
+        first = ["collect", "--out", "previous", "--recorded", "answers", "--today", TODAY.isoformat(), "--now", NOW]
+        tomorrow = TODAY + dt.timedelta(days=1)
+        Answers(Path("answers-2"), tomorrow).cve().kev().web()
+        second = ["collect", "--out", "out", "--previous", "previous", "--recorded", "answers-2", "--today", tomorrow.isoformat(), "--now", NOW]
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(t.main(first), 0)
+            self.assertEqual(t.main(second), 0)
+        self.assertIn("STALE: ransomlook", said.getvalue())
+
+    def test_a_folder_outside_the_working_folder_is_refused(self):
+        inside = os.path.join(os.path.realpath(self.tmp.name), "out")
+        self.assertEqual(t.working_path("out"), inside)
+        self.assertEqual(t.working_path("./a/../out"), inside)
+        self.assertIsNone(t.working_path(None))
+        os.symlink(os.path.dirname(os.path.realpath(self.tmp.name)), "way-out")
+        for outside in ("..", "../elsewhere", "/etc", os.path.dirname(os.path.realpath(self.tmp.name)), "way-out/elsewhere", "."):
+            with self.assertRaises(SystemExit, msg=outside):
+                t.working_path(outside)
+        for arguments in (["check", "/etc"], ["collect", "--out", "../out", "--recorded", "answers"]):
+            with self.assertRaises(SystemExit, msg=str(arguments)):
+                t.main(arguments)
 
 
 class Parts(unittest.TestCase):

@@ -15,6 +15,7 @@ Each pattern names the controls that matter for a kind of system, says which are
 - **97 framework coverage files** in `data/framework-coverage/`. For each clause of a framework: the controls that address it, a coverage estimate, the rationale and the gaps.
 - **NIST's own text** in `data/nist/sp800-53-rev5.json`: every control and enhancement of SP 800-53 Release 5.2.0 with its name, statement, discussion, related controls and baselines, built from NIST's published files.
 - **MITRE ATT&CK Enterprise** in `data/mitre-attack/`: tactics, techniques, groups, mitigations and detection strategies from MITRE's STIX data, and CTID's mapping of SP 800-53 Rev 5 controls to the techniques they mitigate.
+- **Threat intelligence rules** in `data/threat-intelligence/`. They sort the products in CISA's catalogue of exploited vulnerabilities into six kinds of system, name the ATT&CK techniques, controls and patterns for each, and tag ATT&CK groups with the industries MITRE's descriptions name. A workflow counts new CVE records, CISA's entries and leak-site posts each morning and writes the figures to the `threat-data` branch.
 - **Policy templates** in `data/templates/policies/`: an information security policy and an acceptable use policy, each statement tagged with its SP 800-53 controls.
 - **ArchiMate views** in `data/archimate/`, starting with SP-030, and earlier releases of patterns in `data/patterns/archive/`.
 - **An industry profile** in `data/verticals/`: financial services, with its threat profiles.
@@ -50,11 +51,13 @@ data/
 ├── framework-coverage/   # one file per framework
 ├── nist/                 # SP 800-53 as NIST publishes it, generated
 ├── mitre-attack/         # ATT&CK Enterprise and CTID's SP 800-53 mapping, generated
+├── threat-intelligence/  # rules for the threat figures; the daily figures are on the threat-data branch
 ├── archimate/            # ArchiMate views of patterns
 ├── verticals/            # industry profiles
 ├── templates/            # policy templates
 └── schema/               # JSON schemas
-scripts/                  # validation, the NIST sync and the builders for nist/ and mitre-attack/
+scripts/                  # validation, the NIST sync and the builders for nist/, mitre-attack/ and the threat figures
+tests/                    # tests for the builder of the threat figures
 skills/                   # skill files for AI agents, and the plugin manifest that lists them
 .claude-plugin/           # marketplace file, which offers the skills to Claude Code as a plugin
 ```
@@ -63,11 +66,14 @@ The one-off scripts that built the first mappings and diagrams, from January to 
 
 `data/mitre-attack/` holds MITRE ATT&CK Enterprise v20.0 and the Center for Threat-Informed Defense's mapping of SP 800-53 Rev 5 to it, both generated from the published sources by `scripts/build_attack_extract.py`. See its README for what was changed and the licences.
 
+`data/threat-intelligence/` holds the rules behind the website's Cyber Threat Intelligence page. `scripts/build_threat_extract.py` reads the CVE List, CISA's Known Exploited Vulnerabilities Catalog and RansomLook, and writes daily counts and the figures set against 2023 to 2025 to the `threat-data` branch. See its README for the sources, the method and the terms.
+
 ## Validating
 
 ```bash
 pip install jsonschema
 python3 scripts/validate_json.py
+python3 -m unittest discover -s tests
 ```
 
 The same check runs on every pull request that changes the data. It also checks that the plugin manifests agree with the `skills/` folder.

@@ -1,0 +1,710 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opensecurityarchitecture.org/schema/threat-signals.schema.json",
+  "title": "OSA threat intelligence: signals",
+  "description": "The latest windows of new CVE records, CISA's exploited vulnerabilities and leak-site posts, the reference values for 2023 to 2025 and a status for each figure. Written by scripts/build_threat_extract.py. Every text in the file is written by that script; nothing a source says is copied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "about",
+    "as_of",
+    "generated_at",
+    "reference_period",
+    "method",
+    "sources",
+    "metrics",
+    "kev",
+    "exposure",
+    "leak"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/version"
+    },
+    "about": {
+      "$ref": "#/$defs/text"
+    },
+    "as_of": {
+      "$ref": "#/$defs/day",
+      "description": "The last full day (UTC) the run counted."
+    },
+    "generated_at": {
+      "type": "string",
+      "pattern": "^20\\d{2}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "reference_period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/day"
+        },
+        "end": {
+          "$ref": "#/$defs/day"
+        }
+      }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "window_days",
+        "exposure_window_days",
+        "young_group_days",
+        "quantiles"
+      ],
+      "properties": {
+        "window_days": {
+          "const": 28
+        },
+        "exposure_window_days": {
+          "const": 90
+        },
+        "young_group_days": {
+          "const": 180
+        },
+        "quantiles": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/metric"
+      },
+      "minItems": 6,
+      "maxItems": 6
+    },
+    "kev": {
+      "$ref": "#/$defs/kev"
+    },
+    "exposure": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/exposure"
+      },
+      "minItems": 6,
+      "maxItems": 6
+    },
+    "leak": {
+      "$ref": "#/$defs/leak"
+    }
+  },
+  "$defs": {
+    "day": {
+      "type": "string",
+      "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 400,
+      "pattern": "^[^<>]*$"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000000
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\.\\d{1,3}\\.\\d{1,3}$"
+    },
+    "amount": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000000
+    },
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "year": {
+      "type": "integer",
+      "minimum": 2023,
+      "maximum": 2100
+    },
+    "address": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^https://[^<>\\s\"']+$"
+    },
+    "status": {
+      "enum": [
+        "above_max",
+        "above",
+        "within",
+        "below",
+        "none"
+      ],
+      "description": "above_max: over every reference window. above: over the 75th percentile. below: under the 25th. within: between them. none: the figure has no reference."
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "days",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "days": {
+          "enum": [
+            28,
+            90
+          ]
+        },
+        "start": {
+          "$ref": "#/$defs/day"
+        },
+        "end": {
+          "$ref": "#/$defs/day"
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "windows",
+        "min",
+        "p25",
+        "median",
+        "p75",
+        "max"
+      ],
+      "properties": {
+        "windows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000
+        },
+        "min": {
+          "$ref": "#/$defs/count"
+        },
+        "p25": {
+          "$ref": "#/$defs/amount"
+        },
+        "median": {
+          "$ref": "#/$defs/amount"
+        },
+        "p75": {
+          "$ref": "#/$defs/amount"
+        },
+        "max": {
+          "$ref": "#/$defs/count"
+        }
+      },
+      "description": "The same count over every run of that many days inside the reference period."
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "class",
+        "name",
+        "url",
+        "licence",
+        "licence_url",
+        "latest_data",
+        "fetched_at",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "cve_list",
+            "cisa_kev",
+            "ransomlook"
+          ]
+        },
+        "class": {
+          "enum": [
+            "pressure",
+            "claims"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "url": {
+          "$ref": "#/$defs/address"
+        },
+        "licence": {
+          "$ref": "#/$defs/text"
+        },
+        "licence_url": {
+          "$ref": "#/$defs/address"
+        },
+        "latest_data": {
+          "$ref": "#/$defs/day"
+        },
+        "fetched_at": {
+          "type": "string",
+          "pattern": "^20\\d{2}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "status": {
+          "enum": [
+            "fresh",
+            "stale"
+          ]
+        },
+        "stale_since": {
+          "$ref": "#/$defs/day",
+          "description": "The day of the first run that could not read the source. The figures are those of the run before."
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80,
+          "pattern": "^[0-9A-Za-z._-]+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "records": {
+          "$ref": "#/$defs/count"
+        },
+        "records_published": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source",
+        "window",
+        "value",
+        "status",
+        "monthly"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "cve_published",
+            "kev_added",
+            "kev_triage",
+            "leak_posts",
+            "leak_posts_established",
+            "leak_posts_young"
+          ]
+        },
+        "source": {
+          "enum": [
+            "cve_list",
+            "cisa_kev",
+            "ransomlook"
+          ]
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "value": {
+          "$ref": "#/$defs/count"
+        },
+        "reference": {
+          "$ref": "#/$defs/reference"
+        },
+        "ratio_to_median": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "monthly": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "period",
+              "value"
+            ],
+            "properties": {
+              "period": {
+                "type": "string",
+                "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$"
+              },
+              "value": {
+                "$ref": "#/$defs/count"
+              },
+              "partial": {
+                "const": true
+              }
+            }
+          },
+          "minItems": 36,
+          "maxItems": 1200
+        }
+      }
+    },
+    "exposure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "window",
+        "value",
+        "reference",
+        "ratio_to_median",
+        "status",
+        "triage",
+        "by_year",
+        "recent"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "edge",
+            "web",
+            "devai",
+            "enterprise",
+            "os",
+            "ot"
+          ]
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "value": {
+          "$ref": "#/$defs/count"
+        },
+        "reference": {
+          "$ref": "#/$defs/reference"
+        },
+        "ratio_to_median": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "triage": {
+          "$ref": "#/$defs/count"
+        },
+        "by_year": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "year",
+              "value"
+            ],
+            "properties": {
+              "year": {
+                "$ref": "#/$defs/year"
+              },
+              "value": {
+                "$ref": "#/$defs/count"
+              }
+            }
+          },
+          "minItems": 3,
+          "maxItems": 100
+        },
+        "recent": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "pattern": "^CVE-\\d{4}-\\d{4,7}$"
+          },
+          "description": "The newest entries of this kind in the window, as CVE ids."
+        }
+      }
+    },
+    "flagged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "flagged",
+        "entries"
+      ],
+      "properties": {
+        "flagged": {
+          "$ref": "#/$defs/count"
+        },
+        "entries": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "kev": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "catalog_version",
+        "date_released",
+        "entries",
+        "due_days",
+        "triage",
+        "unclassified"
+      ],
+      "properties": {
+        "catalog_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}\\.\\d{2}\\.\\d{2}$"
+        },
+        "date_released": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "entries": {
+          "$ref": "#/$defs/count"
+        },
+        "due_days": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "window",
+            "entries",
+            "median",
+            "by_year"
+          ],
+          "properties": {
+            "window": {
+              "$ref": "#/$defs/window"
+            },
+            "entries": {
+              "$ref": "#/$defs/count"
+            },
+            "median": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "by_year": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "year",
+                  "entries",
+                  "median",
+                  "share_three_days_or_less"
+                ],
+                "properties": {
+                  "year": {
+                    "$ref": "#/$defs/year"
+                  },
+                  "entries": {
+                    "$ref": "#/$defs/count"
+                  },
+                  "median": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "share_three_days_or_less": {
+                    "$ref": "#/$defs/share"
+                  }
+                }
+              },
+              "minItems": 0,
+              "maxItems": 100
+            }
+          },
+          "description": "Days from the day CISA added an entry to the day it gives as due."
+        },
+        "triage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "first_flagged",
+            "flagged",
+            "window_28",
+            "window_90"
+          ],
+          "properties": {
+            "first_flagged": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+            },
+            "flagged": {
+              "$ref": "#/$defs/count"
+            },
+            "window_28": {
+              "$ref": "#/$defs/flagged"
+            },
+            "window_90": {
+              "$ref": "#/$defs/flagged"
+            }
+          },
+          "description": "Entries CISA marks as needing forensic triage."
+        },
+        "unclassified": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "window_90",
+            "since_2023"
+          ],
+          "properties": {
+            "window_90": {
+              "$ref": "#/$defs/count"
+            },
+            "since_2023": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "description": "Entries that match no rule in exposure-classes.json."
+        }
+      }
+    },
+    "leak": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "young_group_days",
+        "young_share",
+        "latest"
+      ],
+      "properties": {
+        "young_group_days": {
+          "const": 180
+        },
+        "young_share": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "window",
+            "value",
+            "reference"
+          ],
+          "properties": {
+            "window": {
+              "$ref": "#/$defs/window"
+            },
+            "value": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "reference": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "required": [
+                "windows",
+                "p25",
+                "median",
+                "p75",
+                "max"
+              ],
+              "properties": {
+                "windows": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2000
+                },
+                "p25": {
+                  "$ref": "#/$defs/share"
+                },
+                "median": {
+                  "$ref": "#/$defs/share"
+                },
+                "p75": {
+                  "$ref": "#/$defs/share"
+                },
+                "max": {
+                  "$ref": "#/$defs/share"
+                }
+              }
+            }
+          },
+          "description": "The share of posts from groups whose first post was less than 180 days before."
+        },
+        "latest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "window",
+            "groups",
+            "young_groups",
+            "largest_young_group"
+          ],
+          "description": "The groups that posted in the latest window, counted and never named.",
+          "properties": {
+            "window": {
+              "$ref": "#/$defs/window"
+            },
+            "groups": {
+              "$ref": "#/$defs/count"
+            },
+            "young_groups": {
+              "$ref": "#/$defs/count"
+            },
+            "largest_young_group": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "required": [
+                "posts",
+                "first_seen"
+              ],
+              "properties": {
+                "posts": {
+                  "$ref": "#/$defs/count"
+                },
+                "first_seen": {
+                  "$ref": "#/$defs/day"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

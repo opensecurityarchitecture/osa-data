@@ -1,0 +1,1208 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "id": "SP-058",
+  "slug": "software-supply-chain",
+  "title": "Software Supply Chain",
+  "description": "Controls the software you didn't write, from the moment it comes in to the moment you run it or ship it. Packages, images, build tools and suppliers' updates come through one registry with rules. Each build runs on a clean machine and signs what it made, with a record of its source and a list of its parts. Production runs only what it can verify, and one search shows where any component went. Maps 36 NIST 800-53 controls across supply chain, configuration, integrity and incident response. Use it when your teams install open source packages, publish software of their own, or take updates from suppliers.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-058",
+  "metadata": {
+    "release": "26.12",
+    "classification": "DevSecOps",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-23",
+    "dateModified": "2026-12-23",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 to fill a gap found by OSA's review of its patterns: several relied on trusted components, and none covered where they come from. Built from the SLSA specification 1.2, the 2026 Minimum Elements for an SBOM, NIST SP 800-218, SP 800-204D and SP 800-161, OpenSSF's S2C2F, the OWASP Top 10 CI/CD Security Risks, CISA's alerts, TanStack's own account of its 2026 compromise and MITRE ATT&CK. Written as a model, with its diagram drawn from the data."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-058-software-supply-chain.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "owners",
+        "name": "Owners",
+        "trust": "People, signed in as themselves",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "outside",
+        "name": "Outside sources",
+        "trust": "Almost anyone can publish here",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "registry",
+        "name": "Artifact registry",
+        "trust": "The one door in and out",
+        "icon": "osa_artifact"
+      },
+      {
+        "id": "build",
+        "name": "Source and build",
+        "trust": "Runs other people's code",
+        "icon": "osa_pipeline"
+      },
+      {
+        "id": "production",
+        "name": "Production",
+        "trust": "Runs only what it can verify",
+        "icon": "osa_cluster"
+      }
+    ],
+    "components": [
+      {
+        "id": "platform-team",
+        "name": "Platform team",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Runs the registry and the build service, and sets the rules for what may come in."
+      },
+      {
+        "id": "developers",
+        "name": "Developers",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Choose components, review each other's changes and approve releases."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security operations",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Watches for new flaws and altered components, and leads the response when one turns bad."
+      },
+      {
+        "id": "public-packages",
+        "name": "Public packages",
+        "zone": "outside",
+        "kind": "service",
+        "description": "Open source packages, container base images, build tools and editor extensions, from public registries."
+      },
+      {
+        "id": "supplier-software",
+        "name": "Suppliers' updates",
+        "zone": "outside",
+        "kind": "service",
+        "description": "Commercial software and its updates, from the companies that make it."
+      },
+      {
+        "id": "approved",
+        "name": "Approved components",
+        "zone": "registry",
+        "kind": "database",
+        "description": "A cached copy of every outside component in use, with where it came from and when it came in."
+      },
+      {
+        "id": "releases",
+        "name": "Signed releases",
+        "zone": "registry",
+        "kind": "database",
+        "description": "What you build, each with its signature, its provenance and its parts list (SBOM)."
+      },
+      {
+        "id": "source",
+        "name": "Source repository",
+        "zone": "build",
+        "kind": "system",
+        "description": "The code, the lock files and the build's own instructions, with the history of who changed them."
+      },
+      {
+        "id": "build-service",
+        "name": "Build service",
+        "zone": "build",
+        "kind": "service",
+        "description": "Turns source and components into a release, and signs a record of how it did so."
+      },
+      {
+        "id": "running",
+        "name": "Running systems",
+        "zone": "production",
+        "kind": "service",
+        "description": "Clusters, servers and devices that check a release before they run it."
+      }
+    ],
+    "phases": [
+      {
+        "id": "in",
+        "name": "Bring in"
+      },
+      {
+        "id": "make",
+        "name": "Build"
+      },
+      {
+        "id": "ship",
+        "name": "Release"
+      },
+      {
+        "id": "daily",
+        "name": "Every day"
+      },
+      {
+        "id": "bad",
+        "name": "When one turns bad"
+      }
+    ],
+    "flows": [
+      {
+        "id": "rules",
+        "phase": "in",
+        "from": "platform-team",
+        "to": "approved",
+        "does": "Set the rules for what comes in",
+        "note": "Source, age and support",
+        "controls": [
+          "SR-03",
+          "SA-22",
+          "RA-09",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "fetch",
+        "phase": "in",
+        "from": "public-packages",
+        "to": "approved",
+        "does": "Fetch a package",
+        "note": "From its real source, a week after release",
+        "controls": [
+          "SR-11",
+          "SI-03",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "update",
+        "phase": "in",
+        "from": "supplier-software",
+        "to": "approved",
+        "does": "Take in a supplier's update",
+        "note": "Check the signature, keep the parts list",
+        "controls": [
+          "SA-04",
+          "SR-06",
+          "CM-14",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "change",
+        "phase": "make",
+        "from": "developers",
+        "to": "source",
+        "does": "Change the code",
+        "note": "A second person approves it",
+        "controls": [
+          "CM-03",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "install",
+        "phase": "make",
+        "from": "approved",
+        "to": "build-service",
+        "does": "Install from the lock file",
+        "note": "Exact versions by hash, scripts off",
+        "controls": [
+          "SI-07",
+          "CM-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "clean",
+        "phase": "make",
+        "from": "build-service",
+        "to": "build-service",
+        "does": "Build on a clean machine",
+        "note": "With nothing left from another job",
+        "controls": [
+          "SC-39",
+          "SA-15",
+          "AC-06"
+        ]
+      },
+      {
+        "id": "sign",
+        "phase": "ship",
+        "from": "build-service",
+        "to": "releases",
+        "does": "Sign the release",
+        "note": "With its provenance and parts list",
+        "controls": [
+          "SR-04",
+          "SA-10",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "ship",
+        "from": "developers",
+        "to": "releases",
+        "does": "Approve the release",
+        "note": "A person decides, outside the build",
+        "controls": [
+          "CM-05",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "admit",
+        "phase": "ship",
+        "from": "releases",
+        "to": "running",
+        "does": "Check it, then run it",
+        "note": "The right builder and the right source",
+        "controls": [
+          "CM-14",
+          "SI-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "match",
+        "phase": "daily",
+        "from": "security-operations",
+        "to": "releases",
+        "does": "Match new flaws to the parts lists",
+        "note": "Then update what they affect",
+        "controls": [
+          "RA-05",
+          "CM-08",
+          "SI-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "daily",
+        "from": "running",
+        "to": "security-operations",
+        "does": "Report odd behaviour",
+        "note": "A new connection or a new process",
+        "controls": [
+          "SI-04",
+          "AU-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "block",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "approved",
+        "does": "Block the component",
+        "note": "And find every place it went",
+        "controls": [
+          "IR-04",
+          "CM-08",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "rebuild",
+        "phase": "bad",
+        "from": "platform-team",
+        "to": "build-service",
+        "does": "Rebuild clean",
+        "note": "And change every secret it could read",
+        "controls": [
+          "IR-04",
+          "IA-05",
+          "CP-09",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps bring a component in, the next build and release your own software, then come the daily checks and the response when a component turns bad. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Most of the code in a modern application was written by strangers. A team adds a package, the package brings dozens of others, and a build service downloads the latest of each. Attackers know this. They take over one popular package, or one tool that thousands of builds use, and their code runs inside every organisation that installs it.\n\nOn 31 March 2026 someone published two altered versions of Axios, a package that JavaScript developers use to call web services, and both brought a remote access trojan with them. Six weeks later an attacker reached TanStack's own build and used it to publish 84 altered versions of 42 packages in about six minutes. The release job and its identity were TanStack's own, so nothing about the new versions looked out of place.\n\nThis pattern puts a few checkpoints on the route that software takes. Everything from outside comes through one registry, after a short wait and a scan. Every build starts on a clean machine and uses exact versions. The build service signs each release, with a record of the source it came from and a list of its parts, and a person approves it. Production refuses anything that fails those checks.\n\nIt also prepares for the day a component you trust turns bad. The parts lists show where it went, the registry blocks it everywhere at once, and the team knows which secrets to change.\n\nSP-028 Secure DevOps Pipeline covers the pipeline itself, and SP-042 Third Party Risk Management covers your suppliers as companies. This pattern follows the software. Start with the registry and the parts lists, since every later step depends on them.",
+    "keyControlAreas": [
+      "Know what you run (CM-08, SR-04, RA-09): Have each build write a software bill of materials (SBOM) for its release, and keep them all where one search covers every product. List the components your components bring in as well. The 2026 minimum elements, agreed by CISA and partner agencies in many countries, ask for a hash of each component, a new SBOM for each version, and a plain statement of anything the author doesn't know. SPDX and CycloneDX are the two common formats. Mark the components that your main services would stop without, and look after those first.",
+      "One door in (SR-03, SC-07, SR-11, CP-09): Point every build and every developer's machine at your own registry, and block direct downloads from the public ones. The registry fetches each component from its real source, checks it and keeps a copy, so a build still works when a package vanishes from the internet. Reserve your internal package names, so that a public package with the same name can't take their place. Apply the same rules to container images, build tools and editor extensions.",
+      "Let a new release age (SI-03, CM-07, SI-02): Altered packages are usually found within hours, so wait before you install a new version. CISA's advice after the Axios attack was seven days. The setting is min-release-age in npm, which waits only if you set it, and minimumReleaseAge in pnpm, where version 11 waits a day by default. Block install scripts and allow the few you need, because that is where much of this malware starts. Let an urgent security fix through early by name, with someone's approval.",
+      "Choose with care (SA-22, RA-09, AT-03, CM-11): Every component is one more to watch, so add fewer. Pick ones that still receive fixes, and plan to replace those that don't. Check the name with the publisher's own site before the first install, since coding assistants sometimes suggest packages that don't exist, and attackers can register those names. Hold tools to the same standard. In 2026 CISA's list of exploited vulnerabilities gained Trivy, a security scanner, and Nx Console, an editor extension, after attackers published altered versions of both.",
+      "Two people behind each change (CM-03, AC-05, IA-02, SA-10): Protect the main branch, and have a second person approve each change to it. SLSA calls this Source Level 4. Treat the build's own instructions as the most sensitive code you have, because they run with your rights, and let only a few named people approve changes to them. Developers sign in with phishing-resistant authentication, at the source repository and at any public registry where they publish.",
+      "Builds that can't touch each other (SC-39, SA-15, AC-06, SC-07): Give each job a new machine and delete it afterwards. Keep a stranger's pull request away from the caches, secrets and identities that a release job uses. At TanStack, a pull request from outside left altered files in a shared build cache. The release job picked them up, and they read its publishing token from memory. SLSA Build Level 3 asks for two things that would help: runs that can't influence each other, and signing keys that build steps can't reach. Let build machines connect only to the places they need.",
+      "Exact versions, checked by hash (SI-07, SR-11, SR-03): Commit the lock file, and have the build fail when a component's hash differs from it. Name build actions by their full commit hash and base images by their digest, because a version tag can be moved to different code. That happened to the tj-actions/changed-files build action in March 2025. Pinned versions go out of date, so have a tool propose updates as ordinary changes that people review and tests check.",
+      "Signed releases, with a record of how they were made (SR-04, SA-10, SC-12, CM-05, IA-09): The build platform signs a statement that names the source, the builder and the inputs. This is provenance, and SLSA Build Level 2 asks for it. Release with the job's own short-lived identity, which SP-057 covers, so that there is no publishing password to steal. Then have a person approve the release from outside the build, as npm's staged publishing does. Provenance shows where a release came from. The review, the tests and that approval show whether it should go out.",
+      "Check before it runs (CM-14, SI-07, SC-08): A signature helps only when something checks it. Have the cluster, the server or the installer check three things: the signature is valid, your build service made the release, and it came from the repository you expect. Refuse the rest. Start by recording what would have been refused, fix what that shows, then turn refusal on. Keep an emergency route that needs two people and leaves a record.",
+      "Software you buy (SA-04, SR-06, SR-08, SI-04): Ask for an SBOM with each version, signed updates, and notice of a breach within a time you agree in the contract. Try an update on a few systems before the rest. In the SolarWinds attack of 2020, the altered update carried the company's own genuine signature. So limit what a supplier's software can reach, and raise an alert when it connects somewhere new.",
+      "Match new flaws to what you have (RA-05, SI-02, SA-11, AU-02): Compare new advisories with your parts lists every day, for releases still in use as well as the latest one. A supplier can send a VEX statement, which says whether a flaw affects its product, and that saves needless work. Good tests make a quick update safe. Record which job installed which version and when, because that is the first question on the day a component turns bad.",
+      "When a component turns bad (IR-04, IA-05, IR-06, CP-09): Block it at the registry, then search the parts lists, the caches and the developers' machines. Treat any machine that installed it as taken over. Disconnect it first, since some of this malware acts when its stolen tokens are cancelled, then change every secret it could read and rebuild from a clean copy. Practise this once a year with a package you use everywhere. If you sell products with software in them in the EU, the Cyber Resilience Act has required an early warning within 24 hours since September 2026 when a flaw in one is being exploited."
+    ],
+    "assumptions": "Any outside component can turn bad, including one you have used for years. Most altered packages are found by researchers within hours or days. Your builds run on a service that can give each job a clean machine and sign what it makes, as the large hosted ones can. Developers will use the registry if it is as quick as the public ones. Some suppliers can't give you an SBOM yet.",
+    "typicalChallenges": "The first parts lists are long, and many of the flaws they show can't be reached in your product, so teams tire of the list unless someone sorts it. A waiting period delays the urgent fix along with the bad release, unless you have an exception ready. Old builds download from everywhere, and closing direct access breaks them one at a time. Some packages need their install scripts. Turning on refusal in production is the step most often put off, and until then the signatures protect nobody.",
+    "indications": "Use this pattern when your teams install open source packages or container images, when you publish software that others run, or when suppliers' updates install themselves on important systems. It suits anyone who took more than a day to answer where they used Log4j in December 2021. It also suits makers of products sold in the EU, who will need an SBOM for each product from December 2027.",
+    "contraIndications": "An organisation that only uses software as a service has no builds to protect, and should start with SP-044 and SP-042. A team with one small application can use its hosting platform's registry, scanner and signing, and needs only the parts on parts lists, waiting and response. For the flaws in code you write yourself, start with SP-012.",
+    "threatResistance": "The pattern answers altered packages, look-alike names, tampered builds and swapped releases. The wait and the scan stop most altered packages before they arrive, and the check before running stops a release that your build service didn't make. Some risk remains. A patient attacker can hide code for longer than any waiting period, as the one behind XZ Utils did for about five weeks in 2024. A supplier can sign and ship an altered update without knowing it. For those, the limits on what software can reach and the speed of your response decide the damage.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "The build service can start each job on a new machine and sign a statement of what the job did."
+      },
+      {
+        "kind": "environment",
+        "statement": "Production has a point where software can be refused before it runs, such as a cluster admission check or an application allow list."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Build jobs and deployments have identities of their own, with no stored publishing keys.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The pipeline that builds and deploys is itself managed, tested and logged.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security operations receives the alerts and can block a component at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
+  },
+  "examples": {
+    "Product Team on a Hosted Build Service": [
+      "Every build installs through the company registry, which holds new versions back for seven days",
+      "Pull requests from outside run in a workflow with no secrets and no shared cache",
+      "The build platform signs provenance for each image, and the cluster admits only images built from the company's own repositories",
+      "One search of the SBOM store lists each product that contains a given package"
+    ],
+    "Regulated Organisation that Buys Software": [
+      "Contracts ask for an SBOM with each version, signed updates and notice of a breach within an agreed time",
+      "Updates go to a few test systems for a week, then out in stages",
+      "Servers that run suppliers' software can reach only the addresses that software needs",
+      "The parts lists for critical services are checked against new advisories every day"
+    ],
+    "Open Source Project": [
+      "Releases come from the build service with a short-lived identity, and a maintainer approves each one with a second factor",
+      "Every maintainer signs in with a passkey or a hardware key",
+      "Two maintainers review any change to the build's own files",
+      "Users can check the provenance of each release with one command"
+    ],
+    "Small Organisation": [
+      "The package manager waits seven days and blocks install scripts, set once in a shared configuration",
+      "The lock file is committed, and a free tool proposes updates each week",
+      "The hosting platform scans images and shows what is out of date",
+      "A one-page plan says who blocks a package, who changes the secrets and in what order"
+    ],
+    "Developing Areas": [
+      "Coding agents choose and install packages by themselves. Give them the same registry and the same rules, because a study presented at USENIX Security 2025 found that at least 5% of the packages commercial models suggested didn't exist.",
+      "NIST is updating its Secure Software Development Framework. Version 1.2 was a public draft in December 2025, and version 1.1 is still the final one.",
+      "Most of the EU Cyber Resilience Act applies from 11 December 2027, when makers of products with digital elements have to draw up an SBOM for each.",
+      "AI models and datasets are components too. The G7 has published minimum elements for an AI SBOM, and tools that write them are at an early stage."
+    ]
+  },
+  "references": [
+    {
+      "title": "SLSA specification 1.2",
+      "url": "https://slsa.dev/spec/v1.2/",
+      "note": "The levels for builds and for source, what each protects against, and how to verify a release. Released in November 2025."
+    },
+    {
+      "title": "2026 Minimum Elements for a Software Bill of Materials (SBOM)",
+      "url": "https://www.ic3.gov/CSA/2026/260729.pdf",
+      "note": "What an SBOM should contain and how often to make one. From CISA and partner agencies, July 2026. It updates the 2021 list."
+    },
+    {
+      "title": "NIST SP 800-218: Secure Software Development Framework (SSDF) Version 1.1",
+      "url": "https://csrc.nist.gov/pubs/sp/800/218/final",
+      "note": "The practices a software producer should follow, including protecting code and archiving releases. February 2022."
+    },
+    {
+      "title": "NIST SP 800-204D: Strategies for the Integration of Software Supply Chain Security in DevSecOps CI/CD Pipelines",
+      "url": "https://csrc.nist.gov/pubs/sp/800/204/d/final",
+      "note": "Where each check belongs in a build and deployment pipeline. February 2024."
+    },
+    {
+      "title": "NIST SP 800-161 Rev. 1: Cybersecurity Supply Chain Risk Management Practices for Systems and Organizations",
+      "url": "https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final",
+      "note": "Supply chain risk for the whole organisation, with guidance on the SP 800-53 controls. Updated November 2024."
+    },
+    {
+      "title": "OpenSSF: Secure Supply Chain Consumption Framework (S2C2F)",
+      "url": "https://github.com/ossf/s2c2f/blob/main/specification/framework.md",
+      "note": "Eight practices for bringing in open source safely, from ingesting it to rebuilding it, in four levels."
+    },
+    {
+      "title": "OWASP Top 10 CI/CD Security Risks",
+      "url": "https://owasp.org/www-project-top-10-ci-cd-security-risks/",
+      "note": "The common weaknesses in build pipelines, including dependency chain abuse and poisoned pipeline execution."
+    },
+    {
+      "title": "CISA: Supply Chain Compromise Impacts Axios Node Package Manager",
+      "url": "https://www.cisa.gov/news-events/alerts/2026/04/20/supply-chain-compromise-impacts-axios-node-package-manager",
+      "note": "What happened in March 2026 and what to do, including the settings for a seven-day wait and for install scripts."
+    },
+    {
+      "title": "TanStack: npm supply-chain compromise postmortem",
+      "url": "https://tanstack.com/blog/npm-supply-chain-compromise-postmortem",
+      "note": "The project's own account of May 2026, minute by minute: a pull request, a shared cache and a token read from memory."
+    },
+    {
+      "title": "CISA: Supply Chain Compromise of tj-actions/changed-files (CVE-2025-30066)",
+      "url": "https://www.cisa.gov/news-events/alerts/2025/03/18/supply-chain-compromise-third-party-tj-actionschanged-files-cve-2025-30066-and-reviewdogaction",
+      "note": "What a tampered build action exposed, and what CISA told its users to do."
+    },
+    {
+      "title": "European Commission: Cyber Resilience Act, reporting obligations",
+      "url": "https://digital-strategy.ec.europa.eu/en/policies/cra-reporting",
+      "note": "What makers of products with software in them have to report since 11 September 2026, and how quickly."
+    },
+    {
+      "title": "MITRE ATT&CK: Supply Chain Compromise (T1195)",
+      "url": "https://attack.mitre.org/techniques/T1195/",
+      "note": "How attackers alter software, tools and hardware before they reach you, with examples."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-012",
+    "SP-028",
+    "SP-031",
+    "SP-038",
+    "SP-042",
+    "SP-057"
+  ],
+  "relatedPatternNames": [
+    "Secure Software Development Lifecycle",
+    "Secure DevOps Pipeline",
+    "Security Monitoring and Response",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Workload Identity, Secrets and Certificates"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-012": "SP-012 covers how you design, write and test your own code. This pattern covers the code that others wrote, and how you prove what went into a release.",
+    "SP-028": "SP-028 secures the pipeline that builds and releases software. This pattern covers what goes into the pipeline and the proof that comes out.",
+    "SP-031": "SP-031 runs the monitoring and response. This pattern tells it which components are where, and gives it a place to block one.",
+    "SP-038": "SP-038 finds and patches flaws across all your systems. This pattern supplies the parts lists it needs for software.",
+    "SP-042": "SP-042 assesses suppliers as companies, with their contracts and their access. This pattern checks the software they send.",
+    "SP-057": "SP-057 gives build jobs and deployments an identity without stored keys. This pattern uses that identity to sign and publish releases."
+  },
+  "controls": [
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-11",
+      "name": "User-installed Software",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-09",
+      "name": "Criticality Analysis",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SA-04",
+      "name": "Acquisition Process",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-10",
+      "name": "Developer Configuration Management",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-15",
+      "name": "Development Process, Standards, and Tools",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SR-03",
+      "name": "Supply Chain Controls and Processes",
+      "family": "SR",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-04",
+      "name": "Provenance",
+      "family": "SR",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-06",
+      "name": "Supplier Assessments and Reviews",
+      "family": "SR",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-08",
+      "name": "Notification Agreements",
+      "family": "SR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SR-11",
+      "name": "Component Authenticity",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 2,
+    "AT": 1,
+    "AU": 1,
+    "CM": 6,
+    "CP": 1,
+    "IA": 3,
+    "IR": 2,
+    "RA": 2,
+    "SA": 5,
+    "SC": 4,
+    "SI": 4,
+    "SR": 5
+  },
+  "threats": [
+    {
+      "id": "T-SSC-001",
+      "name": "A package you use is taken over",
+      "description": "An attacker steals a maintainer's account and publishes a new version that copies passwords and keys from every machine that installs it. Here a new version waits a week in the registry, where scanners and researchers have time to find the change. Install scripts are blocked, and build machines can reach only the places they need.",
+      "mitigatedBy": [
+        "SR-03",
+        "SI-03",
+        "CM-07",
+        "SC-07",
+        "SR-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Code that stays hidden for longer than the wait still gets in. The code added to XZ Utils in 2024 went unnoticed for about five weeks.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.007"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-002",
+      "name": "A look-alike package gets installed",
+      "description": "The name has one letter wrong, or matches one of your internal packages, or was invented by a coding assistant and then registered by an attacker. The registry holds only components that someone has checked, internal names are reserved, and developers know to confirm a name with its publisher.",
+      "mitigatedBy": [
+        "SR-11",
+        "SR-03",
+        "CM-11",
+        "AT-03"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1036.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.005"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-003",
+      "name": "A stranger's change poisons a release build",
+      "description": "Someone opens a pull request that nobody accepts, yet the build runs it and it leaves altered files in a shared cache. The next release picks them up and publishes them under your name. Outside changes run on separate machines, with no shared cache and no identity that can publish, and few people can change how the build works.",
+      "mitigatedBy": [
+        "SC-39",
+        "SA-15",
+        "AC-06",
+        "CM-03",
+        "CM-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in the build platform itself could still let one job reach another.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1677"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-004",
+      "name": "A build tool or action is altered",
+      "description": "Attackers move a version tag on a popular build action or scanner to code that prints or copies your secrets. The build names each tool by its hash, so the altered code never matches. A job that runs outside tools has few secrets to lose, and nowhere unexpected to send them.",
+      "mitigatedBy": [
+        "SI-07",
+        "SR-03",
+        "AC-06",
+        "IA-05",
+        "SC-07"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1677"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-005",
+      "name": "A supplier ships an altered update",
+      "description": "The attacker reaches the supplier's own build, so the update arrives with a genuine signature. You try it on a few systems first, the software can reach only what it needs, and an alert follows any new connection. The contract says how quickly the supplier has to tell you.",
+      "mitigatedBy": [
+        "SR-06",
+        "SA-04",
+        "SR-08",
+        "SI-04",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A genuine signature on an altered update passes every check of origin. You find it by what it does.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1553.002"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-006",
+      "name": "Someone slips a change into your source",
+      "description": "An attacker with a developer's password, or a developer with a grudge, adds a few lines that open a way in. Developers sign in with phishing-resistant authentication, every change needs a second person, and the history shows who wrote and who approved it.",
+      "mitigatedBy": [
+        "CM-03",
+        "AC-05",
+        "IA-02",
+        "SA-10"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A reviewer can miss a change that is well hidden.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-007",
+      "name": "A release is swapped after it was built",
+      "description": "The attacker gains access to the registry, or to the link that carries a release, and replaces a good image with their own. Production checks the signature, the builder and the source before it runs anything, so the replacement is refused.",
+      "mitigatedBy": [
+        "CM-14",
+        "SI-07",
+        "SR-04",
+        "SC-08",
+        "CM-05"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1525"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1554"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-008",
+      "name": "The right to publish is stolen",
+      "description": "An attacker finds a publishing token or a signing key and uses it to release software as you. Release jobs use a short-lived identity, the signing key stays in a key service, and nothing goes out until a person approves it.",
+      "mitigatedBy": [
+        "SC-12",
+        "IA-05",
+        "IA-09",
+        "CM-05",
+        "AC-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Software already released with a stolen key stays trusted until its users reject that key.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1588.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-009",
+      "name": "A flaw is announced and nobody knows where it is",
+      "description": "A serious flaw in a common library makes the news, and attackers start looking for it within hours. Teams spend days searching by hand. Here one search of the parts lists gives the answer, tests show whether the new version works, and the team knows whom it has to tell.",
+      "mitigatedBy": [
+        "CM-08",
+        "RA-05",
+        "SI-02",
+        "SR-04",
+        "SA-11",
+        "IR-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-010",
+      "name": "A component is abandoned or disappears",
+      "description": "The only maintainer stops, so flaws stay open, or the package is deleted and every build fails. The registry keeps a copy of everything in use. Components without support are on a list to replace, starting with the ones your main services need.",
+      "mitigatedBy": [
+        "SA-22",
+        "CP-09",
+        "RA-09",
+        "SR-03"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-SSC-011",
+      "name": "A developer's own machine is infected",
+      "description": "A package or an editor extension runs on a laptop that holds keys to the source, the cloud and the public registry. Extensions and packages come from the approved list, the keys on the machine are few and soon expire, and the machine reports what it does.",
+      "mitigatedBy": [
+        "CM-11",
+        "AT-03",
+        "IA-05",
+        "IA-02",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until it is found, malware on a developer's machine can act as that developer.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1176.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
+      ]
+    },
+    {
+      "id": "T-SSC-012",
+      "name": "The clean-up misses a copy",
+      "description": "The team removes the bad version from the code, while a cache, an old image or a laptop still has it, and the keys it copied still work. The records show each job and machine that installed it. Each of those is rebuilt from a clean copy, and every secret it could read is changed.",
+      "mitigatedBy": [
+        "IR-04",
+        "AU-02",
+        "CM-08",
+        "IA-05",
+        "CP-09"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
+      ]
+    }
+  ]
+}

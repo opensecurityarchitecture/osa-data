@@ -76,6 +76,7 @@ RULES = {
     "model-has-critical": "every critical control acts at a step of the model",
     "model-boundaries": "a step between two zones names a control that proves who is calling and one that encrypts the link",
     "model-owners": "every control has one actor in the model who answers for it",
+    "model-map": "the map gives every part one place, keeps each zone in a block of its own, and one zone is the protected one",
     "model-headings": "a step's heading names what it acts on, with no 'it' or 'them'",
     "model-see": "a step points to a pattern that is in use, other than its own",
     "model-abbreviations": "every abbreviation in the model's technical lines is spelled out in data/abbreviations.json",
@@ -203,6 +204,7 @@ def model_findings(pattern: dict) -> dict:
     found["model-owners"] |= {f"nobody answers for {cid}" for cid in listed - set(owned)}
     found["model-owners"] |= {f"{n} actors answer for {cid}" for cid, n in owned.items() if n > 1}
     found["model-owners"] |= {f"{cid} is not listed" for cid in set(owned) - listed}
+    found["model-map"] |= map_problems(model)
     found["model-headings"] |= {f"{f['id']}: {f['does']}" for f in model["flows"] if VAGUE.search(f.get("does", ""))}
     found["model-see"] |= {f"{f['id']}: {f['see']}" for f in model["flows"]
                            if "see" in f and (f["see"] == pattern["id"] or f["see"] not in in_use())}
@@ -210,6 +212,32 @@ def model_findings(pattern: dict) -> dict:
     found["model-abbreviations"] |= {form for form in ABBREVIATION.findall(CONTROL_ID.sub("", lines))
                                    if not {form, form.removesuffix("s")} & spelled_out()}
     return found
+
+
+def map_problems(model: dict) -> set:
+    """What is wrong with where a model's map puts its parts."""
+    problems = set()
+    if sum(1 for z in model["zones"] if z.get("protected")) != 1:
+        problems.add("one zone is protected")
+    places = collections.defaultdict(list)
+    for row, line in enumerate(model.get("map", [])):
+        for column, part in enumerate(line.split(" ")):
+            if part != ".":
+                places[part].append((row, column))
+    parts = {c["id"]: c["zone"] for c in model["components"]}
+    problems |= {f"{p} has no place" for p in set(parts) - set(places)} | {f"no component {p}" for p in set(places) - set(parts)}
+    blocks = {}
+    for part, at in places.items():
+        rows, columns = {r for r, _ in at}, sorted(c for _, c in at)
+        if len(rows) > 1 or columns[-1] - columns[0] >= len(columns):
+            problems.add(f"{part} is in two places")
+        blocks.setdefault(parts.get(part), []).extend(at)
+    # A zone's box runs round all its parts, so another zone's part inside it would look like its own
+    for zone, at in blocks.items():
+        (top, bottom), (left, right) = ((min(v), max(v)) for v in zip(*at))
+        problems |= {f"{part} stands in {zone}" for part, spots in places.items() if parts.get(part) != zone
+                     for r, c in spots if top <= r <= bottom and left <= c <= right}
+    return problems
 
 
 def load_patterns() -> dict:

@@ -70,6 +70,7 @@ RULES = {
     "model-links": "the model's steps join components it has, in zones it has, and name controls the pattern lists",
     "model-has-critical": "every critical control acts at a step of the model",
     "model-boundaries": "a step between two zones names a control that proves who is calling and one that encrypts the link",
+    "model-owners": "every control has one actor in the model who answers for it",
 }
 
 # A step that crosses from one zone to another needs one of each
@@ -180,6 +181,10 @@ def model_findings(pattern: dict) -> dict:
         if zone_of.get(ends[0]) != zone_of.get(ends[1]) and not (acting & PROVES_WHO and acting & ENCRYPTS):
             found["model-boundaries"].add(flow["id"])
     found["model-has-critical"] |= {c["id"] for c in controls if c.get("emphasis") == "critical"} - at_a_step
+    owned = collections.Counter(cid for c in model["components"] for cid in c.get("answersFor", []))
+    found["model-owners"] |= {f"nobody answers for {cid}" for cid in listed - set(owned)}
+    found["model-owners"] |= {f"{n} actors answer for {cid}" for cid, n in owned.items() if n > 1}
+    found["model-owners"] |= {f"{cid} is not listed" for cid in set(owned) - listed}
     return found
 
 

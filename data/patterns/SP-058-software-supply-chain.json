@@ -26,55 +26,120 @@
       {
         "id": "owners",
         "name": "Owners",
-        "trust": "People, signed in as themselves",
+        "trust": "Named accounts, phishing-resistant MFA",
         "icon": "osa_users_blue_green"
       },
       {
         "id": "outside",
         "name": "Outside sources",
-        "trust": "Almost anyone can publish here",
+        "trust": "Unverified publishers",
         "icon": "osa_globe"
       },
       {
         "id": "registry",
         "name": "Artifact registry",
-        "trust": "The one door in and out",
+        "trust": "Single controlled way in and out",
         "icon": "osa_artifact"
       },
       {
         "id": "build",
         "name": "Source and build",
-        "trust": "Runs other people's code",
+        "trust": "Executes third-party code",
         "icon": "osa_pipeline"
       },
       {
         "id": "production",
         "name": "Production",
-        "trust": "Runs only what it can verify",
+        "trust": "Admits verified signatures only",
         "icon": "osa_cluster"
       }
     ],
     "components": [
       {
-        "id": "platform-team",
-        "name": "Platform team",
+        "id": "service-owner",
+        "name": "Service Owner",
         "zone": "owners",
         "kind": "actor",
-        "description": "Runs the registry and the build service, and sets the rules for what may come in."
+        "role": "service-owner",
+        "description": "Chooses suppliers and holds them to the contract.",
+        "answersFor": [
+          "RA-09",
+          "SA-04",
+          "SR-06",
+          "SR-08"
+        ]
+      },
+      {
+        "id": "security-architect",
+        "name": "Security Architect",
+        "zone": "owners",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Sets the rules for what comes in and how it is built.",
+        "answersFor": [
+          "SA-15",
+          "SA-22",
+          "SR-03"
+        ]
       },
       {
         "id": "developers",
-        "name": "Developers",
+        "name": "Developer",
         "zone": "owners",
         "kind": "actor",
-        "description": "Choose components, review each other's changes and approve releases."
+        "role": "developer",
+        "description": "Writes the code and chooses its components.",
+        "answersFor": [
+          "AC-05",
+          "AT-03",
+          "CM-03",
+          "CM-07",
+          "CM-11",
+          "SA-11",
+          "SI-02",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "platform-team",
+        "name": "Platform Engineer",
+        "zone": "owners",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the registry and the build service.",
+        "answersFor": [
+          "AC-06",
+          "CM-05",
+          "CM-14",
+          "CP-09",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "SA-10",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-39",
+          "SI-03",
+          "SR-04",
+          "SR-11"
+        ]
       },
       {
         "id": "security-operations",
-        "name": "Security operations",
+        "name": "Security Operations",
         "zone": "owners",
         "kind": "actor",
-        "description": "Watches for new flaws and altered components, and leads the response when one turns bad."
+        "role": "security-operations",
+        "description": "Matches new flaws to what runs, and blocks what turns bad.",
+        "answersFor": [
+          "AU-02",
+          "CM-08",
+          "IR-04",
+          "IR-06",
+          "RA-05",
+          "SI-04"
+        ]
       },
       {
         "id": "public-packages",
@@ -152,10 +217,10 @@
       {
         "id": "rules",
         "phase": "in",
-        "from": "platform-team",
+        "from": "security-architect",
         "to": "approved",
-        "does": "Set the rules for what comes in",
-        "note": "Source, age and support",
+        "does": "Set the rules",
+        "note": "Allowed registries, 7-day minimum age, support status and licence",
         "icon": "osa_policy",
         "controls": [
           "SR-03",
@@ -171,7 +236,7 @@
         "from": "public-packages",
         "to": "approved",
         "does": "Fetch a package",
-        "note": "From its real source, a week after release",
+        "note": "Proxy registry checks namespace, hash and age; malware scan",
         "icon": "osa_artifact",
         "controls": [
           "SR-11",
@@ -187,7 +252,7 @@
         "from": "supplier-software",
         "to": "approved",
         "does": "Take in a supplier's update",
-        "note": "Check the signature, keep the parts list",
+        "note": "Vendor signature verified, SBOM and VEX stored, staged rollout",
         "icon": "osa_supplier",
         "controls": [
           "SA-04",
@@ -203,7 +268,7 @@
         "from": "developers",
         "to": "source",
         "does": "Change the code",
-        "note": "A second person approves it",
+        "note": "Signed commit, protected branch, one independent review",
         "icon": "osa_code",
         "controls": [
           "CM-03",
@@ -217,8 +282,8 @@
         "phase": "make",
         "from": "approved",
         "to": "build-service",
-        "does": "Install from the lock file",
-        "note": "Exact versions by hash, scripts off",
+        "does": "Install the parts",
+        "note": "Lock file with every hash verified; install scripts disabled",
         "icon": "osa_checklist",
         "controls": [
           "SI-07",
@@ -233,7 +298,7 @@
         "from": "build-service",
         "to": "build-service",
         "does": "Build on a clean machine",
-        "note": "With nothing left from another job",
+        "note": "Ephemeral runner, no shared cache, secrets scoped to the job",
         "icon": "osa_virtual_machine",
         "controls": [
           "SC-39",
@@ -247,7 +312,7 @@
         "from": "build-service",
         "to": "releases",
         "does": "Sign the release",
-        "note": "With its provenance and parts list",
+        "note": "SLSA provenance and an SBOM in SPDX or CycloneDX, both signed",
         "icon": "osa_certificate",
         "controls": [
           "SR-04",
@@ -263,7 +328,7 @@
         "from": "developers",
         "to": "releases",
         "does": "Approve the release",
-        "note": "A person decides, outside the build",
+        "note": "Deployment gate outside CI; the approver is not the author",
         "icon": "osa_approval",
         "controls": [
           "CM-05",
@@ -278,7 +343,7 @@
         "from": "releases",
         "to": "running",
         "does": "Check it, then run it",
-        "note": "The right builder and the right source",
+        "note": "Admission policy verifies signature, builder ID and source repository",
         "icon": "osa_shield_check",
         "controls": [
           "CM-14",
@@ -292,8 +357,8 @@
         "phase": "daily",
         "from": "security-operations",
         "to": "releases",
-        "does": "Match new flaws to the parts lists",
-        "note": "Then update what they affect",
+        "does": "Match new flaws",
+        "note": "CVE feed joined to SBOMs; entries on the CISA KEV list first",
         "icon": "osa_bill_of_materials",
         "controls": [
           "RA-05",
@@ -309,7 +374,7 @@
         "from": "running",
         "to": "security-operations",
         "does": "Report odd behaviour",
-        "note": "A new connection or a new process",
+        "note": "Runtime sensor flags a new process, connection or file write",
         "icon": "osa_alert",
         "controls": [
           "SI-04",
@@ -324,7 +389,7 @@
         "from": "security-operations",
         "to": "approved",
         "does": "Block the component",
-        "note": "And find every place it went",
+        "note": "Deny by hash in the registry; SBOMs and install records show where it went",
         "icon": "osa_padlock",
         "controls": [
           "IR-04",
@@ -339,7 +404,7 @@
         "from": "platform-team",
         "to": "build-service",
         "does": "Rebuild clean",
-        "note": "And change every secret it could read",
+        "note": "Runners taken offline, CI secrets rotated, rebuilt from last good commit",
         "icon": "osa_lifecycle",
         "controls": [
           "IR-04",

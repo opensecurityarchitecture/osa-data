@@ -26,55 +26,106 @@
       {
         "id": "owners",
         "name": "Owners",
-        "trust": "People, signed in as themselves",
+        "trust": "Named accounts, phishing-resistant MFA",
         "icon": "osa_users_blue_green"
       },
       {
         "id": "names",
         "name": "Names and certificates",
-        "trust": "Whoever changes these becomes you",
+        "trust": "Control here is control of your identity",
         "icon": "osa_dns"
       },
       {
         "id": "internet",
         "name": "Internet",
-        "trust": "Customers and attackers together",
+        "trust": "Untrusted, attackers included",
         "icon": "osa_globe"
       },
       {
         "id": "edge",
         "name": "Edge service",
-        "trust": "Meets every request first",
+        "trust": "Third party that sees plaintext",
         "icon": "osa_shield_check"
       },
       {
         "id": "apps",
         "name": "Your applications",
-        "trust": "Answer the edge and nobody else",
+        "trust": "Accept only the edge's certificate",
         "icon": "osa_server_web"
       }
     ],
     "components": [
       {
-        "id": "platform-team",
-        "name": "Platform team",
+        "id": "service-owner",
+        "name": "Service Owner",
         "zone": "owners",
         "kind": "actor",
-        "description": "Looks after the names, the certificates and the edge service for the whole organisation."
+        "role": "service-owner",
+        "description": "Chooses the providers, and holds their emergency contacts.",
+        "answersFor": [
+          "CP-02",
+          "IR-07",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "platform-team",
+        "name": "Platform Engineer",
+        "zone": "owners",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the names, the certificates and the edge.",
+        "answersFor": [
+          "AC-05",
+          "AC-07",
+          "CM-03",
+          "CM-05",
+          "CM-06",
+          "CM-08",
+          "CP-04",
+          "CP-08",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "SA-22",
+          "SC-05",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-13",
+          "SC-17",
+          "SC-20",
+          "SC-22"
+        ]
       },
       {
         "id": "app-teams",
-        "name": "Application teams",
+        "name": "Developer",
         "zone": "owners",
         "kind": "actor",
-        "description": "Build the sites and APIs, and fix the flaws in them."
+        "role": "developer",
+        "description": "Fixes the applications behind the edge, and chooses their scripts.",
+        "answersFor": [
+          "SC-18",
+          "SI-02",
+          "SI-07",
+          "SI-10"
+        ]
       },
       {
         "id": "security-operations",
-        "name": "Security operations",
+        "name": "Security Operations",
         "zone": "owners",
         "kind": "actor",
-        "description": "Watches the names, the certificates and the traffic, and leads on a bad day."
+        "role": "security-operations",
+        "description": "Watches the certificates, the traffic and the view from outside.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "IR-04",
+          "RA-05",
+          "SI-04"
+        ]
       },
       {
         "id": "registrar",
@@ -102,7 +153,8 @@
         "name": "Visitors",
         "zone": "internet",
         "kind": "actor",
-        "description": "Customers, partners, search engines and attackers, all arriving at the same address."
+        "role": "visitors",
+        "description": "Customers, crawlers and attackers."
       },
       {
         "id": "logs",
@@ -151,7 +203,7 @@
         "from": "platform-team",
         "to": "registrar",
         "does": "Lock the names",
-        "note": "Two people and hardware keys",
+        "note": "Registry lock, FIDO2 keys, two-person change, off-domain email",
         "icon": "osa_padlock",
         "controls": [
           "IA-02",
@@ -165,8 +217,8 @@
         "phase": "set",
         "from": "platform-team",
         "to": "dns",
-        "does": "Publish signed records",
-        "note": "From code, each with an owner",
+        "does": "Publish the names",
+        "note": "DNSSEC-signed zones from Git; dangling CNAME records removed",
         "icon": "osa_repository",
         "controls": [
           "SC-20",
@@ -182,7 +234,7 @@
         "from": "platform-team",
         "to": "edge-service",
         "does": "Put every site behind the edge",
-        "note": "With one set of rules",
+        "note": "Origin address hidden, one managed WAF policy, HSTS",
         "icon": "osa_server_proxy",
         "controls": [
           "SC-07",
@@ -196,8 +248,8 @@
         "phase": "set",
         "from": "edge-service",
         "to": "authority",
-        "does": "Renew certificates by machine",
-        "note": "From the authority you named",
+        "does": "Renew the certificates",
+        "note": "ACME, with CAA records bound to the account (RFC 8657)",
         "icon": "osa_certificate",
         "controls": [
           "SC-17",
@@ -212,7 +264,7 @@
         "from": "visitors",
         "to": "dns",
         "does": "Ask where the site is",
-        "note": "Two services can answer",
+        "note": "Two anycast DNS providers; answers carry DNSSEC signatures",
         "icon": "osa_search",
         "controls": [
           "SC-20",
@@ -227,7 +279,7 @@
         "from": "visitors",
         "to": "edge-service",
         "does": "Send a request",
-        "note": "Encrypted from the browser",
+        "note": "TLS 1.2 or 1.3; volumetric floods absorbed by anycast capacity",
         "icon": "osa_window",
         "controls": [
           "SC-05",
@@ -242,7 +294,7 @@
         "from": "edge-service",
         "to": "edge-service",
         "does": "Refuse attacks",
-        "note": "Floods, known tricks, guessing",
+        "note": "Managed WAF rules, per-client rate limits, credential-stuffing check",
         "icon": "osa_filter",
         "controls": [
           "SC-05",
@@ -256,7 +308,7 @@
         "from": "edge-service",
         "to": "applications",
         "does": "Pass on the rest",
-        "note": "Over a link that proves itself",
+        "note": "Authenticated origin pull (mutual TLS); origin firewall closed",
         "icon": "osa_link",
         "controls": [
           "SC-07",
@@ -270,7 +322,7 @@
         "from": "applications",
         "to": "visitors",
         "does": "Return the page",
-        "note": "With only the scripts you chose",
+        "note": "Nonce-based CSP; SRI hashes on third-party scripts",
         "icon": "osa_code",
         "controls": [
           "SC-18",
@@ -285,7 +337,7 @@
         "from": "logs",
         "to": "security-operations",
         "does": "See each new certificate",
-        "note": "And question one you did not order",
+        "note": "Certificate Transparency monitor compared with the issue log",
         "icon": "osa_ledger",
         "controls": [
           "SI-04",
@@ -300,7 +352,7 @@
         "from": "edge-service",
         "to": "security-operations",
         "does": "Send logs and alerts",
-        "note": "With what was refused, and why",
+        "note": "Rule ID, client, verdict and request ID streamed to the SIEM",
         "icon": "osa_log",
         "controls": [
           "AU-02",
@@ -315,7 +367,7 @@
         "from": "security-operations",
         "to": "edge-service",
         "does": "Look in from outside",
-        "note": "For forgotten sites and open doors",
+        "note": "Weekly external attack-surface scan against the inventory",
         "icon": "osa_radar",
         "controls": [
           "RA-05",
@@ -331,7 +383,7 @@
         "from": "app-teams",
         "to": "edge-service",
         "does": "Block a new flaw, then fix it",
-        "note": "A rule in hours, the fix in days",
+        "note": "Virtual patch at the WAF in hours; code fix in days",
         "icon": "osa_firewall",
         "controls": [
           "SI-02",
@@ -346,7 +398,7 @@
         "from": "platform-team",
         "to": "registrar",
         "does": "Take a name back",
-        "note": "Through a contact you have met",
+        "note": "Registrar's emergency contact, out-of-band proof, lock reapplied",
         "icon": "osa_phone",
         "controls": [
           "IR-04",
@@ -360,8 +412,8 @@
         "phase": "bad",
         "from": "platform-team",
         "to": "dns",
-        "does": "Move to the second edge",
-        "note": "As you practised",
+        "does": "Move to the standby provider",
+        "note": "DNS steered to the standby provider; same policy as code",
         "icon": "osa_load_balancer",
         "controls": [
           "CP-02",

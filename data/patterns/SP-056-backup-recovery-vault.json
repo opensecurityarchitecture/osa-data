@@ -26,31 +26,31 @@
       {
         "id": "production",
         "name": "Production",
-        "trust": "Assume the attacker is here",
+        "trust": "Assume compromise, even of admins",
         "icon": "osa_server_application"
       },
       {
         "id": "backup",
         "name": "Backup service",
-        "trust": "Reaches every system it copies",
+        "trust": "Broad read access to production",
         "icon": "osa_backup"
       },
       {
         "id": "vault",
         "name": "Recovery vault",
-        "trust": "No route in from production",
+        "trust": "Separate identity, no inbound route",
         "icon": "osa_safe"
       },
       {
         "id": "clean-room",
         "name": "Clean room",
-        "trust": "Built fresh, tested before use",
+        "trust": "Isolated, built from signed images",
         "icon": "osa_shield_check"
       },
       {
         "id": "people",
         "name": "Recovery team",
-        "trust": "Outside production operations",
+        "trust": "Separate accounts and devices",
         "icon": "osa_users_blue_green"
       }
     ],
@@ -105,18 +105,76 @@
         "description": "Services restored, scanned, patched and tested here before they return to users."
       },
       {
-        "id": "keepers",
-        "name": "Vault keepers",
+        "id": "service-owner",
+        "name": "Service Owner",
         "zone": "people",
         "kind": "actor",
-        "description": "A few named people with accounts used for the vault and nothing else."
+        "role": "service-owner",
+        "description": "Sets the order and the time in which services come back.",
+        "answersFor": [
+          "CM-03",
+          "CP-02",
+          "RA-09",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "keepers",
+        "name": "Vault Keeper",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Opens the vault, always with a second keeper.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-04",
+          "AC-05",
+          "AC-06",
+          "CM-06",
+          "CP-03",
+          "CP-04",
+          "CP-06",
+          "CP-09",
+          "IA-02",
+          "IA-09",
+          "PE-03",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-28"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Rebuilds sign-in and the services in the clean room.",
+        "answersFor": [
+          "CM-02",
+          "CP-10",
+          "IA-05",
+          "SI-02"
+        ]
       },
       {
         "id": "responders",
-        "name": "Security operations",
+        "name": "Security Operations",
         "zone": "people",
         "kind": "actor",
-        "description": "The team that receives the alerts, runs the incident and decides when a service is safe to release."
+        "role": "security-operations",
+        "description": "Watches the vault, and says when a copy is clean.",
+        "answersFor": [
+          "AU-06",
+          "AU-09",
+          "IR-04",
+          "RA-05",
+          "SI-03",
+          "SI-04",
+          "SI-07"
+        ]
       }
     ],
     "phases": [
@@ -140,7 +198,7 @@
         "from": "services",
         "to": "backup-server",
         "does": "Copy data and settings",
-        "note": "Include sign-in, keys and system images",
+        "note": "RPO sets the interval; one full copy: data, directory, keys, images, config",
         "icon": "osa_backup",
         "controls": [
           "CP-09",
@@ -154,7 +212,7 @@
         "from": "backup-server",
         "to": "locked-store",
         "does": "Pull the new copy",
-        "note": "The vault opens the link, then shuts it",
+        "note": "Vault-initiated over one port; link closed after the transfer",
         "icon": "osa_drive-harddisk",
         "controls": [
           "SC-07",
@@ -169,7 +227,7 @@
         "from": "locked-store",
         "to": "locked-store",
         "does": "Lock it for a fixed time",
-        "note": "Nobody can change or delete it early",
+        "note": "WORM object lock in compliance mode for the retention period",
         "icon": "osa_padlock",
         "controls": [
           "AC-03",
@@ -183,8 +241,8 @@
         "phase": "daily",
         "from": "locked-store",
         "to": "responders",
-        "does": "Report changes and missed copies",
-        "note": "By a route that works when company mail is down",
+        "does": "Report any change",
+        "note": "Change, deletion and missed-job events by an out-of-band channel",
         "icon": "osa_alert",
         "controls": [
           "SI-04",
@@ -199,8 +257,8 @@
         "phase": "attack",
         "from": "keepers",
         "to": "vault-keys",
-        "does": "Open the vault, two keepers together",
-        "note": "Their accounts work without company sign-in",
+        "does": "Open the vault together",
+        "note": "Two-person MFA with local accounts, independent of the directory",
         "icon": "osa_key",
         "controls": [
           "IA-02",
@@ -215,7 +273,7 @@
         "from": "locked-store",
         "to": "rebuilt-services",
         "does": "Restore a clean copy",
-        "note": "One from before the break-in",
+        "note": "Restore point earlier than the first indicator of compromise",
         "icon": "osa_database",
         "controls": [
           "CP-10",
@@ -230,7 +288,7 @@
         "from": "trusted-images",
         "to": "trusted-images",
         "does": "Rebuild sign-in first",
-        "note": "From trusted images, with new credentials",
+        "note": "Directory from signed images; every credential reissued",
         "icon": "osa_server_identity",
         "controls": [
           "CM-02",
@@ -244,7 +302,7 @@
         "from": "rebuilt-services",
         "to": "rebuilt-services",
         "does": "Scan, patch and test",
-        "note": "Compare with a known good state",
+        "note": "Malware and indicator scan, current patches, hashes against baseline",
         "icon": "osa_scan",
         "controls": [
           "SI-03",
@@ -257,8 +315,8 @@
         "phase": "attack",
         "from": "rebuilt-services",
         "to": "services",
-        "does": "Release services in the agreed order",
-        "note": "Into rebuilt production, once responders agree",
+        "does": "Bring the services back",
+        "note": "By dependency and RTO; network opened one service at a time",
         "icon": "osa_checklist",
         "controls": [
           "CP-02",
@@ -274,7 +332,7 @@
         "from": "keepers",
         "to": "keepers",
         "does": "Practise the whole recovery",
-        "note": "Time it against the target",
+        "note": "Full-restore drill on a schedule; RTO and RPO measured",
         "icon": "osa_clock",
         "controls": [
           "CP-04",

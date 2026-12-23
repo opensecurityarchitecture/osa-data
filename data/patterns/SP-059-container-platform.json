@@ -26,55 +26,107 @@
       {
         "id": "owners",
         "name": "Owners",
-        "trust": "People, signed in as themselves",
+        "trust": "Named accounts, phishing-resistant MFA",
         "icon": "osa_users_blue_green"
       },
       {
         "id": "delivery",
         "name": "Delivery",
-        "trust": "Settings that two people approved",
+        "trust": "Desired state, reviewed and signed",
         "icon": "osa_pipeline"
       },
       {
         "id": "control",
         "name": "Control plane",
-        "trust": "Whoever runs it runs everything",
+        "trust": "cluster-admin controls every workload",
         "icon": "osa_cluster"
       },
       {
         "id": "nodes",
         "name": "Nodes",
-        "trust": "Many workloads, one shared kernel",
+        "trust": "Shared kernel: assume container escape",
         "icon": "osa_container"
       },
       {
         "id": "around",
         "name": "Around the cluster",
-        "trust": "The way in, and the secrets",
+        "trust": "Authenticated ingress, external secrets",
         "icon": "osa_cloud"
       }
     ],
     "components": [
       {
-        "id": "platform-team",
-        "name": "Platform team",
+        "id": "security-architect",
+        "name": "Security Architect",
         "zone": "owners",
         "kind": "actor",
-        "description": "Builds and updates the clusters, and sets the rules for what may run in them."
+        "role": "security-architect",
+        "description": "Sets the admission rules and decides what may share a node.",
+        "answersFor": [
+          "AC-04",
+          "CM-06",
+          "CM-07",
+          "SC-02",
+          "SC-07",
+          "SC-39"
+        ]
+      },
+      {
+        "id": "platform-team",
+        "name": "Platform Engineer",
+        "zone": "owners",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds, renews and restores the cluster.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-06",
+          "CM-02",
+          "CM-08",
+          "CP-09",
+          "CP-10",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "SA-22",
+          "SC-05",
+          "SC-06",
+          "SC-08",
+          "SC-12",
+          "SC-28",
+          "SI-02",
+          "SI-14"
+        ]
       },
       {
         "id": "app-teams",
-        "name": "Application teams",
+        "name": "Developer",
         "zone": "owners",
         "kind": "actor",
-        "description": "Each owns a namespace, and deploys its software there through the pipeline."
+        "role": "developer",
+        "description": "Runs workloads in the namespace of the team.",
+        "answersFor": [
+          "CM-03",
+          "CM-14",
+          "SI-07"
+        ]
       },
       {
         "id": "security-operations",
-        "name": "Security operations",
+        "name": "Security Operations",
         "zone": "owners",
         "kind": "actor",
-        "description": "Watches the clusters, checks them against the benchmark and leads the response to a break-in."
+        "role": "security-operations",
+        "description": "Watches the API and the containers, and isolates what is taken.",
+        "answersFor": [
+          "AU-02",
+          "AU-09",
+          "AU-12",
+          "IR-04",
+          "RA-05",
+          "SI-04"
+        ]
       },
       {
         "id": "pipeline",
@@ -154,8 +206,8 @@
         "phase": "set",
         "from": "platform-team",
         "to": "api",
-        "does": "Build the cluster from code",
-        "note": "Private address, hardened settings",
+        "does": "Build the platform",
+        "note": "Private API endpoint, CIS Kubernetes Benchmark, etcd closed",
         "icon": "osa_code",
         "controls": [
           "CM-02",
@@ -170,8 +222,8 @@
         "phase": "set",
         "from": "platform-team",
         "to": "api",
-        "does": "Give each team a namespace",
-        "note": "With its own rights and limits",
+        "does": "Give each team its own space",
+        "note": "RBAC role bindings, ResourceQuota, default-deny NetworkPolicy",
         "icon": "osa_user_large_group",
         "controls": [
           "AC-02",
@@ -186,8 +238,8 @@
         "phase": "deploy",
         "from": "app-teams",
         "to": "pipeline",
-        "does": "Change a workload",
-        "note": "In Git, with a second approval",
+        "does": "Change an application",
+        "note": "Pull request, manifest scan, second approver, GitOps sync",
         "icon": "osa_repository",
         "controls": [
           "CM-03",
@@ -201,7 +253,7 @@
         "from": "pipeline",
         "to": "api",
         "does": "Ask to run it",
-        "note": "With rights in one namespace",
+        "note": "OIDC identity with a namespaced role, never cluster-admin",
         "icon": "osa_api",
         "controls": [
           "AC-06",
@@ -215,7 +267,7 @@
         "from": "api",
         "to": "api",
         "does": "Refuse what breaks the rules",
-        "note": "Signed image, no root, limits set",
+        "note": "Pod Security restricted, image signature, limits, no hostPath",
         "icon": "osa_shield_check",
         "controls": [
           "CM-07",
@@ -229,7 +281,7 @@
         "from": "api",
         "to": "store",
         "does": "Store it encrypted",
-        "note": "With the key held in a key service",
+        "note": "etcd encrypted through a KMS provider, TLS between members",
         "icon": "osa_encrypted_data",
         "controls": [
           "SC-28",
@@ -241,8 +293,8 @@
         "phase": "deploy",
         "from": "api",
         "to": "agent",
-        "does": "Start it on the right node",
-        "note": "Exposed and sensitive work apart",
+        "does": "Start it in the right place",
+        "note": "Node pools and taints by sensitivity; NodeRestriction enabled",
         "icon": "osa_server",
         "controls": [
           "SC-39",
@@ -257,7 +309,7 @@
         "from": "gateway",
         "to": "workloads",
         "does": "Let a caller in",
-        "note": "Only to a service with a route",
+        "note": "Gateway API route, TLS termination, WAF and rate limits",
         "icon": "osa_server_gateway",
         "controls": [
           "SC-07",
@@ -272,7 +324,7 @@
         "from": "workloads",
         "to": "workloads",
         "does": "Talk to another service",
-        "note": "Only where a rule allows it",
+        "note": "NetworkPolicy allow-list; mutual TLS from the mesh",
         "icon": "osa_link",
         "controls": [
           "AC-04",
@@ -285,8 +337,8 @@
         "phase": "run",
         "from": "workloads",
         "to": "secrets",
-        "does": "Fetch a secret, use the cloud",
-        "note": "With a token that soon expires",
+        "does": "Fetch a secret",
+        "note": "Bound, short-lived service account token exchanged for a cloud role",
         "icon": "osa_key",
         "controls": [
           "IA-05",
@@ -301,7 +353,7 @@
         "from": "agent",
         "to": "security-operations",
         "does": "Send events and alerts",
-        "note": "What the API and containers did",
+        "note": "Runtime events from each node, stored off the cluster with the API audit log",
         "icon": "osa_log",
         "controls": [
           "AU-02",
@@ -316,8 +368,8 @@
         "phase": "daily",
         "from": "security-operations",
         "to": "api",
-        "does": "Compare it with the benchmark",
-        "note": "And list who has wide rights",
+        "does": "Check the settings",
+        "note": "kube-bench results; wildcard and cluster-admin bindings listed",
         "icon": "osa_checklist",
         "controls": [
           "RA-05",
@@ -332,8 +384,8 @@
         "phase": "daily",
         "from": "platform-team",
         "to": "agent",
-        "does": "Replace the nodes",
-        "note": "New version in, old node deleted",
+        "does": "Replace the machines",
+        "note": "Supported minor version; immutable nodes drained and replaced",
         "icon": "osa_lifecycle",
         "controls": [
           "SI-02",
@@ -348,8 +400,8 @@
         "phase": "bad",
         "from": "security-operations",
         "to": "workloads",
-        "does": "Cut off the pod and its node",
-        "note": "And copy the evidence first",
+        "does": "Cut it off",
+        "note": "Deny-all policy, node cordoned; memory and disk captured first",
         "icon": "osa_padlock",
         "controls": [
           "IR-04",
@@ -364,7 +416,7 @@
         "from": "platform-team",
         "to": "api",
         "does": "Rebuild from code",
-        "note": "Then change every secret it held",
+        "note": "New cluster from Git, volumes restored, every secret rotated",
         "icon": "osa_code",
         "controls": [
           "CP-10",

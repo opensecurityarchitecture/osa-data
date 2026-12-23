@@ -44,7 +44,7 @@ SKIP_STATUS = {"deprecated", "reserved"}
 
 CONTROL_ID = re.compile(r"\b(AC|AT|AU|CA|CM|CP|IA|IR|MA|MP|PE|PL|PM|PS|PT|RA|SA|SC|SI|SR)-(\d{1,2})(?!\d)")
 THREAT_ID = re.compile(r"T-[A-Z0-9]+-\d{3}")
-HTML = re.compile(r"</?(?:p|h[1-6]|ul|ol|li|a|b|i|strong|em|br|div|span|table)\b[^>]*>")
+HTML = re.compile(r"</?(?:p|h[1-6]|ul|ol|li|a|b|i|strong|em|br|div|span|table|dl|dt|dd|code)\b[^>]*>")
 # The site is written in British English
 AMERICAN = re.compile(r"\b(?:organiz|prioritiz|authoriz|centraliz|minimiz|recogniz|utiliz|behavior|defense)\w*", re.I)
 SECTIONS = ("description", "keyControlAreas", "assumptions", "typicalChallenges",

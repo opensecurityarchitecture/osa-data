@@ -63,13 +63,13 @@ The validator compares every control name in a pattern with NIST's, so let the s
 
 Write the pattern's `architecture`: the zones and what you assume about each, the components in them, and the flows as numbered steps. `CLAUDE.md`, "Pattern Models", says how, and SP-056 is the example. Write the model before the prose. It shows which controls do the work, and where a step crosses from one zone to another without proving who is calling.
 
-The website draws the diagram from the model when it is built, with the control badges, the key and the footer. To see it, run `node scripts/draw-patterns.mjs` in osa-website and open the file in `public/images/drawn/`. When a drawing reads badly, shorten the step's words or take a step out.
+The website draws two pictures from the model when it is built: the map, which shows the whole pattern on one screen, and the steps in detail. For the map, run `node scripts/place-parts.mjs SP-NNN` in osa-website and put the rows it prints in the model's `map`. To see both, run `node scripts/draw-patterns.mjs` there and open the files in `public/images/drawn/`. When a drawing reads badly, shorten the step's words or take a step out.
 
 ## 7. Check it on the site
 
 Build osa-website (`npm --prefix ~/osa/website run build`), serve it (`npx wrangler pages dev dist --port 8788` in `~/osa/website`) and read the pattern page, the card at `/patterns/sp-nnn.md` and `/api/v1/patterns/SP-NNN/crosswalk?emphasis=critical`. Then run `python3 tests/agent-surface/checks.py http://127.0.0.1:8788` in osa-website. From a data worktree, build in a website worktree set up as step 7 of the `add-framework-mapping` skill says.
 
-The build also draws the pattern's preview image, the picture a shared link to its page shows. `scripts/og-images.mjs` runs after `astro build` and writes `dist/og/patterns/sp-nnn.png` from the SVG that `diagram.svg` names, with the id and title in a band at the foot. It cuts a long title at a word. The image is made at each build and stays out of git. A `reserved` pattern, or one whose SVG is missing from `public/`, keeps the site's default image. The build fails, naming the pattern, when its page names an image the script could not draw, such as from an SVG that sharp cannot read. Open the PNG and check that the diagram reads at 1200 by 630.
+The build also draws the pattern's preview image, the picture a shared link to its page shows. `scripts/og-images.mjs` runs after `astro build` and writes `dist/og/patterns/sp-nnn.png` from the pattern's map, or from the SVG that `diagram.svg` names when it has none, with the id and title in a band at the foot. It cuts a long title at a word. The image is made at each build and stays out of git. A `reserved` pattern, or one whose SVG is missing from `public/`, keeps the site's default image. The build fails, naming the pattern, when its page names an image the script could not draw, such as from an SVG that sharp cannot read. Open the PNG and check that the diagram reads at 1200 by 630.
 
 ## 8. Report
 

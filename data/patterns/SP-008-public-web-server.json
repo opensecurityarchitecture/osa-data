@@ -26,7 +26,7 @@
     "zones": [
       {
         "id": "people",
-        "name": "Owners",
+        "name": "Internal teams",
         "trust": "Named accounts, phishing-resistant MFA",
         "icon": "osa_users_blue_green"
       },
@@ -52,7 +52,8 @@
         "id": "store",
         "name": "Data",
         "trust": "Private subnet, application access only",
-        "icon": "osa_server_database"
+        "icon": "osa_server_database",
+        "protected": true
       }
     ],
     "components": [
@@ -62,7 +63,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "service-owner",
-        "description": "Accepts the risk and sets how fast a flaw is fixed.",
+        "description": "Accepts the remaining risk and sets the time limits for fixes.",
         "answersFor": [
           "RA-03"
         ]
@@ -73,7 +74,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "security-architect",
-        "description": "Models the threats and chooses the requirements.",
+        "description": "Models the threats and sets the security requirements.",
         "answersFor": [
           "SA-08",
           "SC-07",
@@ -86,7 +87,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "developer",
-        "description": "Designs, writes and tests the application, and fixes its flaws.",
+        "description": "Designs, builds and tests the application, and fixes its flaws.",
         "answersFor": [
           "AC-03",
           "AC-07",
@@ -111,7 +112,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "administrator",
-        "description": "Runs the servers, installs updates and rebuilds after a break-in.",
+        "description": "Operates and patches the servers, and rebuilds after a compromise.",
         "answersFor": [
           "AC-06",
           "AC-17",
@@ -136,7 +137,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "security-operations",
-        "description": "Watches the logs and acts on alerts.",
+        "description": "Monitors the logs and responds to alerts.",
         "answersFor": [
           "AU-02",
           "AU-03",
@@ -151,7 +152,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "penetration-tester",
-        "description": "Attacks the application before others do.",
+        "description": "Tests the application for exploitable flaws, yearly and before each major release.",
         "answersFor": [
           "CA-08",
           "RA-05"
@@ -163,13 +164,14 @@
         "zone": "visitors",
         "kind": "actor",
         "role": "visitors",
-        "description": "Customers, crawlers and attackers alike."
+        "description": "Customers, crawlers and attackers."
       },
       {
         "id": "browser",
         "name": "Browser",
         "zone": "visitors",
         "kind": "service",
+        "icon": "osa_window",
         "description": "Runs your page on somebody else's computer. Nothing it sends can be trusted."
       },
       {
@@ -177,6 +179,7 @@
         "name": "Edge service",
         "zone": "edge",
         "kind": "service",
+        "icon": "osa_globe",
         "description": "Holds the certificate, absorbs floods and refuses known attacks. SP-061 describes it."
       },
       {
@@ -184,6 +187,7 @@
         "name": "Application",
         "zone": "app",
         "kind": "service",
+        "icon": "osa_server_web",
         "description": "Your code, with its framework and its libraries, on a server you can replace."
       },
       {
@@ -191,6 +195,7 @@
         "name": "Database",
         "zone": "store",
         "kind": "service",
+        "icon": "osa_database",
         "description": "Keeps the records. It has no path from the internet."
       },
       {
@@ -198,6 +203,7 @@
         "name": "Uploaded files",
         "zone": "store",
         "kind": "service",
+        "icon": "osa_server_file",
         "description": "Holds what visitors send, where nothing can run."
       },
       {
@@ -205,13 +211,19 @@
         "name": "Keys and secrets",
         "zone": "store",
         "kind": "service",
+        "icon": "osa_key",
         "description": "Keeps the keys that sign sessions and open the database."
       }
+    ],
+    "map": [
+      ". secrets database files browser visitor",
+      ". . application application application edge-service",
+      "security-architect operations penetration-tester developers security-operations service-owner"
     ],
     "phases": [
       {
         "id": "build",
-        "name": "Build it"
+        "name": "Build"
       },
       {
         "id": "serve",
@@ -219,11 +231,11 @@
       },
       {
         "id": "look",
-        "name": "Look after it"
+        "name": "Operate and maintain"
       },
       {
         "id": "bad",
-        "name": "When someone gets in"
+        "name": "Respond and recover"
       }
     ],
     "flows": [
@@ -232,7 +244,7 @@
         "phase": "build",
         "from": "security-architect",
         "to": "security-architect",
-        "does": "Ask what could go wrong",
+        "does": "Model the threats",
         "note": "Threat model on the data-flow diagram; OWASP ASVS 5.0 level chosen",
         "see": "SP-012",
         "icon": "osa_risk",
@@ -246,7 +258,7 @@
         "phase": "build",
         "from": "developers",
         "to": "application",
-        "does": "Ship a tested build",
+        "does": "Release a tested build",
         "note": "SAST, SCA and authorisation tests in CI; pinned versions and an SBOM",
         "see": "SP-058",
         "icon": "osa_test",
@@ -263,7 +275,7 @@
         "phase": "build",
         "from": "operations",
         "to": "application",
-        "does": "Run it on a bare server",
+        "does": "Run on a hardened server",
         "note": "CIS-hardened minimal image, non-root, read-only code, debug off",
         "icon": "osa_server",
         "controls": [
@@ -295,7 +307,7 @@
         "phase": "serve",
         "from": "edge-service",
         "to": "application",
-        "does": "Pass on the rest",
+        "does": "Forward accepted requests",
         "note": "Origin accepts only the edge's mTLS certificate",
         "icon": "osa_link",
         "controls": [
@@ -354,7 +366,7 @@
         "phase": "serve",
         "from": "application",
         "to": "database",
-        "does": "Ask the database",
+        "does": "Query the database",
         "note": "Parameterised SQL over TLS; least-privilege account without DDL",
         "icon": "osa_database",
         "controls": [
@@ -369,7 +381,7 @@
         "phase": "serve",
         "from": "application",
         "to": "files",
-        "does": "Store uploads apart",
+        "does": "Store uploads separately",
         "note": "Type allow-list by content, new name, malware scan, no-execute store",
         "icon": "osa_document",
         "controls": [
@@ -416,7 +428,7 @@
         "phase": "look",
         "from": "penetration-tester",
         "to": "application",
-        "does": "Attack it yourself",
+        "does": "Run a penetration test",
         "note": "Authenticated test against the OWASP WSTG, yearly and before each major release",
         "see": "SP-035",
         "icon": "osa_target",
@@ -432,7 +444,7 @@
         "phase": "look",
         "from": "operations",
         "to": "application",
-        "does": "Fix a flaw in hours",
+        "does": "Fix serious flaws within hours",
         "note": "SBOMs show which applications have it; WAF rule in minutes, patch in hours",
         "see": "SP-038",
         "icon": "osa_lifecycle",
@@ -448,7 +460,7 @@
         "phase": "bad",
         "from": "operations",
         "to": "application",
-        "does": "Rebuild it from clean parts",
+        "does": "Rebuild from a clean image",
         "note": "Signed image redeployed; data restored from before the intrusion",
         "see": "SP-056",
         "icon": "osa_backup",
@@ -465,7 +477,7 @@
         "phase": "bad",
         "from": "operations",
         "to": "secrets",
-        "does": "Change every key it held",
+        "does": "Replace every exposed key",
         "note": "Session-signing, database and API keys rotated; all sessions invalidated",
         "icon": "osa_key",
         "controls": [
@@ -481,20 +493,20 @@
   "content": {
     "description": "A public web application takes requests from anyone and answers them with your data. This pattern covers the application, its server and its database. SP-061 covers what stands in front: the name, the certificate, the flood protection and the filter.\n\nMost break-ins use the application the way it was built. A visitor changes a number in the address and reads another customer's order. OWASP's Top 10:2025 puts broken access control first, and found some form of it in every application in its data. The answer is dull and works: check on the server, for each request, that this person may see this record.\n\nKeep the parts apart. The application accepts traffic from the edge alone, and it can reach the database and a short list of other places. The database accepts the application alone, with an account that can't change the tables. Uploaded files live where nothing can run. An attacker who finds a flaw then holds one server, with few places to go.\n\nSpeed counts. When a flaw in React Server Components was published on 3 December 2025, Amazon saw attacks within hours. You need to know which applications use a component, have a way to block an attack at the edge the same day, and be able to ship a fix in hours.\n\nAfter a break-in, patching is half the job. In July 2025 attackers used a flaw in SharePoint servers to steal the servers' signing keys. A stolen key still works on a patched server, so Microsoft told customers to change the keys as well. Plan to replace the server, the keys and every open session together.",
     "keyControlAreas": [
-      "Ask what could go wrong (SA-08, RA-03): Draw the application with its data and its outside connections. For each arrow, ask how you would abuse it. Decide what happens on an error, since a check that fails should refuse. Use the framework's own defences for forms, sessions and queries, and turn them on for the whole application. OWASP's ASVS 5.0 gives you a list of requirements to build and test against, in three levels.",
+      "Model the threats (SA-08, RA-03): Draw the application with its data and its outside connections. For each arrow, ask how you would abuse it. Decide what happens on an error, since a check that fails should refuse. Use the framework's own defences for forms, sessions and queries, and turn them on for the whole application. OWASP's ASVS 5.0 gives you a list of requirements to build and test against, in three levels.",
       "Test each build (SA-11, CM-03, SR-03, CA-08, RA-05): Scan the code, its libraries and the running application on every change. Write tests in which one customer asks for another customer's record, because scanners seldom find that. Fix library versions, keep a parts list and review new ones. Have people from outside the team attack the application before a big release and once a year. SP-012 covers the way of working, and SP-058 the parts you bring in.",
-      "Run it on a bare server (CM-02, CM-06, CM-07): Build from a small, hardened image with a few open ports, no compiler, no sample pages and no default password. Run the application as an account that can't write to its own code. Turn off directory listings, version banners and debug pages. Replace servers in place of repairing them.",
-      "Let the edge be the only way in (SC-07, SC-05, SC-08, SC-13): Accept connections from the edge service alone, and check its certificate. Use TLS 1.2 or later everywhere, including on the way to the database. Limit where the application itself may connect. An application that fetches addresses for its visitors can be sent to an internal one, so allow a list of known hosts, resolve and check the address, and block the cloud metadata service.",
-      "Sign visitors in safely (IA-08, IA-05, AC-07): Offer passkeys. Where you keep passwords, ask for length, refuse those found in leaks and allow password managers to paste. Slow down guessing by account, by address and by device. Someone with a list of leaked pairs tries each account once, so a lock after five tries sees nothing. Ask for a second factor before a payment or a change of email. Say the same thing for a wrong name and a wrong password. SP-032 and SP-033 have the detail.",
-      "Keep the session (SC-23, AC-12): Use the framework's own session code. Make identifiers random, with at least 128 bits of entropy. Issue a new one at sign-in. Keep it in a cookie marked Secure, HttpOnly and SameSite, with the __Host- prefix, and out of the browser's local storage. End it on the server at sign-out, after a time without use and after a fixed number of hours. Protect forms against requests from other sites.",
+      "Run on a hardened server (CM-02, CM-06, CM-07): Build from a small, hardened image with a few open ports, no compiler, no sample pages and no default password. Run the application as an account that can't write to its own code. Turn off directory listings, version banners and debug pages. Replace servers in place of repairing them.",
+      "Accept traffic from the edge alone (SC-07, SC-05, SC-08, SC-13): Accept connections from the edge service alone, and check its certificate. Use TLS 1.2 or later everywhere, including on the way to the database. Limit where the application itself may connect. An application that fetches addresses for its visitors can be sent to an internal one, so allow a list of known hosts, resolve and check the address, and block the cloud metadata service.",
+      "Authenticate visitors (IA-08, IA-05, AC-07): Offer passkeys. Where you keep passwords, ask for length, refuse those found in leaks and allow password managers to paste. Slow down guessing by account, by address and by device. Someone with a list of leaked pairs tries each account once, so a lock after five tries sees nothing. Ask for a second factor before a payment or a change of email. Say the same thing for a wrong name and a wrong password. SP-032 and SP-033 have the detail.",
+      "Protect the session (SC-23, AC-12): Use the framework's own session code. Make identifiers random, with at least 128 bits of entropy. Issue a new one at sign-in. Keep it in a cookie marked Secure, HttpOnly and SameSite, with the __Host- prefix, and out of the browser's local storage. End it on the server at sign-out, after a time without use and after a fixed number of hours. Protect forms against requests from other sites.",
       "Check every request on the server (AC-03, SI-10, SI-11): Refuse by default. Check the person, the action and the record each time, in one piece of code that every route uses. Check the type, length and range of each value against what you expect. Hidden fields, menus and checks in the browser are a convenience for the visitor. Tell the visitor that something failed, and keep the reason in the log.",
-      "Keep the data at a distance (AC-06, SI-10, SC-28, IA-09): Pass values to the database as parameters, so that text can never become a command. Give the application an account that can read and write the rows it needs, and keep changes to the tables for another. Encrypt stored data, and encrypt the most sensitive fields with a separate key. Put a limit on how many records one request can return.",
-      "Handle uploads with care (SI-03, CM-07): Accept only the file types the business needs, and check the content as well as the name. Give each file a new name, set a size limit and scan it. Store it away from the application, serve it from a separate host name, and let nothing in that place run.",
-      "Choose what runs on the page (SI-15, SC-18, SI-07): Encode everything you print, for the place where it is printed. Send a content security policy that allows scripts by a one-time value, and forbids others from putting your page in a frame. Host scripts yourself where you can, and pin the rest by hash. Review tags that marketing adds. For card payments, SP-026 has more to do.",
-      "Record what matters (AU-02, AU-03, AU-06, SI-04): Record sign-ins, refused requests, changes of rights and large reads, each with who, what, when and from where. Leave out passwords, session identifiers and card numbers. Send the records off the server as they happen. Alert on one account asking for many records, on a rise in refused requests and on a new file in the web folder.",
-      "Fix it fast (SI-02, CM-08): Know which application uses which component, down to the version. Aim to block a known attack at the edge within minutes and to ship the fix within hours. The NCSC asked for hours rather than days in December 2026, because AI has cut the time it takes to write an attack. You get there by building, testing and releasing by machine, to a few servers first, with a quick way back. Needing days is a place to start from, and needing weeks leaves you open. A filter buys time and little else, so always ship the fix. SP-038 covers the process.",
-      "Guard the way in for your own people (AC-17, IA-02): Keep the admin pages off the public address. Put them behind your company's access service, with a second factor that resists phishing. Give each administrator an account of their own. Treat the content editor's login the same way, since it can change what every visitor sees.",
-      "Rebuild, and change the keys (CP-10, CP-09, IR-04, SC-12): Keep the code, the configuration and a copy of the data where the server can't reach them. After a break-in, keep a copy of the old server for the investigators, build a new one, restore the data and change every secret the old one could read: session keys, database passwords, API keys. Then end all sessions. Practise it once a year. SP-036 covers the incident itself."
+      "Restrict access to the database (AC-06, SI-10, SC-28, IA-09): Pass values to the database as parameters, so that text can never become a command. Give the application an account that can read and write the rows it needs, and keep changes to the tables for another. Encrypt stored data, and encrypt the most sensitive fields with a separate key. Put a limit on how many records one request can return.",
+      "Isolate uploaded files (SI-03, CM-07): Accept only the file types the business needs, and check the content as well as the name. Give each file a new name, set a size limit and scan it. Store it away from the application, serve it from a separate host name, and let nothing in that place run.",
+      "Control the scripts on the page (SI-15, SC-18, SI-07): Encode everything you print, for the place where it is printed. Send a content security policy that allows scripts by a one-time value, and forbids others from putting your page in a frame. Host scripts yourself where you can, and pin the rest by hash. Review tags that marketing adds. For card payments, SP-026 has more to do.",
+      "Record security events (AU-02, AU-03, AU-06, SI-04): Record sign-ins, refused requests, changes of rights and large reads, each with who, what, when and from where. Leave out passwords, session identifiers and card numbers. Send the records off the server as they happen. Alert on one account asking for many records, on a rise in refused requests and on a new file in the web folder.",
+      "Fix serious flaws within hours (SI-02, CM-08): Know which application uses which component, down to the version. Aim to block a known attack at the edge within minutes and to ship the fix within hours. The NCSC asked for hours rather than days in December 2026, because AI has cut the time it takes to write an attack. You get there by building, testing and releasing by machine, to a few servers first, with a quick way back. Needing days is a place to start from, and needing weeks leaves you open. A filter buys time and little else, so always ship the fix. SP-038 covers the process.",
+      "Protect administrator access (AC-17, IA-02): Keep the admin pages off the public address. Put them behind your company's access service, with a second factor that resists phishing. Give each administrator an account of their own. Treat the content editor's login the same way, since it can change what every visitor sees.",
+      "Rebuild and replace the keys (CP-10, CP-09, IR-04, SC-12): Keep the code, the configuration and a copy of the data where the server can't reach them. After a break-in, keep a copy of the old server for the investigators, build a new one, restore the data and change every secret the old one could read: session keys, database passwords, API keys. Then end all sessions. Practise it once a year. SP-036 covers the incident itself."
     ],
     "assumptions": "The application has a public address, and an edge service stands in front of it. Your own team or a supplier can change its code. Some of its parts come from others, and one of them will turn out to have a flaw. Visitors use computers and phones that you know nothing about. Automated attacks begin within hours of going live.",
     "typicalChallenges": "Access checks are written route by route, and one gets forgotten. The old version of the site is still running at another address. The content system has forty plug-ins, and nobody remembers why. Marketing needs a new script by Friday. The team can ship a fix in an hour, but nobody is sure which applications have the flaw. A strict script policy breaks an old page, so it stays in report mode.",
@@ -1304,7 +1316,7 @@
     },
     {
       "id": "T-WS-006",
-      "name": "A forgotten setting gives something away",
+      "name": "A wrong setting exposes information",
       "description": "A debug page, a sample application or a backup file sits on the public server. Servers come from one hardened image, errors say little, and scans look from the outside.",
       "mitigatedBy": [
         "CM-02",
@@ -1327,7 +1339,7 @@
     },
     {
       "id": "T-WS-007",
-      "name": "A library or an outside script turns hostile",
+      "name": "A library or outside script is compromised",
       "description": "A supplier's code changes, and your site delivers it to every visitor. Versions are fixed, scripts are pinned by hash, new parts are reviewed, and the page sends data only to places you listed.",
       "mitigatedBy": [
         "SR-03",
@@ -1350,7 +1362,7 @@
     },
     {
       "id": "T-WS-008",
-      "name": "Traffic is read or changed on the way",
+      "name": "Traffic is intercepted or altered",
       "description": "An old protocol or an expired certificate lets someone in the middle read a session. Current TLS is required everywhere, browsers are told to insist on it, and certificates renew by machine.",
       "mitigatedBy": [
         "SC-08",
@@ -1419,7 +1431,7 @@
     },
     {
       "id": "T-WS-014",
-      "name": "Your server is sent to fetch an internal address",
+      "name": "The server is tricked into fetching an internal address",
       "description": "A field that takes a web address is given one inside your network, or the cloud's own metadata address. The application may connect to a short list of hosts, the address is checked after it is looked up, and the network blocks the rest.",
       "mitigatedBy": [
         "SC-07",
@@ -1442,7 +1454,7 @@
     },
     {
       "id": "T-WS-010",
-      "name": "Data leaves after the application falls",
+      "name": "Data is copied through a compromised application",
       "description": "With the application's own access, the attacker copies the database. The account reads only what the application needs, sensitive fields have a key of their own, outgoing connections are limited and a large read raises an alert.",
       "mitigatedBy": [
         "AC-06",

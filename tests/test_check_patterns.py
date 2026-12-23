@@ -25,9 +25,10 @@ GOOD = {
 
 
 MODEL = {
-    "zones": [{"id": "outside", "name": "Outside", "trust": "None"}, {"id": "inside", "name": "Inside", "trust": "Some"}],
+    "zones": [{"id": "outside", "name": "Outside", "trust": "None"}, {"id": "inside", "name": "Inside", "trust": "Some", "protected": True}],
     "components": [{"id": "caller", "zone": "outside"}, {"id": "service", "zone": "inside"},
                    {"id": "owner", "zone": "inside", "answersFor": ["AC-02", "AC-03", "AU-02", "IA-02", "SC-08"]}],
+    "map": ["caller service", ". owner"],
     "flows": [{"id": "call", "from": "caller", "to": "service", "controls": ["AC-02", "IA-02", "SC-08"]},
               {"id": "record", "from": "service", "to": "service", "controls": ["AU-02"]}],
 }
@@ -46,6 +47,18 @@ class Rules(unittest.TestCase):
     def test_a_sound_pattern_has_no_findings(self):
         self.assertEqual(self.found(GOOD), {})
 
+    def test_the_map_gives_every_part_one_place(self):
+        def problems(*rows, **parts):
+            return rules.map_problems({**MODEL, "map": rows, **parts})
+
+        self.assertEqual(problems("caller service service", ". owner"), set())
+        self.assertEqual(problems("caller service"), {"owner has no place"})
+        self.assertEqual(problems("caller service gone", ". owner"), {"no component gone"})
+        self.assertEqual(problems("caller service", "service owner"), {"service is in two places", "caller stands in inside"})
+        self.assertEqual(problems("caller service . service", ". owner"), {"service is in two places"})
+        self.assertEqual(problems("service caller", ". owner"), {"caller stands in inside"})
+        self.assertEqual(problems(*MODEL["map"], zones=[{"id": "outside"}, {"id": "inside"}]), {"one zone is protected"})
+
     def test_a_model_is_checked_against_the_pattern(self):
         controls = [*GOOD["controls"], {"id": "IA-02", "emphasis": "standard"}, {"id": "SC-08", "emphasis": "standard"}]
 
@@ -61,15 +74,16 @@ class Rules(unittest.TestCase):
         self.assertEqual(found(flows=[call, {**record, "controls": ["IR-04"]}]), {"model-links": {"record: IR-04 is not listed"}})
         self.assertEqual(found(flows=[call, {**record, "phase": "later"}]), {"model-links": {"record: no phase later"}})
         self.assertEqual(found(flows=[call, {**record, "to": "gone"}])["model-links"], {"record: no component gone"})
-        self.assertEqual(found(components=[*MODEL["components"], {"id": "lost", "zone": "nowhere"}]), {"model-links": {"lost: no zone nowhere"}})
+        self.assertEqual(found(components=[*MODEL["components"], {"id": "lost", "zone": "nowhere"}], map=[*MODEL["map"], "lost"]), {"model-links": {"lost: no zone nowhere"}})
         self.assertEqual(found(zones=[*MODEL["zones"], {"id": "empty"}]), {"model-links": {"nothing sits in empty"}})
-        self.assertEqual(found(components=[*MODEL["components"], {"id": "call", "zone": "inside"}]), {"model-links": {"call is used twice"}})
+        self.assertEqual(found(components=[*MODEL["components"], {"id": "call", "zone": "inside"}], map=["caller service call", ". owner"]), {"model-links": {"call is used twice"}})
         caller, service, owner = MODEL["components"]
         self.assertEqual(found(components=[caller, service, {**owner, "answersFor": ["AC-02", "AC-03", "AU-02", "IA-02"]}]),
                          {"model-owners": {"nobody answers for SC-08"}})
         self.assertEqual(found(components=[{**caller, "answersFor": ["AC-02"]}, service, owner]), {"model-owners": {"2 actors answer for AC-02"}})
         self.assertEqual(found(components=[{**caller, "answersFor": ["IR-04"]}, service, owner]), {"model-owners": {"IR-04 is not listed"}})
         self.assertEqual(found(flows=[{**call, "see": "SP-029", "note": "TLS 1.2+, SBOMs matched, AU-02 on"}, record]), {})
+        self.assertEqual(found(flows=[{**call, "does": "Cut it off"}, record]), {"model-headings": {"call: Cut it off"}})
         for see in ("SP-900", "SP-004", "SP-998"):  # itself, one merged into another, one that isn't there
             self.assertEqual(found(flows=[{**call, "see": see}, record]), {"model-see": {f"call: {see}"}})
         self.assertEqual(found(flows=[{**call, "note": "Signed by the QZX"}, {**record, "test": "Ask WQY"}]),
@@ -98,7 +112,7 @@ class Rules(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
-        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-see", "model-abbreviations"}
+        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-headings", "model-see", "model-abbreviations"}
         self.assertEqual(set(cases) | elsewhere, set(rules.RULES), "every rule has a case here")
 
 

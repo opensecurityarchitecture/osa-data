@@ -25,7 +25,7 @@
     "zones": [
       {
         "id": "owners",
-        "name": "Owners",
+        "name": "Internal teams",
         "trust": "Named accounts, phishing-resistant MFA",
         "icon": "osa_users_blue_green"
       },
@@ -45,11 +45,12 @@
         "id": "nodes",
         "name": "Nodes",
         "trust": "Shared kernel: assume container escape",
-        "icon": "osa_container"
+        "icon": "osa_container",
+        "protected": true
       },
       {
         "id": "around",
-        "name": "Around the cluster",
+        "name": "Connected services",
         "trust": "Authenticated ingress, external secrets",
         "icon": "osa_cloud"
       }
@@ -61,7 +62,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "security-architect",
-        "description": "Sets the admission rules and decides what may share a node.",
+        "description": "Sets the admission rules, and which workloads may share a node.",
         "answersFor": [
           "AC-04",
           "CM-06",
@@ -77,7 +78,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "platform-engineer",
-        "description": "Builds, renews and restores the cluster.",
+        "description": "Builds, upgrades and restores the cluster.",
         "answersFor": [
           "AC-02",
           "AC-03",
@@ -105,7 +106,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "developer",
-        "description": "Runs workloads in the namespace of the team.",
+        "description": "Deploys and operates workloads in the team's namespace.",
         "answersFor": [
           "CM-03",
           "CM-14",
@@ -118,7 +119,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "security-operations",
-        "description": "Watches the API and the containers, and isolates what is taken.",
+        "description": "Monitors the API and the containers, and isolates compromised workloads.",
         "answersFor": [
           "AU-02",
           "AU-09",
@@ -133,6 +134,7 @@
         "name": "Deployment pipeline",
         "zone": "delivery",
         "kind": "service",
+        "icon": "osa_pipeline",
         "description": "Keeps the settings of each cluster and workload in Git, and applies them with an identity of its own."
       },
       {
@@ -140,6 +142,7 @@
         "name": "API server",
         "zone": "control",
         "kind": "service",
+        "icon": "osa_api",
         "description": "Takes every change to the cluster. It checks who is asking, what they may do and whether the request meets the rules."
       },
       {
@@ -147,6 +150,7 @@
         "name": "Cluster database",
         "zone": "control",
         "kind": "database",
+        "icon": "osa_database",
         "description": "Holds the state of the whole cluster, with any secrets kept in it. In Kubernetes this is etcd."
       },
       {
@@ -154,6 +158,7 @@
         "name": "Node agent",
         "zone": "nodes",
         "kind": "service",
+        "icon": "osa_server",
         "description": "Starts the containers on its node and can reach into any of them. In Kubernetes this is the kubelet, with a container runtime."
       },
       {
@@ -161,6 +166,7 @@
         "name": "Workloads",
         "zone": "nodes",
         "kind": "service",
+        "icon": "osa_container",
         "description": "The teams' containers, grouped in pods, each with a service account of its own."
       },
       {
@@ -168,6 +174,7 @@
         "name": "Gateway",
         "zone": "around",
         "kind": "service",
+        "icon": "osa_server_gateway",
         "description": "Takes requests from outside the cluster and passes each to the service that should answer it."
       },
       {
@@ -175,8 +182,14 @@
         "name": "Secrets and cloud services",
         "zone": "around",
         "kind": "system",
+        "icon": "osa_key",
         "description": "Give a workload what it needs once it proves who it is."
       }
+    ],
+    "map": [
+      ". . store gateway secrets",
+      ". pipeline api agent workloads",
+      "security-architect app-teams platform-team security-operations ."
     ],
     "phases": [
       {
@@ -193,11 +206,11 @@
       },
       {
         "id": "daily",
-        "name": "Look after it"
+        "name": "Operate and maintain"
       },
       {
         "id": "bad",
-        "name": "When someone gets in"
+        "name": "Respond and recover"
       }
     ],
     "flows": [
@@ -206,7 +219,7 @@
         "phase": "set",
         "from": "platform-team",
         "to": "api",
-        "does": "Build the platform",
+        "does": "Build a hardened platform",
         "note": "Private API endpoint, CIS Kubernetes Benchmark, etcd closed",
         "see": "SP-011",
         "icon": "osa_code",
@@ -223,7 +236,7 @@
         "phase": "set",
         "from": "platform-team",
         "to": "api",
-        "does": "Give each team its own space",
+        "does": "Separate each team's workloads",
         "note": "RBAC role bindings, ResourceQuota, default-deny NetworkPolicy",
         "icon": "osa_user_large_group",
         "controls": [
@@ -254,7 +267,7 @@
         "phase": "deploy",
         "from": "pipeline",
         "to": "api",
-        "does": "Ask to run it",
+        "does": "Request the deployment",
         "note": "OIDC identity with a namespaced role, never cluster-admin",
         "icon": "osa_api",
         "controls": [
@@ -268,7 +281,7 @@
         "phase": "deploy",
         "from": "api",
         "to": "api",
-        "does": "Refuse what breaks the rules",
+        "does": "Reject unsafe workloads",
         "note": "Pod Security restricted, image signature, limits, no hostPath",
         "see": "SP-058",
         "icon": "osa_shield_check",
@@ -283,7 +296,7 @@
         "phase": "deploy",
         "from": "api",
         "to": "store",
-        "does": "Store it encrypted",
+        "does": "Encrypt the cluster database",
         "note": "etcd encrypted through a KMS provider, TLS between members",
         "icon": "osa_encrypted_data",
         "controls": [
@@ -296,7 +309,7 @@
         "phase": "deploy",
         "from": "api",
         "to": "agent",
-        "does": "Start it in the right place",
+        "does": "Place workloads by sensitivity",
         "note": "Node pools and taints by sensitivity; NodeRestriction enabled",
         "icon": "osa_server",
         "controls": [
@@ -311,7 +324,7 @@
         "phase": "run",
         "from": "gateway",
         "to": "workloads",
-        "does": "Let a caller in",
+        "does": "Admit outside requests",
         "note": "Gateway API route, TLS termination, WAF and rate limits",
         "see": "SP-061",
         "icon": "osa_server_gateway",
@@ -327,7 +340,7 @@
         "phase": "run",
         "from": "workloads",
         "to": "workloads",
-        "does": "Talk to another service",
+        "does": "Call another service",
         "note": "NetworkPolicy allow-list; mutual TLS from the mesh",
         "icon": "osa_link",
         "controls": [
@@ -374,7 +387,7 @@
         "phase": "daily",
         "from": "security-operations",
         "to": "api",
-        "does": "Check the settings",
+        "does": "Check the cluster's settings",
         "note": "kube-bench results; wildcard and cluster-admin bindings listed",
         "icon": "osa_checklist",
         "controls": [
@@ -390,7 +403,7 @@
         "phase": "daily",
         "from": "platform-team",
         "to": "agent",
-        "does": "Replace the machines",
+        "does": "Upgrade and replace machines",
         "note": "Supported minor version; immutable nodes drained and replaced",
         "icon": "osa_lifecycle",
         "controls": [
@@ -406,7 +419,7 @@
         "phase": "bad",
         "from": "security-operations",
         "to": "workloads",
-        "does": "Cut it off",
+        "does": "Isolate the compromised workload",
         "note": "Deny-all policy, node cordoned; memory and disk captured first",
         "see": "SP-036",
         "icon": "osa_padlock",
@@ -422,7 +435,7 @@
         "phase": "bad",
         "from": "platform-team",
         "to": "api",
-        "does": "Rebuild from code",
+        "does": "Rebuild the cluster from code",
         "note": "New cluster from Git, volumes restored, every secret rotated",
         "icon": "osa_code",
         "controls": [
@@ -439,17 +452,17 @@
     "description": "A container platform runs hundreds of small programs on a shared group of machines. A control plane decides what runs where, and it can start, stop and read everything. That makes it quick to use, and it means that one stolen login or one careless setting can open every application at once.\n\nMuch of the protection is there and waits for you to turn it on. In Kubernetes, the most widely used platform, every pod accepts connections from every other pod until you write a network policy. Secrets sit unencrypted in the cluster's database until you set up encryption. The audit log records nothing until you give it a policy.\n\nFlaws in the platform matter too. On 8 December 2026 the Kubernetes project fixed one that let a user with modest rights obtain the token of a built-in service, the garbage collector, which can read and change everything in the cluster. Clusters whose control plane could connect only to its own API server were safe all along.\n\nThis pattern sets those defaults the safe way round and prepares for the day a container is broken into. The control plane has a private address. A check at the API server refuses workloads that ask for too much. Services reach only what a rule allows, so one stolen container leads to little else. Nodes are replaced on a schedule, and the cluster itself is written down as code.\n\nSP-058 Software Supply Chain covers what goes into an image, and SP-057 covers how a workload proves who it is. This pattern covers the platform that runs it. Start with the private address and the list of who has wide rights, which need no change to any application.",
     "keyControlAreas": [
       "Keep the control plane private (SC-07, SC-02, IA-02): Give the API server a private address, because many managed services give it a public one by default. People reach it through your access service and sign in as themselves, with phishing-resistant authentication. Close the node agent's port to everything except the control plane and your monitoring. Anyone who reaches that port directly passes round the API server's checks and leaves nothing in its audit log. Limit what the control plane may connect to as well, and run it on machines that carry no applications.",
-      "Build it from code (CM-02, CM-06, CM-03): Keep one definition of the cluster and its add-ons in Git, and have a second person approve each change. Take the settings from the CIS Benchmark for your platform. Let a tool compare the running cluster with the definition, report anything changed by hand, and put it back. The same definition builds a test cluster, and a replacement when you need one.",
+      "Build the cluster from code (CM-02, CM-06, CM-03): Keep one definition of the cluster and its add-ons in Git, and have a second person approve each change. Take the settings from the CIS Benchmark for your platform. Let a tool compare the running cluster with the definition, report anything changed by hand, and put it back. The same definition builds a test cluster, and a replacement when you need one.",
       "Stay on a supported version (SI-02, SA-22, CM-08, RA-05): Kubernetes brings out about three versions a year and fixes each one for about a year. In late December 2026 those are 1.35 to 1.38, and support for 1.35 ends on 28 February 2027. Plan an upgrade at least twice a year, and keep a list of every cluster with its version and add-ons. Add-ons go out of support too. Ingress NGINX, which about half of cloud native environments relied on, was retired in March 2026. A flaw announced in it that November will get no fix from the project. Scan the images that are running as well as the ones in the registry.",
-      "Give out few rights (AC-06, AC-02, AC-03): Grant rights inside one namespace, and name each action and object where a wildcard would be quicker to write. Two rights carry more than they seem to. Someone who can create a pod can use any service account in that namespace and read its secrets, and someone who can list secrets can read them. Keep the system:masters group for emergencies, because the cluster never checks its members' rights. Review the list every quarter and remove what nobody uses.",
-      "Refuse risky workloads at the API server (CM-07, CM-14, SI-07): Kubernetes defines three Pod Security Standards. Set the strictest, Restricted, on every namespace that can meet it, and Baseline on the rest, with a date to move up. Only the platform's own components need Privileged. Add your own rules with an admission policy: signed images from your own registry, named by digest, with a memory limit. Begin by warning, fix what that shows, then enforce.",
-      "Expect a container to be escaped (SC-39, SI-14): Containers share their node's kernel, so the wall between them is thinner than between virtual machines. runc, which starts the containers on many platforms, fixed three flaws rated high in November 2025 that allowed an escape, and has fixed two more rated high since. Turn on user namespaces, stable since Kubernetes 1.36, with hostUsers set to false in each pod. Root inside the container is then an ordinary user on the node. Keep exposed and sensitive workloads on separate nodes, and run code you don't trust in a sandbox with a kernel of its own. Replace every node at least once a month, which also removes anything an attacker left there.",
+      "Limit access rights (AC-06, AC-02, AC-03): Grant rights inside one namespace, and name each action and object where a wildcard would be quicker to write. Two rights carry more than they seem to. Someone who can create a pod can use any service account in that namespace and read its secrets, and someone who can list secrets can read them. Keep the system:masters group for emergencies, because the cluster never checks its members' rights. Review the list every quarter and remove what nobody uses.",
+      "Reject unsafe workloads at the API server (CM-07, CM-14, SI-07): Kubernetes defines three Pod Security Standards. Set the strictest, Restricted, on every namespace that can meet it, and Baseline on the rest, with a date to move up. Only the platform's own components need Privileged. Add your own rules with an admission policy: signed images from your own registry, named by digest, with a memory limit. Begin by warning, fix what that shows, then enforce.",
+      "Limit the damage of a container escape (SC-39, SI-14): Containers share their node's kernel, so the wall between them is thinner than between virtual machines. runc, which starts the containers on many platforms, fixed three flaws rated high in November 2025 that allowed an escape, and has fixed two more rated high since. Turn on user namespaces, stable since Kubernetes 1.36, with hostUsers set to false in each pod. Root inside the container is then an ordinary user on the node. Keep exposed and sensitive workloads on separate nodes, and run code you don't trust in a sandbox with a kernel of its own. Replace every node at least once a month, which also removes anything an attacker left there.",
       "Deny traffic by default (AC-04, SC-07, SC-08, IA-09): Give each namespace a policy that blocks traffic in both directions, then allow the connections each service needs. Test that a blocked connection really fails, because a policy does nothing when your network plugin doesn't enforce it. Block the cloud provider's metadata address, 169.254.169.254, for every workload without a need for it. Encrypt traffic between services and have each side prove who it is, as SP-057 describes.",
-      "Look after the secrets (IA-05, SC-28, SC-12): Encrypt the cluster's database with a key held in a key management service, and protect its backups in the same way. Better still, have workloads fetch secrets from a secret store with their own identity, so that the cluster holds few of them. Turn off the automatic service account token for each pod that never calls the API. Where a pod does call it, use the short-lived token that Kubernetes renews by itself.",
-      "One way in from outside (SC-07, SC-05, SA-22): Send all outside traffic through a gateway that ends TLS, accepts known routes and limits the rate of requests. The Gateway API, which the Kubernetes project now recommends, splits the work well: the platform team owns the gateway, and each application team owns its routes. Treat the gateway as the most exposed thing you run, on nodes of its own and with few rights. In March 2025 a flaw in Ingress NGINX let anyone on the pod network run code in the controller, which by default could read every secret in the cluster.",
-      "Share with limits (SC-06, SC-02, AC-03): Set a quota for each namespace and a memory limit for each container, so that one team's mistake leaves room for the others. A namespace is a fair boundary between teams that trust each other. Customers, and teams with very different needs, should have their own nodes, and a cluster of their own where a break-in between them would do serious harm.",
-      "See what happens (AU-02, AU-12, AU-09, SI-04): Turn on the API audit log, which is off until you give the API server a policy, and send it out of the cluster as it is written. Watch the nodes too, for a new process, a new outside connection or a change to a file that should stay the same. Raise an alert when someone opens a shell in a container, grants rights across the cluster or starts a privileged pod, and when a service account's token is used from a new place.",
-      "Plan for a break-in (IR-04, CP-10, CP-09, IA-05): Copy the evidence first, since deleting a pod deletes its files. Then block the pod's traffic and take its node out of use. Assume the attacker read every secret and token on that node, and change them all. If they reached the control plane, build a new cluster from code and bring the data back from a copy they could not change, as SP-056 describes. Practise the rebuild twice a year, and time it."
+      "Protect the secrets (IA-05, SC-28, SC-12): Encrypt the cluster's database with a key held in a key management service, and protect its backups in the same way. Better still, have workloads fetch secrets from a secret store with their own identity, so that the cluster holds few of them. Turn off the automatic service account token for each pod that never calls the API. Where a pod does call it, use the short-lived token that Kubernetes renews by itself.",
+      "Single entry point for outside traffic (SC-07, SC-05, SA-22): Send all outside traffic through a gateway that ends TLS, accepts known routes and limits the rate of requests. The Gateway API, which the Kubernetes project now recommends, splits the work well: the platform team owns the gateway, and each application team owns its routes. Treat the gateway as the most exposed thing you run, on nodes of its own and with few rights. In March 2025 a flaw in Ingress NGINX let anyone on the pod network run code in the controller, which by default could read every secret in the cluster.",
+      "Limit each team's resources (SC-06, SC-02, AC-03): Set a quota for each namespace and a memory limit for each container, so that one team's mistake leaves room for the others. A namespace is a fair boundary between teams that trust each other. Customers, and teams with very different needs, should have their own nodes, and a cluster of their own where a break-in between them would do serious harm.",
+      "Record and monitor activity (AU-02, AU-12, AU-09, SI-04): Turn on the API audit log, which is off until you give the API server a policy, and send it out of the cluster as it is written. Watch the nodes too, for a new process, a new outside connection or a change to a file that should stay the same. Raise an alert when someone opens a shell in a container, grants rights across the cluster or starts a privileged pod, and when a service account's token is used from a new place.",
+      "Prepare to isolate and rebuild (IR-04, CP-10, CP-09, IA-05): Copy the evidence first, since deleting a pod deletes its files. Then block the pod's traffic and take its node out of use. Assume the attacker read every secret and token on that node, and change them all. If they reached the control plane, build a new cluster from code and bring the data back from a copy they could not change, as SP-056 describes. Practise the rebuild twice a year, and time it."
     ],
     "assumptions": "At least one application will be broken into, through a flaw of its own or a stolen token. The teams that share a cluster work for the same organisation, and customers' own code runs elsewhere or in a sandbox. If a cloud provider manages the control plane, it patches the control plane while you choose the version, the settings and who may use it. Your images are built and signed before they reach the platform.",
     "typicalChallenges": "Older images expect to run as root, so the Restricted level breaks some of them, and each needs a small change. Nobody has a full list of which service talks to which, so record the traffic for a few weeks before you deny it. Suppliers' add-ons often ask for rights across the whole cluster, and it takes persistence to get a shorter list. Upgrades are easy to put off until a version loses support. Many small clusters are easier to isolate and harder to keep up to date than a few large ones.",
@@ -1053,7 +1066,7 @@
     },
     {
       "id": "T-CTP-003",
-      "name": "Someone starts a harmful container",
+      "name": "A harmful container is started",
       "description": "A person or a program with the right to deploy starts a container that mines cryptocurrency, copies data or opens a way back in. Changes go through the pipeline with a second approval, and the API server refuses an image without your signature.",
       "mitigatedBy": [
         "CM-14",
@@ -1104,7 +1117,7 @@
     },
     {
       "id": "T-CTP-005",
-      "name": "A break-in spreads from one service to the next",
+      "name": "An attack spreads between services",
       "description": "From one container the attacker looks for databases and internal services, and most of them answer because they trust the network. Each namespace denies traffic by default, services prove who they are to each other, and a run of refused connections raises an alert.",
       "mitigatedBy": [
         "AC-04",
@@ -1131,7 +1144,7 @@
     },
     {
       "id": "T-CTP-006",
-      "name": "The cluster opens the cloud account",
+      "name": "A container gains access to the cloud account",
       "description": "A container asks the cloud's metadata address for the node's own credentials, then uses them to read storage or create machines. The address is blocked, each workload has a cloud identity with few rights, and the node's own identity can do little.",
       "mitigatedBy": [
         "AC-04",
@@ -1197,7 +1210,7 @@
     },
     {
       "id": "T-CTP-009",
-      "name": "A flaw in the platform hands over control",
+      "name": "A flaw in the platform gives control",
       "description": "As in December 2026, a user with modest rights turns a flaw in the control plane into full control. You know every cluster's version, you can upgrade within days, and the control plane can connect to little outside itself. Until the upgrade, an admission policy can block the known trick.",
       "mitigatedBy": [
         "SI-02",
@@ -1267,7 +1280,7 @@
     },
     {
       "id": "T-CTP-012",
-      "name": "The evidence disappears with the container",
+      "name": "Evidence is lost with the container",
       "description": "The attacker deletes the pod, or the platform replaces it as it does every day, and the logs inside go with it. The audit log and the nodes' events leave the cluster as they are written, to a place its administrators can't change, and responders copy a pod's files before they stop it.",
       "mitigatedBy": [
         "AU-02",
@@ -1312,7 +1325,7 @@
     },
     {
       "id": "T-CTP-014",
-      "name": "A hand-made change opens a hole",
+      "name": "A manual change weakens the cluster",
       "description": "An engineer fixes an urgent fault directly in the cluster, with a wide right or an open rule that everyone forgets. A tool compares the cluster with its definition, reports the change and puts it back, and a scan against the benchmark finds what the definition itself has wrong.",
       "mitigatedBy": [
         "CM-06",

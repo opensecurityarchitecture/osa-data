@@ -73,7 +73,7 @@ class Rules(unittest.TestCase):
         for see in ("SP-900", "SP-004", "SP-998"):  # itself, one merged into another, one that isn't there
             self.assertEqual(found(flows=[{**call, "see": see}, record]), {"model-see": {f"call: {see}"}})
         self.assertEqual(found(flows=[{**call, "note": "Signed by the QZX"}, {**record, "test": "Ask WQY"}]),
-                         {"model-short-forms": {"QZX", "WQY"}})
+                         {"model-abbreviations": {"QZX", "WQY"}})
 
     def test_each_rule_finds_its_fault(self):
         threat = GOOD["threats"][0]
@@ -98,7 +98,7 @@ class Rules(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
-        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-see", "model-short-forms"}
+        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-see", "model-abbreviations"}
         self.assertEqual(set(cases) | elsewhere, set(rules.RULES), "every rule has a case here")
 
 

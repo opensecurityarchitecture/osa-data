@@ -38,7 +38,7 @@ PATTERNS = ROOT / "data" / "patterns"
 CONTROLS = ROOT / "data" / "controls"
 OPEN_ITEMS = Path(__file__).parent / "pattern_open_items.json"
 RESERVED = PATTERNS / "_reserved.json"
-SHORT_FORMS = ROOT / "data" / "short-forms.json"
+ABBREVIATIONS = ROOT / "data" / "abbreviations.json"
 
 # SP-000 is the style guide and SP-999 tests the page's rendering. Nobody applies a deprecated pattern
 SKIP_IDS = {"SP-000", "SP-999"}
@@ -50,7 +50,7 @@ HTML = re.compile(r"</?(?:p|h[1-6]|ul|ol|li|a|b|i|strong|em|br|div|span|table|dl
 # The site is written in British English
 AMERICAN = re.compile(r"\b(?:organiz|prioritiz|authoriz|centraliz|minimiz|recogniz|utiliz|behavior|defense)\w*", re.I)
 # TLS, FIDO2, SBOMs, mTLS: a word with two capitals side by side. ID is a word of its own
-SHORT_FORM = re.compile(r"\b(?!IDs?\b)[A-Za-z]*[A-Z]{2,}[A-Za-z0-9]*\b")
+ABBREVIATION = re.compile(r"\b(?!IDs?\b)[A-Za-z]*[A-Z]{2,}[A-Za-z0-9]*\b")
 SECTIONS = ("description", "keyControlAreas", "assumptions", "typicalChallenges",
             "indications", "contraIndications", "threatResistance")
 
@@ -76,7 +76,7 @@ RULES = {
     "model-boundaries": "a step between two zones names a control that proves who is calling and one that encrypts the link",
     "model-owners": "every control has one actor in the model who answers for it",
     "model-see": "a step points to a pattern that is in use, other than its own",
-    "model-short-forms": "every short form in the model's technical lines is spelled out in data/short-forms.json",
+    "model-abbreviations": "every abbreviation in the model's technical lines is spelled out in data/abbreviations.json",
 }
 
 # A step that crosses from one zone to another needs one of each
@@ -111,7 +111,7 @@ def withdrawn_controls() -> set:
 
 @functools.cache
 def spelled_out() -> frozenset:
-    return frozenset(json.loads(SHORT_FORMS.read_text(encoding="utf-8"))["terms"])
+    return frozenset(json.loads(ABBREVIATIONS.read_text(encoding="utf-8"))["terms"])
 
 
 @functools.cache
@@ -204,7 +204,7 @@ def model_findings(pattern: dict) -> dict:
     found["model-see"] |= {f"{f['id']}: {f['see']}" for f in model["flows"]
                            if "see" in f and (f["see"] == pattern["id"] or f["see"] not in in_use())}
     lines = " ".join([*(f.get(k, "") for f in model["flows"] for k in ("note", "test")), *(z.get("trust", "") for z in model["zones"])])
-    found["model-short-forms"] |= {form for form in SHORT_FORM.findall(CONTROL_ID.sub("", lines))
+    found["model-abbreviations"] |= {form for form in ABBREVIATION.findall(CONTROL_ID.sub("", lines))
                                    if not {form, form.removesuffix("s")} & spelled_out()}
     return found
 

@@ -63,7 +63,7 @@ The validator compares every control name in a pattern with NIST's, so let the s
 
 Write the pattern's `architecture`: the zones and what you assume about each, the components in them, and the flows as numbered steps. `CLAUDE.md`, "Pattern Models", says how, and SP-056 is the example. Write the model before the prose. It shows which controls do the work, and where a step crosses from one zone to another without proving who is calling.
 
-The website draws two pictures from the model when it is built: the map, which shows the whole pattern on one screen, and the steps in detail. For the map, run `node scripts/place-parts.mjs SP-NNN` in osa-website and put the rows it prints in the model's `map`. When the text says there is one way in or out, name it in `routes`, and the checks prove it. To see both, run `node scripts/draw-patterns.mjs` there and open the files in `public/images/drawn/`. When a drawing reads badly, shorten the step's words or take a step out.
+The website draws two pictures from the model when it is built: the map, which shows the whole pattern on one screen, and the steps in detail. For the map, run `node scripts/place-parts.mjs SP-NNN` in osa-website and put the rows it prints in the model's `map`. Where a component is made of others, give those `partOf`, and where one runs on another, give it `runsOn`. When the text says there is one way in or out, name it in `routes`, and the checks prove it. To see both, run `node scripts/draw-patterns.mjs` there and open the files in `public/images/drawn/`. When a drawing reads badly, shorten the step's words or take a step out.
 
 ## 7. Check it on the site
 

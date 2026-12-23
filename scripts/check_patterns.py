@@ -191,6 +191,7 @@ def model_findings(pattern: dict) -> dict:
     found["model-links"] |= {f"{i} is used twice" for i, n in ids.items() if n > 1}
     found["model-links"] |= {f"{c}: no zone {z}" for c, z in zone_of.items() if z not in zones}
     found["model-links"] |= {f"nothing sits in {z}" for z in zones if z not in zone_of.values()}
+    found["model-links"] |= link_problems(model)
     for flow in model["flows"]:
         ends, acting = (flow["from"], flow["to"]), set(flow["controls"])
         at_a_step |= acting
@@ -216,6 +217,19 @@ def model_findings(pattern: dict) -> dict:
     return found
 
 
+def link_problems(model: dict) -> set:
+    """What is wrong with the parts a component is made of, and with what a component runs on."""
+    parts = {c["id"]: c for c in model["components"]}
+    inside = {i: c["partOf"] for i, c in parts.items() if "partOf" in c}
+    problems = {f"{i}: no component {c[link]}" for i, c in parts.items() for link in ("partOf", "runsOn") if link in c and c[link] not in parts}
+    problems |= {f"{i} is part of {whole}, which is a part itself" for i, whole in inside.items() if whole in inside}
+    problems |= {f"{i} is in another zone than {whole}" for i, whole in inside.items() if whole in parts and parts[whole]["zone"] != parts[i]["zone"]}
+    problems |= {f"{f['id']}: {end} is a part, so the step goes to {inside[end]}" for f in model["flows"] for end in (f["from"], f["to"]) if end in inside}
+    # Drawn as a line between two boxes, so both need one
+    problems |= {f"{i} and what it runs on each need a box" for i, c in parts.items() if "runsOn" in c and (i in inside or c["runsOn"] in inside or c["runsOn"] == i)}
+    return problems
+
+
 def map_problems(model: dict) -> set:
     """What is wrong with where a model's map puts its parts."""
     problems = set()
@@ -226,7 +240,8 @@ def map_problems(model: dict) -> set:
         for column, part in enumerate(line.split(" ")):
             if part != ".":
                 places[part].append((row, column))
-    parts = {c["id"]: c["zone"] for c in model["components"]}
+    # A part of another stands inside its box
+    parts = {c["id"]: c["zone"] for c in model["components"] if "partOf" not in c}
     problems |= {f"{p} has no place" for p in set(parts) - set(places)} | {f"no component {p}" for p in set(places) - set(parts)}
     blocks = {}
     for part, at in places.items():
@@ -243,8 +258,10 @@ def map_problems(model: dict) -> set:
 
 
 def route_problems(model: dict) -> set:
-    """The routes a model names that its own steps get round. This proves the model, not anyone's network."""
+    """The routes a model names that its own steps get round. This proves the model, not anyone's network.
+    A path ends at a person: a report to somebody who then acts is a decision, not a way through."""
     zone = {c["id"]: c["zone"] for c in model["components"]}
+    people = {c["id"] for c in model["components"] if "role" in c}
     steps = [(f["from"], f["to"]) for f in model["flows"]]
 
     def reach(start: str, without: str = "") -> set:
@@ -253,7 +270,7 @@ def route_problems(model: dict) -> set:
             part = todo.pop()
             if part not in seen and part != without:
                 seen.add(part)
-                todo += [to for at, to in steps if at == part]
+                todo += [to for at, to in steps if at == part and (zone[part] == start or part not in people)]
         return {zone[part] for part in seen if part in zone}
 
     problems = set()

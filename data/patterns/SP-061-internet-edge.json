@@ -1,0 +1,1225 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "id": "SP-061",
+  "slug": "internet-edge",
+  "title": "Internet Edge",
+  "description": "Protects the part of your service that strangers meet first: your domain names, your certificates and the service that filters traffic before it reaches your applications. Changes to a name need two people. Public certificate logs tell you when anyone issues a certificate for one of your names. An edge service absorbs floods and refuses known attacks, and your applications accept traffic from it alone. Maps 32 NIST 800-53 controls across names, cryptography, availability and monitoring. Use it for any website, API or online service that customers depend on.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-061",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Network & Communications",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-23",
+    "dateModified": "2026-12-23",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 to fill a gap found by OSA's review of its patterns: they covered web servers and the network zone behind the firewall, and none covered the names, certificates and shared services in front of them. Built from NIST SP 800-81 Rev. 3, the Chrome team's account of the September 2026 registry hijacks, CISA's directives on DNS tampering and on unsupported edge devices, the NCSC's guidance on denial of service, Cloudflare's report on attacks in the first half of 2026 and the CA/Browser Forum's Baseline Requirements. Written as a model, with its diagram drawn from the data."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-061-internet-edge.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "owners",
+        "name": "Owners",
+        "trust": "People, signed in as themselves",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "names",
+        "name": "Names and certificates",
+        "trust": "Whoever changes these becomes you",
+        "icon": "osa_dns"
+      },
+      {
+        "id": "internet",
+        "name": "Internet",
+        "trust": "Customers and attackers together",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "edge",
+        "name": "Edge service",
+        "trust": "Meets every request first",
+        "icon": "osa_shield_check"
+      },
+      {
+        "id": "apps",
+        "name": "Your applications",
+        "trust": "Answer the edge and nobody else",
+        "icon": "osa_server_web"
+      }
+    ],
+    "components": [
+      {
+        "id": "platform-team",
+        "name": "Platform team",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Looks after the names, the certificates and the edge service for the whole organisation."
+      },
+      {
+        "id": "app-teams",
+        "name": "Application teams",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Build the sites and APIs, and fix the flaws in them."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security operations",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Watches the names, the certificates and the traffic, and leads on a bad day."
+      },
+      {
+        "id": "registrar",
+        "name": "Domain registrar",
+        "zone": "names",
+        "kind": "service",
+        "description": "Holds your domain names, and tells each name's registry which DNS servers answer for it."
+      },
+      {
+        "id": "dns",
+        "name": "DNS service",
+        "zone": "names",
+        "kind": "service",
+        "description": "Answers when a browser or a mail server asks where one of your names points."
+      },
+      {
+        "id": "authority",
+        "name": "Certificate authority",
+        "zone": "names",
+        "kind": "service",
+        "description": "Issues the certificates that let a browser check it has reached you."
+      },
+      {
+        "id": "visitors",
+        "name": "Visitors",
+        "zone": "internet",
+        "kind": "actor",
+        "description": "Customers, partners, search engines and attackers, all arriving at the same address."
+      },
+      {
+        "id": "logs",
+        "name": "Public certificate logs",
+        "zone": "internet",
+        "kind": "service",
+        "description": "Record every certificate that browsers trust, for anyone to read. Also called Certificate Transparency."
+      },
+      {
+        "id": "edge-service",
+        "name": "Edge service",
+        "zone": "edge",
+        "kind": "service",
+        "description": "Takes every request, absorbs floods, refuses attacks and passes the rest on. Often a content delivery network with a web application firewall."
+      },
+      {
+        "id": "applications",
+        "name": "Sites and APIs",
+        "zone": "apps",
+        "kind": "service",
+        "description": "The services your customers came for."
+      }
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "serve",
+        "name": "Serve a visitor"
+      },
+      {
+        "id": "daily",
+        "name": "Look after it"
+      },
+      {
+        "id": "bad",
+        "name": "On a bad day"
+      }
+    ],
+    "flows": [
+      {
+        "id": "lock",
+        "phase": "set",
+        "from": "platform-team",
+        "to": "registrar",
+        "does": "Lock the names",
+        "note": "Two people and hardware keys",
+        "controls": [
+          "IA-02",
+          "AC-05",
+          "CM-05",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "publish",
+        "phase": "set",
+        "from": "platform-team",
+        "to": "dns",
+        "does": "Publish signed records",
+        "note": "From code, each with an owner",
+        "controls": [
+          "SC-20",
+          "CM-03",
+          "CM-08",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "behind",
+        "phase": "set",
+        "from": "platform-team",
+        "to": "edge-service",
+        "does": "Put every site behind the edge",
+        "note": "With one set of rules",
+        "controls": [
+          "SC-07",
+          "CM-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "renew",
+        "phase": "set",
+        "from": "edge-service",
+        "to": "authority",
+        "does": "Renew certificates by machine",
+        "note": "From the authority you named",
+        "controls": [
+          "SC-17",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "resolve",
+        "phase": "serve",
+        "from": "visitors",
+        "to": "dns",
+        "does": "Ask where the site is",
+        "note": "Two services can answer",
+        "controls": [
+          "SC-20",
+          "SC-22",
+          "IA-09",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "arrive",
+        "phase": "serve",
+        "from": "visitors",
+        "to": "edge-service",
+        "does": "Send a request",
+        "note": "Encrypted from the browser",
+        "controls": [
+          "SC-05",
+          "SC-13",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "filter",
+        "phase": "serve",
+        "from": "edge-service",
+        "to": "edge-service",
+        "does": "Refuse attacks",
+        "note": "Floods, known tricks, guessing",
+        "controls": [
+          "SC-05",
+          "SI-10",
+          "AC-07"
+        ]
+      },
+      {
+        "id": "pass",
+        "phase": "serve",
+        "from": "edge-service",
+        "to": "applications",
+        "does": "Pass on the rest",
+        "note": "Over a link that proves itself",
+        "controls": [
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "answer",
+        "phase": "serve",
+        "from": "applications",
+        "to": "visitors",
+        "does": "Return the page",
+        "note": "With only the scripts you chose",
+        "controls": [
+          "SC-18",
+          "SI-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "certs",
+        "phase": "daily",
+        "from": "logs",
+        "to": "security-operations",
+        "does": "See each new certificate",
+        "note": "And question one you did not order",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "daily",
+        "from": "edge-service",
+        "to": "security-operations",
+        "does": "Send logs and alerts",
+        "note": "With what was refused, and why",
+        "controls": [
+          "AU-02",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "outside",
+        "phase": "daily",
+        "from": "security-operations",
+        "to": "edge-service",
+        "does": "Look in from outside",
+        "note": "For forgotten sites and open doors",
+        "controls": [
+          "RA-05",
+          "CM-08",
+          "SA-22",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "shield",
+        "phase": "daily",
+        "from": "app-teams",
+        "to": "edge-service",
+        "does": "Block a new flaw, then fix it",
+        "note": "A rule in hours, the fix in days",
+        "controls": [
+          "SI-02",
+          "SI-10",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "retake",
+        "phase": "bad",
+        "from": "platform-team",
+        "to": "registrar",
+        "does": "Take a name back",
+        "note": "Through a contact you have met",
+        "controls": [
+          "IR-04",
+          "IR-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "move",
+        "phase": "bad",
+        "from": "platform-team",
+        "to": "dns",
+        "does": "Move to the second edge",
+        "note": "As you practised",
+        "controls": [
+          "CP-02",
+          "CP-04",
+          "CP-08",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps protect the names and put the sites behind the edge, the next follow a visitor's request and its answer, then come the regular checks and what to do on a bad day. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Before anyone reaches your application, they rely on three things you may never have drawn on a diagram: your domain name, the certificate that proves the name is yours, and the service that carries the traffic. Whoever controls the name can become you, with your address in the browser's bar and a valid padlock beside it.\n\nAttackers proved it several times in the autumn of 2026. In late September they broke into the registries that run three countries' domains, .gh, .sl and .as, changed the records and obtained certificates for Google and for other organisations. On 30 October thieves redirected fifteen customers' domains at one registrar, Name.com, to pages that emptied visitors' cryptocurrency wallets. The sites' own servers were never touched.\n\nFloods of traffic are cheap to order as well. Cloudflare counted 935 attacks above one terabit per second in the first half of 2026, enough to fill almost any organisation's connection. Nine attacks in ten end within ten minutes, before a person could react.\n\nThis pattern protects the names first. They sit with a registrar that locks them, and changes need two people. Certificates renew by machine, and the public logs show any that you didn't order. Every site stands behind an edge service that absorbs floods and refuses known attacks, and the applications accept traffic only from there. You practise the bad day, including the day when the edge service itself fails.\n\nSP-008 Public Web Server and SP-030 API Security cover the applications, and SP-046 finds what you have on the internet. This pattern covers what stands in front of them. Start with the registrar account, because it takes an afternoon and everything else depends on it.",
+    "keyControlAreas": [
+      "Lock the names (IA-02, AC-05, CM-05): List every domain name you own, and bring them to one registrar chosen for its security. Sign in with hardware keys, and have a second person approve each change. Ask for a registry lock on the names your business depends on. The registry then refuses any change until your registrar has confirmed it with you by another route. Use a recovery address on a different domain, because an attacker who takes the name also takes its email. Renew names years ahead, and keep the ones you retire.",
+      "Publish records from code (SC-20, CM-03, CM-08): Keep DNS records in a repository, each with an owner and a reason, and have a second person approve changes. Sign the zones with DNSSEC, so that nobody can forge an answer on the way. Remove a record before you give up the server or the cloud service it points to. A record left behind lets a stranger claim that service and speak in your name, and NIST's 2026 guide asks you to check for these regularly.",
+      "Certificates that renew themselves (SC-17, SC-12, SC-13): Certificates now last 200 days at most. The limit falls to 100 days on 15 March 2027 and to 47 days in 2029, so have a machine renew them. Publish CAA records that name the authority you use, and your account with it where the authority supports that. Allow only current versions of TLS. Keep private keys where they are used, and ask the edge service how it protects the ones it holds.",
+      "Watch the names and the certificates (SI-04, AU-06): Every certificate that browsers trust appears in public logs. Watch the logs for all your names, including the parked ones and those under country domains. Check every few minutes that your name servers and mail records are the ones you published, from outside your own network. Send these alerts to people who can act at night, through a channel that doesn't use the domain itself.",
+      "Everything behind the edge (SC-07, IA-09, SC-08, CM-06): Put every public site and API behind the edge service, with one set of rules kept as code. Then close the side door. Your servers should accept connections from the edge service only, and check its certificate, because an attacker who learns the server's own address will go straight to it. An outbound connection from your side to the edge does this well, since the server then needs no public address.",
+      "Absorb the floods (SC-05, SC-22): Choose a service with far more capacity than you could buy, and leave its protection switched on all the time, since most attacks are over before anyone could turn it on. Protect the DNS service in the same way, because a flood there takes down every site at once. Limit how many requests one visitor can make, tightest on sign-in, search and anything slow. Decide in advance which pages you would serve from a stored copy.",
+      "Refuse known attacks (SI-10, AC-07, SI-02, RA-05): Turn on the firewall's standard rules, watch what they would have refused, and then let them refuse it. Slow down anyone who tries many passwords, and ask for more proof. When a serious flaw appears in software you use, add a rule within hours and fix the software within days. The React flaw of December 2025, CVE-2025-55182, was on CISA's list of exploited vulnerabilities two days after it was announced. A rule buys time, and a determined attacker will find a way round it.",
+      "Choose the scripts on your pages (SC-18, SI-07, SA-09): Each script you load from another company runs as if you had written it. On 29 October 2026 attackers took over the DNS of a supplier whose script ran on the trading site Polymarket, which said $2.7 million was taken from its users. Keep other companies' scripts off the pages where people sign in or pay. Serve the scripts you can from your own site, tell the browser which sources to accept with a content security policy, and raise an alert when a script changes.",
+      "Know what faces outwards (CM-08, RA-05, SA-22): Compare what you believe is public with what a scan finds from outside, every week. Take down old sites and test systems. Replace firewalls, routers and remote access devices before their makers stop supporting them. In February 2026 CISA ordered US federal agencies to remove unsupported devices from the edges of their networks, after wide campaigns against them.",
+      "Trust the edge service with care (SA-09, IA-05, AC-05, AU-02): The edge service can usually read your customers' traffic, including passwords, so choose it as you would choose a bank. Agree where it processes data and how fast it tells you about a breach. Whoever holds its administration account can redirect your visitors, so protect that account as firmly as the registrar's. Give each script that calls its interface a narrow key of its own, and keep a log of every change.",
+      "Plan for the edge to fail (CP-02, CP-04, CP-08, SC-22): On 18 November 2025 a bad configuration file stopped much of Cloudflare's network for about three hours, and a large part of the web with it. Decide which services can wait and which can't. For those that can't, keep a second edge service ready, with a certificate, the same rules and enough capacity. Run your DNS on two separate services, so that the switch itself still works. Practise the move twice a year.",
+      "Take a name back (IR-04, IR-07, CP-04): Keep the registrar's emergency number on paper, with your account number and the name of someone you have spoken to. If a name is stolen, call them first, then the registry, then the certificate authority, and warn your customers from a different domain. Once the name is back, restore the records, cancel certificates you didn't order, end every session and assume that email sent during the theft was read."
+    ],
+    "assumptions": "Your customers find you by name, and trust the padlock. You rent most of the edge from other companies, and a few of them serve a large part of the internet. Attackers can hire a flood of traffic for very little. Your applications have flaws that you haven't found yet. Someone in the organisation can speak for it to a registrar at any hour.",
+    "typicalChallenges": "Domain names are often scattered across marketing teams, agencies and the personal account of someone who has left, so finding them all takes weeks. A registry lock makes every change slower, which is the point, and it surprises people on launch day. The firewall's rules refuse some honest customers at first. Closing the side door breaks old integrations that call the server directly. A second edge service costs money and stays idle, so agree which services deserve one.",
+    "indications": "Use this pattern when customers, partners or citizens reach you through a website, an app or an API, and an hour's absence or a false copy of your site would do real harm. It matters most to those who take payments, hold accounts or publish information that people rely on. It also suits an organisation with many domain names and no list of them.",
+    "contraIndications": "If your public presence is one page on a website builder or a social network, protect that account and your domain name, and leave the rest to the provider. For systems used only by your own staff, start with SP-015 and SP-029, and keep them off the public internet. For the safety of names your staff look up, see NIST SP 800-81 Rev. 3, which covers protective DNS.",
+    "threatResistance": "The pattern answers stolen names, false certificates, floods and attacks on known flaws. The lock and the second person stop most changes to a name, and the watch on the logs catches what gets past them. Some risk remains. A country's registry can be broken into, and then only speed helps. A small number of edge companies carry much of the web, so their bad day is yours unless you have a second route. A flaw in your own application is delayed by the firewall and removed only by the fix.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "You hold the domain names in the name of the organisation, and can show that you do."
+      },
+      {
+        "kind": "environment",
+        "statement": "The registrar and the registry offer a lock for your most important names."
+      },
+      {
+        "kind": "building-block",
+        "statement": "You know which sites, addresses and services you have on the internet.",
+        "pattern": "SP-046"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators sign in with authentication that resists phishing.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security operations receives the alerts and can act at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
+  },
+  "examples": {
+    "Online Shop": [
+      "The main domain has a registry lock, and two named people can ask for a change",
+      "The payment page loads scripts from the shop's own site and from its payment company",
+      "The edge service holds a stored copy of the catalogue, so that people can browse during an attack",
+      "Servers have no public address and connect outwards to the edge service"
+    ],
+    "Bank or Public Service": [
+      "Two edge services share the traffic every day, so that a switch is routine",
+      "DNS runs on two separate services from one set of records",
+      "Every new certificate for any of 400 names is compared with the orders list within minutes",
+      "The incident plan starts with a phone number for the registrar and a page on a different domain"
+    ],
+    "Software Company with an API": [
+      "Each customer has a limit on requests, and sign-in has the tightest one",
+      "New firewall rules run for a day in watching mode, then refuse",
+      "Changes to the edge service go through the same review as code",
+      "A weekly scan from outside is compared with the list of services"
+    ],
+    "Small Organisation": [
+      "The domain is in the organisation's own account, with a passkey and renewal paid five years ahead",
+      "The website sits behind an edge service's free or basic plan, with its protection switched on",
+      "Certificates renew by themselves, and a free service sends an email about each new one",
+      "Marketing scripts come through one person, who removes the ones nobody uses"
+    ],
+    "Developing Areas": [
+      "Browsers and certificate authorities are preparing certificates that a quantum computer can't forge, which are larger than today's. Ask your edge service for its plan, and see SP-040.",
+      "Certificates get shorter again in 2027 and 2029. An organisation that still renews by hand should change now.",
+      "AI agents and crawlers are a growing share of visitors. Decide which ones you welcome, and use the edge service to recognise them.",
+      "After the 2026 hijacks, ask how a country's registry protects itself before you build a business on its domain."
+    ]
+  },
+  "references": [
+    {
+      "title": "NIST SP 800-81 Rev. 3: Secure Domain Name System (DNS) Deployment Guide",
+      "url": "https://csrc.nist.gov/pubs/sp/800/81/r3/final",
+      "note": "How to run DNS safely, sign zones, find records that point nowhere and use DNS as a defence. March 2026."
+    },
+    {
+      "title": "Google: Chrome's Response to Recent ccTLD Registry Hijacks",
+      "url": "https://blog.google/security/chromes-response-to-recent-cctld-registry-hijacks/",
+      "note": "What happened to .gh, .sl and .as in September 2026, and what every domain owner should do. 6 October 2026."
+    },
+    {
+      "title": "The Block: Hackers hijack a dozen DeFi websites, all registered with Name.com",
+      "url": "https://www.theblock.co/news/defi/2026-10-31-hackers-hijack-a-dozen-defi-websites-all-registered-with-name-com-and-steal-about-138000-432251",
+      "note": "The hijacks of 30 October 2026, with the registrar's statement that fifteen domains were affected."
+    },
+    {
+      "title": "BleepingComputer: Polymarket halts trading after crypto-draining script breach",
+      "url": "https://www.bleepingcomputer.com/news/security/polymarket-halts-trading-after-crypto-draining-script-breach-25m-traced/",
+      "note": "How a script from another company's address took money from a trading site's users. October 2026."
+    },
+    {
+      "title": "CISA: Emergency Directive 19-01, Mitigate DNS Infrastructure Tampering",
+      "url": "https://www.cisa.gov/news-events/directives/ed-19-01-mitigate-dns-infrastructure-tampering-closed",
+      "note": "The same attack in 2019 and four actions against it that still apply: audit records, change passwords, add a second factor and watch certificate logs. Now closed."
+    },
+    {
+      "title": "CISA: Binding Operational Directive 26-02, Mitigating Risk From End-of-Support Edge Devices",
+      "url": "https://www.cisa.gov/news-events/directives/bod-26-02-mitigating-risk-end-support-edge-devices",
+      "note": "Why unsupported devices at the edge have to go, and a timetable for removing them. February 2026."
+    },
+    {
+      "title": "Cloudflare: DDoS Threat Report for the first half of 2026",
+      "url": "https://blog.cloudflare.com/ddos-threat-report-2026-h1/",
+      "note": "The number, size and length of attacks that one large network saw between January and June 2026."
+    },
+    {
+      "title": "Cloudflare: Outage on November 18, 2025",
+      "url": "https://blog.cloudflare.com/18-november-2025-outage/",
+      "note": "The company's own account of how one configuration file stopped much of its network."
+    },
+    {
+      "title": "NCSC: Denial of Service (DoS) guidance",
+      "url": "https://www.ncsc.gov.uk/collection/denial-service-dos-guidance-collection",
+      "note": "Five practices: understand your service, arrange defences upstream, scale, plan your response, and test and monitor."
+    },
+    {
+      "title": "CA/Browser Forum: Baseline Requirements for TLS Server Certificates",
+      "url": "https://cabforum.org/working-groups/server/baseline-requirements/requirements/",
+      "note": "The rules every public certificate authority follows, with the dates on which certificates get shorter."
+    },
+    {
+      "title": "RFC 8657: CAA Record Extensions for Account URI and ACME Method Binding",
+      "url": "https://www.rfc-editor.org/rfc/rfc8657.html",
+      "note": "How to say in DNS which account, at which authority, may order certificates for a name."
+    },
+    {
+      "title": "OWASP Top 10:2025",
+      "url": "https://top10.owasp.org/2025/",
+      "note": "The most common risks in web applications, which a firewall in front can delay and only the application can remove."
+    },
+    {
+      "title": "MITRE ATT&CK: Compromise Infrastructure, Domains (T1584.001)",
+      "url": "https://attack.mitre.org/techniques/T1584/001/",
+      "note": "How attackers take over domain names and the records under them, with examples."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-008",
+    "SP-016",
+    "SP-030",
+    "SP-031",
+    "SP-040",
+    "SP-046"
+  ],
+  "relatedPatternNames": [
+    "Public Web Server Pattern",
+    "DMZ Module",
+    "API Security",
+    "Security Monitoring and Response",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "External Attack Surface Management"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-008": "SP-008 covers the web server and the application on it. This pattern covers the names, certificates and filtering in front.",
+    "SP-016": "SP-016 separates public servers from your internal network. This pattern works further out, before traffic reaches your network at all.",
+    "SP-030": "SP-030 protects each API, with its sign-in and its data. This pattern limits and filters the traffic that reaches it.",
+    "SP-031": "SP-031 runs the monitoring and response. This pattern supplies alerts about names, certificates and refused traffic.",
+    "SP-040": "SP-040 moves your cryptography to algorithms that resist quantum computers. This pattern is one of the first places to do it.",
+    "SP-046": "SP-046 finds everything you have on the internet. This pattern protects what it finds."
+  },
+  "controls": [
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-07",
+      "name": "Unsuccessful Logon Attempts",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-08",
+      "name": "Telecommunications Services",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-07",
+      "name": "Incident Response Assistance",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-18",
+      "name": "Mobile Code",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-20",
+      "name": "Secure Name/Address Resolution Service (Authoritative Source)",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-22",
+      "name": "Architecture and Provisioning for Name/Address Resolution Service",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 2,
+    "AU": 2,
+    "CM": 4,
+    "CP": 3,
+    "IA": 3,
+    "IR": 2,
+    "RA": 1,
+    "SA": 2,
+    "SC": 9,
+    "SI": 4
+  },
+  "threats": [
+    {
+      "id": "T-EDG-001",
+      "name": "Someone takes over your domain name at the registrar",
+      "description": "An attacker steals the password to the registrar account, or talks its help desk into a reset, and points your name at their own server. Visitors see your address and a valid certificate. Sign-in needs a hardware key, changes need a second person, and the registry refuses a change that nobody has confirmed.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-05",
+        "CM-05",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-002",
+      "name": "A country's registry is broken into",
+      "description": "Attackers change records at the registry itself, as they did for three countries in September 2026, so your own locks count for nothing. The logs show the false certificate soon after it is issued. You keep your main service on a domain whose registry you have looked into, and you know whom to call.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-06",
+        "IR-04",
+        "IR-07",
+        "CP-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You can't prevent a break-in at a registry. Your watch and your contacts decide how long it lasts.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1588.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-003",
+      "name": "An old record hands your name to a stranger",
+      "description": "A campaign site closes, and its DNS record still points to a cloud address that anyone can now claim. The new owner of that address appears under your name. Every record has an owner and is removed before the service it points to, and a weekly check finds those that point nowhere.",
+      "mitigatedBy": [
+        "CM-08",
+        "CM-03",
+        "RA-05",
+        "SC-20"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.001"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-004",
+      "name": "A certificate is issued to someone else in your name",
+      "description": "An attacker who controls your DNS for a few minutes, or tricks a certificate authority, holds a valid certificate for months. Your CAA records name one authority and your account with it, the public logs report the new certificate, and you have it cancelled the same day.",
+      "mitigatedBy": [
+        "SC-17",
+        "SC-20",
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1588.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-005",
+      "name": "A certificate expires and the site stops",
+      "description": "The one person who renewed it by hand has left, and customers see a warning. Certificates renew by machine well before they end, each has an owner on a list, and an alert goes out when a renewal fails.",
+      "mitigatedBy": [
+        "SC-17",
+        "SC-12",
+        "CM-08",
+        "SI-04"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-EDG-006",
+      "name": "A flood of traffic takes the site down",
+      "description": "An attacker hires thousands of infected devices and fills your connection, or floods the DNS service so that nobody can find you. The edge service takes the traffic on a network far larger than the attack, all the time and without waiting for a person.",
+      "mitigatedBy": [
+        "SC-05",
+        "SC-22",
+        "CP-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The largest attacks keep growing, and you depend on your provider's capacity to grow with them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1498.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1498.002"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-007",
+      "name": "A flood of requests looks like real customers",
+      "description": "The attacker asks for the slowest page again and again from many addresses. Each visitor has a limit, slow pages have tighter ones, the edge service answers from stored copies where it can, and suspicious visitors are asked for proof.",
+      "mitigatedBy": [
+        "SC-05",
+        "SI-04",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A patient attacker can stay just under the limits, and tighter limits also refuse some real customers.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-008",
+      "name": "An attacker goes round the edge to your server",
+      "description": "The server's own address appears in an old DNS record or a certificate log, so the attacker connects to it directly, past every filter. The server accepts connections from the edge service alone and checks its certificate, or has no public address at all.",
+      "mitigatedBy": [
+        "SC-07",
+        "IA-09",
+        "CM-06",
+        "SC-08"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1590.002"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-009",
+      "name": "A new flaw in your web software is attacked within hours",
+      "description": "A flaw is announced at midday, and by evening attackers are trying it on every site they can find. You know which sites use the software, a new rule at the edge refuses the known forms of the attack, and the fix follows within days.",
+      "mitigatedBy": [
+        "SI-02",
+        "SI-10",
+        "RA-05",
+        "CM-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Attackers change the form of an attack to pass a rule. Only the fix removes the flaw.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1595.002"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-010",
+      "name": "Stolen passwords are tried by the thousand",
+      "description": "Passwords from another company's breach are tried against your sign-in page from many addresses at once. The edge service limits attempts, recognises the pattern and asks for more proof, and an alert follows when the failures rise.",
+      "mitigatedBy": [
+        "AC-07",
+        "SC-05",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A customer who uses the same password everywhere can still lose the account. SP-032 and SP-033 answer that.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-011",
+      "name": "Another company's script turns on your customers",
+      "description": "A supplier loses control of its domain or its code, and the script on your page begins to copy what people type. Few pages carry outside scripts, those where people sign in or pay carry none you could avoid, and the browser refuses sources you haven't named.",
+      "mitigatedBy": [
+        "SC-18",
+        "SI-07",
+        "SA-09",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A script from an approved source that turns bad runs until someone notices the change.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.007"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1056.003"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-012",
+      "name": "Someone changes the settings of the edge service",
+      "description": "An attacker finds a key to the edge service in a script, adds a rule that sends some visitors elsewhere, and switches off the logs. Keys are narrow and soon expire, people sign in with hardware keys, a second person approves a change, and the service's own log goes to security operations.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-02",
+        "AC-05",
+        "CM-03",
+        "AU-02"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-013",
+      "name": "The edge service has a bad day",
+      "description": "A fault at the provider takes your site down along with thousands of others, and its control panel fails too. Your most important services have a second edge service with the same rules, your DNS runs in two places, and you have practised the move.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-04",
+        "CP-08",
+        "SC-22",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Services without a second route wait for the provider to recover."
+    },
+    {
+      "id": "T-EDG-014",
+      "name": "An old device at the edge lets an attacker in",
+      "description": "A firewall or remote access device that its maker no longer supports has a known flaw, and it sits where anyone can reach it. A list shows every device facing outwards with the date its support ends, and each is replaced before then.",
+      "mitigatedBy": [
+        "SA-22",
+        "CM-08",
+        "SI-02",
+        "RA-05"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-EDG-015",
+      "name": "The edge service reads what your customers send",
+      "description": "The provider decrypts traffic to inspect it, so a breach or a legal order there exposes passwords and personal data. The contract says where the data is processed and who can see it, the keys are protected in hardware, and the most sensitive fields are encrypted inside the page.",
+      "mitigatedBy": [
+        "SA-09",
+        "SC-12",
+        "SC-13",
+        "SC-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "To filter traffic, the provider has to read most of it. You are choosing whom to trust.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    }
+  ]
+}

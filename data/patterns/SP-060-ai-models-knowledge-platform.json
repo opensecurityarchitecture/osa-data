@@ -1,0 +1,1307 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "id": "SP-060",
+  "slug": "ai-models-knowledge-platform",
+  "title": "AI Models and Knowledge Platform",
+  "description": "Runs AI models and gives them your organisation's knowledge, while each person sees only what they were already allowed to read. Every model comes from one store, where it was scanned and tested. Documents are copied with their permissions, and a search checks those permissions before the model sees any text. One gateway carries every request to a model, whether you host it or rent it, and keeps the record. Maps 36 NIST 800-53 controls across access, data, supply chain and monitoring. Use it when staff or customers ask questions of your own documents through an AI assistant, or when several teams share the same models.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-060",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Application & Infrastructure",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-23",
+    "dateModified": "2026-12-23",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 to fill a gap found by OSA's review of its patterns: three covered using, governing and automating with AI, and none covered the shared platform beneath them. Built from the OWASP Top 10 for LLM Applications 2026, NIST's work on adversarial machine learning and its December 2026 draft control overlays, the joint guidance on AI data security from CISA and partner agencies, CISA's list of exploited vulnerabilities, published research on poisoned knowledge and on embeddings, and MITRE ATT&CK. Written as a model, with its diagram drawn from the data."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-060-ai-models-knowledge-platform.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "People and assistants",
+        "trust": "Each request names a person",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "sources",
+        "name": "Your documents",
+        "trust": "Many people can write here",
+        "icon": "osa_document"
+      },
+      {
+        "id": "knowledge",
+        "name": "Knowledge platform",
+        "trust": "Holds a second copy of it all",
+        "icon": "osa_knowledge"
+      },
+      {
+        "id": "models",
+        "name": "Model platform",
+        "trust": "Treats a model file as code",
+        "icon": "osa_ai_model"
+      },
+      {
+        "id": "outside",
+        "name": "Outside",
+        "trust": "Others decide how it runs",
+        "icon": "osa_globe"
+      }
+    ],
+    "components": [
+      {
+        "id": "platform-team",
+        "name": "AI platform team",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Runs the models, the gateway and the knowledge platform for everyone else."
+      },
+      {
+        "id": "data-owners",
+        "name": "Data owners",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Decide which of their documents may be copied, for whom and for how long."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security operations",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Watches how the platform is used and leads the response when something goes wrong."
+      },
+      {
+        "id": "assistants",
+        "name": "Assistants",
+        "zone": "people",
+        "kind": "service",
+        "description": "The chat tools, applications and agents that people use. Each passes on who is asking."
+      },
+      {
+        "id": "documents",
+        "name": "Documents and records",
+        "zone": "sources",
+        "kind": "database",
+        "description": "Files, wikis, tickets and databases, each with its own list of who may read it."
+      },
+      {
+        "id": "intake",
+        "name": "Intake",
+        "zone": "knowledge",
+        "kind": "service",
+        "description": "Reads the sources, checks and cleans the text, and keeps the origin and the permissions with every piece."
+      },
+      {
+        "id": "index",
+        "name": "Knowledge index",
+        "zone": "knowledge",
+        "kind": "database",
+        "description": "Holds the pieces of text with their embeddings, the numbers that let a search match by meaning."
+      },
+      {
+        "id": "retrieval",
+        "name": "Search",
+        "zone": "knowledge",
+        "kind": "service",
+        "description": "Finds the pieces that match a question, among those the person may read."
+      },
+      {
+        "id": "store",
+        "name": "Model store",
+        "zone": "models",
+        "kind": "database",
+        "description": "The approved models, each with its source, licence, hash and test results."
+      },
+      {
+        "id": "gateway",
+        "name": "Model gateway",
+        "zone": "models",
+        "kind": "service",
+        "description": "One address for every model. It checks who is calling, applies limits and keeps the record."
+      },
+      {
+        "id": "serving",
+        "name": "Model servers",
+        "zone": "models",
+        "kind": "service",
+        "description": "Run the models you host yourself, usually on machines with graphics processors."
+      },
+      {
+        "id": "hubs",
+        "name": "Public model hubs",
+        "zone": "outside",
+        "kind": "service",
+        "description": "Where most open models are published, by companies and by strangers."
+      },
+      {
+        "id": "providers",
+        "name": "Model providers",
+        "zone": "outside",
+        "kind": "service",
+        "description": "Companies that run a model for you and answer requests over the internet."
+      }
+    ],
+    "phases": [
+      {
+        "id": "model",
+        "name": "Bring in a model"
+      },
+      {
+        "id": "know",
+        "name": "Bring in knowledge"
+      },
+      {
+        "id": "answer",
+        "name": "Answer a question"
+      },
+      {
+        "id": "daily",
+        "name": "Look after it"
+      },
+      {
+        "id": "bad",
+        "name": "When something goes wrong"
+      }
+    ],
+    "flows": [
+      {
+        "id": "fetch",
+        "phase": "model",
+        "from": "hubs",
+        "to": "store",
+        "does": "Bring in the file",
+        "note": "Scanned, hashed, weights only",
+        "controls": [
+          "SR-11",
+          "SI-03",
+          "SI-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "test",
+        "phase": "model",
+        "from": "store",
+        "to": "serving",
+        "does": "Test it, then serve it",
+        "note": "With no way out to the internet",
+        "controls": [
+          "SA-11",
+          "SC-07",
+          "SC-39"
+        ]
+      },
+      {
+        "id": "agree",
+        "phase": "know",
+        "from": "data-owners",
+        "to": "intake",
+        "does": "Agree what may be copied",
+        "note": "For whom, and until when",
+        "controls": [
+          "RA-02",
+          "PT-02",
+          "SI-12",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "copy",
+        "phase": "know",
+        "from": "documents",
+        "to": "intake",
+        "does": "Copy it with its permissions",
+        "note": "Leave out secrets and hidden text",
+        "controls": [
+          "AC-16",
+          "SI-10",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "save",
+        "phase": "know",
+        "from": "intake",
+        "to": "index",
+        "does": "Store it encrypted",
+        "note": "With its origin beside each piece",
+        "controls": [
+          "SC-28",
+          "SR-04",
+          "SC-12"
+        ]
+      },
+      {
+        "id": "ask",
+        "phase": "answer",
+        "from": "assistants",
+        "to": "retrieval",
+        "does": "Ask for matching text",
+        "note": "In the name of the person asking",
+        "controls": [
+          "IA-02",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "match",
+        "phase": "answer",
+        "from": "retrieval",
+        "to": "index",
+        "does": "Search what they may read",
+        "note": "Permission first, then meaning",
+        "controls": [
+          "AC-03",
+          "AC-16"
+        ]
+      },
+      {
+        "id": "prompt",
+        "phase": "answer",
+        "from": "assistants",
+        "to": "gateway",
+        "does": "Send the question and text",
+        "note": "The text marked as data",
+        "controls": [
+          "SC-05",
+          "AU-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "rent",
+        "phase": "answer",
+        "from": "gateway",
+        "to": "providers",
+        "does": "Use a provider if allowed",
+        "note": "Only data its contract covers",
+        "controls": [
+          "AC-04",
+          "SA-09",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "reply",
+        "phase": "answer",
+        "from": "gateway",
+        "to": "assistants",
+        "does": "Return the answer",
+        "note": "Checked for secrets and links",
+        "controls": [
+          "SI-15",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sync",
+        "phase": "daily",
+        "from": "documents",
+        "to": "intake",
+        "does": "Carry changes across",
+        "note": "Deleted files, withdrawn rights",
+        "controls": [
+          "AC-16",
+          "SI-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "attack",
+        "phase": "daily",
+        "from": "platform-team",
+        "to": "gateway",
+        "does": "Attack it yourself",
+        "note": "After a change to model or data",
+        "controls": [
+          "CA-08",
+          "SA-11",
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "update",
+        "phase": "daily",
+        "from": "platform-team",
+        "to": "gateway",
+        "does": "Update it within days",
+        "note": "Then the index and the servers",
+        "controls": [
+          "SI-02",
+          "CM-08",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "watch",
+        "phase": "daily",
+        "from": "gateway",
+        "to": "security-operations",
+        "does": "Send the record and alerts",
+        "note": "Who asked, and which sources",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "AC-23",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "purge",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "index",
+        "does": "Take out the bad text",
+        "note": "And find the answers it reached",
+        "controls": [
+          "IR-04",
+          "SR-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "revert",
+        "phase": "bad",
+        "from": "platform-team",
+        "to": "store",
+        "does": "Return to the last good model",
+        "note": "And change the keys it could reach",
+        "controls": [
+          "CP-10",
+          "IA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps bring in a model and the documents it will use, the next follow one question to its answer, then come the regular care and the response when something goes wrong. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A model on its own knows nothing about your organisation. To make it useful, teams copy documents into a store it can search, a method called retrieval-augmented generation, or RAG. When someone asks a question, the platform finds matching passages and hands them to the model along with the question.\n\nTwo things change when you do that. The store is a second copy of your most useful documents, often without the permissions the originals had. And the model reads whatever it is handed, so a sentence in a document can work as an instruction. In June 2025 Microsoft fixed a flaw in its 365 Copilot that researchers named EchoLeak. One email to an employee could make the assistant send company data to a stranger, and nobody had to click anything.\n\nThe software in the middle is young, and attackers have found it. In 2026 CISA added four flaws in LiteLLM, a popular model gateway, to its list of vulnerabilities under attack, along with five in Langflow, a tool for building AI workflows. A gateway like that holds the keys to every model an organisation pays for.\n\nThis pattern puts the platform in order. Models enter through one store, where each is scanned and tested. Documents bring their permissions with them, and the search applies them before the model sees any text. Every request passes one gateway with limits and a record. Assistants treat the text they receive as data, and the answer is checked on its way out.\n\nSP-027 Secure LLM Usage covers using a model safely, and SP-047 covers agents that act. This pattern covers the platform both of them stand on. Start with the permissions and the gateway, because they limit the harm from nearly everything else.",
+    "keyControlAreas": [
+      "Search only what the person may read (AC-03, AC-16, AC-06, IA-02): Copy each document's permissions along with its text, and have the search apply them for the person who is asking. The check has to come before the model sees anything, because a model can't keep a secret it has been handed. Let the assistant act with the person's own identity, instead of one account that reads everything. Several search products can now do this for common document stores, so look for it when you choose one. Then fix the originals. A folder that was open to the whole company for years becomes easy to find on the day an assistant can search it.",
+      "Decide what goes in (RA-02, PT-02, SI-12): Ask the owner of each source what it holds, who may use it and when it should be deleted. Leave out what the assistant has no need of, such as payroll files and passwords pasted into tickets. Check that you may use personal data for this purpose before you copy it. Keep separate indexes for separate purposes, so that a customer assistant never searches the same store as the legal team.",
+      "Check the text on its way in (SI-10, SR-04, CM-03): In laboratory tests, the PoisonedRAG study found that five planted texts, among millions of others, could make a model give the attacker's chosen answer nine times in ten. Take text from sources with an owner, and hold back pages that anyone can edit until someone has reviewed them. Strip hidden text, scripts and tiny or white letters. Record the origin, date and author with every piece, so that you can show a reader where an answer came from and remove one source in a single step.",
+      "Treat embeddings as documents (SC-28, SC-12, AC-03): An embedding is a list of numbers that stands for the meaning of a passage. It looks anonymous, and yet researchers rebuilt 92% of short passages word for word from theirs. Give the index, its backups and its logs the same protection as the documents they came from, with encryption and a key you control.",
+      "One store for models (SR-11, SI-03, SI-07, CM-08): Bring each model in once, scan it, record its hash and serve it from your own store. Loading a model file can run code, because the older pickle format allows it. Choose files in the safetensors format, which hold weights alone, and refuse any model that needs its own code to run until someone has read that code. Keep a list of every model in use, with its version, licence and owner, and the models you fine-tuned yourself.",
+      "Keep the servers closed (SC-07, SC-08, SC-39, SI-02): Model servers and knowledge indexes belong on a private network, and answer the gateway and the search service alone, over encrypted connections. In May 2026 researchers reported that Chroma, a widely used index, would load and run a stranger's model before it checked who was asking. Give model servers no route to the internet. Expect frequent updates to this software, and install them within days. Run different groups' most sensitive work on separate machines, since graphics processors and shared caches were built for speed.",
+      "One gateway for every model (IA-09, IA-05, SC-05, AU-02): Send all requests through a gateway, for hosted and rented models alike. It knows which application is calling and for whom, sets a limit on use and spending, and keeps the providers' keys so that no application holds one. That makes it a prize. Put it on a private network, update it first, keep its administration page away from its users, and store the keys in your secret store.",
+      "Choose where data may go (AC-04, SA-09, SA-04): Decide which kinds of data may go to which provider, and let the gateway enforce it. The contract should say that your data trains nobody's model, how long prompts are kept, where they are processed and how soon you hear about a breach. Send the most sensitive questions to a model you host.",
+      "Mark text as data, and check the answer (SI-15, SI-10, SC-07): Tell the model which part of its input is the question and which part is a source, and tell it to treat sources as information. That lowers the risk, and a clever instruction can still get through, so limit what a wrong answer can do. Remove links and images that point to unknown addresses, since loading one can carry data out. Look for keys and personal data in the answer. Show the reader the sources, and have a person confirm anything that leads to an action.",
+      "Test it before users do (SA-11, CA-08, CM-03, RA-03): Keep a set of questions with known answers, and another set of attacks, including hidden instructions and requests for documents the tester shouldn't see. Run both when the model, the prompt or the sources change. A provider can change a model behind the same name, so fix the version where you can, and run the tests every week where you can't.",
+      "Watch how it is used (SI-04, AU-06, AC-23): Record who asked, which sources the search returned and which model answered. The full text of questions is often sensitive too, so protect it and keep it for a short time. Raise an alert when one person draws far more documents than their colleagues do, when a source suddenly appears in many answers, and when spending jumps.",
+      "Be ready to undo it (IR-04, CP-10, SI-12, IA-05): Carry deletions and withdrawn permissions from the originals to the index within a day, and at once for urgent ones. When a source turns out to be false or hostile, remove it by its origin, find the answers that used it and tell the people who read them. Keep the last good version of each model and prompt. A model trained on personal data can't reliably be made to forget it, so keep that data in the index, where you can delete it."
+    ],
+    "assumptions": "Models will follow some instructions they shouldn't, and no filter stops every one. People will ask the assistant for things they would never have looked for by hand. The document stores can tell you who may read each file. Some models are rented and some are run in-house, and the mix will change within a year. The people who write documents are mostly well-meaning, and a few pages can be edited by almost anyone.",
+    "typicalChallenges": "Permissions in the original stores are often wrong, and the assistant makes that visible to everyone at once. Copying permissions is slower than copying text, and some sources can't export them. Teams have usually built several small indexes before a platform exists, each with its own copy and its own keys. Limits on use annoy the people with the best ideas, so set them with those people. Testing takes effort, because the same question can get a different answer each time.",
+    "indications": "Use this pattern when an assistant answers questions from your own documents, when several teams call models with keys of their own, or when you host open models yourself. It matters most where the documents include personal data, client files or trade secrets. It also suits an organisation that has bought an assistant for its office software and wants to know what that assistant can reach.",
+    "contraIndications": "If staff only use a provider's chat service with no company documents connected, start with SP-027. If you build agents that change records or spend money, use this pattern for the models and the knowledge, and SP-047 for the actions. For a single small set of public documents, a hosted search feature with a spending limit is enough.",
+    "threatResistance": "The pattern answers documents shown to the wrong person, planted text, unsafe model files and exposed servers. Checking permissions before the search is the strongest part, because it holds whatever the model does. Some risk remains. Instructions hidden in a document can still change an answer, and a false page written by a trusted colleague looks like any other. Showing sources and keeping a person in charge of decisions limits both. Data sent to a provider is protected by a contract and by their security.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "The document stores hold permissions that are roughly right, and can tell the platform about changes to them."
+      },
+      {
+        "kind": "building-block",
+        "statement": "People sign in once, and applications can act in the name of the person who is using them.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Services have identities and short-lived credentials of their own.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Documents are classified, so that the platform can tell a public one from a confidential one.",
+        "pattern": "SP-013"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone decides which uses of AI are acceptable, and who answers for them.",
+        "pattern": "SP-045"
+      }
+    ]
+  },
+  "examples": {
+    "Assistant for Staff in a Large Company": [
+      "The assistant searches the document store in the name of the person asking, and shows a link to each source",
+      "Files marked confidential go only to a model the company hosts",
+      "The team ran a report of widely shared folders and closed the ones nobody needed before the launch",
+      "Security operations sees an alert when anyone draws more than a set number of documents in an hour"
+    ],
+    "Bank that Hosts Its Own Models": [
+      "Each model is scanned, tested and signed before it reaches the model store",
+      "Model servers have no route to the internet and take requests only from the gateway",
+      "Trading and advisory teams have separate indexes and separate servers",
+      "Every answer about a client keeps the list of documents behind it for five years"
+    ],
+    "Customer Help on a Public Website": [
+      "The index holds published help pages and nothing else",
+      "The gateway limits each visitor and the total spending for the day",
+      "Links in an answer can point only to the company's own site",
+      "A person at the help desk takes over when the answer involves money"
+    ],
+    "Small Organisation": [
+      "Staff use the assistant built into their office software, which follows the permissions of each file",
+      "One person reviews what is shared with everyone, four times a year",
+      "Applications use one provider through a gateway run as a service, with a monthly limit",
+      "The contract says the provider won't train on the organisation's data"
+    ],
+    "Developing Areas": [
+      "On 11 December 2026 NIST published drafts of the first control overlays for these systems, IR 8605 and IR 8605A, covering method and predictive models. It plans the overlay for generative models in 2027.",
+      "Assistants are gaining a memory of past conversations. Treat that memory as another index, with an owner, permissions and a date for deletion.",
+      "Confidential computing on graphics processors can keep prompts hidden from the company that runs the machine. Check what a provider really attests before you rely on it.",
+      "Signatures and parts lists for models are at an early stage. Ask for them, and keep your own record of hashes until they are common."
+    ]
+  },
+  "references": [
+    {
+      "title": "OWASP Top 10 for LLM Applications 2026",
+      "url": "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/",
+      "note": "The most common risks in applications built on language models, with examples and defences. August 2026."
+    },
+    {
+      "title": "OWASP: Vector and Embedding Weaknesses",
+      "url": "https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/",
+      "note": "The risks of the knowledge index itself, from missing permissions to planted text. From the 2025 edition."
+    },
+    {
+      "title": "NIST IR 8605 (draft): Control Overlays for Securing SI Systems, Overview and Methodology",
+      "url": "https://csrc.nist.gov/pubs/ir/8605/ipd",
+      "note": "How NIST is choosing SP 800-53 controls for AI systems. Draft of 11 December 2026, open for comment until 12 February 2027. SI stands for super intelligence, the term US agencies now use for AI."
+    },
+    {
+      "title": "NIST AI 100-2 E2025: Adversarial Machine Learning, a Taxonomy and Terminology of Attacks and Mitigations",
+      "url": "https://csrc.nist.gov/pubs/ai/100/2/e2025/final",
+      "note": "The kinds of attack on models, including poisoning and hidden instructions, in shared terms. March 2025."
+    },
+    {
+      "title": "NIST SP 800-218A: Secure Software Development Practices for Generative AI and Dual-Use Foundation Models",
+      "url": "https://csrc.nist.gov/pubs/sp/800/218/a/final",
+      "note": "What to add to a secure development process when the product contains a model. July 2024."
+    },
+    {
+      "title": "CISA and partners: AI Data Security, Best Practices for Securing Data Used to Train and Operate AI Systems",
+      "url": "https://www.cisa.gov/news-events/alerts/2025/05/22/new-best-practices-guide-securing-ai-data-released",
+      "note": "Protecting the data behind AI systems, from where it came from to how it is stored. May 2025."
+    },
+    {
+      "title": "NCSC: Guidelines for secure AI system development",
+      "url": "https://www.ncsc.gov.uk/collection/guidelines-secure-ai-system-development",
+      "note": "The UK's guidance, agreed with agencies in many countries, on designing, building and running AI systems."
+    },
+    {
+      "title": "PoisonedRAG: Knowledge Corruption Attacks to Retrieval-Augmented Generation of Large Language Models",
+      "url": "https://arxiv.org/abs/2402.07867",
+      "note": "The study in which five planted texts among millions changed the answer in 90% of attempts. USENIX Security 2025."
+    },
+    {
+      "title": "Text Embeddings Reveal (Almost) As Much As Text",
+      "url": "https://arxiv.org/abs/2310.06816",
+      "note": "The study that rebuilt 92% of short passages exactly from their embeddings. EMNLP 2023."
+    },
+    {
+      "title": "EchoLeak: The First Real-World Zero-Click Prompt Injection Exploit in a Production LLM System",
+      "url": "https://arxiv.org/abs/2509.10540",
+      "note": "How one email could draw data out of Microsoft 365 Copilot (CVE-2025-32711), step by step, and what would have stopped it."
+    },
+    {
+      "title": "HiddenLayer: ChromaToast Served Pre-Auth",
+      "url": "https://www.hiddenlayer.com/research/chromatoast-served-pre-auth",
+      "note": "How a popular knowledge index ran code from a stranger before it checked who was asking (CVE-2026-45829). May 2026."
+    },
+    {
+      "title": "CISA: Known Exploited Vulnerabilities Catalog",
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "note": "The flaws that attackers are using now. Search it for the AI software you run."
+    },
+    {
+      "title": "Hugging Face: Pickle Scanning",
+      "url": "https://huggingface.co/docs/hub/security-pickle",
+      "note": "Why opening some model files can run code, and what the largest public hub does about it."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-013",
+    "SP-027",
+    "SP-045",
+    "SP-047",
+    "SP-057",
+    "SP-058"
+  ],
+  "relatedPatternNames": [
+    "Data Security Pattern",
+    "Secure LLM Usage",
+    "AI Governance and Responsible AI",
+    "Secure Agentic AI Frameworks",
+    "Workload Identity, Secrets and Certificates",
+    "Software Supply Chain"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-013": "SP-013 classifies and protects data wherever it is. This pattern carries that classification into the copies an AI platform makes.",
+    "SP-027": "SP-027 covers how people and applications use a language model safely. This pattern covers the shared platform that serves the model and its knowledge.",
+    "SP-045": "SP-045 decides which uses of AI are acceptable and who answers for them. This pattern builds the platform those uses run on.",
+    "SP-047": "SP-047 covers agents that call tools and take actions. This pattern supplies the models and the knowledge they use.",
+    "SP-057": "SP-057 gives services an identity without stored keys. This pattern uses it between the assistants, the gateway and the search.",
+    "SP-058": "SP-058 brings in outside software safely. This pattern applies the same idea to models, which need a few checks of their own."
+  },
+  "controls": [
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-16",
+      "name": "Security and Privacy Attributes",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "AC-23",
+      "name": "Data Mining Protection",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PT-02",
+      "name": "Authority to Process Personally Identifiable Information",
+      "family": "PT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-02",
+      "name": "Security Categorization",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-04",
+      "name": "Acquisition Process",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-15",
+      "name": "Information Output Filtering",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-04",
+      "name": "Provenance",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-11",
+      "name": "Component Authenticity",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 5,
+    "AU": 2,
+    "CA": 1,
+    "CM": 2,
+    "CP": 1,
+    "IA": 3,
+    "IR": 1,
+    "PT": 1,
+    "RA": 2,
+    "SA": 3,
+    "SC": 6,
+    "SI": 7,
+    "SR": 2
+  },
+  "threats": [
+    {
+      "id": "T-AMK-001",
+      "name": "The assistant shows someone a document they shouldn't see",
+      "description": "An employee asks about pay, and the answer quotes a file that belongs to the board. The index held the file without its permissions, and the assistant read it with an account that sees everything. Every piece of text now carries its permissions, and the search applies them for the person asking before the model sees a word.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-16",
+        "AC-06",
+        "IA-02",
+        "RA-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The platform follows the permissions it is given. A file that was open to everyone by mistake stays open here.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-002",
+      "name": "Hidden instructions in a document steer the model",
+      "description": "An attacker sends an email or uploads a file with a line written for the model, telling it to look up other data or to give a false answer. The intake strips hidden text, the assistant marks sources as data, the search returns only what this person may read, and the answer is checked before it goes out.",
+      "mitigatedBy": [
+        "SI-10",
+        "SI-15",
+        "AC-03",
+        "CA-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "No filter recognises every instruction. The permissions and the check on the answer limit what one can achieve.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-003",
+      "name": "Someone plants false knowledge",
+      "description": "A few invented pages, in a wiki that anyone can edit, lead the assistant to give staff the wrong bank details for a supplier. Pages from open sources wait for a review, each piece keeps its origin, readers see the source, and an alert follows when one source suddenly appears in many answers.",
+      "mitigatedBy": [
+        "SI-10",
+        "SR-04",
+        "CM-03",
+        "AU-06",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A false page by a trusted author looks like any other until a reader questions it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-004",
+      "name": "A model file runs code when it is opened",
+      "description": "A model from a public hub has code hidden in its file, which runs on your server the first time it loads. The store takes files that hold weights alone, scans each one and records its hash. The servers run each model apart from the others, with no route to the internet.",
+      "mitigatedBy": [
+        "SI-03",
+        "SR-11",
+        "SI-07",
+        "SC-39",
+        "SC-07"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-005",
+      "name": "The model itself was altered to mislead",
+      "description": "Someone publishes a copy of a well-known model that behaves normally until a certain phrase appears. You take models from their makers, compare the hash with the one they publish, and test each model with your own questions and attacks before anyone uses it.",
+      "mitigatedBy": [
+        "SR-11",
+        "SI-07",
+        "SA-11",
+        "CA-08",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Tests find the behaviour they look for. A trigger that nobody guesses can stay hidden.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-006",
+      "name": "The knowledge index is open to the network",
+      "description": "An attacker finds the index or a model server on the internet, or reaches it from a laptop inside, and copies everything or runs code on it. Both sit on a private network, answer two known services that prove who they are, and are updated within days.",
+      "mitigatedBy": [
+        "SC-07",
+        "IA-09",
+        "SI-02",
+        "SC-28",
+        "SC-08"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-007",
+      "name": "Someone rebuilds the documents from their embeddings",
+      "description": "A supplier or a developer receives a copy of the embeddings, described as anonymous, and a known method turns many of them back into text. Embeddings, backups and logs have the same encryption, access rules and deletion dates as the documents.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "AC-03",
+        "SI-12"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-008",
+      "name": "The model gateway gives up its keys",
+      "description": "Attackers use a new flaw in the gateway to read the keys to every model provider, with the record of what people asked. The gateway is on a private network, its administration page is apart, the keys are in a secret store and can be changed in minutes, and it is the first thing you update.",
+      "mitigatedBy": [
+        "SI-02",
+        "SC-07",
+        "IA-05",
+        "AC-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Attackers may use a new flaw before a fix exists, as they did with a popular gateway in 2026.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-009",
+      "name": "Confidential data goes to the wrong provider",
+      "description": "A team sends client files to a model whose contract lets the provider keep them. The gateway knows the class of the data and the rules for each provider, sends the sensitive requests to a model you host, and refuses the rest.",
+      "mitigatedBy": [
+        "AC-04",
+        "SA-09",
+        "SA-04",
+        "RA-02",
+        "PT-02",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Once data is with a provider, your protection is their security and the contract.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-010",
+      "name": "An answer carries data out",
+      "description": "A planted instruction makes the model add an image whose address contains the text of a private email, and the reader's screen fetches it. The gateway removes links and images that point outside a short list, looks for keys and personal data, and your own testers try the trick after every change.",
+      "mitigatedBy": [
+        "SI-15",
+        "SC-07",
+        "CA-08",
+        "AC-03"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1020"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-011",
+      "name": "Someone collects the whole library, one question at a time",
+      "description": "A person about to leave, or an attacker with their login, asks thousands of questions and keeps the answers. The search limits how much one person can draw in an hour, compares them with their colleagues, and tells security operations.",
+      "mitigatedBy": [
+        "AC-23",
+        "SC-05",
+        "SI-04",
+        "AU-02",
+        "AU-06",
+        "AC-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1119"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-012",
+      "name": "A stolen key runs up the bill",
+      "description": "An attacker finds a provider's key in a script or a public repository and sells access to the model at your expense. Applications hold no provider keys, the gateway sets a spending limit for each of them, and a jump in use raises an alert.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-09",
+        "SC-05",
+        "SI-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1496.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
+      ]
+    },
+    {
+      "id": "T-AMK-013",
+      "name": "The model changes and nobody notices",
+      "description": "A provider replaces the model behind the same name, or a new version goes live in-house, and answers that were right last week are now wrong. Versions are fixed where possible, the same tests run after each change and every week, and the last good version is ready to return.",
+      "mitigatedBy": [
+        "CM-03",
+        "SA-11",
+        "CM-08",
+        "CP-10",
+        "SA-09"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-AMK-014",
+      "name": "Deleted data lives on in the platform",
+      "description": "A customer asks you to delete their data, or a document is withdrawn, and the assistant still quotes it a month later. Deletions reach the index within a day by the origin recorded with each piece, and logs have an end date.",
+      "mitigatedBy": [
+        "SI-12",
+        "AC-16",
+        "SR-04",
+        "PT-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A model that was trained on the data can't reliably forget it, so personal data stays out of training."
+    },
+    {
+      "id": "T-AMK-015",
+      "name": "One team's data reaches another through shared machines",
+      "description": "Two teams use the same model server, and a cache or the memory of a graphics processor gives one a trace of the other's text. Each request is kept apart, the most sensitive work has servers of its own, and each purpose has its own index.",
+      "mitigatedBy": [
+        "SC-39",
+        "SC-07",
+        "SI-02",
+        "AC-16"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Graphics processors separate workloads less firmly than processors do, and new ways across are still being found.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1005"
+        }
+      ]
+    }
+  ]
+}

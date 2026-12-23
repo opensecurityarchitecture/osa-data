@@ -17,7 +17,7 @@ Agree with the founder:
 
 - the id (`^[a-z][a-z0-9_]+$`, such as `eu_ai_act`), the slug (`eu-ai-act`), the name, publisher, version and region;
 - the official text, in the version in force, from the publisher. For EU law use `https://publications.europa.eu/resource/celex/<CELEX>`, because EUR-Lex refuses automated fetches. Where the publisher gives the text out only through a form or a login, a founder downloads it: leave such forms to the founders;
-- the clause level, which is the level at which the framework is applied: articles, paragraphs or subcategories. CIS is applied by its safeguards. SOC 2 is applied by its criteria, each read with its points of focus. Grundschutz++ is applied by its base requirements, with their enhancements folded in. C5:2026 is applied by its 168 criteria, with their optional additional criteria folded in the same way, and BOT's IT risk notification by the items of its attachments plus the sections that bind in their own right;
+- the clause level, which is the level at which the framework is applied: articles, paragraphs or subcategories. CIS is applied by its safeguards. SOC 2 is applied by its criteria, each read with its points of focus. Grundschutz++ is applied by its base requirements, with their enhancements folded in. C5:2026 is applied by its 168 criteria, with their optional additional criteria folded in the same way, BOT's IT risk notification by the items of its attachments plus the sections that bind in their own right, and the CBN's framework by its numbered and lettered items, with a section's opening sentence as a clause only where it sets a duty of its own;
 - the licences, below.
 
 Where the publisher's versions in two languages differ, rate from one and compare the other with it, sub-criterion by sub-criterion. Two agents shared the work for C5:2026, whose English version 1.0.2 trailed the German 1.1.1. They found 31 small differences, none of which changed a control. Record the version used and the differences in `metadata.edition`.
@@ -35,6 +35,7 @@ OSA's data is CC BY-SA 4.0. The licence of the framework's text settles what the
 - NCA's ECC-2 and CCC-2: marked Public and TLP White, which allows sharing, with no licence for reuse stated. As for C5, the files keep NCA's control and subcontrol ids and the CCC's levels, with OSA's own titles, rationale and gaps. The Arabic text is the binding one, and OSA rated NCA's English text.
 - RBI's 2026 Directions: RBI's website lets its text be reproduced unchanged and with credit, which leaves out changed versions. The file keeps RBI's paragraph numbers, with OSA's own titles, rationale and gaps.
 - CERT-In's Directions: CERT-In's website asks for permission before its text is reproduced. The file keeps the numbers of the directions, with OSA's own titles, rationale and gaps.
+- The CBN's 2024 framework for banks in Nigeria: no licence for reuse is stated. As for C5, the file keeps the CBN's section and item numbers, with OSA's own titles, rationale and gaps.
 - The Bank of Thailand's notification: under section 7 of Thailand's Copyright Act B.E. 2537, a state body's notification is not a copyright work, so the file quotes its Thai titles as `title_th`.
 - A publisher's mapping file that states no licence: use it for a cross-check only (step 3b).
 

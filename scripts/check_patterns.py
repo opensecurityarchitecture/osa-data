@@ -67,7 +67,14 @@ RULES = {
     "references": "at least five references, each with a title, an https address and a note",
     "plain-text": "the text holds no HTML",
     "british-spelling": "the text is in British English",
+    "model-links": "the model's steps join components it has, in zones it has, and name controls the pattern lists",
+    "model-has-critical": "every critical control acts at a step of the model",
+    "model-boundaries": "a step between two zones names a control that proves who is calling and one that encrypts the link",
 }
+
+# A step that crosses from one zone to another needs one of each
+PROVES_WHO = {"IA-02", "IA-03", "IA-08", "IA-09"}
+ENCRYPTS = {"SC-08", "SC-13"}
 
 
 def texts(value):
@@ -143,7 +150,37 @@ def findings(pattern: dict, withdrawn: set) -> dict:
     found["plain-text"] |= {tag.split()[0].strip("</>") for text in texts(prose) for tag in HTML.findall(text)}
     found["british-spelling"] |= {word.lower() for text in texts([prose, pattern.get("examples", {})])
                                   for word in AMERICAN.findall(HTML.sub(" ", text))}
+    found.update(model_findings(pattern))
     return {rule: items for rule, items in found.items() if items}
+
+
+def model_findings(pattern: dict) -> dict:
+    """The items in a pattern's model (its "architecture") that miss a rule. A pattern without one has none."""
+    model = pattern.get("architecture")
+    if not model:
+        return {}
+    found = collections.defaultdict(set)
+    zones = [z["id"] for z in model["zones"]]
+    phases = {p["id"] for p in model.get("phases", [])}
+    zone_of = {c["id"]: c["zone"] for c in model["components"]}
+    controls = pattern.get("controls", [])
+    listed = {c["id"] for c in controls}
+    at_a_step = set()
+    ids = collections.Counter([*zones, *(c["id"] for c in model["components"]), *(f["id"] for f in model["flows"])])
+    found["model-links"] |= {f"{i} is used twice" for i, n in ids.items() if n > 1}
+    found["model-links"] |= {f"{c}: no zone {z}" for c, z in zone_of.items() if z not in zones}
+    found["model-links"] |= {f"nothing sits in {z}" for z in zones if z not in zone_of.values()}
+    for flow in model["flows"]:
+        ends, acting = (flow["from"], flow["to"]), set(flow["controls"])
+        at_a_step |= acting
+        found["model-links"] |= {f"{flow['id']}: no component {end}" for end in ends if end not in zone_of}
+        found["model-links"] |= {f"{flow['id']}: {cid} is not listed" for cid in acting - listed}
+        if (phases or flow.get("phase")) and flow.get("phase") not in phases:
+            found["model-links"].add(f"{flow['id']}: no phase {flow.get('phase')}")
+        if zone_of.get(ends[0]) != zone_of.get(ends[1]) and not (acting & PROVES_WHO and acting & ENCRYPTS):
+            found["model-boundaries"].add(flow["id"])
+    found["model-has-critical"] |= {c["id"] for c in controls if c.get("emphasis") == "critical"} - at_a_step
+    return found
 
 
 def load_patterns() -> dict:

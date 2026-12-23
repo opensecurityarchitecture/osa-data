@@ -24,6 +24,14 @@ GOOD = {
 }
 
 
+MODEL = {
+    "zones": [{"id": "outside", "name": "Outside", "trust": "None"}, {"id": "inside", "name": "Inside", "trust": "Some"}],
+    "components": [{"id": "caller", "zone": "outside"}, {"id": "service", "zone": "inside"}],
+    "flows": [{"id": "call", "from": "caller", "to": "service", "controls": ["AC-02", "IA-02", "SC-08"]},
+              {"id": "record", "from": "service", "to": "service", "controls": ["AU-02"]}],
+}
+
+
 def changed(**paths):
     pattern = copy.deepcopy(GOOD)
     pattern.update(paths)
@@ -36,6 +44,25 @@ class Rules(unittest.TestCase):
 
     def test_a_sound_pattern_has_no_findings(self):
         self.assertEqual(self.found(GOOD), {})
+
+    def test_a_model_is_checked_against_the_pattern(self):
+        controls = [*GOOD["controls"], {"id": "IA-02", "emphasis": "standard"}, {"id": "SC-08", "emphasis": "standard"}]
+
+        def found(**parts):
+            pattern = changed(architecture={**MODEL, **parts}, controls=controls)
+            return {rule: items for rule, items in self.found(pattern).items() if rule.startswith("model-")}
+
+        call, record = MODEL["flows"]
+        self.assertEqual(found(), {})
+        self.assertEqual(found(flows=[{**call, "controls": ["AC-02", "SC-08"]}, record]), {"model-boundaries": {"call"}})
+        self.assertEqual(found(flows=[{**call, "controls": ["AC-02", "IA-02"]}, record]), {"model-boundaries": {"call"}})
+        self.assertEqual(found(flows=[{**call, "controls": ["IA-02", "SC-08"]}, record]), {"model-has-critical": {"AC-02"}})
+        self.assertEqual(found(flows=[call, {**record, "controls": ["IR-04"]}]), {"model-links": {"record: IR-04 is not listed"}})
+        self.assertEqual(found(flows=[call, {**record, "phase": "later"}]), {"model-links": {"record: no phase later"}})
+        self.assertEqual(found(flows=[call, {**record, "to": "gone"}])["model-links"], {"record: no component gone"})
+        self.assertEqual(found(components=[*MODEL["components"], {"id": "lost", "zone": "nowhere"}]), {"model-links": {"lost: no zone nowhere"}})
+        self.assertEqual(found(zones=[*MODEL["zones"], {"id": "empty"}]), {"model-links": {"nothing sits in empty"}})
+        self.assertEqual(found(components=[*MODEL["components"], {"id": "call", "zone": "inside"}]), {"model-links": {"call is used twice"}})
 
     def test_each_rule_finds_its_fault(self):
         threat = GOOD["threats"][0]
@@ -60,7 +87,8 @@ class Rules(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
-        self.assertEqual(set(cases) | {"controls-current"}, set(rules.RULES), "every rule has a case here")
+        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries"}
+        self.assertEqual(set(cases) | elsewhere, set(rules.RULES), "every rule has a case here")
 
 
 class OpenItems(unittest.TestCase):

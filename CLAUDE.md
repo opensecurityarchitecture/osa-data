@@ -142,12 +142,24 @@ Optional fields for the quality dimensions (review deck at `/decks/quality-dimen
 - The gaps older patterns had when the check was added are in `scripts/pattern_open_items.json`, which only gets shorter. A new gap fails. So does a fixed one that is still listed: `python3 scripts/check_patterns.py --prune` takes it off. Never add to `open`. A finding that is right as it stands goes under `kept`, with the reason.
 - On a pull request it also compares each pattern with the commit the request starts from. A change to what a reader sees needs a new `metadata.dateModified`, which the page and the card print.
 
+## Fix Times
+
+OSA's position on how fast to fix a flaw, for every pattern (Russell, 23 December 2026). State it the same way wherever a pattern gives a time.
+
+- On anything the internet can reach, or for a flaw under attack: block the attack within minutes and fix it within hours. The NCSC asked for hours rather than days on 1 December 2026.
+- For routine updates, the NCSC's limits: 5 days for internet-facing services, 7 for operating systems and applications, 14 for internal systems.
+- Days for a serious flaw is where many organisations start. Weeks is behind. A standard's own limit, such as the month in PCI DSS 6.3.3, is the outer limit.
+- Say what makes it possible: parts lists that show where the flaw is, a rule at the edge, a build that tests and releases by machine, a few servers first, and a quick way back.
+- Industrial control systems (SP-023) are the exception: isolate the system first, and patch when it is safe.
+
 ## Pattern Models
 
 A pattern's `architecture` describes it as data (December 2026; SP-056 was the first). The website draws the diagram from it at each build, so nobody draws a new pattern by hand.
 
 - `zones` are the places, in order from left to right, each with what the pattern assumes about it. `components` say what sits in each zone. `flows` are the steps in order, each from one component to another, or to itself for work done in one place. `phases` group the steps by when they happen.
 - A step speaks to two readers (Russell, 23 December 2026). `does` is the bold line: short, starts with a verb, and uses words any manager knows, such as "Send the payment". `note` is the line under it, for a practitioner: what is done or checked, and how, in exact terms and at most 80 characters, such as "TLS 1.2+ with certificate check; schema, amount and order ID validated". Name the protocol, standard, setting or interval, and quote a figure only where the pattern's text has it. A zone's `trust` is technical too. Aim for eight to sixteen steps, and three to five zones.
+- `test` says how to show that a step works: something to try, and the result to expect, in at most 140 characters ("Offer TLS 1.1. Expect a refused connection."). `see` names the pattern that covers the step in depth. The website shows both when a reader points at the step, with the threats it stops, which it works out from the controls.
+- An abbreviation in a technical line (TLS, SBOM, SVID) needs an entry in `data/abbreviations.json`, in plain words. `check_patterns.py` fails without one.
 - The people are components of kind `actor`, each with a `role` from the schema's list of OSA's generic actors, a name in the singular ("Administrator"), one sentence saying what they do here, and `answersFor`: the controls that actor is accountable for. Every control has exactly one, which `check_patterns.py` checks. A step a person takes starts from that person. A customer or a partner may answer for none.
 - Each zone and each step names an `icon` from the website's library, by file name without `.svg`: what the place is, or what the step does. One icon keeps one meaning across the patterns: `osa_log` for sending records, `osa_alert` for a warning, `osa_approval` for a yes, `osa_padlock` for locking or cutting off, `osa_search` for looking, `osa_lifecycle` for changing or renewing. See how the other models use one before you choose.
 - `check_patterns.py` checks the model. Each step joins components that exist and names controls the pattern lists. Every critical control acts at a step. A step between two zones names a control that proves who is calling (IA-02, IA-03, IA-08 or IA-09) and one that encrypts the link (SC-08 or SC-13).

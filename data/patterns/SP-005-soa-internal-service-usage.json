@@ -1,302 +1,1267 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-005",
   "slug": "soa-internal-service-usage",
-  "joomla_id": 212,
   "title": "SOA Internal Service Usage Pattern",
-  "description": "Security architecture for internal service-to-service communication in SOA and microservices environments. Covers mutual authentication, transport security, authorisation enforcement, input validation, and denial-of-service protection within the enterprise service bus or service mesh.",
+  "description": "Security architecture for the calls and messages between your own services. Gives each service an identity, lets the owner say who may call it, and checks every call for the service and for the user behind it. Covers the service directory, meshes, message queues, tokens passed down a chain, limits and tracing. Maps 29 NIST 800-53 controls to the steps where they act. Use it for microservices, an integration bus or an event stream, and wherever one of your systems calls another.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-005",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Operations",
     "status": "published",
     "type": "pattern",
     "datePublished": "2008-03-13",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-23",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 round the calls and messages between services, taking in the publish and find steps of SP-004, against NIST SP 800-204A, 800-207A, 800-228 and 800-233 and the OAuth standards, with its diagram drawn from the data."
   },
   "diagram": {
-    "svg": "/images/patterns/08_03_19_Pattern_005_SOA_Internal_Usage.svg",
-    "png": "/images/OSA_images/patterns/08_03_19_Pattern_005_SOA_Internal_Usage.png"
+    "svg": "/images/drawn/sp-005-soa-internal-service-usage.svg"
   },
-  "content": {
-    "description": "Internal service-to-service communication is the backbone of any service-oriented architecture. Unlike external-facing APIs where the trust boundary is obvious, internal services often operate under an implicit assumption of trust that is dangerously misplaced. A compromised internal service, a rogue developer, or a lateral-moving attacker can exploit weak internal controls to access sensitive data, escalate privileges, or disrupt composite service chains. This pattern establishes the security architecture for service communication within the enterprise perimeter.\n\nThe pattern assumes a distributed enterprise service bus (ESB) or modern service mesh model, where security enforcement is embedded in each service component rather than centralised at a single gateway. Each service authenticates its peers using X.509 certificates issued by an internal CA, establishing mutual TLS at the transport layer. Transaction-level authentication is handled through SAML tokens (or modern equivalents like JWT/OAuth2), providing identity context that flows through composite service chains. Every transaction is authorised independently -- there is no inherited trust from a prior hop in the chain.\n\nAccess control is granular and service-specific. Each service enforces its own authorisation decisions based on the authenticated caller identity, applying least privilege principles so that a service only exposes the minimum operations its consumers need. Information flow enforcement prevents sensitive data from leaking across trust boundaries within the architecture -- for example, a reporting service should not be able to invoke a payment service directly if the data flow policy does not permit it. Unsuccessful authentication attempts are tracked and throttled to prevent brute-force attacks against service endpoints.\n\nTransmission integrity and confidentiality are enforced at the wire level. All inter-service communication is encrypted and integrity-protected, ensuring that even internal network traffic cannot be intercepted or modified by an attacker who has gained access to the network segment. Session authenticity controls prevent session hijacking or replay attacks between services.\n\nInput validation is the final defence layer. Every service must validate all inputs regardless of whether the caller is another internal service. Composite services that chain multiple operations are particularly vulnerable to injection attacks, XML external entity (XXE) attacks, and deserialization exploits that propagate through the service chain if any single service fails to validate its inputs.",
-    "keyControlAreas": [
-      "Access Control and Authorisation (AC-01, AC-03, AC-04, AC-06): Access control policy (AC-01) must define the authorisation model for internal service-to-service communication. Access enforcement (AC-03) ensures each service validates the caller's identity and permissions before processing a request -- no implicit trust based on network location. Information flow enforcement (AC-04) restricts which services can communicate with each other, preventing unauthorised data flows across internal boundaries. Least privilege (AC-06) mandates that each service consumer is granted only the specific operations and data scopes it requires. In a service mesh, implement these controls through AuthorizationPolicy resources; in traditional ESB architectures, use policy enforcement points at each service endpoint.",
-      "Authentication and Brute-Force Protection (IA-01, IA-02, IA-07, AC-07): Service authentication is the foundation of internal SOA security. Identification and authentication policy (IA-01) must cover machine-to-machine authentication, not just human users. User identification and authentication (IA-02) extends to service accounts and workload identities, where each service presents verifiable credentials (X.509 certificates, JWTs, SPIFFE IDs). Cryptographic module authentication (IA-07) ensures that the TLS implementation and token validation use approved cryptographic modules. Failed authentication attempts (AC-07) must be logged and rate-limited to prevent brute-force attacks against service credentials, with automated lockout or circuit-breaking after threshold violations.",
-      "Transport Security (SC-08, SC-09, SC-23): All inter-service communication must be protected for both integrity (SC-08) and confidentiality (SC-09). Mutual TLS is the standard implementation: both the calling and responding service present certificates, establishing encrypted and integrity-protected channels. This prevents eavesdropping and man-in-the-middle attacks even from privileged network positions. Session authenticity (SC-23) ensures that service sessions cannot be hijacked or replayed -- implement through short-lived tokens, nonce-based session binding, and certificate pinning where appropriate. In Kubernetes environments, service meshes like Istio provide automatic mTLS; in traditional environments, configure TLS at the ESB or application server layer.",
-      "Denial of Service Protection (SC-05): Internal services are vulnerable to denial of service from other internal services, whether through misconfiguration, runaway processes, or deliberate attack. Implement rate limiting, circuit breakers, and bulkhead patterns to prevent one service from overwhelming another. Set resource quotas and connection limits per service consumer. Monitor service response times and error rates to detect degradation before it cascades through composite service chains. In microservices architectures, tools like Envoy proxy, Hystrix, or resilience4j provide these capabilities at the service mesh or application level.",
-      "Audit and Input Validation (AU-02, SI-10): Every service invocation must generate an audit record (AU-02) including caller identity, operation requested, timestamp, and outcome. For composite services, correlation IDs should trace a transaction across all participating services to enable end-to-end forensic analysis. Input validation (SI-10) is non-negotiable even for internal services. Validate data type, length, range, and format at every service boundary. Reject malformed requests rather than attempting to sanitise them. This prevents injection attacks, XXE, and deserialisation exploits from propagating through service chains where a single unvalidated input can compromise multiple downstream services."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Owners",
+        "trust": "People, signed in as themselves",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "control",
+        "name": "Control plane",
+        "trust": "Whoever runs it can be any service",
+        "icon": "osa_authority"
+      },
+      {
+        "id": "caller",
+        "name": "Calling service",
+        "trust": "Could be taken over tomorrow",
+        "icon": "osa_container"
+      },
+      {
+        "id": "broker",
+        "name": "Broker",
+        "trust": "Can read what passes through",
+        "icon": "osa_queue"
+      },
+      {
+        "id": "called",
+        "name": "Called service",
+        "trust": "Trusts no address and no neighbour",
+        "icon": "osa_container"
+      }
     ],
-    "assumptions": "Service authentication uses X.509 certificates issued by an internal certificate authority, establishing trust through a managed PKI infrastructure. Transaction-level authentication uses SAML tokens or modern equivalents (JWT, OAuth2). Every transaction is authorised independently at each service boundary -- no inherited trust from prior hops. The enterprise service bus or service mesh is implemented in a distributed manner, with security enforcement embedded in each component that contributes to service delivery rather than centralised at a single chokepoint.",
-    "typicalChallenges": "End-to-end quality of service management for composite services is a major challenge. While SLAs can be defined and monitored for individual services, the dynamic nature of service composition makes end-to-end QoS difficult to guarantee or even measure. Performance overhead from per-transaction authorisation is significant and tends to drive architects toward coarser-grained service interfaces, creating tension between security granularity and performance requirements. Certificate lifecycle management at scale -- provisioning, rotation, and revocation of X.509 certificates across hundreds or thousands of service instances -- requires robust PKI automation. Maintaining consistent security policies across heterogeneous service implementations (different languages, frameworks, and platforms) is operationally demanding. Debugging authentication and authorisation failures in complex service chains is difficult without proper distributed tracing and correlation ID infrastructure.",
-    "indications": "Apply this pattern whenever internal services communicate within an enterprise environment, particularly when services handle sensitive data, execute financial transactions, or operate across different internal trust domains. It is essential when composite services chain multiple operations where a security failure at any point in the chain could compromise the entire transaction. Use it when the internal network cannot be assumed to be trusted -- which, following zero trust principles, should be the default assumption. It is particularly important in environments where multiple development teams independently build and deploy services, as the implicit trust between teams may not reflect actual security posture.",
-    "contraIndications": "This pattern may be over-engineered for very small, monolithic applications where all components run in the same process and share the same trust context. If all services are owned, developed, and operated by a single small team within a single security domain, and there is no regulatory requirement for inter-service authentication, a lighter-weight approach may be appropriate. However, even in these cases, consider applying the pattern as the architecture grows -- retrofitting mutual authentication and per-service authorisation is significantly harder than building it in from the start.",
-    "threatResistance": "This pattern addresses lateral movement by an attacker who has compromised one internal service and attempts to pivot to others -- mutual authentication and per-service authorisation prevent inherited trust exploitation. It mitigates eavesdropping on internal network traffic through mandatory transport encryption. It resists service impersonation through certificate-based mutual authentication. It prevents privilege escalation through independent per-transaction authorisation with least privilege enforcement. Input validation at each service boundary prevents injection and deserialisation attacks from propagating through composite service chains. Rate limiting and circuit breakers resist denial of service attacks between internal services. Comprehensive audit logging enables detection of anomalous service-to-service communication patterns that indicate compromise."
+    "components": [
+      {
+        "id": "service-owners",
+        "name": "Service owners",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Build a service, publish it and say who may call it."
+      },
+      {
+        "id": "platform-team",
+        "name": "Platform team",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Runs the control plane and the broker."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security operations",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Watch for calls that make no sense."
+      },
+      {
+        "id": "issuer",
+        "name": "Issuer",
+        "zone": "control",
+        "kind": "service",
+        "description": "Gives each service a certificate, and swaps tokens."
+      },
+      {
+        "id": "directory",
+        "name": "Service directory",
+        "zone": "control",
+        "kind": "service",
+        "description": "Says where each service is and what it offers."
+      },
+      {
+        "id": "call-rules",
+        "name": "Call rules",
+        "zone": "control",
+        "kind": "service",
+        "description": "Say which service may call which, and for what."
+      },
+      {
+        "id": "caller-service",
+        "name": "Service A",
+        "zone": "caller",
+        "kind": "service",
+        "description": "Calls another service, often because a person asked for something."
+      },
+      {
+        "id": "topics",
+        "name": "Queues and topics",
+        "zone": "broker",
+        "kind": "service",
+        "description": "Hold messages until somebody reads them."
+      },
+      {
+        "id": "called-service",
+        "name": "Service B",
+        "zone": "called",
+        "kind": "service",
+        "description": "Holds the data or does the work. It checks every call itself."
+      }
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "call",
+        "name": "A call"
+      },
+      {
+        "id": "message",
+        "name": "A message"
+      },
+      {
+        "id": "look",
+        "name": "Look after it"
+      },
+      {
+        "id": "bad",
+        "name": "When a service is taken"
+      }
+    ],
+    "flows": [
+      {
+        "id": "guard",
+        "phase": "set",
+        "from": "platform-team",
+        "to": "issuer",
+        "does": "Guard the control plane",
+        "note": "Few hands, and the root key offline",
+        "icon": "osa_chip",
+        "controls": [
+          "SC-12",
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "publish",
+        "phase": "set",
+        "from": "service-owners",
+        "to": "directory",
+        "does": "Publish a service",
+        "note": "Tested, signed, with a second yes",
+        "icon": "osa_repository",
+        "controls": [
+          "CM-05",
+          "SA-11",
+          "SI-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "allow",
+        "phase": "set",
+        "from": "service-owners",
+        "to": "call-rules",
+        "does": "Say who may call it",
+        "note": "Everything else is refused",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-04",
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "identity",
+        "phase": "set",
+        "from": "issuer",
+        "to": "caller-service",
+        "does": "Give each service an identity",
+        "note": "A certificate that lasts hours",
+        "icon": "osa_id_card",
+        "controls": [
+          "SC-17",
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "find",
+        "phase": "call",
+        "from": "caller-service",
+        "to": "directory",
+        "does": "Look up the address",
+        "note": "And check the signature on it",
+        "icon": "osa_search",
+        "controls": [
+          "SI-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "swap",
+        "phase": "call",
+        "from": "caller-service",
+        "to": "issuer",
+        "does": "Swap the user's token",
+        "note": "For one that fits the next service only",
+        "icon": "osa_certificate",
+        "controls": [
+          "IA-13",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "call",
+        "from": "caller-service",
+        "to": "called-service",
+        "does": "Call over an encrypted line",
+        "note": "Each side checks the other's name",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "IA-09",
+          "SC-13",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "decide",
+        "phase": "call",
+        "from": "called-service",
+        "to": "called-service",
+        "does": "Decide on this call",
+        "note": "Which service, for which person",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-03",
+          "AC-06",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "answer",
+        "phase": "call",
+        "from": "called-service",
+        "to": "caller-service",
+        "does": "Answer, or fail fast",
+        "note": "Within the limit for this caller",
+        "icon": "osa_clock",
+        "controls": [
+          "SC-05",
+          "SI-11",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sign",
+        "phase": "message",
+        "from": "caller-service",
+        "to": "topics",
+        "does": "Sign it and send it",
+        "note": "To the topics it may write to",
+        "icon": "osa_mail",
+        "controls": [
+          "SI-07",
+          "AC-03",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "read",
+        "phase": "message",
+        "from": "topics",
+        "to": "called-service",
+        "does": "Check it before use",
+        "note": "Who signed, how old, seen before",
+        "icon": "osa_checklist",
+        "controls": [
+          "SC-23",
+          "SI-07",
+          "SI-10",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "trace",
+        "phase": "look",
+        "from": "called-service",
+        "to": "security-operations",
+        "does": "Record each call",
+        "note": "One number from end to end",
+        "icon": "osa_log",
+        "controls": [
+          "AU-12",
+          "AU-06",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "retire",
+        "phase": "look",
+        "from": "service-owners",
+        "to": "directory",
+        "does": "Take old services out",
+        "note": "With their rules and their identity",
+        "icon": "osa_disposal",
+        "controls": [
+          "CM-08",
+          "CM-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "cut",
+        "phase": "bad",
+        "from": "platform-team",
+        "to": "call-rules",
+        "does": "Cut the service off",
+        "note": "Its rules, certificate and tokens",
+        "icon": "osa_firewall",
+        "controls": [
+          "IR-04",
+          "AC-04",
+          "IA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "reissue",
+        "phase": "bad",
+        "from": "platform-team",
+        "to": "issuer",
+        "does": "Replace the issuer if it fell",
+        "note": "Trust the old and the new for a while",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "CP-10",
+          "SC-12",
+          "SC-17",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set up identities and rules. Then service A calls service B directly, and after that it sends a message through a broker. The last steps are the regular work and what to do when a service is taken over. Solid badges are critical controls. Click any control for its full text.",
+  "content": {
+    "description": "Behind one page on a website there may be thirty services calling each other. This pattern covers those calls. It gives each service an identity, lets the owner of a service say who may call it, and has the called service check each call for itself. A place on the internal network counts for nothing.\n\nEvery call has two questions to answer. Which service is asking? And for whom? A certificate answers the first. A token answers the second, and it has to name the person, the calling service and the one service it is meant for. Many designs check the first and forward the user's original token down the chain. Any service on the way can then use it anywhere.\n\nA trust between services that nobody checks can undo everything. In 2025 a researcher found that tokens Microsoft's own services used among themselves could be turned into any user of any customer of Entra ID. The part that named the user wasn't signed, one API missed whose customer the token belonged to, and issuing it left no record. Microsoft fixed it within days of the report.\n\nTwo shapes need different care. In a direct call, or a service mesh, the two sides check each other. With an integration bus, a queue or an event stream, each side checks the broker, and the broker sits in the middle and can read or change what passes. There the sender signs the message itself, and the reader checks that signature.\n\nThe directory that says where services are is part of the design. If an attacker can change an entry, calls go to the wrong place. This part comes from an older pattern, SP-004, which is now merged into this one.",
+    "keyControlAreas": [
+      "Guard the control plane (SC-12, SC-17, AC-05, AC-06, IA-02): The issuer, the directory and the rules decide what every service believes. Keep the root key offline and sign day-to-day certificates with a key below it that you can replace. Keep the number of administrators small, let them in with a second factor that resists phishing, and have a second person approve a change. Let each team change the rules for its own services. In Kubernetes, look at who can create workloads in the system namespaces, since that often amounts to the same power.",
+      "Give each service its own identity (IA-09, SC-17, IA-05): One identity for each service and each environment, issued by the platform and renewed every few hours. SPIFFE is the open standard for the names and the documents. Turn off shared accounts and passwords in configuration as you go. SP-057 covers how a workload gets its identity.",
+      "Encrypt every call and check both names (SC-08, SC-13, IA-09): Use mutual TLS, and check that the name in the certificate is the service you meant to call, whatever address the directory gave. Meshes often start in a mode that also accepts plain traffic. Istio does, and its own advice is to move to the strict mode. Set a date for that, and find the last plain callers in the logs before it.",
+      "Refuse by default (AC-04, CM-03, CM-07): Start from a rule that refuses everything. The owner of a service lists the callers and the operations each may use. Keep the rules with the code of the service, review them as code and test them. Limit traffic on the network as well, so that a mistake in one layer is caught by the other.",
+      "Decide in the called service (AC-03, AC-06, SI-10): Check the calling service, then the person behind the call and the record they ask for. Do it on every call, inside the service or in a small proxy beside it. Check the type, length and range of what arrives, even from a colleague's service. Turn off features you don't need in parsers for XML and serialised objects.",
+      "Pass on the person, with limits (IA-13, AC-06, SC-23): Swap the user's token at each hop for one that names the next service, carries fewer rights and lasts minutes. RFC 8693 describes the exchange, and it can record who acts for whom. Tie the token to the caller's certificate, so a stolen copy is useless elsewhere. The called service refuses a token that was meant for somebody else. Leave the user's original token at the front door.",
+      "Protect the message, when something stands in the middle (SI-07, SC-23, AC-03): Give each service the topics it may write to and the ones it may read. Have the sender sign the message with its own name, a time and a number that is used once. The reader checks all of these, and drops what it has seen before. Encrypt the most sensitive fields for the reader, so that the broker carries them unread. The queue for failed messages needs the same rules, since it holds the same data.",
+      "Look after the directory (CM-05, SA-11, CM-08, SI-07): Separate the lookup that programs use while they run from the catalogue that people browse. Feed the first from the platform, so that only a running, known workload can appear in it. For the second, tests and a second person come before publishing. Sign the entries and the contracts. Keep passwords and keys out of both. Plan for the directory to stop: callers keep the last good answer for a while.",
+      "Fail fast and stay up (SC-05, SI-11): Give every call a time limit. Stop calling a service that keeps failing, and try again later. Set a limit for each caller, so that one runaway job can't starve the rest. Retry with a growing pause and a cap, because eager retries bring down a service that was about to recover. Tell the caller that something failed, and keep the detail in the log.",
+      "Record and look (AU-02, AU-12, AU-06, SI-04): Each service records who called, for whom, what and with what result. One number follows a request through all of them. Keep tokens and personal data out. The rules already say who may call whom, so alert on a refused call, a new pair of services and a sudden rise. Record each token that is issued as well.",
+      "Be able to cut one off (IR-04, IA-05, CP-10, CP-09): Practise removing one service from the rules, ending its certificates and tokens and starting it again from a clean image, without stopping the others. Practise the harder case as well, replacing the issuer: bring in a new root, trust both for a while, reissue everything and then drop the old one. Keep a copy of the rules and the directory where the control plane can't reach it."
+    ],
+    "assumptions": "You run more than a few services, built by more than one team. They run on a platform that can vouch for them, such as Kubernetes, a cloud or managed servers, with a few older ones beside it. Some calls come from a person's request, and others from a timer or a queue. One of the services will be broken into one day.",
+    "typicalChallenges": "The mesh runs in permissive mode for the second year. Nobody can say who still calls the old version. An old system can present a password and nothing else. A rule for one caller is copied for ten more, until it allows everyone. Teams see security failures as timeouts and ask to have the checks turned off. Two clusters have two issuers and no trust between them. The queue for failed messages has a million entries, with names and addresses in them.",
+    "indications": "Use this pattern when your services call each other over a network, when a message bus or event stream carries data between teams, when you bring in a service mesh, or when a review finds that anything on the internal network can call anything else.",
+    "contraIndications": "For calls that come from outside the organisation, use SP-030. If your application is one program with one database, the calls stay inside it, and SP-008 or SP-012 will help you more. For a handful of services run by one team, the identity and the rules that your cloud already offers are enough, without a mesh.",
+    "threatResistance": "The pattern stops a stolen place on the network from being useful, and it limits a broken service to the calls it was allowed to make. It keeps a stolen token from working elsewhere. Some risk remains. A broken service can still make its allowed calls, with false data. Whoever takes the control plane can make any rule. A mistake in the rules looks right until somebody tests it.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Each workload can prove who it is.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Services are built and released by a pipeline that signs them.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "environment",
+        "statement": "Every service has an owner, who decides who may call it."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone reads the alerts and can act on them at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
   },
   "examples": {
-    "Service mesh implementations": [
-      "Istio with automatic mTLS, AuthorizationPolicy, and Envoy sidecar proxy for per-service enforcement",
-      "Linkerd with automatic mTLS and per-route authorisation policies",
-      "HashiCorp Consul Connect with intention-based service-to-service authorisation and mTLS",
-      "AWS App Mesh with Envoy-based traffic management and IAM-integrated service authentication"
+    "Retailer with Two Hundred Services": [
+      "A mesh gives every service a certificate for a day",
+      "The rules live beside the code, and the pipeline tests that each forbidden call fails",
+      "The front door swaps the customer's token, and each hop gets a smaller one",
+      "A dashboard shows pairs of services that have never spoken before"
     ],
-    "Enterprise service bus platforms": [
-      "MuleSoft Anypoint with API policies, client ID enforcement, and OAuth2 token validation",
-      "IBM Integration Bus (formerly WebSphere Message Broker) with WS-Security and certificate-based authentication",
-      "Red Hat Fuse (Apache Camel) with CXF WS-Security and Keycloak integration"
+    "Bank with an Integration Bus": [
+      "The bus ends each encrypted line, so payment messages are signed by the sender",
+      "Account numbers are encrypted for the reader, and the bus passes them on unread",
+      "Each system has an account of its own on the bus, and a list of queues",
+      "The old mainframe connects through a small service that speaks for it"
     ],
-    "Modern microservices security": [
-      "SPIFFE/SPIRE for workload identity in Kubernetes with automatic certificate rotation",
-      "Open Policy Agent (OPA) for fine-grained, policy-as-code authorisation at service boundaries",
-      "Netflix Zuul/Spring Cloud Gateway with per-service rate limiting and circuit breaking"
+    "Logistics Company on an Event Stream": [
+      "Each topic has an owner and a contract",
+      "Writers and readers have separate rights",
+      "A reader keeps the numbers it has seen for a week and drops repeats",
+      "Failed messages are deleted after fourteen days"
     ],
-    "Token and certificate management": [
-      "Vault PKI secrets engine for automated X.509 certificate issuance and rotation",
-      "cert-manager in Kubernetes for automated TLS certificate lifecycle management",
-      "Keycloak or Auth0 for centralised JWT/OAuth2 token issuance with per-service audience scoping"
+    "Two Clouds and a Data Centre": [
+      "Each place has its own issuer, and they trust each other for named services",
+      "Calls between them cross two gateways that check both names",
+      "A team replaced one issuer in a drill, in an afternoon",
+      "Services move without a change to the rules, because the rules use names"
     ],
     "Developing Areas": [
-      "Zero-trust service-to-service authentication is the stated goal for most organisations but practical implementation lags significantly behind aspiration. Moving from implicit network-based trust to cryptographic workload identity for every internal service requires re-architecting authentication for hundreds or thousands of microservices simultaneously. Most organisations are at best partially deployed, with mTLS enforced in Kubernetes namespaces but legacy services still relying on network segmentation and IP-based allow lists.",
-      "Workload identity standards, particularly SPIFFE (Secure Production Identity Framework for Everyone) and its reference implementation SPIRE, are gaining traction as the interoperable foundation for service-to-service authentication. However, adoption outside cloud-native environments is limited: SPIFFE ID issuance for legacy applications on VMs, mainframes, or proprietary middleware requires custom integration that the specification does not address. The gap between SPIFFE's elegant model and the reality of heterogeneous enterprise estates remains wide.",
-      "Lateral movement detection in microservices architectures is an emerging discipline with immature tooling. Traditional network-based IDS cannot distinguish legitimate east-west traffic from attacker lateral movement when hundreds of services communicate over the same ports and protocols. Behavioural baselines that model normal service communication graphs and alert on deviations are being developed by vendors like Lacework and Wiz, but false positive rates remain high in dynamic environments where service deployments change daily.",
-      "East-west traffic encryption maturity varies dramatically across the industry. While Kubernetes service meshes can automate mTLS, the broader enterprise -- including VM-to-VM communication, database connections, message queue traffic, and legacy protocol integrations -- often transmits sensitive data unencrypted on internal networks. Encrypting all internal traffic is technically feasible but operationally challenging due to certificate management overhead, performance impact on high-throughput systems, and the difficulty of retrofitting encryption into protocols that were never designed for it."
+      "A standard for carrying the person and the purpose through a chain of services is close. The IETF's draft on transaction tokens had its eleventh version in 2026.",
+      "The IETF's WIMSE group works on identities that hold between platforms, so that a workload in one cloud can prove itself in another.",
+      "Meshes are losing the proxy beside each service and moving the work to the machine or a shared proxy. NIST SP 800-233 compares the threats of each layout.",
+      "AI agents call services too, and choose the calls themselves. Give each agent an identity and rules of its own. SP-047 covers agents."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-95: Guide to Secure Web Services",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-95/final",
-      "note": "NIST guidance covering SOA security architecture including message-level security, transport security, and service composition risks."
+      "title": "NIST SP 800-204A: Building Secure Microservices-based Applications Using Service-Mesh Architecture",
+      "url": "https://csrc.nist.gov/pubs/sp/800/204/a/final",
+      "note": "How a mesh provides identity, discovery, encryption and limits, from May 2020."
     },
     {
-      "title": "NIST SP 800-204: Security Strategies for Microservices-based Application Systems",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-204/final",
-      "note": "Modern NIST guidance on microservices security including service mesh architectures, API gateways, and zero trust approaches to internal service communication."
+      "title": "NIST SP 800-207A: A Zero Trust Architecture Model for Access Control in Cloud-Native Applications",
+      "url": "https://csrc.nist.gov/pubs/sp/800/207/a/final",
+      "note": "Rules based on the identity of services and users in place of network addresses, from September 2023."
     },
     {
-      "title": "NIST SP 800-207: Zero Trust Architecture",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-207/final",
-      "note": "Foundational guidance on zero trust principles directly applicable to internal service-to-service authentication and authorisation."
+      "title": "NIST SP 800-228: Guidelines for API Protection for Cloud-Native Systems",
+      "url": "https://csrc.nist.gov/pubs/sp/800/228/upd1/final",
+      "note": "Risks and controls before and during use, for internal calls as well as public ones. Updated in March 2026."
     },
     {
-      "title": "OWASP API Security Top 10",
-      "url": "https://owasp.org/API-Security/",
-      "note": "Critical API security risks including broken authentication, broken authorisation, and injection -- all directly relevant to internal service endpoints."
+      "title": "NIST SP 800-233: Service Mesh Proxy Models for Cloud-Native Applications",
+      "url": "https://csrc.nist.gov/pubs/sp/800/233/final",
+      "note": "The threats to each way of placing the proxies, from October 2024."
     },
     {
-      "title": "SPIFFE: Secure Production Identity Framework for Everyone",
-      "url": "https://spiffe.io/",
-      "note": "Open standard for workload identity that provides cryptographic service identity (SPIFFE ID) and automated certificate management (SPIRE) for zero-trust service-to-service authentication."
+      "title": "RFC 8693: OAuth 2.0 Token Exchange",
+      "url": "https://www.rfc-editor.org/rfc/rfc8693.html",
+      "note": "How to swap a token for one that fits the next service, and how to record who acts for whom."
     },
     {
-      "title": "Istio Security Documentation",
-      "url": "https://istio.io/latest/docs/concepts/security/",
-      "note": "Reference architecture for service mesh security including automatic mTLS, peer authentication, and request authorisation policies."
+      "title": "RFC 8705: OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens",
+      "url": "https://www.rfc-editor.org/rfc/rfc8705.html",
+      "note": "How to tie a token to the caller's certificate."
+    },
+    {
+      "title": "RFC 9700: Best Current Practice for OAuth 2.0 Security",
+      "url": "https://www.rfc-editor.org/rfc/rfc9700.html",
+      "note": "Why a token should name the service it is for, and why that service must check, from January 2025."
+    },
+    {
+      "title": "RFC 7515: JSON Web Signature",
+      "url": "https://www.rfc-editor.org/rfc/rfc7515.html",
+      "note": "One standard way to sign a message."
+    },
+    {
+      "title": "SPIFFE Overview",
+      "url": "https://spiffe.io/docs/latest/spiffe-about/overview/",
+      "note": "The open standard for naming workloads and proving who they are."
+    },
+    {
+      "title": "Istio: Security Best Practices",
+      "url": "https://istio.io/latest/docs/ops/best-practices/security/",
+      "note": "Strict mode, rules that refuse by default, and the limits of a mesh."
+    },
+    {
+      "title": "Apache Kafka: Authorization and ACLs",
+      "url": "https://kafka.apache.org/41/security/authorization-and-acls/",
+      "note": "How to give each service its topics on one common broker."
+    },
+    {
+      "title": "Microsoft: Circuit Breaker pattern",
+      "url": "https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker",
+      "note": "How to stop calling a service that keeps failing."
+    },
+    {
+      "title": "Dirk-jan Mollema: Obtaining Global Admin in every Entra ID tenant with Actor tokens",
+      "url": "https://dirkjanm.io/obtaining-global-admin-in-every-entra-id-tenant-with-actor-tokens/",
+      "note": "The researcher's own account of CVE-2025-55241, from 2025."
+    },
+    {
+      "title": "IETF draft: Transaction Tokens",
+      "url": "https://datatracker.ietf.org/doc/draft-ietf-oauth-transaction-tokens/",
+      "note": "Work in progress on carrying the person and the purpose through a chain of calls."
     }
   ],
   "relatedPatterns": [
-    "SP-002",
-    "SP-004",
     "SP-008",
-    "SP-011",
-    "SP-016",
-    "SP-025"
+    "SP-012",
+    "SP-028",
+    "SP-029",
+    "SP-030",
+    "SP-031",
+    "SP-047",
+    "SP-057"
   ],
   "relatedPatternNames": [
-    "Server Module",
-    "SOA Publication and Location Pattern",
     "Public Web Server Pattern",
-    "Cloud Computing Pattern",
-    "DMZ Module",
-    "Advanced Monitoring and Detection"
+    "Secure Software Development Lifecycle",
+    "Secure DevOps Pipeline",
+    "Zero Trust Architecture",
+    "API Security",
+    "Security Monitoring and Response",
+    "Secure Agentic AI Frameworks",
+    "Workload Identity, Secrets and Certificates"
   ],
-  "threats": [
-    {
-      "id": "T-IS-001",
-      "name": "Lateral Movement via Compromised Internal Service",
-      "mitigatedBy": [
-        "AC-03",
-        "AC-06",
-        "IA-02",
-        "SC-08"
-      ]
-    },
-    {
-      "id": "T-IS-002",
-      "name": "Internal Network Eavesdropping",
-      "mitigatedBy": [
-        "SC-08",
-        "SC-09",
-        "IA-07"
-      ]
-    },
-    {
-      "id": "T-IS-003",
-      "name": "Service Impersonation",
-      "mitigatedBy": [
-        "IA-02",
-        "IA-07",
-        "SC-23"
-      ]
-    },
-    {
-      "id": "T-IS-004",
-      "name": "Privilege Escalation via Inherited Trust",
-      "mitigatedBy": [
-        "AC-06",
-        "AC-03",
-        "AC-04"
-      ]
-    },
-    {
-      "id": "T-IS-005",
-      "name": "Injection Attack Propagation Through Service Chain",
-      "mitigatedBy": [
-        "SI-10",
-        "AC-04"
-      ]
-    },
-    {
-      "id": "T-IS-006",
-      "name": "Denial of Service Between Internal Services",
-      "mitigatedBy": [
-        "SC-05",
-        "AC-04"
-      ]
-    },
-    {
-      "id": "T-IS-007",
-      "name": "Session Hijacking or Replay Attack",
-      "mitigatedBy": [
-        "SC-23",
-        "IA-02",
-        "IA-07"
-      ]
-    },
-    {
-      "id": "T-IS-008",
-      "name": "Brute-Force Attack on Service Credentials",
-      "mitigatedBy": [
-        "AC-07",
-        "IA-02",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-IS-009",
-      "name": "Unauthorised Data Flow Across Internal Boundaries",
-      "mitigatedBy": [
-        "AC-04",
-        "AC-06",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-IS-010",
-      "name": "Undetected Anomalous Service Communication",
-      "mitigatedBy": [
-        "AU-02",
-        "AC-04",
-        "SC-05"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-008": "SP-008 covers the web application at the front. This pattern starts at the first call it makes to another service.",
+    "SP-012": "SP-012 covers how services are designed and built. This pattern covers how they talk.",
+    "SP-028": "SP-028 builds and releases a service. This pattern gives it an identity and callers.",
+    "SP-029": "SP-029 is zero trust for the whole organisation. This pattern applies it between services.",
+    "SP-030": "SP-030 covers calls that cross the edge of the organisation, through a gateway. This pattern covers the calls behind it.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which calls should raise an alert.",
+    "SP-047": "SP-047 covers AI agents, which call services too. This pattern checks their calls like any others.",
+    "SP-057": "SP-057 gives a workload its identity and its secrets. This pattern uses that identity on every call."
+  },
   "controls": [
-    {
-      "id": "AC-01",
-      "name": "Policy and Procedures",
-      "family": "AC",
-      "emphasis": "important"
-    },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "important"
-    },
-    {
-      "id": "AC-07",
-      "name": "Unsuccessful Logon Attempts",
-      "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IA-01",
-      "name": "Policy and Procedures",
-      "family": "IA",
-      "emphasis": "important"
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IA-07",
-      "name": "Cryptographic Module Authentication",
+      "id": "IA-05",
+      "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-13",
+      "name": "Identity Providers and Authorization Servers",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-05",
       "name": "Denial-of-service Protection",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SC-09",
-      "name": "Transmission Confidentiality",
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-23",
       "name": "Session Authenticity",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-10",
       "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-11",
+      "name": "Error Handling",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "AC": 5,
-    "AU": 1,
-    "IA": 3,
-    "SC": 4,
-    "SI": 1
+    "AC": 4,
+    "AU": 3,
+    "CM": 4,
+    "CP": 2,
+    "IA": 4,
+    "IR": 1,
+    "SA": 1,
+    "SC": 6,
+    "SI": 4
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-IS-001",
+      "name": "One broken service opens the rest",
+      "description": "An attacker takes over a small service and calls the others from it. Each service refuses callers its owner hasn't listed, and a refused call raises an alert.",
+      "mitigatedBy": [
+        "AC-04",
+        "AC-03",
+        "IA-09",
+        "AC-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The calls it was allowed to make still work. Keep that list short.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-002",
+      "name": "Someone listens on the internal network",
+      "description": "Traffic between services runs in the clear, and one machine in the middle reads it. Every call is encrypted, with current protocols, and plain traffic is refused.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "IA-09"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-003",
+      "name": "A false service takes the calls",
+      "description": "An attacker starts a service that answers to a known address. Callers check the name in its certificate, and the issuer gives that name to one workload alone.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-17",
+        "SC-08",
+        "SI-07"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1036"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-004",
+      "name": "A service acts for someone it should refuse",
+      "description": "A trusted service is asked, by a caller with few rights, to do something on its behalf. The token names the person, the caller and the service, and the called service checks all three.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "IA-13",
+        "IA-09",
+        "SA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A service that calls in its own name hides the person behind it. Make that the exception, and write it down.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1548"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-011",
+      "name": "A user's token is used elsewhere along the chain",
+      "description": "The user's own token is passed from service to service, and one of them keeps it. Each hop gets a token for the next service only, tied to the caller's certificate, that lasts for minutes.",
+      "mitigatedBy": [
+        "IA-13",
+        "AC-06",
+        "SC-23",
+        "AU-12"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-005",
+      "name": "Bad input travels from one service to the next",
+      "description": "The first service passes on what it received, and the third one runs it. Each service checks what arrives against its contract, and parsers have their dangerous features off.",
+      "mitigatedBy": [
+        "SI-10",
+        "SA-11",
+        "AC-04",
+        "SI-11"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-006",
+      "name": "One failure pulls the others down",
+      "description": "A slow service holds its callers, they retry, and the whole site stops. Calls have a time limit, retries have a cap, each caller has a quota, and a failing service is left alone for a while.",
+      "mitigatedBy": [
+        "SC-05",
+        "SI-11",
+        "SI-04",
+        "AU-12"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-007",
+      "name": "An old message or token is sent again",
+      "description": "An attacker copies a payment message and puts it back on the queue. Each message has a number and a time, the reader drops repeats, and tokens end within minutes.",
+      "mitigatedBy": [
+        "SC-23",
+        "SI-07",
+        "IA-09"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-012",
+      "name": "A message is changed inside the broker",
+      "description": "Someone with rights on the bus edits an amount as it passes. The sender signs each message with its own key, the reader checks it, and few people can enter the broker.",
+      "mitigatedBy": [
+        "SI-07",
+        "AC-03",
+        "AC-06",
+        "AU-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Messages from old systems that can't sign rest on the broker alone. Know which ones they are.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-008",
+      "name": "An old service password leaks",
+      "description": "Two systems share a password from years ago, and it sits in a repository. Certificates that last hours take its place, and the last passwords have an owner, an end date and an alert on use from a new place.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-09",
+        "AC-06",
+        "SI-04",
+        "AU-02"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-009",
+      "name": "Data goes where it shouldn't",
+      "description": "A reporting service starts to read payment details, because nothing says it can't. The owner of the data lists the callers and the operations, and a change to that list is reviewed.",
+      "mitigatedBy": [
+        "AC-04",
+        "AC-03",
+        "CM-03",
+        "AU-02",
+        "AU-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-010",
+      "name": "Strange calls go unnoticed",
+      "description": "A service begins to call others at night, one after another, and the logs lie in thirty places. One number joins the records, new pairs of services raise an alert, and each issued token is recorded.",
+      "mitigatedBy": [
+        "AU-12",
+        "AU-06",
+        "SI-04",
+        "AU-02"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1046"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-013",
+      "name": "The control plane is taken over",
+      "description": "With the issuer's key or an administrator's account, an attacker can be any service and write any rule. The root key is offline, few people have the rights, two agree on a change, and the plan to replace the issuer has been practised.",
+      "mitigatedBy": [
+        "SC-12",
+        "SC-17",
+        "AC-05",
+        "AC-06",
+        "CP-10",
+        "CP-09",
+        "IR-04",
+        "IA-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until the issuer is replaced, no identity it gave can be trusted.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-014",
+      "name": "An entry in the directory is changed",
+      "description": "One edit sends every call for a service to a machine the attacker runs. Few can write to the directory, a second person agrees, entries are signed, and callers check the name of what answers.",
+      "mitigatedBy": [
+        "CM-05",
+        "SI-07",
+        "IA-09",
+        "AC-05",
+        "AU-02"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-015",
+      "name": "Someone publishes a service nobody approved",
+      "description": "A developer or a supplier puts a service in the catalogue, and others begin to send it data. Publishing takes tests and a second person, and only workloads the platform knows can appear.",
+      "mitigatedBy": [
+        "CM-05",
+        "SA-11",
+        "CM-03",
+        "CM-08"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1036"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1525"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-016",
+      "name": "A forgotten version keeps answering",
+      "description": "Version one was replaced two years ago, still runs and has none of the new checks. The directory lists every version with an owner and an end date, and removal takes the rules and the identity with it.",
+      "mitigatedBy": [
+        "CM-08",
+        "CM-07",
+        "AC-04",
+        "IA-05"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-IS-017",
+      "name": "The directory stops, and services lose each other",
+      "description": "One component fails, and nothing can find anything. Callers keep the last good answer, the directory runs in more than one place, and a copy of it can be restored.",
+      "mitigatedBy": [
+        "SC-05",
+        "CP-10",
+        "CP-09"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    }
+  ],
+  "joomla_id": 212
 }

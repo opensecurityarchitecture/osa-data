@@ -51,6 +51,7 @@ HTML = re.compile(r"</?(?:p|h[1-6]|ul|ol|li|a|b|i|strong|em|br|div|span|table|dl
 AMERICAN = re.compile(r"\b(?:organiz|prioritiz|authoriz|centraliz|minimiz|recogniz|utiliz|behavior|defense)\w*", re.I)
 # TLS, FIDO2, SBOMs, mTLS: a word with two capitals side by side. ID is a word of its own
 ABBREVIATION = re.compile(r"\b(?!IDs?\b)[A-Za-z]*[A-Z]{2,}[A-Za-z0-9]*\b")
+VAGUE = re.compile(r"\b(?:it|its|them|they|this|these|those)\b", re.I)
 SECTIONS = ("description", "keyControlAreas", "assumptions", "typicalChallenges",
             "indications", "contraIndications", "threatResistance")
 
@@ -75,6 +76,7 @@ RULES = {
     "model-has-critical": "every critical control acts at a step of the model",
     "model-boundaries": "a step between two zones names a control that proves who is calling and one that encrypts the link",
     "model-owners": "every control has one actor in the model who answers for it",
+    "model-headings": "a step's heading names what it acts on, with no 'it' or 'them'",
     "model-see": "a step points to a pattern that is in use, other than its own",
     "model-abbreviations": "every abbreviation in the model's technical lines is spelled out in data/abbreviations.json",
 }
@@ -201,6 +203,7 @@ def model_findings(pattern: dict) -> dict:
     found["model-owners"] |= {f"nobody answers for {cid}" for cid in listed - set(owned)}
     found["model-owners"] |= {f"{n} actors answer for {cid}" for cid, n in owned.items() if n > 1}
     found["model-owners"] |= {f"{cid} is not listed" for cid in set(owned) - listed}
+    found["model-headings"] |= {f"{f['id']}: {f['does']}" for f in model["flows"] if VAGUE.search(f.get("does", ""))}
     found["model-see"] |= {f"{f['id']}: {f['see']}" for f in model["flows"]
                            if "see" in f and (f["see"] == pattern["id"] or f["see"] not in in_use())}
     lines = " ".join([*(f.get(k, "") for f in model["flows"] for k in ("note", "test")), *(z.get("trust", "") for z in model["zones"])])

@@ -26,7 +26,7 @@
     "zones": [
       {
         "id": "people",
-        "name": "Owners",
+        "name": "Internal teams",
         "trust": "Named accounts, changes through Git",
         "icon": "osa_users_blue_green"
       },
@@ -62,7 +62,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "service-owner",
-        "description": "Owns one service, and says who may call it.",
+        "description": "Owns one service and approves which services may call it.",
         "answersFor": [
           "AC-04",
           "CM-05",
@@ -76,7 +76,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "developer",
-        "description": "Writes the service, its contract and its checks.",
+        "description": "Builds the service, its API contract and its authorisation checks.",
         "answersFor": [
           "AC-03",
           "CM-03",
@@ -94,7 +94,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "platform-engineer",
-        "description": "Runs the control plane and the broker.",
+        "description": "Operates the control plane and the message broker.",
         "answersFor": [
           "AC-05",
           "AC-06",
@@ -117,7 +117,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "security-operations",
-        "description": "Watches for calls that make no sense, and cuts a service off.",
+        "description": "Monitors calls between services and isolates a compromised one.",
         "answersFor": [
           "AU-02",
           "AU-06",
@@ -141,7 +141,7 @@
       },
       {
         "id": "call-rules",
-        "name": "Call rules",
+        "name": "Access policy",
         "zone": "control",
         "kind": "service",
         "description": "Say which service may call which, and for what."
@@ -175,19 +175,19 @@
       },
       {
         "id": "call",
-        "name": "A call"
+        "name": "Call a service"
       },
       {
         "id": "message",
-        "name": "A message"
+        "name": "Send a message"
       },
       {
         "id": "look",
-        "name": "Look after it"
+        "name": "Operate and maintain"
       },
       {
         "id": "bad",
-        "name": "When a service is taken"
+        "name": "Respond and recover"
       }
     ],
     "flows": [
@@ -196,7 +196,7 @@
         "phase": "set",
         "from": "platform-team",
         "to": "issuer",
-        "does": "Guard the central controls",
+        "does": "Protect the signing authority",
         "note": "Offline root CA, intermediate in an HSM, dual control for administrators",
         "see": "SP-057",
         "icon": "osa_chip",
@@ -230,7 +230,7 @@
         "phase": "set",
         "from": "service-owners",
         "to": "call-rules",
-        "does": "Say who may call it",
+        "does": "Set who may call each service",
         "note": "Default-deny policy by SPIFFE ID, method and path, reviewed in Git",
         "icon": "osa_policy",
         "controls": [
@@ -261,7 +261,7 @@
         "phase": "call",
         "from": "caller-service",
         "to": "directory",
-        "does": "Look up the address",
+        "does": "Find the service's address",
         "note": "Entry signature verified; cached with a TTL if the registry is down",
         "icon": "osa_search",
         "controls": [
@@ -275,7 +275,7 @@
         "phase": "call",
         "from": "caller-service",
         "to": "issuer",
-        "does": "Pass on who is asking",
+        "does": "Pass on the user's identity",
         "note": "RFC 8693 exchange: aud names one service, fewer scopes, short expiry",
         "see": "SP-032",
         "icon": "osa_certificate",
@@ -306,7 +306,7 @@
         "phase": "call",
         "from": "called-service",
         "to": "called-service",
-        "does": "Decide on this call",
+        "does": "Authorise each call",
         "note": "Caller ID, token aud, scope and record; request schema validated",
         "icon": "osa_shield_check",
         "controls": [
@@ -320,7 +320,7 @@
         "phase": "call",
         "from": "called-service",
         "to": "caller-service",
-        "does": "Answer, or fail fast",
+        "does": "Return an answer or an error",
         "note": "Deadline, per-caller quota, circuit breaker; generic error body",
         "icon": "osa_clock",
         "controls": [
@@ -335,7 +335,7 @@
         "phase": "message",
         "from": "caller-service",
         "to": "topics",
-        "does": "Sign it and send it",
+        "does": "Sign and send the message",
         "note": "JWS over payload, iat and jti; write ACL per topic",
         "icon": "osa_mail",
         "controls": [
@@ -350,7 +350,7 @@
         "phase": "message",
         "from": "topics",
         "to": "called-service",
-        "does": "Check it before use",
+        "does": "Check the message before use",
         "note": "JWS signature, iat window, jti replay cache, then schema",
         "icon": "osa_checklist",
         "controls": [
@@ -383,7 +383,7 @@
         "phase": "look",
         "from": "service-owners",
         "to": "directory",
-        "does": "Take old services out",
+        "does": "Remove unused services",
         "note": "Zero traffic confirmed; entry, policy and registration removed",
         "icon": "osa_disposal",
         "controls": [
@@ -398,7 +398,7 @@
         "phase": "bad",
         "from": "security-operations",
         "to": "call-rules",
-        "does": "Cut the service off",
+        "does": "Isolate the compromised service",
         "note": "Deny policy pushed, registration deleted; certificates and tokens expire",
         "see": "SP-036",
         "icon": "osa_firewall",
@@ -415,7 +415,7 @@
         "phase": "bad",
         "from": "platform-team",
         "to": "issuer",
-        "does": "Replace a broken issuer",
+        "does": "Replace a compromised issuer",
         "note": "New root joins the trust bundle, SVIDs reissued, old root removed",
         "icon": "osa_lifecycle",
         "controls": [
@@ -432,17 +432,17 @@
   "content": {
     "description": "Behind one page on a website there may be thirty services calling each other. This pattern covers those calls. It gives each service an identity, lets the owner of a service say who may call it, and has the called service check each call for itself. A place on the internal network counts for nothing.\n\nEvery call has two questions to answer. Which service is asking? And for whom? A certificate answers the first. A token answers the second, and it has to name the person, the calling service and the one service it is meant for. Many designs check the first and forward the user's original token down the chain. Any service on the way can then use it anywhere.\n\nA trust between services that nobody checks can undo everything. In 2025 a researcher found that tokens Microsoft's own services used among themselves could be turned into any user of any customer of Entra ID. The part that named the user wasn't signed, one API missed whose customer the token belonged to, and issuing it left no record. Microsoft fixed it within days of the report.\n\nTwo shapes need different care. In a direct call, or a service mesh, the two sides check each other. With an integration bus, a queue or an event stream, each side checks the broker, and the broker sits in the middle and can read or change what passes. There the sender signs the message itself, and the reader checks that signature.\n\nThe directory that says where services are is part of the design. If an attacker can change an entry, calls go to the wrong place. This part comes from an older pattern, SP-004, which is now merged into this one.",
     "keyControlAreas": [
-      "Guard the control plane (SC-12, SC-17, AC-05, AC-06, IA-02): The issuer, the directory and the rules decide what every service believes. Keep the root key offline and sign day-to-day certificates with a key below it that you can replace. Keep the number of administrators small, let them in with a second factor that resists phishing, and have a second person approve a change. Let each team change the rules for its own services. In Kubernetes, look at who can create workloads in the system namespaces, since that often amounts to the same power.",
+      "Protect the control plane (SC-12, SC-17, AC-05, AC-06, IA-02): The issuer, the directory and the rules decide what every service believes. Keep the root key offline and sign day-to-day certificates with a key below it that you can replace. Keep the number of administrators small, let them in with a second factor that resists phishing, and have a second person approve a change. Let each team change the rules for its own services. In Kubernetes, look at who can create workloads in the system namespaces, since that often amounts to the same power.",
       "Give each service its own identity (IA-09, SC-17, IA-05): One identity for each service and each environment, issued by the platform and renewed every few hours. SPIFFE is the open standard for the names and the documents. Turn off shared accounts and passwords in configuration as you go. SP-057 covers how a workload gets its identity.",
-      "Encrypt every call and check both names (SC-08, SC-13, IA-09): Use mutual TLS, and check that the name in the certificate is the service you meant to call, whatever address the directory gave. Meshes often start in a mode that also accepts plain traffic. Istio does, and its own advice is to move to the strict mode. Set a date for that, and find the last plain callers in the logs before it.",
-      "Refuse by default (AC-04, CM-03, CM-07): Start from a rule that refuses everything. The owner of a service lists the callers and the operations each may use. Keep the rules with the code of the service, review them as code and test them. Limit traffic on the network as well, so that a mistake in one layer is caught by the other.",
-      "Decide in the called service (AC-03, AC-06, SI-10): Check the calling service, then the person behind the call and the record they ask for. Do it on every call, inside the service or in a small proxy beside it. Check the type, length and range of what arrives, even from a colleague's service. Turn off features you don't need in parsers for XML and serialised objects.",
-      "Pass on the person, with limits (IA-13, AC-06, SC-23): Swap the user's token at each hop for one that names the next service, carries fewer rights and lasts minutes. RFC 8693 describes the exchange, and it can record who acts for whom. Tie the token to the caller's certificate, so a stolen copy is useless elsewhere. The called service refuses a token that was meant for somebody else. Leave the user's original token at the front door.",
-      "Protect the message, when something stands in the middle (SI-07, SC-23, AC-03): Give each service the topics it may write to and the ones it may read. Have the sender sign the message with its own name, a time and a number that is used once. The reader checks all of these, and drops what it has seen before. Encrypt the most sensitive fields for the reader, so that the broker carries them unread. The queue for failed messages needs the same rules, since it holds the same data.",
-      "Look after the directory (CM-05, SA-11, CM-08, SI-07): Separate the lookup that programs use while they run from the catalogue that people browse. Feed the first from the platform, so that only a running, known workload can appear in it. For the second, tests and a second person come before publishing. Sign the entries and the contracts. Keep passwords and keys out of both. Plan for the directory to stop: callers keep the last good answer for a while.",
-      "Fail fast and stay up (SC-05, SI-11): Give every call a time limit. Stop calling a service that keeps failing, and try again later. Set a limit for each caller, so that one runaway job can't starve the rest. Retry with a growing pause and a cap, because eager retries bring down a service that was about to recover. Tell the caller that something failed, and keep the detail in the log.",
-      "Record and look (AU-02, AU-12, AU-06, SI-04): Each service records who called, for whom, what and with what result. One number follows a request through all of them. Keep tokens and personal data out. The rules already say who may call whom, so alert on a refused call, a new pair of services and a sudden rise. Record each token that is issued as well.",
-      "Be able to cut one off (IR-04, IA-05, CP-10, CP-09): Practise removing one service from the rules, ending its certificates and tokens and starting it again from a clean image, without stopping the others. Practise the harder case as well, replacing the issuer: bring in a new root, trust both for a while, reissue everything and then drop the old one. Keep a copy of the rules and the directory where the control plane can't reach it."
+      "Encrypt every call and verify both ends (SC-08, SC-13, IA-09): Use mutual TLS, and check that the name in the certificate is the service you meant to call, whatever address the directory gave. Meshes often start in a mode that also accepts plain traffic. Istio does, and its own advice is to move to the strict mode. Set a date for that, and find the last plain callers in the logs before it.",
+      "Deny calls by default (AC-04, CM-03, CM-07): Start from a rule that refuses everything. The owner of a service lists the callers and the operations each may use. Keep the rules with the code of the service, review them as code and test them. Limit traffic on the network as well, so that a mistake in one layer is caught by the other.",
+      "Authorise in the called service (AC-03, AC-06, SI-10): Check the calling service, then the person behind the call and the record they ask for. Do it on every call, inside the service or in a small proxy beside it. Check the type, length and range of what arrives, even from a colleague's service. Turn off features you don't need in parsers for XML and serialised objects.",
+      "Pass on the user's identity, with fewer rights (IA-13, AC-06, SC-23): Swap the user's token at each hop for one that names the next service, carries fewer rights and lasts minutes. RFC 8693 describes the exchange, and it can record who acts for whom. Tie the token to the caller's certificate, so a stolen copy is useless elsewhere. The called service refuses a token that was meant for somebody else. Leave the user's original token at the front door.",
+      "Sign messages that pass through a broker (SI-07, SC-23, AC-03): Give each service the topics it may write to and the ones it may read. Have the sender sign the message with its own name, a time and a number that is used once. The reader checks all of these, and drops what it has seen before. Encrypt the most sensitive fields for the reader, so that the broker carries them unread. The queue for failed messages needs the same rules, since it holds the same data.",
+      "Protect the service directory (CM-05, SA-11, CM-08, SI-07): Separate the lookup that programs use while they run from the catalogue that people browse. Feed the first from the platform, so that only a running, known workload can appear in it. For the second, tests and a second person come before publishing. Sign the entries and the contracts. Keep passwords and keys out of both. Plan for the directory to stop: callers keep the last good answer for a while.",
+      "Limit failures and overload (SC-05, SI-11): Give every call a time limit. Stop calling a service that keeps failing, and try again later. Set a limit for each caller, so that one runaway job can't starve the rest. Retry with a growing pause and a cap, because eager retries bring down a service that was about to recover. Tell the caller that something failed, and keep the detail in the log.",
+      "Record and monitor calls (AU-02, AU-12, AU-06, SI-04): Each service records who called, for whom, what and with what result. One number follows a request through all of them. Keep tokens and personal data out. The rules already say who may call whom, so alert on a refused call, a new pair of services and a sudden rise. Record each token that is issued as well.",
+      "Prepare to isolate a service (IR-04, IA-05, CP-10, CP-09): Practise removing one service from the rules, ending its certificates and tokens and starting it again from a clean image, without stopping the others. Practise the harder case as well, replacing the issuer: bring in a new root, trust both for a while, reissue everything and then drop the old one. Keep a copy of the rules and the directory where the control plane can't reach it."
     ],
     "assumptions": "You run more than a few services, built by more than one team. They run on a platform that can vouch for them, such as Kubernetes, a cloud or managed servers, with a few older ones beside it. Some calls come from a person's request, and others from a timer or a queue. One of the services will be broken into one day.",
     "typicalChallenges": "The mesh runs in permissive mode for the second year. Nobody can say who still calls the old version. An old system can present a password and nothing else. A rule for one caller is copied for ten more, until it allows everyone. Teams see security failures as timeouts and ask to have the checks turned off. Two clusters have two issuers and no trust between them. The queue for failed messages has a million entries, with names and addresses in them.",
@@ -943,7 +943,7 @@
   "threats": [
     {
       "id": "T-IS-001",
-      "name": "One broken service opens the rest",
+      "name": "A compromised service attacks the others",
       "description": "An attacker takes over a small service and calls the others from it. Each service refuses callers its owner hasn't listed, and a refused call raises an alert.",
       "mitigatedBy": [
         "AC-04",
@@ -967,7 +967,7 @@
     },
     {
       "id": "T-IS-002",
-      "name": "Someone listens on the internal network",
+      "name": "Internal traffic is intercepted",
       "description": "Traffic between services runs in the clear, and one machine in the middle reads it. Every call is encrypted, with current protocols, and plain traffic is refused.",
       "mitigatedBy": [
         "SC-08",
@@ -988,7 +988,7 @@
     },
     {
       "id": "T-IS-003",
-      "name": "A false service takes the calls",
+      "name": "An attacker's service receives the calls",
       "description": "An attacker starts a service that answers to a known address. Callers check the name in its certificate, and the issuer gives that name to one workload alone.",
       "mitigatedBy": [
         "IA-09",
@@ -1010,7 +1010,7 @@
     },
     {
       "id": "T-IS-004",
-      "name": "A service acts for someone it should refuse",
+      "name": "A service acts for an unauthorised caller",
       "description": "A trusted service is asked, by a caller with few rights, to do something on its behalf. The token names the person, the caller and the service, and the called service checks all three.",
       "mitigatedBy": [
         "AC-03",
@@ -1034,7 +1034,7 @@
     },
     {
       "id": "T-IS-011",
-      "name": "A user's token is used elsewhere along the chain",
+      "name": "A user's token is reused at another service",
       "description": "The user's own token is passed from service to service, and one of them keeps it. Each hop gets a token for the next service only, tied to the caller's certificate, that lasts for minutes.",
       "mitigatedBy": [
         "IA-13",
@@ -1056,7 +1056,7 @@
     },
     {
       "id": "T-IS-005",
-      "name": "Bad input travels from one service to the next",
+      "name": "Malicious input passes from service to service",
       "description": "The first service passes on what it received, and the third one runs it. Each service checks what arrives against its contract, and parsers have their dangerous features off.",
       "mitigatedBy": [
         "SI-10",
@@ -1078,7 +1078,7 @@
     },
     {
       "id": "T-IS-006",
-      "name": "One failure pulls the others down",
+      "name": "One failure spreads to other services",
       "description": "A slow service holds its callers, they retry, and the whole site stops. Calls have a time limit, retries have a cap, each caller has a quota, and a failing service is left alone for a while.",
       "mitigatedBy": [
         "SC-05",
@@ -1096,7 +1096,7 @@
     },
     {
       "id": "T-IS-007",
-      "name": "An old message or token is sent again",
+      "name": "An old message or token is replayed",
       "description": "An attacker copies a payment message and puts it back on the queue. Each message has a number and a time, the reader drops repeats, and tokens end within minutes.",
       "mitigatedBy": [
         "SC-23",
@@ -1136,7 +1136,7 @@
     },
     {
       "id": "T-IS-008",
-      "name": "An old service password leaks",
+      "name": "A shared service password leaks",
       "description": "Two systems share a password from years ago, and it sits in a repository. Certificates that last hours take its place, and the last passwords have an owner, an end date and an alert on use from a new place.",
       "mitigatedBy": [
         "IA-05",
@@ -1159,7 +1159,7 @@
     },
     {
       "id": "T-IS-009",
-      "name": "Data goes where it shouldn't",
+      "name": "A service reads data without authorisation",
       "description": "A reporting service starts to read payment details, because nothing says it can't. The owner of the data lists the callers and the operations, and a change to that list is reviewed.",
       "mitigatedBy": [
         "AC-04",
@@ -1182,7 +1182,7 @@
     },
     {
       "id": "T-IS-010",
-      "name": "Strange calls go unnoticed",
+      "name": "Unusual calls go undetected",
       "description": "A service begins to call others at night, one after another, and the logs lie in thirty places. One number joins the records, new pairs of services raise an alert, and each issued token is recorded.",
       "mitigatedBy": [
         "AU-12",
@@ -1204,7 +1204,7 @@
     },
     {
       "id": "T-IS-013",
-      "name": "The control plane is taken over",
+      "name": "The control plane is compromised",
       "description": "With the issuer's key or an administrator's account, an attacker can be any service and write any rule. The root key is offline, few people have the rights, two agree on a change, and the plan to replace the issuer has been practised.",
       "mitigatedBy": [
         "SC-12",
@@ -1235,7 +1235,7 @@
     },
     {
       "id": "T-IS-014",
-      "name": "An entry in the directory is changed",
+      "name": "A directory entry is altered",
       "description": "One edit sends every call for a service to a machine the attacker runs. Few can write to the directory, a second person agrees, entries are signed, and callers check the name of what answers.",
       "mitigatedBy": [
         "CM-05",
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "T-IS-015",
-      "name": "Someone publishes a service nobody approved",
+      "name": "An unapproved service is published",
       "description": "A developer or a supplier puts a service in the catalogue, and others begin to send it data. Publishing takes tests and a second person, and only workloads the platform knows can appear.",
       "mitigatedBy": [
         "CM-05",
@@ -1280,7 +1280,7 @@
     },
     {
       "id": "T-IS-016",
-      "name": "A forgotten version keeps answering",
+      "name": "An obsolete version stays in use",
       "description": "Version one was replaced two years ago, still runs and has none of the new checks. The directory lists every version with an owner and an end date, and removal takes the rules and the identity with it.",
       "mitigatedBy": [
         "CM-08",
@@ -1302,7 +1302,7 @@
     },
     {
       "id": "T-IS-017",
-      "name": "The directory stops, and services lose each other",
+      "name": "The directory fails and services lose contact",
       "description": "One component fails, and nothing can find anything. Callers keep the last good answer, the directory runs in more than one place, and a copy of it can be restored.",
       "mitigatedBy": [
         "SC-05",

@@ -110,7 +110,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "service-owner",
-        "description": "Sets the order and the time in which services come back.",
+        "description": "Sets the recovery order and the recovery time for each service.",
         "answersFor": [
           "CM-03",
           "CP-02",
@@ -124,7 +124,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "administrator",
-        "description": "Opens the vault, always with a second keeper.",
+        "description": "Opens the vault, always with a second keeper present.",
         "answersFor": [
           "AC-02",
           "AC-03",
@@ -165,7 +165,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "security-operations",
-        "description": "Watches the vault, and says when a copy is clean.",
+        "description": "Monitors the vault and confirms that a copy is clean.",
         "answersFor": [
           "AU-06",
           "AU-09",
@@ -180,15 +180,15 @@
     "phases": [
       {
         "id": "daily",
-        "name": "Every day"
+        "name": "Back up"
       },
       {
         "id": "attack",
-        "name": "After an attack"
+        "name": "Recover after an attack"
       },
       {
         "id": "rehearsal",
-        "name": "In rehearsal"
+        "name": "Rehearse"
       }
     ],
     "flows": [
@@ -197,7 +197,7 @@
         "phase": "daily",
         "from": "services",
         "to": "backup-server",
-        "does": "Copy data and settings",
+        "does": "Back up data and settings",
         "note": "RPO sets the interval; one full copy: data, directory, keys, images, config",
         "icon": "osa_backup",
         "controls": [
@@ -211,7 +211,7 @@
         "phase": "daily",
         "from": "backup-server",
         "to": "locked-store",
-        "does": "Pull the new copy",
+        "does": "Copy the backup to the vault",
         "note": "Vault-initiated over one port; link closed after the transfer",
         "icon": "osa_drive-harddisk",
         "controls": [
@@ -226,7 +226,7 @@
         "phase": "daily",
         "from": "locked-store",
         "to": "locked-store",
-        "does": "Lock it for a fixed time",
+        "does": "Lock the copy for a set time",
         "note": "WORM object lock in compliance mode for the retention period",
         "icon": "osa_padlock",
         "controls": [
@@ -241,7 +241,7 @@
         "phase": "daily",
         "from": "locked-store",
         "to": "responders",
-        "does": "Report any change",
+        "does": "Report changes to the copies",
         "note": "Change, deletion and missed-job events by an out-of-band channel",
         "see": "SP-031",
         "icon": "osa_alert",
@@ -258,7 +258,7 @@
         "phase": "attack",
         "from": "keepers",
         "to": "vault-keys",
-        "does": "Open the vault together",
+        "does": "Open the vault with two people",
         "note": "Two-person MFA with local accounts, independent of the directory",
         "see": "SP-037",
         "icon": "osa_key",
@@ -318,7 +318,7 @@
         "phase": "attack",
         "from": "rebuilt-services",
         "to": "services",
-        "does": "Bring the services back",
+        "does": "Reconnect services one by one",
         "note": "By dependency and RTO; network opened one service at a time",
         "icon": "osa_checklist",
         "controls": [
@@ -334,7 +334,7 @@
         "phase": "rehearsal",
         "from": "keepers",
         "to": "keepers",
-        "does": "Practise the whole recovery",
+        "does": "Rehearse the full recovery",
         "note": "Full-restore drill on a schedule; RTO and RPO measured",
         "see": "SP-034",
         "icon": "osa_clock",
@@ -352,12 +352,12 @@
       "What to copy, and how often (CP-09, RA-09): List the services the business depends on most, and work back to everything they need: the sign-in directory, DNS, certificates, encryption keys, access lists and configuration. NIST SP 800-209 asks for all of these in the recovery copy, because one missing part can stop the restore. Set how often you copy by how much work each service can afford to lose. Keep at least one full copy that stands on its own, since an incremental copy needs its baseline.",
       "A vault that production can't reach (SC-07, AC-04, IA-09, SC-08): Put the vault in a separate cloud account, tenant or site. The vault starts each transfer and closes the link when it finishes. Both ends prove who they are, and the transfer is encrypted. Allow the backup protocol in one direction and close everything else. Give the vault's management systems their own isolated network too, because an attacker who holds the management tool holds the vault.",
       "Copies that nobody can change (AC-03, CM-06, CP-06, SC-28): Let the storage enforce the lock, so that a request to change or delete a copy fails until its time is up, whoever sends it. Check which mode you have. Amazon S3's governance mode lets some users lift a lock, and its compliance mode stops everyone, the root user included. Deleting the whole account still removes the copies, so protect the account as carefully as the storage. Set retention by time: an attacker who sends a run of bad backups can push good ones out when the limit is a number of copies. Keep the vault away from the production site, and encrypt what it holds.",
-      "A separate set of keepers (IA-02, AC-02, AC-05, AC-06, IA-05): Give the vault its own accounts, held by a few named people and used for nothing else. Keep those accounts out of the company directory. Use sign-in that resists phishing, such as hardware security keys. Ask for two people to change retention, access or encryption, and to open the vault after an attack. Store one set of emergency credentials offline, so there's a way in when every company system is gone.",
-      "Keys you can still find (SC-12): An encrypted copy is only as good as the key that opens it. Keep the vault's keys in a key store that belongs to the vault, separate from production's. Hold an offline copy as well, on paper or on a hardware token in a safe, and write down who can open the safe. Use the offline copy in at least one rehearsal.",
-      "Knowing when something changes (SI-04, AU-06, AU-09, CM-03): Raise an alert for every attempt to delete a copy, shorten retention, change encryption or add a keeper, whether or not it succeeds. Raise one when a copy fails to arrive, too. Send alerts by a route that works while the company's own mail and chat are down, and store the log where the keepers can't edit it. Agree planned changes beforehand, so that an unplanned one stands out.",
-      "The software and the supplier (SI-02, RA-05, PE-03, SA-09): Backup software reaches the systems it protects, which makes it a target. CISA's catalogue of exploited vulnerabilities includes flaws in backup products from Veeam, Veritas, Commvault, NAKIVO, Acronis and Arcserve, and marks several as used in ransomware campaigns. Patch the backup service and the vault ahead of ordinary systems, and scan both. Control who can walk up to the hardware. When a supplier holds the copies, set out in the contract how you get them back if the supplier fails, and what check it makes before it closes your account.",
+      "Separate accounts for the vault's keepers (IA-02, AC-02, AC-05, AC-06, IA-05): Give the vault its own accounts, held by a few named people and used for nothing else. Keep those accounts out of the company directory. Use sign-in that resists phishing, such as hardware security keys. Ask for two people to change retention, access or encryption, and to open the vault after an attack. Store one set of emergency credentials offline, so there's a way in when every company system is gone.",
+      "Encryption keys kept apart from production (SC-12): An encrypted copy is only as good as the key that opens it. Keep the vault's keys in a key store that belongs to the vault, separate from production's. Hold an offline copy as well, on paper or on a hardware token in a safe, and write down who can open the safe. Use the offline copy in at least one rehearsal.",
+      "Alerts on changes to the copies (SI-04, AU-06, AU-09, CM-03): Raise an alert for every attempt to delete a copy, shorten retention, change encryption or add a keeper, whether or not it succeeds. Raise one when a copy fails to arrive, too. Send alerts by a route that works while the company's own mail and chat are down, and store the log where the keepers can't edit it. Agree planned changes beforehand, so that an unplanned one stands out.",
+      "Backup software and suppliers (SI-02, RA-05, PE-03, SA-09): Backup software reaches the systems it protects, which makes it a target. CISA's catalogue of exploited vulnerabilities includes flaws in backup products from Veeam, Veritas, Commvault, NAKIVO, Acronis and Arcserve, and marks several as used in ransomware campaigns. Patch the backup service and the vault ahead of ordinary systems, and scan both. Control who can walk up to the hardware. When a supplier holds the copies, set out in the contract how you get them back if the supplier fails, and what check it makes before it closes your account.",
       "A clean room for the rebuild (CP-10, CM-02, IA-05, IR-04, SI-02, SI-03, SI-07): Restore into a separate environment with no link to the damaged one, and build it from trusted images and code kept in the vault. Start with sign-in. Rebuild the directory, then change every privileged credential and signing key, since the attacker may hold the old ones. Restore the data next, scan it, close the flaw the attacker used, and compare the result with a known good state. A service leaves the room when incident response agrees that the way in is closed.",
-      "A plan people have practised (CP-02, CP-03, CP-04): Write down the order of recovery, who decides, and how to reach them when company systems are down. Keep a printed copy. Rehearse the whole path, from opening the vault to a user signing in to a restored service. Time it, compare the result with the target the business set, and fix what broke. Train more people than you need, because an attack can fall on a holiday. Check the vault's isolation at least once a year, as SP 800-209 advises, and after every major change."
+      "A rehearsed recovery plan (CP-02, CP-03, CP-04): Write down the order of recovery, who decides, and how to reach them when company systems are down. Keep a printed copy. Rehearse the whole path, from opening the vault to a user signing in to a restored service. Time it, compare the result with the target the business set, and fix what broke. Train more people than you need, because an attack can fall on a holiday. Check the vault's isolation at least once a year, as SP 800-209 advises, and after every major change."
     ],
     "assumptions": "An attacker may hold any account in production, including a domain or cloud administrator's. The business has ranked its services and knows how long each can be down. Production backups already run, and this pattern adds a copy to them. People outside production operations can act as keepers of the vault. Storage that locks a copy for a fixed time is available, as a cloud service or an appliance.",
     "typicalChallenges": "The sign-in directory is the hard part. Almost every service needs it, so it has to come back first, and rebuilding one takes practice. Choosing the recovery point is a judgement made on incomplete facts, because the attacker may have been inside for some time before anyone noticed. Locked storage costs more as data grows, and a lock set too long can't be shortened. Retention can also conflict with a duty to erase personal data, so agree the period with whoever answers for privacy. Convenience wears the separation away: a shared administrator here, a monitoring agent there, until the vault depends on production again.",
@@ -1015,7 +1015,7 @@
     },
     {
       "id": "T-BRV-007",
-      "name": "The attacker walks back in after the restore",
+      "name": "The attacker returns after the restore",
       "description": "Services return with the same flaw, the same passwords or a forgotten administrator account, and the attacker uses them again. The clean room starts from trusted images, changes every credential, closes the way in, and releases a service once incident response agrees.",
       "mitigatedBy": [
         "IA-05",
@@ -1066,7 +1066,7 @@
     },
     {
       "id": "T-BRV-009",
-      "name": "A flaw in the backup software hands over control",
+      "name": "A flaw in the backup software gives control",
       "description": "Backup servers hold credentials for the systems they copy, and criminals have used flaws in several backup products in ransomware attacks. Patch the backup service and the vault first, scan both, and close the management interfaces you don't use.",
       "mitigatedBy": [
         "SI-02",

@@ -25,13 +25,13 @@
     "zones": [
       {
         "id": "owners",
-        "name": "Owners",
+        "name": "Internal teams",
         "trust": "Named accounts, phishing-resistant MFA",
         "icon": "osa_users_blue_green"
       },
       {
         "id": "outside",
-        "name": "Outside sources",
+        "name": "External sources",
         "trust": "Unverified publishers",
         "icon": "osa_globe"
       },
@@ -61,7 +61,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "service-owner",
-        "description": "Chooses suppliers and holds them to the contract.",
+        "description": "Selects suppliers and enforces the contract terms.",
         "answersFor": [
           "RA-09",
           "SA-04",
@@ -75,7 +75,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "security-architect",
-        "description": "Sets the rules for what comes in and how it is built.",
+        "description": "Sets the rules for outside components and for builds.",
         "answersFor": [
           "SA-15",
           "SA-22",
@@ -88,7 +88,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "developer",
-        "description": "Writes the code and chooses its components.",
+        "description": "Writes the code and selects its components.",
         "answersFor": [
           "AC-05",
           "AT-03",
@@ -106,7 +106,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "platform-engineer",
-        "description": "Runs the registry and the build service.",
+        "description": "Operates the registry and the build service.",
         "answersFor": [
           "AC-06",
           "CM-05",
@@ -131,7 +131,7 @@
         "zone": "owners",
         "kind": "actor",
         "role": "security-operations",
-        "description": "Matches new flaws to what runs, and blocks what turns bad.",
+        "description": "Matches new flaws to running releases, and blocks compromised components.",
         "answersFor": [
           "AU-02",
           "CM-08",
@@ -194,7 +194,7 @@
     "phases": [
       {
         "id": "in",
-        "name": "Bring in"
+        "name": "Acquire components"
       },
       {
         "id": "make",
@@ -206,11 +206,11 @@
       },
       {
         "id": "daily",
-        "name": "Every day"
+        "name": "Monitor"
       },
       {
         "id": "bad",
-        "name": "When one turns bad"
+        "name": "Respond and recover"
       }
     ],
     "flows": [
@@ -219,7 +219,7 @@
         "phase": "in",
         "from": "security-architect",
         "to": "approved",
-        "does": "Set the rules",
+        "does": "Set rules for outside software",
         "note": "Allowed registries, 7-day minimum age, support status and licence",
         "see": "SP-042",
         "icon": "osa_policy",
@@ -252,7 +252,7 @@
         "phase": "in",
         "from": "supplier-software",
         "to": "approved",
-        "does": "Take in a supplier's update",
+        "does": "Check a supplier's update",
         "note": "Vendor signature verified, SBOM and VEX stored, staged rollout",
         "icon": "osa_supplier",
         "controls": [
@@ -268,7 +268,7 @@
         "phase": "make",
         "from": "developers",
         "to": "source",
-        "does": "Change the code",
+        "does": "Review each code change",
         "note": "Signed commit, protected branch, one independent review",
         "see": "SP-028",
         "icon": "osa_code",
@@ -284,7 +284,7 @@
         "phase": "make",
         "from": "approved",
         "to": "build-service",
-        "does": "Install the parts",
+        "does": "Install approved packages",
         "note": "Lock file with every hash verified; install scripts disabled",
         "icon": "osa_checklist",
         "controls": [
@@ -345,7 +345,7 @@
         "phase": "ship",
         "from": "releases",
         "to": "running",
-        "does": "Check it, then run it",
+        "does": "Verify, then run the release",
         "note": "Admission policy verifies signature, builder ID and source repository",
         "icon": "osa_shield_check",
         "controls": [
@@ -360,7 +360,7 @@
         "phase": "daily",
         "from": "security-operations",
         "to": "releases",
-        "does": "Match new flaws",
+        "does": "Match new flaws to releases",
         "note": "CVE feed joined to SBOMs; CISA KEV entries first, update built in hours",
         "see": "SP-038",
         "icon": "osa_bill_of_materials",
@@ -377,7 +377,7 @@
         "phase": "daily",
         "from": "running",
         "to": "security-operations",
-        "does": "Report odd behaviour",
+        "does": "Report unusual behaviour",
         "note": "Runtime sensor flags a new process, connection or file write",
         "see": "SP-031",
         "icon": "osa_alert",
@@ -409,7 +409,7 @@
         "phase": "bad",
         "from": "platform-team",
         "to": "build-service",
-        "does": "Rebuild clean",
+        "does": "Rebuild on clean machines",
         "note": "Runners taken offline, CI secrets rotated, rebuilt from last good commit",
         "icon": "osa_lifecycle",
         "controls": [
@@ -426,18 +426,18 @@
   "content": {
     "description": "Most of the code in a modern application was written by strangers. A team adds a package, the package brings dozens of others, and a build service downloads the latest of each. Attackers know this. They take over one popular package, or one tool that thousands of builds use, and their code runs inside every organisation that installs it.\n\nOn 31 March 2026 someone published two altered versions of Axios, a package that JavaScript developers use to call web services, and both brought a remote access trojan with them. Six weeks later an attacker reached TanStack's own build and used it to publish 84 altered versions of 42 packages in about six minutes. The release job and its identity were TanStack's own, so nothing about the new versions looked out of place.\n\nThis pattern puts a few checkpoints on the route that software takes. Everything from outside comes through one registry, after a short wait and a scan. Every build starts on a clean machine and uses exact versions. The build service signs each release, with a record of the source it came from and a list of its parts, and a person approves it. Production refuses anything that fails those checks.\n\nIt also prepares for the day a component you trust turns bad. The parts lists show where it went, the registry blocks it everywhere at once, and the team knows which secrets to change.\n\nSP-028 Secure DevOps Pipeline covers the pipeline itself, and SP-042 Third Party Risk Management covers your suppliers as companies. This pattern follows the software. Start with the registry and the parts lists, since every later step depends on them.",
     "keyControlAreas": [
-      "Know what you run (CM-08, SR-04, RA-09): Have each build write a software bill of materials (SBOM) for its release, and keep them all where one search covers every product. List the components your components bring in as well. The 2026 minimum elements, agreed by CISA and partner agencies in many countries, ask for a hash of each component, a new SBOM for each version, and a plain statement of anything the author doesn't know. SPDX and CycloneDX are the two common formats. Mark the components that your main services would stop without, and look after those first.",
-      "One door in (SR-03, SC-07, SR-11, CP-09): Point every build and every developer's machine at your own registry, and block direct downloads from the public ones. The registry fetches each component from its real source, checks it and keeps a copy, so a build still works when a package vanishes from the internet. Reserve your internal package names, so that a public package with the same name can't take their place. Apply the same rules to container images, build tools and editor extensions.",
-      "Let a new release age (SI-03, CM-07, SI-02): Altered packages are usually found within hours, so wait before you install a new version. CISA's advice after the Axios attack was seven days. The setting is min-release-age in npm, which waits only if you set it, and minimumReleaseAge in pnpm, where version 11 waits a day by default. Block install scripts and allow the few you need, because that is where much of this malware starts. Let an urgent security fix through early by name, with someone's approval.",
-      "Choose with care (SA-22, RA-09, AT-03, CM-11): Every component is one more to watch, so add fewer. Pick ones that still receive fixes, and plan to replace those that don't. Check the name with the publisher's own site before the first install, since coding assistants sometimes suggest packages that don't exist, and attackers can register those names. Hold tools to the same standard. In 2026 CISA's list of exploited vulnerabilities gained Trivy, a security scanner, and Nx Console, an editor extension, after attackers published altered versions of both.",
-      "Two people behind each change (CM-03, AC-05, IA-02, SA-10): Protect the main branch, and have a second person approve each change to it. SLSA calls this Source Level 4. Treat the build's own instructions as the most sensitive code you have, because they run with your rights, and let only a few named people approve changes to them. Developers sign in with phishing-resistant authentication, at the source repository and at any public registry where they publish.",
-      "Builds that can't touch each other (SC-39, SA-15, AC-06, SC-07): Give each job a new machine and delete it afterwards. Keep a stranger's pull request away from the caches, secrets and identities that a release job uses. At TanStack, a pull request from outside left altered files in a shared build cache. The release job picked them up, and they read its publishing token from memory. SLSA Build Level 3 asks for two things that would help: runs that can't influence each other, and signing keys that build steps can't reach. Let build machines connect only to the places they need.",
-      "Exact versions, checked by hash (SI-07, SR-11, SR-03): Commit the lock file, and have the build fail when a component's hash differs from it. Name build actions by their full commit hash and base images by their digest, because a version tag can be moved to different code. That happened to the tj-actions/changed-files build action in March 2025. Pinned versions go out of date, so have a tool propose updates as ordinary changes that people review and tests check.",
-      "Signed releases, with a record of how they were made (SR-04, SA-10, SC-12, CM-05, IA-09): The build platform signs a statement that names the source, the builder and the inputs. This is provenance, and SLSA Build Level 2 asks for it. Release with the job's own short-lived identity, which SP-057 covers, so that there is no publishing password to steal. Then have a person approve the release from outside the build, as npm's staged publishing does. Provenance shows where a release came from. The review, the tests and that approval show whether it should go out.",
-      "Check before it runs (CM-14, SI-07, SC-08): A signature helps only when something checks it. Have the cluster, the server or the installer check three things: the signature is valid, your build service made the release, and it came from the repository you expect. Refuse the rest. Start by recording what would have been refused, fix what that shows, then turn refusal on. Keep an emergency route that needs two people and leaves a record.",
-      "Software you buy (SA-04, SR-06, SR-08, SI-04): Ask for an SBOM with each version, signed updates, and notice of a breach within a time you agree in the contract. Try an update on a few systems before the rest. In the SolarWinds attack of 2020, the altered update carried the company's own genuine signature. So limit what a supplier's software can reach, and raise an alert when it connects somewhere new.",
-      "Match new flaws to what you have (RA-05, SI-02, SA-11, AU-02): Compare new advisories with your parts lists as they arrive, for releases still in use as well as the latest one. Have a machine open the update and test it, so that a serious fix is ready to approve within hours. A supplier can send a VEX statement, which says whether a flaw affects its product, and that saves needless work. Good tests make a quick update safe. Record which job installed which version and when, because that is the first question on the day a component turns bad.",
-      "When a component turns bad (IR-04, IA-05, IR-06, CP-09): Block it at the registry, then search the parts lists, the caches and the developers' machines. Treat any machine that installed it as taken over. Disconnect it first, since some of this malware acts when its stolen tokens are cancelled, then change every secret it could read and rebuild from a clean copy. Practise this once a year with a package you use everywhere. If you sell products with software in them in the EU, the Cyber Resilience Act has required an early warning within 24 hours since September 2026 when a flaw in one is being exploited."
+      "Keep an inventory of components (CM-08, SR-04, RA-09): Have each build write a software bill of materials (SBOM) for its release, and keep them all where one search covers every product. List the components your components bring in as well. The 2026 minimum elements, agreed by CISA and partner agencies in many countries, ask for a hash of each component, a new SBOM for each version, and a plain statement of anything the author doesn't know. SPDX and CycloneDX are the two common formats. Mark the components that your main services would stop without, and look after those first.",
+      "Single entry point for components (SR-03, SC-07, SR-11, CP-09): Point every build and every developer's machine at your own registry, and block direct downloads from the public ones. The registry fetches each component from its real source, checks it and keeps a copy, so a build still works when a package vanishes from the internet. Reserve your internal package names, so that a public package with the same name can't take their place. Apply the same rules to container images, build tools and editor extensions.",
+      "Wait before you install a new release (SI-03, CM-07, SI-02): Altered packages are usually found within hours, so wait before you install a new version. CISA's advice after the Axios attack was seven days. The setting is min-release-age in npm, which waits only if you set it, and minimumReleaseAge in pnpm, where version 11 waits a day by default. Block install scripts and allow the few you need, because that is where much of this malware starts. Let an urgent security fix through early by name, with someone's approval.",
+      "Assess components before use (SA-22, RA-09, AT-03, CM-11): Every component is one more to watch, so add fewer. Pick ones that still receive fixes, and plan to replace those that don't. Check the name with the publisher's own site before the first install, since coding assistants sometimes suggest packages that don't exist, and attackers can register those names. Hold tools to the same standard. In 2026 CISA's list of exploited vulnerabilities gained Trivy, a security scanner, and Nx Console, an editor extension, after attackers published altered versions of both.",
+      "Review each change with a second person (CM-03, AC-05, IA-02, SA-10): Protect the main branch, and have a second person approve each change to it. SLSA calls this Source Level 4. Treat the build's own instructions as the most sensitive code you have, because they run with your rights, and let only a few named people approve changes to them. Developers sign in with phishing-resistant authentication, at the source repository and at any public registry where they publish.",
+      "Isolate each build (SC-39, SA-15, AC-06, SC-07): Give each job a new machine and delete it afterwards. Keep a stranger's pull request away from the caches, secrets and identities that a release job uses. At TanStack, a pull request from outside left altered files in a shared build cache. The release job picked them up, and they read its publishing token from memory. SLSA Build Level 3 asks for two things that would help: runs that can't influence each other, and signing keys that build steps can't reach. Let build machines connect only to the places they need.",
+      "Use exact versions, checked by hash (SI-07, SR-11, SR-03): Commit the lock file, and have the build fail when a component's hash differs from it. Name build actions by their full commit hash and base images by their digest, because a version tag can be moved to different code. That happened to the tj-actions/changed-files build action in March 2025. Pinned versions go out of date, so have a tool propose updates as ordinary changes that people review and tests check.",
+      "Sign releases and record how they were built (SR-04, SA-10, SC-12, CM-05, IA-09): The build platform signs a statement that names the source, the builder and the inputs. This is provenance, and SLSA Build Level 2 asks for it. Release with the job's own short-lived identity, which SP-057 covers, so that there is no publishing password to steal. Then have a person approve the release from outside the build, as npm's staged publishing does. Provenance shows where a release came from. The review, the tests and that approval show whether it should go out.",
+      "Verify releases before they run (CM-14, SI-07, SC-08): A signature helps only when something checks it. Have the cluster, the server or the installer check three things: the signature is valid, your build service made the release, and it came from the repository you expect. Refuse the rest. Start by recording what would have been refused, fix what that shows, then turn refusal on. Keep an emergency route that needs two people and leaves a record.",
+      "Check commercial software (SA-04, SR-06, SR-08, SI-04): Ask for an SBOM with each version, signed updates, and notice of a breach within a time you agree in the contract. Try an update on a few systems before the rest. In the SolarWinds attack of 2020, the altered update carried the company's own genuine signature. So limit what a supplier's software can reach, and raise an alert when it connects somewhere new.",
+      "Match new flaws to your components (RA-05, SI-02, SA-11, AU-02): Compare new advisories with your parts lists as they arrive, for releases still in use as well as the latest one. Have a machine open the update and test it, so that a serious fix is ready to approve within hours. A supplier can send a VEX statement, which says whether a flaw affects its product, and that saves needless work. Good tests make a quick update safe. Record which job installed which version and when, because that is the first question on the day a component turns bad.",
+      "Respond to a compromised component (IR-04, IA-05, IR-06, CP-09): Block it at the registry, then search the parts lists, the caches and the developers' machines. Treat any machine that installed it as taken over. Disconnect it first, since some of this malware acts when its stolen tokens are cancelled, then change every secret it could read and rebuild from a clean copy. Practise this once a year with a package you use everywhere. If you sell products with software in them in the EU, the Cyber Resilience Act has required an early warning within 24 hours since September 2026 when a flaw in one is being exploited."
     ],
     "assumptions": "Any outside component can turn bad, including one you have used for years. Most altered packages are found by researchers within hours or days. Your builds run on a service that can give each job a clean machine and sign what it makes, as the large hosted ones can. Developers will use the registry if it is as quick as the public ones. Some suppliers can't give you an SBOM yet.",
     "typicalChallenges": "The first parts lists are long, and many of the flaws they show can't be reached in your product, so teams tire of the list unless someone sorts it. A waiting period delays the urgent fix along with the bad release, unless you have an exception ready. Old builds download from everywhere, and closing direct access breaks them one at a time. Some packages need their install scripts. Turning on refusal in production is the step most often put off, and until then the signatures protect nobody.",
@@ -1008,7 +1008,7 @@
   "threats": [
     {
       "id": "T-SSC-001",
-      "name": "A package you use is taken over",
+      "name": "A package you use is compromised",
       "description": "An attacker steals a maintainer's account and publishes a new version that copies passwords and keys from every machine that installs it. Here a new version waits a week in the registry, where scanners and researchers have time to find the change. Install scripts are blocked, and build machines can reach only the places they need.",
       "mitigatedBy": [
         "SR-03",
@@ -1058,7 +1058,7 @@
     },
     {
       "id": "T-SSC-003",
-      "name": "A stranger's change poisons a release build",
+      "name": "An outsider's change alters a release build",
       "description": "Someone opens a pull request that nobody accepts, yet the build runs it and it leaves altered files in a shared cache. The next release picks them up and publishes them under your name. Outside changes run on separate machines, with no shared cache and no identity that can publish, and few people can change how the build works.",
       "mitigatedBy": [
         "SC-39",
@@ -1133,7 +1133,7 @@
     },
     {
       "id": "T-SSC-006",
-      "name": "Someone slips a change into your source",
+      "name": "An unauthorised change enters your source",
       "description": "An attacker with a developer's password, or a developer with a grudge, adds a few lines that open a way in. Developers sign in with phishing-resistant authentication, every change needs a second person, and the history shows who wrote and who approved it.",
       "mitigatedBy": [
         "CM-03",
@@ -1179,7 +1179,7 @@
     },
     {
       "id": "T-SSC-008",
-      "name": "The right to publish is stolen",
+      "name": "A publishing credential is stolen",
       "description": "An attacker finds a publishing token or a signing key and uses it to release software as you. Release jobs use a short-lived identity, the signing key stays in a key service, and nothing goes out until a person approves it.",
       "mitigatedBy": [
         "SC-12",
@@ -1207,7 +1207,7 @@
     },
     {
       "id": "T-SSC-009",
-      "name": "A flaw is announced and nobody knows where it is",
+      "name": "A new flaw can't be located",
       "description": "A serious flaw in a common library makes the news, and attackers start looking for it within hours. Teams spend days searching by hand. Here one search of the parts lists gives the answer, tests show whether the new version works, and the team knows whom it has to tell.",
       "mitigatedBy": [
         "CM-08",

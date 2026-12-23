@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""
+Check every pattern against the rules a pattern has to meet.
+
+The schema checks a pattern's form. This checks that its parts agree: that a
+threat names controls the pattern lists, that a critical control has a threat
+behind it, that the text names the controls in the list.
+
+Older patterns do not meet every rule yet. scripts/pattern_open_items.json
+lists each gap, and the list only gets shorter:
+
+- a gap that is not on the list fails,
+- a gap on the list that has been fixed fails too, until it comes off the list
+  (python3 scripts/check_patterns.py --prune).
+
+A finding that is right as it stands, such as a word in the name of a standard,
+goes under "kept" in the same file, with the reason.
+
+With --base <commit> it also compares each pattern with that commit, and fails
+when what a reader sees has changed and dateModified has not. CI passes the
+commit the pull request starts from.
+
+Run it alone (python3 scripts/check_patterns.py) or through validate_json.py.
+It needs the standard library only.
+"""
+
+import collections
+import datetime
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+PATTERNS = ROOT / "data" / "patterns"
+CONTROLS = ROOT / "data" / "controls"
+OPEN_ITEMS = Path(__file__).parent / "pattern_open_items.json"
+RESERVED = PATTERNS / "_reserved.json"
+
+# SP-000 is the style guide and SP-999 tests the page's rendering. Nobody applies a deprecated pattern
+SKIP_IDS = {"SP-000", "SP-999"}
+SKIP_STATUS = {"deprecated", "reserved"}
+
+CONTROL_ID = re.compile(r"\b(AC|AT|AU|CA|CM|CP|IA|IR|MA|MP|PE|PL|PM|PS|PT|RA|SA|SC|SI|SR)-(\d{1,2})(?!\d)")
+THREAT_ID = re.compile(r"T-[A-Z0-9]+-\d{3}")
+HTML = re.compile(r"</?(?:p|h[1-6]|ul|ol|li|a|b|i|strong|em|br|div|span|table|dl|dt|dd|code)\b[^>]*>")
+# The site is written in British English
+AMERICAN = re.compile(r"\b(?:organiz|prioritiz|authoriz|centraliz|minimiz|recogniz|utiliz|behavior|defense)\w*", re.I)
+SECTIONS = ("description", "keyControlAreas", "assumptions", "typicalChallenges",
+            "indications", "contraIndications", "threatResistance")
+
+# What each rule asks for, in the words a failed check prints
+RULES = {
+    "sections": "every section of the text is filled in",
+    "controls-listed": "the pattern lists controls",
+    "controls-current": "every control is one NIST still publishes",
+    "critical-is-a-minority": "at most half the controls are critical",
+    "critical-has-threat": "every critical control mitigates a threat",
+    "control-has-threat": "every control mitigates a threat",
+    "threat-id": "every threat has an id of its own, in the form T-XXX-001",
+    "threat-described": "every threat has a description",
+    "threat-has-two-controls": "every threat has at least two controls",
+    "threat-controls-listed": "a threat names controls the pattern lists",
+    "text-controls-listed": "the key control areas name controls the pattern lists",
+    "family-counts": "controlFamilySummary matches the control list",
+    "references": "at least five references, each with a title, an https address and a note",
+    "plain-text": "the text holds no HTML",
+    "british-spelling": "the text is in British English",
+}
+
+
+def texts(value):
+    """Every string inside a value."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from texts(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from texts(item)
+
+
+def controls_in(value) -> set:
+    return {f"{family}-{int(number):02d}" for text in texts(value) for family, number in CONTROL_ID.findall(text)}
+
+
+def withdrawn_controls() -> set:
+    found = set()
+    for path in CONTROLS.glob("[A-Z]*.json"):
+        control = json.loads(path.read_text(encoding="utf-8"))
+        if control.get("withdrawn"):
+            found.add(control["id"])
+    return found
+
+
+def findings(pattern: dict, withdrawn: set) -> dict:
+    """The items in one pattern that miss each rule: {rule: {item, ...}}"""
+    found = collections.defaultdict(set)
+    content = pattern.get("content", {})
+    controls = pattern.get("controls", [])
+    listed = {c["id"] for c in controls}
+    critical = {c["id"] for c in controls if c.get("emphasis") == "critical"}
+    threats = pattern.get("threats", [])
+    mitigating = {cid for t in threats for cid in t.get("mitigatedBy", [])}
+
+    found["sections"] |= {s for s in SECTIONS if not content.get(s)}
+    if not controls:
+        found["controls-listed"].add("none")
+    found["controls-current"] |= listed & withdrawn
+    if controls and len(critical) * 2 > len(controls):
+        found["critical-is-a-minority"].add("over half")
+    found["critical-has-threat"] |= critical - mitigating
+    found["control-has-threat"] |= listed - critical - mitigating
+
+    ids = collections.Counter(t.get("id", "") for t in threats)
+    found["threat-id"] |= {i or "no id" for i, n in ids.items() if n > 1 or not THREAT_ID.fullmatch(i)}
+    for threat in threats:
+        name = threat.get("id", "no id")
+        named = set(threat.get("mitigatedBy", []))
+        if not threat.get("description"):
+            found["threat-described"].add(name)
+        if len(named) < 2:
+            found["threat-has-two-controls"].add(name)
+        # With no control list at all, "controls-listed" says it once
+        found["threat-controls-listed"] |= {f"{name} {cid}" for cid in named - listed} if controls else set()
+    if controls:
+        found["text-controls-listed"] |= controls_in(content.get("keyControlAreas", [])) - listed
+
+    families = dict(collections.Counter(c["id"][:2] for c in controls))
+    stated = pattern.get("controlFamilySummary") or {}
+    found["family-counts"] |= {f for f in set(families) | set(stated) if families.get(f, 0) != stated.get(f, 0)}
+
+    references = pattern.get("references", [])
+    if len(references) < 5:
+        found["references"].add("fewer than five")
+    found["references"] |= {r.get("title") or "no title" for r in references
+                            if not (r.get("title") and r.get("note") and str(r.get("url", "")).startswith("https://"))}
+
+    prose = [pattern.get("description", ""), content, pattern.get("legend", ""),
+             [t.get("description", "") for t in threats]]
+    found["plain-text"] |= {tag.split()[0].strip("</>") for text in texts(prose) for tag in HTML.findall(text)}
+    found["british-spelling"] |= {word.lower() for text in texts([prose, pattern.get("examples", {})])
+                                  for word in AMERICAN.findall(HTML.sub(" ", text))}
+    return {rule: items for rule, items in found.items() if items}
+
+
+def load_patterns() -> dict:
+    loaded = {}
+    for path in sorted(PATTERNS.glob("SP-*.json")):
+        pattern = json.loads(path.read_text(encoding="utf-8"))
+        if pattern["id"] not in SKIP_IDS and pattern.get("metadata", {}).get("status") not in SKIP_STATUS:
+            loaded[pattern["id"]] = pattern
+    return loaded
+
+
+def scan() -> dict:
+    withdrawn = withdrawn_controls()
+    return {pid: findings(pattern, withdrawn) for pid, pattern in load_patterns().items()}
+
+
+def compare(found: dict, record: dict) -> tuple:
+    """New gaps, and entries in the record that no longer stand, as lines to print."""
+    new, fixed = [], []
+    open_items, kept = record.get("open", {}), record.get("kept", {})
+    for pid in sorted(set(found) | set(open_items) | set(kept)):
+        for rule in sorted(set(found.get(pid, {})) | set(open_items.get(pid, {})) | set(kept.get(pid, {}))):
+            now = found.get(pid, {}).get(rule, set())
+            waiting = set(open_items.get(pid, {}).get(rule, []))
+            accepted = set(kept.get(pid, {}).get(rule, {}))
+            wanted = RULES.get(rule)
+            if wanted is None:
+                fixed.append(f"{pid}: scripts/pattern_open_items.json names a rule that does not exist, {rule!r}")
+                continue
+            if now - waiting - accepted:
+                new.append(f"{pid}: {wanted} ({rule}): {', '.join(sorted(now - waiting - accepted))}")
+            if (waiting | accepted) - now:
+                fixed.append(f"{pid}: {rule} is met for {', '.join(sorted((waiting | accepted) - now))}. "
+                             "Take it off the list: python3 scripts/check_patterns.py --prune")
+    return new, fixed
+
+
+def what_a_reader_sees(pattern: dict) -> dict:
+    """The pattern without its date, and without the names sync_nist.py writes."""
+    copy = json.loads(json.dumps(pattern))
+    copy.get("metadata", {}).pop("dateModified", None)
+    for control in copy.get("controls", []):
+        control.pop("name", None)
+    copy.pop("relatedPatternNames", None)
+    return copy
+
+
+def date_problem(before: dict, after: dict, today: datetime.date):
+    """Why this change's dateModified is wrong, or None."""
+    if what_a_reader_sees(before) == what_a_reader_sees(after):
+        return None
+    old, new = (p.get("metadata", {}).get("dateModified", "") for p in (before, after))
+    # A second change within two days of the first may keep its date
+    recent = (today - datetime.timedelta(days=2)).isoformat()
+    if new > (today + datetime.timedelta(days=1)).isoformat():
+        return f"dateModified is {new}, which is still to come"
+    if new < old or (new == old and old < recent):
+        return f"the pattern has changed and dateModified still says {new or 'nothing'}: set it to the day of the change"
+    return None
+
+
+def date_checks(base: str) -> list:
+    problems = []
+    for pid, pattern in load_patterns().items():
+        path = next(PATTERNS.glob(f"{pid}-*.json"))
+        shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{base}:{path.relative_to(ROOT)}"],
+                               capture_output=True, text=True)
+        if shown.returncode == 0:  # a new pattern has nothing to compare with
+            problem = date_problem(json.loads(shown.stdout), pattern, datetime.date.today())
+            if problem:
+                problems.append(f"{pid}: {problem}")
+    return problems
+
+
+def read_record() -> dict:
+    return json.loads(OPEN_ITEMS.read_text(encoding="utf-8")) if OPEN_ITEMS.exists() else {"open": {}, "kept": {}}
+
+
+def number_problems(ids, reserved: dict) -> list:
+    """A pattern whose number is still on the reserved list: taken twice, or left on it."""
+    return [f"{pid}: {reserved[pid]} reserved this number in data/patterns/_reserved.json. If this is their pattern, "
+            "remove the line. If not, take the next free number" for pid in sorted(set(ids) & set(reserved))]
+
+
+def check() -> list:
+    new, fixed = compare(scan(), read_record())
+    reserved = json.loads(RESERVED.read_text(encoding="utf-8"))["numbers"]
+    return new + fixed + number_problems((path.name[:6] for path in PATTERNS.glob("SP-*.json")), reserved)
+
+
+def prune() -> int:
+    """Take what has been fixed off the list. Adds nothing: a new gap is for its author to close."""
+    found, record, gone = scan(), read_record(), 0
+    for pid in list(record["open"]):
+        for rule in list(record["open"][pid]):
+            still = sorted(set(record["open"][pid][rule]) & found.get(pid, {}).get(rule, set()))
+            gone += len(record["open"][pid][rule]) - len(still)
+            record["open"][pid][rule] = still
+            if not still:
+                del record["open"][pid][rule]
+        if not record["open"][pid]:
+            del record["open"][pid]
+    write_record(record)
+    return gone
+
+
+def write_record(record: dict) -> None:
+    OPEN_ITEMS.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def summary() -> str:
+    counts = collections.Counter()
+    for rules in read_record()["open"].values():
+        for rule, items in rules.items():
+            counts[rule] += len(items)
+    return f"{sum(counts.values())} open items: " + ", ".join(f"{rule} {n}" for rule, n in counts.most_common())
+
+
+def main() -> None:
+    arguments = sys.argv[1:]
+    if arguments == ["--prune"]:
+        print(f"Taken off the list: {prune()}")
+        return
+    base = arguments[1] if len(arguments) == 2 and arguments[0] == "--base" else None
+    if arguments and base is None:
+        sys.exit("Usage: check_patterns.py [--prune | --base <commit>]")
+    problems = check() + (date_checks(base) if base else [])
+    for line in problems:
+        print(f"  FAIL: {line}")
+    print(f"  {len(load_patterns())} patterns checked against {len(RULES)} rules, {len(problems)} problems. {summary()}")
+    sys.exit(1 if problems else 0)
+
+
+if __name__ == "__main__":
+    main()

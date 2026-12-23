@@ -1,0 +1,119 @@
+"""The pattern rules, on made-up patterns: each rule finds its fault, and the list of open items only gets shorter."""
+
+import copy
+import datetime
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+import check_patterns as rules  # noqa: E402
+
+GOOD = {
+    "id": "SP-900",
+    "description": "Protects a thing.",
+    "metadata": {"status": "active", "dateModified": "2026-01-10"},
+    "content": {**{section: "Text." for section in rules.SECTIONS},
+                "keyControlAreas": ["Access (AC-02, AC-03): who may enter.", "Audit (AU-2): what is recorded."]},
+    "controls": [{"id": "AC-02", "name": "Account Management", "emphasis": "critical"},
+                 {"id": "AC-03", "emphasis": "important"}, {"id": "AU-02", "emphasis": "standard"}],
+    "controlFamilySummary": {"AC": 2, "AU": 1},
+    "threats": [{"id": "T-ONE-001", "name": "A", "description": "How.", "mitigatedBy": ["AC-02", "AC-03"]},
+                {"id": "T-ONE-002", "name": "B", "description": "How.", "mitigatedBy": ["AC-02", "AU-02"]}],
+    "references": [{"title": f"R{n}", "url": "https://example.org/", "note": "Why."} for n in range(5)],
+}
+
+
+def changed(**paths):
+    pattern = copy.deepcopy(GOOD)
+    pattern.update(paths)
+    return pattern
+
+
+class Rules(unittest.TestCase):
+    def found(self, pattern, withdrawn=frozenset()):
+        return rules.findings(pattern, set(withdrawn))
+
+    def test_a_sound_pattern_has_no_findings(self):
+        self.assertEqual(self.found(GOOD), {})
+
+    def test_each_rule_finds_its_fault(self):
+        threat = GOOD["threats"][0]
+        content = GOOD["content"]
+        cases = {
+            "sections": (changed(content={**content, "assumptions": ""}), {"assumptions"}),
+            "controls-listed": (changed(controls=[], controlFamilySummary={}), {"none"}),
+            "critical-is-a-minority": (changed(controls=[{**c, "emphasis": "critical"} for c in GOOD["controls"]]), {"over half"}),
+            "critical-has-threat": (changed(threats=[{**threat, "mitigatedBy": ["AC-03", "AU-02"]}]), {"AC-02"}),
+            "control-has-threat": (changed(threats=[threat]), {"AU-02"}),
+            "threat-id": (changed(threats=[threat, {**GOOD["threats"][1], "id": "T-ONE-001"}]), {"T-ONE-001"}),
+            "threat-described": (changed(threats=[{k: v for k, v in threat.items() if k != "description"}, GOOD["threats"][1]]), {"T-ONE-001"}),
+            "threat-has-two-controls": (changed(threats=[*GOOD["threats"], {**threat, "id": "T-ONE-003", "mitigatedBy": ["AC-02"]}]), {"T-ONE-003"}),
+            "threat-controls-listed": (changed(threats=[*GOOD["threats"], {**threat, "id": "T-ONE-003", "mitigatedBy": ["AC-02", "IR-04"]}]), {"T-ONE-003 IR-04"}),
+            "text-controls-listed": (changed(content={**content, "keyControlAreas": ["Response (IR-04)."]}), {"IR-04"}),
+            "family-counts": (changed(controlFamilySummary={"AC": 3, "AU": 1}), {"AC"}),
+            "references": (changed(references=[*GOOD["references"], {"title": "Old", "url": "http://example.org/", "note": "Why."}]), {"Old"}),
+            "plain-text": (changed(description="<p>Protects a thing.</p>"), {"p"}),
+            "british-spelling": (changed(description="How to organize it."), {"organize"}),
+        }
+        for rule, (pattern, items) in cases.items():
+            with self.subTest(rule=rule):
+                self.assertEqual(self.found(pattern).get(rule), items)
+        self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
+        self.assertEqual(set(cases) | {"controls-current"}, set(rules.RULES), "every rule has a case here")
+
+
+class OpenItems(unittest.TestCase):
+    record = {"open": {"SP-900": {"control-has-threat": ["AU-02"]}}, "kept": {}}
+
+    def test_a_listed_gap_passes_and_a_new_one_fails(self):
+        self.assertEqual(rules.compare({"SP-900": {"control-has-threat": {"AU-02"}}}, self.record), ([], []))
+        new, fixed = rules.compare({"SP-900": {"control-has-threat": {"AU-02", "AU-03"}}}, self.record)
+        self.assertEqual((len(new), fixed), (1, []))
+        self.assertIn("AU-03", new[0])
+        self.assertNotIn("AU-02", new[0])
+
+    def test_a_fixed_gap_has_to_come_off_the_list(self):
+        new, fixed = rules.compare({"SP-900": {}}, self.record)
+        self.assertEqual((new, len(fixed)), ([], 1))
+
+    def test_a_kept_item_passes_and_an_unknown_rule_fails(self):
+        kept = {"open": {}, "kept": {"SP-900": {"british-spelling": {"authorize": "an address"}}}}
+        self.assertEqual(rules.compare({"SP-900": {"british-spelling": {"authorize"}}}, kept), ([], []))
+        self.assertEqual(len(rules.compare({}, {"open": {"SP-900": {"no-such-rule": ["x"]}}})[1]), 1)
+
+    def test_the_list_holds_no_pattern_that_does_not_exist(self):
+        record = rules.read_record()
+        self.assertLessEqual(set(record["open"]) | set(record["kept"]), set(rules.load_patterns()))
+
+
+class Numbers(unittest.TestCase):
+    def test_a_reserved_number_is_taken(self):
+        self.assertEqual(rules.number_problems(["SP-001", "SP-900"], {"SP-901": "Aurelius"}), [])
+        self.assertIn("Aurelius", rules.number_problems(["SP-900"], {"SP-900": "Aurelius"})[0])
+
+
+class Dates(unittest.TestCase):
+    today = datetime.date(2026, 3, 1)
+
+    def problem(self, after, before=GOOD):
+        return rules.date_problem(before, after, self.today)
+
+    def test_a_change_needs_a_new_date(self):
+        self.assertIn("still says", self.problem(changed(description="Protects two things.")))
+        dated = changed(description="Protects two things.", metadata={"status": "active", "dateModified": "2026-02-28"})
+        self.assertIsNone(self.problem(dated))
+        self.assertIsNone(self.problem({**dated, "description": "Protects three."}, before=dated))
+
+    def test_a_date_to_come_and_an_earlier_date_fail(self):
+        for date in ("2026-03-05", "2025-12-01"):
+            self.assertIsNotNone(self.problem(changed(description="New.", metadata={"status": "active", "dateModified": date})))
+
+    def test_names_written_by_the_sync_need_no_new_date(self):
+        renamed = copy.deepcopy(GOOD)
+        renamed["controls"][0]["name"] = "Another Name"
+        self.assertIsNone(self.problem(renamed))
+
+
+if __name__ == "__main__":
+    unittest.main()

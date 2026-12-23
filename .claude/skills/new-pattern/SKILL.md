@@ -13,7 +13,7 @@ Work on a branch, and commit or push only when asked. Write the text a person re
 
 ## 1. Number and file name
 
-Read `data/patterns/_manifest.json` and take the next number after the highest SP-NNN. SP-000 is the style reference and SP-999 the rendering test, so skip both. The file is `data/patterns/SP-NNN-descriptive-title.json`. The slug is the title in lowercase with hyphens, without the `sp-nnn-` prefix.
+Read `data/patterns/_manifest.json` and `data/patterns/_reserved.json`, and take the next number that neither has. A founder who has started a draft elsewhere holds its number in `_reserved.json`: add a line there to hold one, and remove it in the pull request that adds the pattern. SP-000 is the style reference and SP-999 the rendering test, so skip both. The file is `data/patterns/SP-NNN-descriptive-title.json`. The slug is the title in lowercase with hyphens, without the `sp-nnn-` prefix.
 
 ## 2. Read before writing
 
@@ -32,11 +32,11 @@ Top level: `$schema` (`"../schema/pattern.schema.json"`), `id`, `slug`, `title`,
 
 `examples`: three to five categories of two to four examples each, and `Developing Areas` with five forward-looking paragraphs.
 
-`controls`: 25 to 50 objects, each with `id`, `name`, `family` and `emphasis` (`critical`, `important` or `standard`). Use current base controls in the form `AC-02`. Check each against `data/controls/_manifest.json`, and pick its successor where the control is marked withdrawn. The sync in step 5 writes the names.
+`controls`: 25 to 50 objects, each with `id`, `name`, `family` and `emphasis` (`critical`, `important` or `standard`). At most half are `critical`. Use current base controls in the form `AC-02`. Check each against `data/controls/_manifest.json`, and pick its successor where the control is marked withdrawn. The sync in step 5 writes the names.
 
 `controlFamilySummary`: each family code with its count.
 
-`threats`: eight to twelve, each with `id` (`T-XXX-NNN`), `name`, `description` (three to five sentences) and `mitigatedBy`. The key is `name`, not `title`: the pattern card prints `name`, and SP-051 to SP-054 showed "undefined" until November 2026, which names controls from this pattern's list. Give every threat at least one control, and aim for every critical control to mitigate at least one threat: the pattern card lists what each critical control mitigates.
+`threats`: eight to twelve, each with `id` (`T-XXX-NNN`), `name`, `description` (three to five sentences) and `mitigatedBy`, which names controls from this pattern's list. The key is `name`, not `title`: the pattern card prints `name`, and SP-051 to SP-054 showed "undefined" until November 2026. Give every threat at least two controls, and every control at least one threat. A control that mitigates none of the pattern's threats belongs in another pattern, or a threat is missing.
 
 `references`: eight to twelve, each with `title`, `url` and `note`. Open every address and confirm it serves the document the title names. In October 2026 a check of all patterns found 27 addresses that returned 404, used in 24 patterns.
 
@@ -54,6 +54,8 @@ Add `{ "id": "SP-NNN", "title": "...", "status": "draft", "controls": N, "file":
 python3 scripts/sync_nist.py        # writes each control's name as NIST has it
 python3 scripts/validate_json.py    # ends with 0 errors
 ```
+
+The validator's Pattern rules stage (`scripts/check_patterns.py`) checks that the parts of the pattern agree, and names the rule and the item where they do not. A new pattern meets every rule: `scripts/pattern_open_items.json` lists only the gaps that older patterns had when the check was added in December 2026.
 
 The validator compares every control name in a pattern with NIST's, so let the sync write the names. Its Consistency stage checks that the manifest's title and count match the pattern, that a count the description states ("Maps 38 NIST 800-53 controls") matches the control list, and that each related pattern's name matches its title. When a control list changes later, change the description's count and the manifest's with it.
 

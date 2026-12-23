@@ -390,6 +390,19 @@ def main():
             print("  OK: patterns match their manifest, and every mapping's coverage file matches the control files")
         errors += len(problems)
 
+    # What a pattern has to meet beyond its form. The gaps older patterns still
+    # have are listed in scripts/pattern_open_items.json, which only gets shorter.
+    if errors == 0:
+        sys.path.insert(0, str(Path(__file__).parent))
+        import check_patterns
+        print("\nPattern rules:")
+        problems = check_patterns.check()
+        for line in problems:
+            print(f"  FAIL: {line}")
+        if not problems:
+            print(f"  OK: no new gaps. {check_patterns.summary()}")
+        errors += len(problems)
+
     # The published skills are listed in the plugin manifest and the marketplace
     # file. check_skills.py finds where the three disagree.
     sys.path.insert(0, str(Path(__file__).parent))

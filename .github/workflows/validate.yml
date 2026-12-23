@@ -16,6 +16,8 @@ on:
       - 'scripts/validate_json.py'
       - 'scripts/sync_nist.py'
       - 'scripts/check_skills.py'
+      - 'scripts/check_patterns.py'
+      - 'scripts/pattern_open_items.json'
       - 'scripts/build_threat_extract.py'
       - 'tests/**'
       - 'skills/**'
@@ -29,6 +31,8 @@ on:
       - 'scripts/validate_json.py'
       - 'scripts/sync_nist.py'
       - 'scripts/check_skills.py'
+      - 'scripts/check_patterns.py'
+      - 'scripts/pattern_open_items.json'
       - 'scripts/build_threat_extract.py'
       - 'tests/**'
       - 'skills/**'
@@ -46,6 +50,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The merge commit and the commit the pull request starts from
+          fetch-depth: 2
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -74,8 +81,14 @@ jobs:
       - name: Validate against schemas
         run: python scripts/validate_json.py
 
-      # The builder of the threat figures, run on recorded answers. It reads no source.
-      - name: Test the threat extract
+      # A pattern that has changed says so: its page and its card print dateModified
+      - name: Check the date on each changed pattern
+        if: github.event_name == 'pull_request'
+        run: python scripts/check_patterns.py --base HEAD^1
+
+      # The pattern rules on made-up patterns, and the builder of the threat figures
+      # on recorded answers. Neither reads a source.
+      - name: Test the pattern rules and the threat extract
         run: python -m unittest discover -s tests
 
       - name: Check pattern manifest

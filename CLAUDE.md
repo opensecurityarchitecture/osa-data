@@ -111,6 +111,8 @@ The website's Cyber Threat Intelligence page shows new CVE records, CISA's explo
 4. Run `python3 scripts/sync_nist.py`, which gives each control the pattern lists its name as NIST has it. The validator fails on a name that differs
 5. That's it — the website reads the manifest and renders automatically
 
+A number a founder has taken for a draft that is not here yet is in `data/patterns/_reserved.json`.
+
 The `new-pattern` skill in `.claude/skills/` walks through each step, with the checks on references and the diagram footer.
 
 ## Pattern Schema Key Fields
@@ -132,6 +134,13 @@ Optional fields for the quality dimensions (review deck at `/decks/quality-dimen
 - `content.preconditions[]` — the assumptions one by one, each `environment` or `building-block`; a building block names its pattern, and `removesThreats` names the threats it takes over. The validator checks both. `content.assumptions` stays as the prose version
 - `metadata.implementations[]` — places the pattern was built, from implementation reports on osa-data (the issue template of that name)
 - A threat needs `id` and `name`. The key is `name`, not `title`: SP-051 to SP-054 used `title` and their cards printed "undefined" until November 2026
+
+## Pattern Rules
+
+`scripts/check_patterns.py` checks that the parts of a pattern agree, on every pull request (December 2026). Its `RULES` list is the source. Among them: every control mitigates a threat, every threat has a description and two controls from the pattern's list, the key control areas name controls from the list, no control has been withdrawn by NIST, and the text is British English without HTML.
+
+- The gaps older patterns had when the check was added are in `scripts/pattern_open_items.json`, which only gets shorter. A new gap fails. So does a fixed one that is still listed: `python3 scripts/check_patterns.py --prune` takes it off. Never add to `open`. A finding that is right as it stands goes under `kept`, with the reason.
+- On a pull request it also compares each pattern with the commit the request starts from. A change to what a reader sees needs a new `metadata.dateModified`, which the page and the card print.
 
 ## SVG Diagram Conventions
 
@@ -172,7 +181,10 @@ When creating issues in any OSA repo, **always add them to the "OSA Delivery Boa
 # Validate all JSON against schemas
 python3 scripts/validate_json.py
 
-# Test the builder of the threat figures
+# Check the patterns against the pattern rules alone
+python3 scripts/check_patterns.py
+
+# Test the pattern rules and the builder of the threat figures
 python3 -m unittest discover -s tests
 
 # Website build (from workspace root ~/osa/)
@@ -184,7 +196,7 @@ npm --prefix ~/osa/website run dev
 
 ## CI/CD
 
-- **osa-data**: GitHub Actions validates all JSON against schemas on push
+- **osa-data**: GitHub Actions validates all JSON against schemas and checks the pattern rules, on push and on every pull request
 - **osa-website**: Cloudflare Pages auto-deploys on push; also triggered by osa-data dispatch
 - **Cross-repo dispatch**: osa-data push → GitHub Actions → `repository_dispatch` → osa-website rebuild
 

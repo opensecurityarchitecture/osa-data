@@ -1,470 +1,1393 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-008",
   "slug": "public-web-server",
-  "joomla_id": 222,
   "title": "Public Web Server Pattern",
-  "description": "Security architecture for internet-facing web applications, covering network segmentation, input validation, session management, TLS configuration, DDoS protection, and secure deployment lifecycle for systems directly exposed to untrusted traffic.",
+  "description": "Security architecture for a web application that anyone on the internet can open. Covers design and tested builds, a hardened server, sign-in and sessions for visitors, checks on every request, a separate database, safe uploads, scripts on the page, logs and fixes within days. Maps 41 NIST 800-53 controls to the steps where they act. Use it for a customer portal, an online shop, a content site or any other application with a public address.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-008",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Operations",
     "status": "published",
     "type": "pattern",
     "datePublished": "2008-07-23",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-23",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 round the web application and its data, against OWASP's Top 10:2025, ASVS 5.0 and cheat sheets and incident reports of 2025, with its diagram drawn from the data."
   },
   "diagram": {
-    "svg": "/images/patterns/08_02_Pattern_008_31_Public_WebServer.svg",
-    "png": "/images/OSA_images/patterns/08_02_Pattern_008_31_Public_WebServer.png"
+    "svg": "/images/drawn/sp-008-public-web-server.svg"
   },
-  "content": {
-    "description": "Public web servers are the most exposed component in any organisation's infrastructure. Sitting directly on the internet, they accept connections from any source, parse untrusted input, and frequently interact with backend databases, identity providers, and internal services. Every vulnerability in a public web server is a vulnerability the entire world can reach. This pattern defines the security architecture required to deploy and operate internet-facing web applications with an acceptable risk posture.\n\nThe attack surface of a public web server is broad and continuously evolving. It includes the web server software itself (Apache, Nginx, IIS), the application framework and runtime, the application code, client-side components (JavaScript, WebAssembly), session management mechanisms, authentication flows, API endpoints, file upload handlers, and any integration points with backend systems. Each layer presents distinct vulnerability classes: server misconfiguration, injection flaws, broken authentication, cross-site scripting, insecure deserialisation, and security misconfigurations are perennial entries in the OWASP Top 10.\n\nNetwork architecture is the first line of defence. Public web servers must be deployed in a DMZ or equivalent network segment, isolated from internal networks by firewalls with restrictive rulesets. The web server should never have direct access to database servers or internal systems; instead, application-tier servers in a separate segment broker requests. Reverse proxies and web application firewalls (WAFs) provide an additional inspection layer before traffic reaches the application. Content delivery networks (CDNs) with DDoS mitigation absorb volumetric attacks before they reach origin infrastructure.\n\nSecure development and deployment practices are equally critical. Code must be developed using secure coding standards, undergo static and dynamic analysis, and pass through controlled change management before reaching production. Runtime protections -- Content Security Policy headers, HTTP Strict Transport Security, secure cookie attributes, rate limiting, and input validation -- provide defence in depth when code-level controls are imperfect. TLS configuration must enforce modern cipher suites and certificate management must be automated to prevent expiry-related outages.\n\nOperational security completes the picture. Continuous vulnerability scanning, log aggregation with anomaly detection, incident response playbooks specific to web application compromise, and tested backup and recovery procedures ensure that the organisation can detect, respond to, and recover from attacks against its most exposed assets.",
-    "keyControlAreas": [
-      "Access Control and Session Management (AC-01, AC-03, AC-07, AC-09, AC-10, AC-11, AC-12): The access control family is central to public web server security because every user interaction involves an authentication and authorisation decision. AC-03 (Access Enforcement) ensures the application enforces role-based or attribute-based access on every request, not just at login. AC-07 (Unsuccessful Login Attempts) implements account lockout or progressive delays to resist credential brute-forcing -- critical for internet-facing login pages. AC-10 (Concurrent Session Control) and AC-12 (Session Termination) prevent session hijacking attacks by limiting active sessions and enforcing idle timeouts. AC-11 (Session Lock) protects unattended authenticated sessions. AC-09 (Previous Logon Notification) gives users visibility into potentially compromised accounts. Implementation should include secure session token generation (cryptographically random, sufficient entropy), HTTPOnly and Secure cookie flags, SameSite attributes to mitigate CSRF, and server-side session storage rather than trusting client-side state.",
-      "Configuration Management and Hardening (CM-02, CM-03, CM-05, CM-07): Web servers ship with default configurations designed for developer convenience, not production security. CM-02 (Baseline Configuration) requires establishing a hardened baseline: disable unnecessary modules, remove default pages, restrict HTTP methods to those required, configure secure headers (X-Content-Type-Options, X-Frame-Options, Content-Security-Policy, Strict-Transport-Security), and disable directory listing. CM-07 (Least Functionality) enforces removal of all services, ports, and features not required for the application to function. CM-03 (Configuration Change Control) ensures that every change to the server or application configuration passes through a controlled review and approval process. CM-05 (Access Restrictions For Change) limits who can deploy code or modify configurations, preventing insider threats and reducing the blast radius of compromised credentials.",
-      "Audit and Monitoring (AU-03, AU-07): Internet-facing systems generate high volumes of traffic, making effective log management essential for detecting attacks. AU-03 (Content Of Audit Records) specifies that web server and application logs must capture sufficient detail for forensic analysis: source IP, timestamp, HTTP method and URI, response code, user agent, authenticated user identity, and request payload hashes for sensitive transactions. AU-07 (Audit Reduction And Report Generation) addresses the practical challenge of finding attack signals in massive log volumes. Implement centralized log aggregation (SIEM), automated alerting on anomalous patterns (unusual error rates, geographic anomalies, SQL injection signatures in URLs), and regular manual review of security-relevant events. WAF logs, CDN logs, and application-level audit trails should all feed into the same analysis pipeline.",
-      "Continuity and Disaster Recovery (CP-02, CP-03, CP-06, CP-07, CP-09, CP-10): Public web servers are often business-critical, and their unavailability directly impacts revenue, reputation, and customer trust. CP-02 (Contingency Plan) must include web-specific scenarios: DDoS sustained beyond CDN capacity, web application compromise requiring emergency takedown, certificate expiry, and DNS hijacking. CP-09 (Information System Backup) must cover not just data but application configuration, TLS certificates, WAF rulesets, and DNS records. CP-06 and CP-07 (Alternate Storage and Processing Sites) enable geographic redundancy to survive regional outages. CP-10 (Recovery And Reconstitution) defines how to rebuild a compromised web server from known-good baselines rather than attempting to clean a potentially backdoored system. Regular DR testing (CP-03) validates these procedures work under pressure.",
-      "Secure Development and Engineering (SA-03, SA-08, SA-10): The security of a public web server ultimately depends on the quality of the code it runs. SA-08 (Security Engineering Principles) mandates that secure design principles -- least privilege, defence in depth, fail-secure defaults, separation of duties -- are applied throughout the application architecture. SA-03 (Life Cycle Support) ensures that security is embedded in every phase of the SDLC: threat modelling in design, secure coding standards in development, SAST/DAST in testing, and security review before deployment. SA-10 (Developer Configuration Management) controls the integrity of the development and build pipeline -- compromised build systems can inject backdoors that bypass all other controls. Implement signed commits, reproducible builds, and separation between development, staging, and production environments.",
-      "Vulnerability and Risk Management (RA-03, RA-05, CA-02, CA-04): Public web servers require continuous security assessment because the threat landscape evolves faster than patch cycles. RA-05 (Vulnerability Scanning) must include automated web application scanning (DAST tools like OWASP ZAP or Burp Suite), infrastructure vulnerability scanning, and dependency checking for known-vulnerable libraries (SCA). RA-03 (Risk Assessment) should be performed before deploying new features or making significant architectural changes. CA-02 (Security Assessments) mandates periodic penetration testing by qualified assessors -- annual at minimum, with additional testing after major releases. Bug bounty programs extend assessment coverage to the global security research community.",
-      "Communications Security and Cryptography (SC-05, SC-08, SC-09, SC-11, SC-20): All communications between clients and the public web server must be encrypted in transit. SC-08 (Transmission Integrity) and SC-09 (Transmission Confidentiality) require TLS 1.2 or 1.3 with strong cipher suites, automated certificate management, and HSTS headers with preloading. SC-05 (Denial Of Service Protection) addresses the ever-present DDoS threat through rate limiting, CDN-based scrubbing, anycast DNS, and application-level throttling. SC-20 (Secure Name/Address Resolution) protects against DNS-based attacks through DNSSEC, CAA records, and monitoring for unauthorized certificate issuance via Certificate Transparency logs. SC-11 (Trusted Path) ensures that authenticated sessions cannot be intercepted or replayed through man-in-the-middle attacks."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Owners",
+        "trust": "People, signed in as themselves",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "visitors",
+        "name": "Visitors",
+        "trust": "Anyone, attackers among them",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "edge",
+        "name": "Edge",
+        "trust": "Meets every request first",
+        "icon": "osa_shield_check"
+      },
+      {
+        "id": "app",
+        "name": "Web application",
+        "trust": "Assume a flaw in it",
+        "icon": "osa_server_web"
+      },
+      {
+        "id": "store",
+        "name": "Data",
+        "trust": "Answers the application only",
+        "icon": "osa_server_database"
+      }
     ],
-    "assumptions": "The web application uses standard HTTP/HTTPS protocols and is accessed primarily through web browsers or programmatic API clients. A DMZ or equivalent network segmentation architecture is in place, separating internet-facing systems from internal networks. The organisation has a secure development lifecycle with code review and testing capabilities. TLS certificate management infrastructure exists. The application does not handle state exclusively on the client side -- server-side session management is available.",
-    "typicalChallenges": "The most persistent challenge is keeping pace with the evolving threat landscape. New vulnerability classes emerge regularly, and the time between public disclosure and active exploitation continues to shrink -- often measured in hours rather than days. Legacy web applications carry accumulated technical debt: outdated frameworks, deprecated TLS configurations, inline scripts that prevent effective Content Security Policy deployment, and authentication mechanisms that predate modern standards. Balancing security controls with user experience is a constant tension: aggressive rate limiting blocks legitimate users, overly strict CSP breaks functionality, and MFA adds friction to conversion funnels. Third-party components (JavaScript libraries, CDN-hosted resources, analytics tags) extend the attack surface beyond the organisation's direct control and introduce supply chain risks. Misconfiguration remains a leading cause of web server compromise -- default settings, exposed admin interfaces, verbose error messages leaking stack traces, and forgotten test endpoints are discovered by automated scanners within minutes of deployment. DDoS attacks can be volumetric (overwhelming bandwidth), protocol-based (exhausting connection state), or application-layer (targeting expensive operations), each requiring different mitigation strategies.",
-    "indications": "Any organisation deploying web applications or APIs that are accessible from the public internet. This includes customer-facing portals, e-commerce platforms, SaaS applications, public APIs, content management systems, marketing websites handling form submissions, and any web-based service that processes user input. The pattern is essential when the application handles authentication credentials, personal data, financial transactions, or any information subject to regulatory protection. Even static websites benefit from the infrastructure hardening aspects of this pattern if they share hosting with dynamic applications.",
-    "contraIndications": "Purely internal web applications that are not exposed to the internet and are protected by VPN or zero-trust network access may not require the full scope of this pattern, though many controls remain relevant. Applications that serve only static content with no user input, no authentication, and no backend integration have a significantly reduced attack surface and may apply a subset of these controls. This pattern should not be used as a substitute for the Cloud Computing pattern (SP-011) when the web application is deployed on cloud infrastructure -- both patterns should be applied in combination.",
-    "threatResistance": "This pattern addresses the full spectrum of web application threats. Injection attacks (SQL injection, command injection, LDAP injection, XSS) are mitigated through input validation, parameterised queries, output encoding, and WAF rules. Authentication and session attacks (credential brute-forcing, session hijacking, session fixation, CSRF) are addressed by access control and session management controls. Server-side request forgery (SSRF) and insecure direct object references are constrained by network segmentation and access enforcement. Denial of service attacks are absorbed by CDN and rate limiting infrastructure. Cryptographic failures (expired certificates, weak ciphers, missing HSTS) are prevented by communications security controls. Supply chain attacks against third-party dependencies are mitigated through software composition analysis and integrity verification. Configuration drift and exposed admin interfaces are caught by continuous vulnerability scanning and baseline monitoring. Data exfiltration following compromise is limited by network segmentation, audit logging, and incident response capabilities."
+    "components": [
+      {
+        "id": "developers",
+        "name": "Developers",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Design, write and test the application, and fix what they find."
+      },
+      {
+        "id": "operations",
+        "name": "Operations",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Run the servers, install updates and rebuild after a break-in."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security operations",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Watch the logs and act on alerts."
+      },
+      {
+        "id": "browser",
+        "name": "Browser",
+        "zone": "visitors",
+        "kind": "service",
+        "description": "Runs your page on somebody else's computer. Nothing it sends can be trusted."
+      },
+      {
+        "id": "edge-service",
+        "name": "Edge service",
+        "zone": "edge",
+        "kind": "service",
+        "description": "Holds the certificate, absorbs floods and refuses known attacks. SP-061 describes it."
+      },
+      {
+        "id": "application",
+        "name": "Application",
+        "zone": "app",
+        "kind": "service",
+        "description": "Your code, with its framework and its libraries, on a server you can replace."
+      },
+      {
+        "id": "database",
+        "name": "Database",
+        "zone": "store",
+        "kind": "service",
+        "description": "Keeps the records. It has no path from the internet."
+      },
+      {
+        "id": "files",
+        "name": "Uploaded files",
+        "zone": "store",
+        "kind": "service",
+        "description": "Holds what visitors send, where nothing can run."
+      },
+      {
+        "id": "secrets",
+        "name": "Keys and secrets",
+        "zone": "store",
+        "kind": "service",
+        "description": "Keeps the keys that sign sessions and open the database."
+      }
+    ],
+    "phases": [
+      {
+        "id": "build",
+        "name": "Build it"
+      },
+      {
+        "id": "serve",
+        "name": "Serve a visitor"
+      },
+      {
+        "id": "look",
+        "name": "Look after it"
+      },
+      {
+        "id": "bad",
+        "name": "When someone gets in"
+      }
+    ],
+    "flows": [
+      {
+        "id": "think",
+        "phase": "build",
+        "from": "developers",
+        "to": "developers",
+        "does": "Ask what could go wrong",
+        "note": "Before the first line of code",
+        "icon": "osa_risk",
+        "controls": [
+          "SA-08",
+          "RA-03"
+        ]
+      },
+      {
+        "id": "ship",
+        "phase": "build",
+        "from": "developers",
+        "to": "application",
+        "does": "Ship a tested build",
+        "note": "With its parts fixed and listed",
+        "icon": "osa_test",
+        "controls": [
+          "SA-11",
+          "CM-03",
+          "SR-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "bare",
+        "phase": "build",
+        "from": "operations",
+        "to": "application",
+        "does": "Run it on a bare server",
+        "note": "With a few open ports and no spare tools",
+        "icon": "osa_server",
+        "controls": [
+          "CM-07",
+          "CM-02",
+          "CM-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "arrive",
+        "phase": "serve",
+        "from": "browser",
+        "to": "edge-service",
+        "does": "Send a request",
+        "note": "Encrypted, and filtered on arrival",
+        "icon": "osa_window",
+        "controls": [
+          "SC-05",
+          "SC-13",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "pass",
+        "phase": "serve",
+        "from": "edge-service",
+        "to": "application",
+        "does": "Pass on the rest",
+        "note": "The application answers no one else",
+        "icon": "osa_link",
+        "controls": [
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "signin",
+        "phase": "serve",
+        "from": "browser",
+        "to": "application",
+        "does": "Sign in",
+        "note": "With a passkey, or a password that has never leaked",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-08",
+          "IA-05",
+          "AC-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "session",
+        "phase": "serve",
+        "from": "application",
+        "to": "browser",
+        "does": "Start a session",
+        "note": "In a cookie that scripts cannot read",
+        "icon": "osa_clock",
+        "controls": [
+          "SC-23",
+          "AC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "serve",
+        "from": "application",
+        "to": "application",
+        "does": "Check every request",
+        "note": "Who asks, for which record",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-03",
+          "SI-10",
+          "SI-11"
+        ]
+      },
+      {
+        "id": "query",
+        "phase": "serve",
+        "from": "application",
+        "to": "database",
+        "does": "Ask the database",
+        "note": "Values apart from commands",
+        "icon": "osa_database",
+        "controls": [
+          "SI-10",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "upload",
+        "phase": "serve",
+        "from": "application",
+        "to": "files",
+        "does": "Store uploads apart",
+        "note": "Renamed, scanned, never run",
+        "icon": "osa_document",
+        "controls": [
+          "SI-03",
+          "CM-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "answer",
+        "phase": "serve",
+        "from": "application",
+        "to": "browser",
+        "does": "Return the page",
+        "note": "With only the scripts you chose",
+        "icon": "osa_code",
+        "controls": [
+          "SI-15",
+          "SC-18",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "log",
+        "phase": "look",
+        "from": "application",
+        "to": "security-operations",
+        "does": "Send logs and alerts",
+        "note": "Who did what, without the passwords",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-03",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "attack",
+        "phase": "look",
+        "from": "developers",
+        "to": "application",
+        "does": "Attack it yourself",
+        "note": "Before each big release",
+        "icon": "osa_target",
+        "controls": [
+          "CA-08",
+          "RA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "fix",
+        "phase": "look",
+        "from": "operations",
+        "to": "application",
+        "does": "Fix a flaw in days",
+        "note": "In hours if it is under attack",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "CM-08",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "rebuild",
+        "phase": "bad",
+        "from": "operations",
+        "to": "application",
+        "does": "Rebuild it from clean parts",
+        "note": "Then restore the data",
+        "icon": "osa_backup",
+        "controls": [
+          "CP-10",
+          "CP-09",
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "keys",
+        "phase": "bad",
+        "from": "operations",
+        "to": "secrets",
+        "does": "Change every key it held",
+        "note": "And end every session",
+        "icon": "osa_key",
+        "controls": [
+          "SC-12",
+          "IA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps build the application, the next follow a visitor from the first request to the page that comes back, then come the weekly work and what to do after a break-in. Signing in and the page that comes back travel through the edge as well. Solid badges are critical controls. Click any control for its full text.",
+  "content": {
+    "description": "A public web application takes requests from anyone and answers them with your data. This pattern covers the application, its server and its database. SP-061 covers what stands in front: the name, the certificate, the flood protection and the filter.\n\nMost break-ins use the application the way it was built. A visitor changes a number in the address and reads another customer's order. OWASP's Top 10:2025 puts broken access control first, and found some form of it in every application in its data. The answer is dull and works: check on the server, for each request, that this person may see this record.\n\nKeep the parts apart. The application accepts traffic from the edge alone, and it can reach the database and a short list of other places. The database accepts the application alone, with an account that can't change the tables. Uploaded files live where nothing can run. An attacker who finds a flaw then holds one server, with few places to go.\n\nSpeed counts. When a flaw in React Server Components was published on 3 December 2025, Amazon saw attacks within hours. You need to know which applications use a component, have a way to block an attack at the edge the same day, and be able to ship a fix in days.\n\nAfter a break-in, patching is half the job. In July 2025 attackers used a flaw in SharePoint servers to steal the servers' signing keys. A stolen key still works on a patched server, so Microsoft told customers to change the keys as well. Plan to replace the server, the keys and every open session together.",
+    "keyControlAreas": [
+      "Ask what could go wrong (SA-08, RA-03): Draw the application with its data and its outside connections. For each arrow, ask how you would abuse it. Decide what happens on an error, since a check that fails should refuse. Use the framework's own defences for forms, sessions and queries, and turn them on for the whole application. OWASP's ASVS 5.0 gives you a list of requirements to build and test against, in three levels.",
+      "Test each build (SA-11, CM-03, SR-03, CA-08, RA-05): Scan the code, its libraries and the running application on every change. Write tests in which one customer asks for another customer's record, because scanners seldom find that. Fix library versions, keep a parts list and review new ones. Have people from outside the team attack the application before a big release and once a year. SP-012 covers the way of working, and SP-058 the parts you bring in.",
+      "Run it on a bare server (CM-02, CM-06, CM-07): Build from a small, hardened image with a few open ports, no compiler, no sample pages and no default password. Run the application as an account that can't write to its own code. Turn off directory listings, version banners and debug pages. Replace servers in place of repairing them.",
+      "Let the edge be the only way in (SC-07, SC-05, SC-08, SC-13): Accept connections from the edge service alone, and check its certificate. Use TLS 1.2 or later everywhere, including on the way to the database. Limit where the application itself may connect. An application that fetches addresses for its visitors can be sent to an internal one, so allow a list of known hosts, resolve and check the address, and block the cloud metadata service.",
+      "Sign visitors in safely (IA-08, IA-05, AC-07): Offer passkeys. Where you keep passwords, ask for length, refuse those found in leaks and allow password managers to paste. Slow down guessing by account, by address and by device. Someone with a list of leaked pairs tries each account once, so a lock after five tries sees nothing. Ask for a second factor before a payment or a change of email. Say the same thing for a wrong name and a wrong password. SP-032 and SP-033 have the detail.",
+      "Keep the session (SC-23, AC-12): Use the framework's own session code. Make identifiers random, with at least 64 bits of entropy. Issue a new one at sign-in. Keep it in a cookie marked Secure, HttpOnly and SameSite, with the __Host- prefix, and out of the browser's local storage. End it on the server at sign-out, after a time without use and after a fixed number of hours. Protect forms against requests from other sites.",
+      "Check every request on the server (AC-03, SI-10, SI-11): Refuse by default. Check the person, the action and the record each time, in one piece of code that every route uses. Check the type, length and range of each value against what you expect. Hidden fields, menus and checks in the browser are a convenience for the visitor. Tell the visitor that something failed, and keep the reason in the log.",
+      "Keep the data at a distance (AC-06, SI-10, SC-28, IA-09): Pass values to the database as parameters, so that text can never become a command. Give the application an account that can read and write the rows it needs, and keep changes to the tables for another. Encrypt stored data, and encrypt the most sensitive fields with a separate key. Put a limit on how many records one request can return.",
+      "Handle uploads with care (SI-03, CM-07): Accept only the file types the business needs, and check the content as well as the name. Give each file a new name, set a size limit and scan it. Store it away from the application, serve it from a separate host name, and let nothing in that place run.",
+      "Choose what runs on the page (SI-15, SC-18, SI-07): Encode everything you print, for the place where it is printed. Send a content security policy that allows scripts by a one-time value, and forbids others from putting your page in a frame. Host scripts yourself where you can, and pin the rest by hash. Review tags that marketing adds. For card payments, SP-026 has more to do.",
+      "Record what matters (AU-02, AU-03, AU-06, SI-04): Record sign-ins, refused requests, changes of rights and large reads, each with who, what, when and from where. Leave out passwords, session identifiers and card numbers. Send the records off the server as they happen. Alert on one account asking for many records, on a rise in refused requests and on a new file in the web folder.",
+      "Fix it fast (SI-02, CM-08): Know which application uses which component, down to the version. Set a limit in days for flaws on public systems, and in hours for those under attack. Block the attack at the edge first, then ship the fix, because a filter buys time and little else. SP-038 covers the process.",
+      "Guard the way in for your own people (AC-17, IA-02): Keep the admin pages off the public address. Put them behind your company's access service, with a second factor that resists phishing. Give each administrator an account of their own. Treat the content editor's login the same way, since it can change what every visitor sees.",
+      "Rebuild, and change the keys (CP-10, CP-09, IR-04, SC-12): Keep the code, the configuration and a copy of the data where the server can't reach them. After a break-in, keep a copy of the old server for the investigators, build a new one, restore the data and change every secret the old one could read: session keys, database passwords, API keys. Then end all sessions. Practise it once a year. SP-036 covers the incident itself."
+    ],
+    "assumptions": "The application has a public address, and an edge service stands in front of it. Your own team or a supplier can change its code. Some of its parts come from others, and one of them will turn out to have a flaw. Visitors use computers and phones that you know nothing about. Automated attacks begin within hours of going live.",
+    "typicalChallenges": "Access checks are written route by route, and one gets forgotten. The old version of the site is still running at another address. The content system has forty plug-ins, and nobody remembers why. Marketing needs a new script by Friday. The team can ship a fix in an hour, but nobody is sure which applications have the flaw. A strict script policy breaks an old page, so it stays in report mode.",
+    "indications": "Use this pattern for any application that people reach with a browser from the internet: a customer portal, an online shop, a booking system, a public service, a content site or the web front of a SaaS product. It fits your own code, a framework and a packaged content system.",
+    "contraIndications": "For an API that other programs call, start with SP-030. For the name, the certificate and the edge itself, use SP-061. If a page has no sign-in, no forms and no data, publish it as static files on a hosting service, and most of this pattern falls away. If only your own staff use the application, take it off the internet and use SP-029.",
+    "threatResistance": "The pattern stops the common attacks on forms, sessions and passwords, and it keeps one flaw from opening the whole database. It shortens the time that a known flaw stays open. Some risk remains. A mistake in the business rules looks like normal use. A new flaw can be used before a fix exists. A visitor's own computer may be infected, and then the attacker sees what the visitor sees.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "An edge service holds the certificate, absorbs floods and filters requests.",
+        "pattern": "SP-061"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Code goes to production through a pipeline that tests it.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "environment",
+        "statement": "A named owner decides how fast a flaw has to be fixed, and can take the application offline."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone reads the alerts and knows whom to call.",
+        "pattern": "SP-031"
+      }
+    ]
   },
   "examples": {
-    "Network architecture": [
-      "AWS CloudFront with WAF rules fronting ALB with target groups in private subnets",
-      "Cloudflare CDN with rate limiting and bot management protecting origin servers",
-      "Akamai Kona Site Defender providing DDoS mitigation and WAF for e-commerce platforms",
-      "Reverse proxy (Nginx/HAProxy) in DMZ with TLS termination and request filtering"
+    "Customer Portal of an Energy Supplier": [
+      "One function checks the customer against the account on every route, and a test tries each route with the wrong customer",
+      "Sign-in offers a passkey first",
+      "The database account can read bills and can't list customers",
+      "Meter photos go to a separate store, renamed and scanned"
     ],
-    "Application security tools": [
-      "OWASP ZAP and Burp Suite for dynamic application security testing (DAST)",
-      "Snyk, Dependabot, or Trivy for software composition analysis of dependencies",
-      "ModSecurity or AWS WAF with OWASP Core Rule Set for request inspection",
-      "SonarQube or Semgrep for static analysis integrated into CI/CD pipelines"
+    "Online Shop": [
+      "The checkout page allows four scripts, each pinned by hash",
+      "Payment happens in the provider's frame",
+      "A rule at the edge slows sign-in tries by device as well as by address",
+      "New servers replace the old ones every night"
     ],
-    "Configuration and hardening": [
-      "CIS Benchmarks for Apache HTTP Server, Nginx, and IIS hardening",
-      "Mozilla SSL Configuration Generator for TLS cipher suite selection",
-      "Security headers implementation (CSP, HSTS, X-Frame-Options) via helmet.js or equivalent",
-      "Infrastructure-as-code templates (Terraform, CloudFormation) encoding hardened baselines"
+    "Town Council Website": [
+      "Pages are built once and served as files, with no database behind them",
+      "The two forms go to a small application of their own",
+      "Editors sign in through the council's own access service",
+      "The old site is switched off, and its addresses redirect"
     ],
-    "Monitoring and incident response": [
-      "ELK stack or Splunk ingesting web server logs, WAF logs, and CDN logs for correlation",
-      "Datadog or New Relic APM with security anomaly detection on response times and error rates",
-      "PagerDuty runbooks for web application compromise, DDoS, and certificate expiry scenarios",
-      "HackerOne or Bugcrowd bug bounty programs extending vulnerability assessment coverage"
+    "Content Site with a Packaged System": [
+      "Six plug-ins remain out of forty, each with an owner",
+      "Updates install themselves at night after a test on a copy",
+      "The admin page answers only through the company's access service",
+      "The web folder is read-only to the application, apart from the upload store"
     ],
     "Developing Areas": [
-      "HTTP/3 (QUIC) is being adopted rapidly by major browsers and CDNs, but security monitoring tooling has not kept pace. QUIC's UDP-based transport and built-in encryption make traditional network-based inspection (IDS/IPS, packet capture) largely ineffective, as the protocol encrypts not just payload but most header metadata. Organisations that rely on network-level inspection for threat detection must re-architect their monitoring to use endpoint or application-layer telemetry, a transition that most have not yet begun.",
-      "Advanced bot management has become a critical capability for public web servers, but the distinction between legitimate automated traffic and malicious bots is increasingly difficult to make. Sophisticated bots use residential proxy networks, browser fingerprint spoofing, and AI-generated behavioural patterns that defeat traditional CAPTCHAs and rate limiting. The bot management market (Akamai, Cloudflare, DataDome) is evolving rapidly, but false positive rates that block legitimate users remain a significant challenge for high-traffic consumer-facing sites.",
-      "Client-side web supply chain attacks (Magecart-style) represent a growing threat that server-side security controls cannot fully address. Attackers compromise third-party JavaScript libraries, tag managers, or CDN-hosted resources to inject card skimmers, credential harvesters, or cryptominers directly into the user's browser. Subresource Integrity (SRI) and Content Security Policy (CSP) provide partial protection, but the dynamic nature of modern web applications -- with dozens of third-party scripts loaded on each page -- makes comprehensive client-side supply chain security an unsolved problem.",
-      "Edge computing is pushing application logic closer to users through CDN-hosted functions (Cloudflare Workers, AWS Lambda@Edge, Vercel Edge Functions), fundamentally changing the web server security model. Security controls that assumed a centralised origin server must now account for code executing across hundreds of edge nodes with different runtime environments, limited observability, and novel attack surfaces including edge-specific injection vectors and function isolation failures. Security tooling for edge compute is nascent and primarily vendor-specific."
+      "AI can write an attack from a published fix. Anthropic tested this on browser and Windows fixes in 2026, and its strongest model had a first working attack on the browser engine in about an hour. Plan for hours between the news and the first try.",
+      "AI assistants now fill in forms and buy things for people. Decide which of them you let in, and what they may do before a person confirms.",
+      "Browsers can bind a session to the device it began on, so that a stolen cookie soon stops working elsewhere. Chrome calls this Device Bound Session Credentials."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-44 Rev 2: Guidelines on Securing Public Web Servers",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-44/version-2/final",
-      "note": "The foundational NIST guide specifically addressing public web server security. Covers server planning, deployment, hardening, content management, authentication, and ongoing administration."
+      "title": "OWASP Top 10:2025",
+      "url": "https://top10.owasp.org/2025/",
+      "note": "The ten most serious risks to web applications, with data from tested applications."
     },
     {
-      "title": "OWASP Application Security Verification Standard (ASVS) v4.0",
-      "url": "https://owasp.org/www-project-application-security-verification-standard/",
-      "note": "Comprehensive security requirements framework for web applications organised by verification level. Covers authentication, session management, access control, validation, cryptography, and API security."
+      "title": "OWASP Top 10:2025, A01 Broken Access Control",
+      "url": "https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/",
+      "note": "The first of the ten, which now includes server-side request forgery, with how to prevent it."
     },
     {
-      "title": "OWASP Top 10 Web Application Security Risks",
-      "url": "https://owasp.org/www-project-top-ten/",
-      "note": "Industry-standard awareness document ranking the most critical web application security risks. Essential reference for prioritising development and testing efforts."
+      "title": "OWASP Application Security Verification Standard 5.0",
+      "url": "https://asvs.owasp.org/",
+      "note": "Requirements to build and test against, in three levels."
     },
     {
-      "title": "CIS Benchmarks for Web Servers (Apache, Nginx, IIS)",
+      "title": "OWASP Cheat Sheet: Session Management",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html",
+      "note": "How to make, keep and end a session, and which cookie settings to use."
+    },
+    {
+      "title": "OWASP Cheat Sheet: Server-Side Request Forgery Prevention",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "note": "What to do in the application and on the network when your server fetches an address for somebody."
+    },
+    {
+      "title": "OWASP Cheat Sheet: File Upload",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "note": "How to accept a file from a stranger."
+    },
+    {
+      "title": "OWASP Cheat Sheet: Content Security Policy",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html",
+      "note": "How to write a strict policy for the scripts on a page."
+    },
+    {
+      "title": "OWASP Cheat Sheet: Credential Stuffing Prevention",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html",
+      "note": "What works against lists of leaked passwords."
+    },
+    {
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "The rules for passwords, passkeys and session times, from 2025."
+    },
+    {
+      "title": "AWS: React2Shell exploited within hours of disclosure",
+      "url": "https://aws.amazon.com/blogs/security/china-nexus-cyber-threat-groups-rapidly-exploit-react2shell-vulnerability-cve-2025-55182/",
+      "note": "What Amazon saw after 3 December 2025, and the difference between a filter rule and a fix."
+    },
+    {
+      "title": "Microsoft: Active exploitation of on-premises SharePoint vulnerabilities",
+      "url": "https://www.microsoft.com/en-us/security/blog/2025/07/22/disrupting-active-exploitation-of-on-premises-sharepoint-vulnerabilities/",
+      "note": "A web server attack of July 2025 that stole signing keys, with the advice to change them after patching."
+    },
+    {
+      "title": "Anthropic: Measuring LLMs' impact on N-day exploits",
+      "url": "https://red.anthropic.com/2026/n-days/",
+      "note": "How fast AI models turned published fixes into working attacks, in tests on Firefox and Windows."
+    },
+    {
+      "title": "Chrome: Device Bound Session Credentials",
+      "url": "https://developer.chrome.com/docs/web-platform/device-bound-session-credentials",
+      "note": "How a site can tie a session to the computer it began on."
+    },
+    {
+      "title": "MDN: Secure cookie configuration",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Practical_implementation_guides/Cookies",
+      "note": "Each cookie setting, with examples to copy."
+    },
+    {
+      "title": "CIS Benchmarks",
       "url": "https://www.cisecurity.org/cis-benchmarks",
-      "note": "Consensus-based hardening guides with specific configuration recommendations for major web server platforms. Provides measurable baselines for CM-02 compliance."
-    },
-    {
-      "title": "Mozilla Web Security Guidelines",
-      "url": "https://infosec.mozilla.org/guidelines/web_security",
-      "note": "Practical, developer-oriented guidance on security headers, TLS configuration, content security policy, and cookie security from Mozilla's information security team."
-    },
-    {
-      "title": "NIST SP 800-95: Guide to Secure Web Services",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-95/final",
-      "note": "Addresses security considerations for web services including SOAP and REST APIs, covering authentication, authorisation, confidentiality, and integrity for service-oriented architectures."
-    },
-    {
-      "title": "Cloudflare DDoS Threat Report",
-      "url": "https://radar.cloudflare.com/reports/ddos",
-      "note": "Quarterly analysis of DDoS attack trends, volumes, and vectors. Useful for calibrating SC-05 controls and understanding the current threat landscape for internet-facing infrastructure."
+      "note": "Hardened settings for web servers, databases and operating systems."
     }
   ],
   "relatedPatterns": [
-    "SP-017",
-    "SP-011",
-    "SP-014",
-    "SP-016"
+    "SP-012",
+    "SP-026",
+    "SP-030",
+    "SP-032",
+    "SP-038",
+    "SP-058",
+    "SP-061"
   ],
   "relatedPatternNames": [
-    "Secure Network Zone Module",
-    "Cloud Computing Pattern",
-    "Awareness and Training Pattern",
-    "DMZ Module"
+    "Secure Software Development Lifecycle",
+    "PCI Full Environment",
+    "API Security",
+    "Modern Authentication",
+    "Vulnerability Management and Patching",
+    "Software Supply Chain",
+    "Internet Edge"
   ],
-  "threats": [
-    {
-      "id": "T-WS-001",
-      "name": "SQL Injection and Command Injection",
-      "mitigatedBy": [
-        "AC-03",
-        "SA-08",
-        "SA-10",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-WS-002",
-      "name": "Cross-Site Scripting (XSS) and Content Injection",
-      "mitigatedBy": [
-        "SA-08",
-        "CM-02",
-        "CM-07",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-WS-003",
-      "name": "Distributed Denial of Service (DDoS)",
-      "mitigatedBy": [
-        "SC-05",
-        "CP-02",
-        "CP-07",
-        "CP-10"
-      ]
-    },
-    {
-      "id": "T-WS-004",
-      "name": "Credential Brute-Force and Stuffing Attacks",
-      "mitigatedBy": [
-        "AC-07",
-        "AC-10",
-        "IA-01",
-        "AU-03"
-      ]
-    },
-    {
-      "id": "T-WS-005",
-      "name": "Session Hijacking and Fixation",
-      "mitigatedBy": [
-        "AC-11",
-        "AC-12",
-        "SC-08",
-        "SC-09"
-      ]
-    },
-    {
-      "id": "T-WS-006",
-      "name": "Server Misconfiguration and Information Disclosure",
-      "mitigatedBy": [
-        "CM-02",
-        "CM-07",
-        "CM-03",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-WS-007",
-      "name": "Supply Chain Compromise (Third-Party Dependencies)",
-      "mitigatedBy": [
-        "SA-10",
-        "SA-03",
-        "CM-03",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-WS-008",
-      "name": "Cryptographic Failures (Weak TLS, Expired Certificates)",
-      "mitigatedBy": [
-        "SC-08",
-        "SC-09",
-        "SC-11",
-        "SC-20"
-      ]
-    },
-    {
-      "id": "T-WS-009",
-      "name": "Unauthorised Access to Administrative Interfaces",
-      "mitigatedBy": [
-        "AC-03",
-        "CM-05",
-        "AC-07",
-        "AU-03"
-      ]
-    },
-    {
-      "id": "T-WS-010",
-      "name": "Data Exfiltration Following Application Compromise",
-      "mitigatedBy": [
-        "AU-07",
-        "IR-04",
-        "CP-09",
-        "SC-08"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-012": "SP-012 covers how a team builds secure software. This pattern says what a web application has to have.",
+    "SP-026": "SP-026 adds what PCI DSS asks of a payment page.",
+    "SP-030": "SP-030 covers APIs that other programs call. This pattern covers pages that people open.",
+    "SP-032": "SP-032 designs sign-in in full. This pattern uses it for visitors.",
+    "SP-038": "SP-038 runs patching for everything. This pattern sets the pace for public applications.",
+    "SP-058": "SP-058 checks the components you bring in. This pattern keeps the list of those in each application.",
+    "SP-061": "SP-061 guards the name, the certificate and the edge. This pattern starts where a request reaches the application."
+  },
   "controls": [
-    {
-      "id": "AC-01",
-      "name": "Policy and Procedures",
-      "family": "AC",
-      "emphasis": "standard"
-    },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-07",
       "name": "Unsuccessful Logon Attempts",
       "family": "AC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "AC-09",
-      "name": "Previous Logon Notification",
-      "family": "AC",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AC-10",
-      "name": "Concurrent Session Control",
-      "family": "AC",
-      "emphasis": "important"
-    },
-    {
-      "id": "AC-11",
-      "name": "Device Lock",
-      "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-12",
       "name": "Session Termination",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-17",
+      "name": "Remote Access",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AU-07",
-      "name": "Audit Record Reduction and Report Generation",
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CA-02",
-      "name": "Control Assessments",
+      "id": "CA-08",
+      "name": "Penetration Testing",
       "family": "CA",
-      "emphasis": "important"
-    },
-    {
-      "id": "CA-04",
-      "name": "Security Certification",
-      "family": "CA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-02",
       "name": "Baseline Configuration",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "CM-05",
-      "name": "Access Restrictions for Change",
+      "id": "CM-06",
+      "name": "Configuration Settings",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-07",
       "name": "Least Functionality",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "CP-02",
-      "name": "Contingency Plan",
-      "family": "CP",
-      "emphasis": "important"
-    },
-    {
-      "id": "CP-03",
-      "name": "Contingency Training",
-      "family": "CP",
-      "emphasis": "standard"
-    },
-    {
-      "id": "CP-06",
-      "name": "Alternate Storage Site",
-      "family": "CP",
-      "emphasis": "standard"
-    },
-    {
-      "id": "CP-07",
-      "name": "Alternate Processing Site",
-      "family": "CP",
-      "emphasis": "standard"
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CP-09",
       "name": "System Backup",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CP-10",
       "name": "System Recovery and Reconstitution",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "IA-01",
-      "name": "Policy and Procedures",
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IR-02",
-      "name": "Incident Response Training",
-      "family": "IR",
-      "emphasis": "standard"
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
-    },
-    {
-      "id": "MA-02",
-      "name": "Controlled Maintenance",
-      "family": "MA",
-      "emphasis": "standard"
-    },
-    {
-      "id": "MA-04",
-      "name": "Nonlocal Maintenance",
-      "family": "MA",
-      "emphasis": "standard"
-    },
-    {
-      "id": "MA-06",
-      "name": "Timely Maintenance",
-      "family": "MA",
-      "emphasis": "standard"
-    },
-    {
-      "id": "PL-02",
-      "name": "System Security and Privacy Plans",
-      "family": "PL",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SA-03",
-      "name": "System Development Life Cycle",
-      "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-08",
       "name": "Security and Privacy Engineering Principles",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SA-10",
-      "name": "Developer Configuration Management",
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-05",
       "name": "Denial-of-service Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SC-09",
-      "name": "Transmission Confidentiality",
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SC-11",
-      "name": "Trusted Path",
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SC-20",
-      "name": "Secure Name/Address Resolution Service (Authoritative Source)",
+      "id": "SC-18",
+      "name": "Mobile Code",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-11",
+      "name": "Error Handling",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-15",
+      "name": "Information Output Filtering",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SR-03",
+      "name": "Supply Chain Controls and Processes",
+      "family": "SR",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 7,
-    "AU": 2,
-    "CA": 2,
-    "CM": 4,
-    "CP": 6,
-    "IA": 1,
-    "IR": 2,
-    "MA": 3,
-    "PL": 1,
+    "AC": 5,
+    "AU": 3,
+    "CA": 1,
+    "CM": 5,
+    "CP": 2,
+    "IA": 4,
+    "IR": 1,
     "RA": 2,
-    "SA": 3,
-    "SC": 5
+    "SA": 2,
+    "SC": 8,
+    "SI": 7,
+    "SR": 1
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-WS-011",
+      "name": "A visitor opens someone else's record",
+      "description": "The address holds a number, and the visitor tries the next one. The server checks for each request that this person may see this record, refuses by default, and a rise in refusals raises an alert.",
+      "mitigatedBy": [
+        "AC-03",
+        "SA-08",
+        "SA-11",
+        "CA-08",
+        "RA-03",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Each new page is a new chance to forget the check. The test that signs in as the wrong customer is what finds it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-001",
+      "name": "Text in a form runs as a command",
+      "description": "An attacker types a piece of a database query or a system command into a field. Values travel apart from commands, each is checked for type and length, and the database account can do little.",
+      "mitigatedBy": [
+        "SI-10",
+        "AC-06",
+        "SA-11",
+        "SC-07",
+        "RA-05"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-002",
+      "name": "A script from an attacker runs in a visitor's browser",
+      "description": "A comment or a link carries code that acts as the visitor. The page encodes what it prints, the browser accepts only the scripts you chose, and the session cookie is out of a script's reach.",
+      "mitigatedBy": [
+        "SI-15",
+        "SC-18",
+        "SI-10",
+        "SC-23",
+        "SA-11"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.007"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1189"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-003",
+      "name": "A flood of requests takes the site down",
+      "description": "Thousands of machines ask at once, or one asks for the slowest page again and again. The edge absorbs the volume, limits apply to each visitor, and the application caps the work of one request.",
+      "mitigatedBy": [
+        "SC-05",
+        "SC-07",
+        "SI-10",
+        "SI-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1498"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-004",
+      "name": "Leaked passwords open customers' accounts",
+      "description": "A program tries millions of pairs from other sites, each once. Passkeys give it nothing to try, leaked passwords are refused, and unusual sign-ins are slowed by device and address.",
+      "mitigatedBy": [
+        "IA-08",
+        "IA-05",
+        "AC-07",
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Customers who keep a reused password stay at risk until they change it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.003"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-005",
+      "name": "A session is stolen or forged",
+      "description": "The attacker copies a cookie and becomes the visitor, without a password. Identifiers are random and change at sign-in, cookies are closed to scripts, traffic is encrypted, and sessions end on the server.",
+      "mitigatedBy": [
+        "SC-23",
+        "AC-12",
+        "SC-08",
+        "SC-18",
+        "IA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Malware on the visitor's own computer can still take the cookie. Ask again before a payment or a change of address.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-012",
+      "name": "A flaw in a component is used within hours",
+      "description": "A framework has a flaw, the news is out and scanners try every public address the same day. You know which applications use it, the edge blocks the known attack, and the fix ships within days.",
+      "mitigatedBy": [
+        "SI-02",
+        "CM-08",
+        "RA-05",
+        "SC-07",
+        "CM-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "In the first hours only the filter helps, and attackers look for ways round it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-006",
+      "name": "A forgotten setting gives something away",
+      "description": "A debug page, a sample application or a backup file sits on the public server. Servers come from one hardened image, errors say little, and scans look from the outside.",
+      "mitigatedBy": [
+        "CM-02",
+        "CM-06",
+        "CM-07",
+        "SI-11",
+        "RA-05"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1595.003"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-007",
+      "name": "A library or an outside script turns hostile",
+      "description": "A supplier's code changes, and your site delivers it to every visitor. Versions are fixed, scripts are pinned by hash, new parts are reviewed, and the page sends data only to places you listed.",
+      "mitigatedBy": [
+        "SR-03",
+        "SI-07",
+        "SC-18",
+        "CM-03",
+        "CM-08"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-008",
+      "name": "Traffic is read or changed on the way",
+      "description": "An old protocol or an expired certificate lets someone in the middle read a session. Current TLS is required everywhere, browsers are told to insist on it, and certificates renew by machine.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "IA-09",
+        "CM-06",
+        "SC-12"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-009",
+      "name": "The admin page is open to the internet",
+      "description": "Attackers find the login page of the content system and guess, or use a flaw in it. The page answers only through the company's access service, with a second factor that can't be phished.",
+      "mitigatedBy": [
+        "AC-17",
+        "IA-02",
+        "AC-06",
+        "SC-07",
+        "IA-05"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-013",
+      "name": "An uploaded file runs as a program",
+      "description": "A picture turns out to be a script, and opening its address gives the attacker a command line. Uploads are renamed and scanned, they live in a store where nothing runs, and a new file in the web folder raises an alert.",
+      "mitigatedBy": [
+        "SI-03",
+        "CM-07",
+        "SI-10",
+        "SI-04",
+        "SI-07"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1505.003"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-014",
+      "name": "Your server is sent to fetch an internal address",
+      "description": "A field that takes a web address is given one inside your network, or the cloud's own metadata address. The application may connect to a short list of hosts, the address is checked after it is looked up, and the network blocks the rest.",
+      "mitigatedBy": [
+        "SC-07",
+        "SI-10",
+        "CM-07",
+        "SA-08",
+        "AC-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.005"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-010",
+      "name": "Data leaves after the application falls",
+      "description": "With the application's own access, the attacker copies the database. The account reads only what the application needs, sensitive fields have a key of their own, outgoing connections are limited and a large read raises an alert.",
+      "mitigatedBy": [
+        "AC-06",
+        "SC-28",
+        "SC-07",
+        "SI-04",
+        "AU-02",
+        "AU-03",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Whatever the application can show, its attacker can take. Keep less, and return less.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1041"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        }
+      ]
+    },
+    {
+      "id": "T-WS-015",
+      "name": "Stolen keys let the attacker back in after the fix",
+      "description": "The server is patched, but the attacker copied the key that signs sessions and writes a valid one. Keys sit in a secrets store, and after a break-in every key changes, every session ends and the server is built again.",
+      "mitigatedBy": [
+        "SC-12",
+        "IA-05",
+        "CP-10",
+        "CP-09",
+        "IR-04",
+        "SC-23"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1606.001"
+        }
+      ]
+    }
+  ],
+  "joomla_id": 222
 }

@@ -148,6 +148,7 @@ A pattern's `architecture` describes it as data (December 2026; SP-056 was the f
 
 - `zones` are the places, in order from left to right, each with what the pattern assumes about it. `components` say what sits in each zone. `flows` are the steps in order, each from one component to another, or to itself for work done in one place. `phases` group the steps by when they happen.
 - Keep a step to a few words that start with a verb, with one `note` where a practitioner needs a detail. Aim for eight to twelve steps, and three to five zones.
+- Each zone and each step names an `icon` from the website's library, by file name without `.svg`: what the place is, or what the step does. One icon keeps one meaning across the patterns: `osa_log` for sending records, `osa_alert` for a warning, `osa_approval` for a yes, `osa_padlock` for locking or cutting off, `osa_search` for looking, `osa_lifecycle` for changing or renewing. See how the other models use one before you choose.
 - `check_patterns.py` checks the model. Each step joins components that exist and names controls the pattern lists. Every critical control acts at a step. A step between two zones names a control that proves who is calling (IA-02, IA-03, IA-08 or IA-09) and one that encrypts the link (SC-08 or SC-13).
 - The shape follows FINOS CALM 1.3: zones and components are its nodes, and a flow is a relationship that connects two of them.
 

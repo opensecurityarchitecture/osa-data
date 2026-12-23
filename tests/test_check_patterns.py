@@ -47,9 +47,24 @@ class Rules(unittest.TestCase):
     def test_a_sound_pattern_has_no_findings(self):
         self.assertEqual(self.found(GOOD), {})
 
+    def test_a_part_stands_inside_its_whole(self):
+        caller, service, owner = MODEL["components"]
+
+        def found(*components, **changes):
+            model = {**MODEL, "components": [*components], **changes}
+            problems = {"model-links": rules.link_problems(model), "model-map": rules.map_problems(model)}
+            return {rule: items for rule, items in problems.items() if items}
+        self.assertEqual(found(caller, service, owner, {"id": "cache", "zone": "inside", "partOf": "service"}), {})
+        self.assertEqual(found(caller, {**service, "runsOn": "owner"}, owner), {})
+        self.assertEqual(found(caller, service, owner, {"id": "cache", "zone": "inside", "partOf": "service"}, map=["caller service", "cache owner"])["model-map"], {"no component cache"})
+        for wrong, says in (({"id": "x", "zone": "inside", "partOf": "gone"}, "x: no component gone"), ({"id": "x", "zone": "outside", "partOf": "service"}, "x is in another zone than service")):
+            self.assertIn(says, found(caller, service, owner, wrong)["model-links"])
+        self.assertIn("record: service is a part, so the step goes to owner", found(caller, {**service, "partOf": "owner"}, owner)["model-links"])
+        self.assertIn("service and what it runs on each need a box", found(caller, {**service, "runsOn": "service"}, owner)["model-links"])
+
     def test_a_route_holds_when_every_path_goes_through_its_part(self):
         def model(*steps, routes=(("out", "in", "door"),)):
-            return {"components": [{"id": i, "zone": z} for i, z in (("visitor", "out"), ("door", "edge"), ("app", "in"), ("helper", "team"))],
+            return {"components": [{"id": i, "zone": z} for i, z in (("visitor", "out"), ("door", "edge"), ("app", "in"), ("helper", "team"))] + [{"id": "analyst", "zone": "team", "role": "security-operations"}],
                     "flows": [{"from": a, "to": b} for a, b in steps],
                     "routes": [dict(zip(("from", "to", "through"), r)) for r in routes]}
         through = [("visitor", "door"), ("door", "app")]
@@ -58,6 +73,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.route_problems(model(("visitor", "door"))), {f"{name}: no steps lead there"})
         self.assertEqual(rules.route_problems(model(*through, ("visitor", "app"))), {f"{name}: a path goes round it"})
         self.assertEqual(rules.route_problems(model(*through, ("visitor", "helper"), ("helper", "app"))), {f"{name}: a path goes round it"})
+        # An analyst who reads a report and then acts has made a decision: no request passed through them
+        self.assertEqual(rules.route_problems(model(*through, ("visitor", "analyst"), ("analyst", "app"))), set())
         self.assertEqual(rules.route_problems(model(*through, ("app", "visitor"))), {f"{name}: a step goes straight back"})
         for wrong in (("out", "in", "app"), ("out", "in", "nobody"), ("out", "nowhere", "door")):
             self.assertEqual(len(rules.route_problems(model(*through, routes=[wrong]))), 1, wrong)

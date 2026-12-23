@@ -32,6 +32,7 @@ OSA's data is CC BY-SA 4.0. The licence of the framework's text settles what the
 - BSI Grundschutz++: CC BY-SA 4.0, so the file quotes BSI's titles as `title_de`, with the credit.
 - BSI C5:2026: CC BY-ND 4.0. As for CIS, the file keeps BSI's criterion and sub-criterion ids, with OSA's own titles, rationale and gaps.
 - Def Stan 05-138 Issue 4: Crown copyright, "Copying Only as Agreed with DStan", which overrides the Open Government Licence of the GOV.UK page that serves it. As for C5, the file keeps the MoD's control ids and each control's levels, with OSA's own titles, rationale and gaps. Each title shares at most three words in a row with the MoD's short name. The MoD's mapping spreadsheet carries the Open Government Licence v3.0, and OSA used it for a private cross-check only.
+- NCA's ECC-2 and CCC-2: marked Public and TLP White, which allows sharing, with no licence for reuse stated. As for C5, the files keep NCA's control and subcontrol ids and the CCC's levels, with OSA's own titles, rationale and gaps. The Arabic text is the binding one, and OSA rated NCA's English text.
 - The Bank of Thailand's notification: under section 7 of Thailand's Copyright Act B.E. 2537, a state body's notification is not a copyright work, so the file quotes its Thai titles as `title_th`.
 - A publisher's mapping file that states no licence: use it for a cross-check only (step 3b).
 

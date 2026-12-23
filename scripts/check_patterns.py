@@ -77,6 +77,7 @@ RULES = {
     "model-boundaries": "a step between two zones names a control that proves who is calling and one that encrypts the link",
     "model-owners": "every control has one actor in the model who answers for it",
     "model-map": "the map gives every part one place, keeps each zone in a block of its own, and one zone is the protected one",
+    "model-routes": "each route the pattern names holds: every path of steps between its two places goes through the part it names",
     "model-headings": "a step's heading names what it acts on, with no 'it' or 'them'",
     "model-see": "a step points to a pattern that is in use, other than its own",
     "model-abbreviations": "every abbreviation in the model's technical lines is spelled out in data/abbreviations.json",
@@ -205,6 +206,7 @@ def model_findings(pattern: dict) -> dict:
     found["model-owners"] |= {f"{n} actors answer for {cid}" for cid, n in owned.items() if n > 1}
     found["model-owners"] |= {f"{cid} is not listed" for cid in set(owned) - listed}
     found["model-map"] |= map_problems(model)
+    found["model-routes"] |= route_problems(model)
     found["model-headings"] |= {f"{f['id']}: {f['does']}" for f in model["flows"] if VAGUE.search(f.get("does", ""))}
     found["model-see"] |= {f"{f['id']}: {f['see']}" for f in model["flows"]
                            if "see" in f and (f["see"] == pattern["id"] or f["see"] not in in_use())}
@@ -237,6 +239,35 @@ def map_problems(model: dict) -> set:
         (top, bottom), (left, right) = ((min(v), max(v)) for v in zip(*at))
         problems |= {f"{part} stands in {zone}" for part, spots in places.items() if parts.get(part) != zone
                      for r, c in spots if top <= r <= bottom and left <= c <= right}
+    return problems
+
+
+def route_problems(model: dict) -> set:
+    """The routes a model names that its own steps get round. This proves the model, not anyone's network."""
+    zone = {c["id"]: c["zone"] for c in model["components"]}
+    steps = [(f["from"], f["to"]) for f in model["flows"]]
+
+    def reach(start: str, without: str = "") -> set:
+        seen, todo = set(), [c for c in zone if zone[c] == start]
+        while todo:
+            part = todo.pop()
+            if part not in seen and part != without:
+                seen.add(part)
+                todo += [to for at, to in steps if at == part]
+        return {zone[part] for part in seen if part in zone}
+
+    problems = set()
+    for route in model.get("routes", []):
+        start, end, through = route["from"], route["to"], route["through"]
+        name = f"{start} to {end} through {through}"
+        if zone.get(through, start) in (start, end) or not {start, end} <= set(zone.values()):
+            problems.add(f"{name}: names two places and a part that stands between them")
+        elif end not in reach(start):
+            problems.add(f"{name}: no steps lead there")
+        elif end in reach(start, through):
+            problems.add(f"{name}: a path goes round it")
+        if any((zone.get(a), zone.get(b)) == (end, start) for a, b in steps):
+            problems.add(f"{name}: a step goes straight back")
     return problems
 
 

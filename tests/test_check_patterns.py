@@ -47,6 +47,28 @@ class Rules(unittest.TestCase):
     def test_a_sound_pattern_has_no_findings(self):
         self.assertEqual(self.found(GOOD), {})
 
+    def test_a_route_holds_when_every_path_goes_through_its_part(self):
+        def model(*steps, routes=(("out", "in", "door"),)):
+            return {"components": [{"id": i, "zone": z} for i, z in (("visitor", "out"), ("door", "edge"), ("app", "in"), ("helper", "team"))],
+                    "flows": [{"from": a, "to": b} for a, b in steps],
+                    "routes": [dict(zip(("from", "to", "through"), r)) for r in routes]}
+        through = [("visitor", "door"), ("door", "app")]
+        name = "out to in through door"
+        self.assertEqual(rules.route_problems(model(*through)), set())
+        self.assertEqual(rules.route_problems(model(("visitor", "door"))), {f"{name}: no steps lead there"})
+        self.assertEqual(rules.route_problems(model(*through, ("visitor", "app"))), {f"{name}: a path goes round it"})
+        self.assertEqual(rules.route_problems(model(*through, ("visitor", "helper"), ("helper", "app"))), {f"{name}: a path goes round it"})
+        self.assertEqual(rules.route_problems(model(*through, ("app", "visitor"))), {f"{name}: a step goes straight back"})
+        for wrong in (("out", "in", "app"), ("out", "in", "nobody"), ("out", "nowhere", "door")):
+            self.assertEqual(len(rules.route_problems(model(*through, routes=[wrong]))), 1, wrong)
+
+    def test_the_shortcuts_found_in_december_2026_are_caught(self):
+        for number, start, end in (("008", "visitor", "application"), ("008", "application", "browser"), ("026", "administrators", "payment-service"), ("061", "applications", "visitors")):
+            pattern = next(p for p in rules.load_patterns().values() if p["id"] == f"SP-{number}")
+            model = pattern["architecture"]
+            self.assertEqual(rules.route_problems(model), set(), number)
+            self.assertTrue(rules.route_problems({**model, "flows": model["flows"] + [{"from": start, "to": end}]}), number)
+
     def test_the_map_gives_every_part_one_place(self):
         def problems(*rows, **parts):
             return rules.map_problems({**MODEL, "map": rows, **parts})
@@ -112,7 +134,7 @@ class Rules(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
-        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-headings", "model-see", "model-abbreviations"}
+        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-routes", "model-headings", "model-see", "model-abbreviations"}
         self.assertEqual(set(cases) | elsewhere, set(rules.RULES), "every rule has a case here")
 
 

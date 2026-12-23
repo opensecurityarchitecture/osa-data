@@ -1,0 +1,1253 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "id": "SP-059",
+  "slug": "container-platform",
+  "title": "Container Platform",
+  "description": "Runs many teams' containers on shared clusters while keeping each team, and each break-in, in its own space. Every change goes through one API server at a private address, which refuses risky workloads before they start. Traffic between services is denied until a rule allows it, nodes are replaced on a schedule, and the whole cluster can be rebuilt from code. Maps 33 NIST 800-53 controls across access, configuration, isolation and monitoring. Use it when you run Kubernetes, in your own data centre or as a cloud provider's managed service.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-059",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Infrastructure",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-23",
+    "dateModified": "2026-12-23",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 to fill a gap found by OSA's review of its patterns: several ran on containers, and none covered the platform beneath them. Built from the Kubernetes project's own security documentation and vulnerability notices, NIST SP 800-190, the NSA and CISA hardening guidance, the CIS Kubernetes Benchmark, the OWASP Kubernetes Top Ten for 2025, runc's security advisories and MITRE ATT&CK. Written as a model, with its diagram drawn from the data."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-059-container-platform.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "owners",
+        "name": "Owners",
+        "trust": "People, signed in as themselves",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "delivery",
+        "name": "Delivery",
+        "trust": "Settings that two people approved",
+        "icon": "osa_pipeline"
+      },
+      {
+        "id": "control",
+        "name": "Control plane",
+        "trust": "Whoever runs it runs everything",
+        "icon": "osa_cluster"
+      },
+      {
+        "id": "nodes",
+        "name": "Nodes",
+        "trust": "Many workloads, one shared kernel",
+        "icon": "osa_container"
+      },
+      {
+        "id": "around",
+        "name": "Around the cluster",
+        "trust": "The way in, and the secrets",
+        "icon": "osa_cloud"
+      }
+    ],
+    "components": [
+      {
+        "id": "platform-team",
+        "name": "Platform team",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Builds and updates the clusters, and sets the rules for what may run in them."
+      },
+      {
+        "id": "app-teams",
+        "name": "Application teams",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Each owns a namespace, and deploys its software there through the pipeline."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security operations",
+        "zone": "owners",
+        "kind": "actor",
+        "description": "Watches the clusters, checks them against the benchmark and leads the response to a break-in."
+      },
+      {
+        "id": "pipeline",
+        "name": "Deployment pipeline",
+        "zone": "delivery",
+        "kind": "service",
+        "description": "Keeps the settings of each cluster and workload in Git, and applies them with an identity of its own."
+      },
+      {
+        "id": "api",
+        "name": "API server",
+        "zone": "control",
+        "kind": "service",
+        "description": "Takes every change to the cluster. It checks who is asking, what they may do and whether the request meets the rules."
+      },
+      {
+        "id": "store",
+        "name": "Cluster database",
+        "zone": "control",
+        "kind": "database",
+        "description": "Holds the state of the whole cluster, with any secrets kept in it. In Kubernetes this is etcd."
+      },
+      {
+        "id": "agent",
+        "name": "Node agent",
+        "zone": "nodes",
+        "kind": "service",
+        "description": "Starts the containers on its node and can reach into any of them. In Kubernetes this is the kubelet, with a container runtime."
+      },
+      {
+        "id": "workloads",
+        "name": "Workloads",
+        "zone": "nodes",
+        "kind": "service",
+        "description": "The teams' containers, grouped in pods, each with a service account of its own."
+      },
+      {
+        "id": "gateway",
+        "name": "Gateway",
+        "zone": "around",
+        "kind": "service",
+        "description": "Takes requests from outside the cluster and passes each to the service that should answer it."
+      },
+      {
+        "id": "secrets",
+        "name": "Secrets and cloud services",
+        "zone": "around",
+        "kind": "system",
+        "description": "Give a workload what it needs once it proves who it is."
+      }
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "deploy",
+        "name": "Deploy"
+      },
+      {
+        "id": "run",
+        "name": "Run"
+      },
+      {
+        "id": "daily",
+        "name": "Look after it"
+      },
+      {
+        "id": "bad",
+        "name": "When someone gets in"
+      }
+    ],
+    "flows": [
+      {
+        "id": "build",
+        "phase": "set",
+        "from": "platform-team",
+        "to": "api",
+        "does": "Build the cluster from code",
+        "note": "Private address, hardened settings",
+        "controls": [
+          "CM-02",
+          "CM-06",
+          "SC-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "share",
+        "phase": "set",
+        "from": "platform-team",
+        "to": "api",
+        "does": "Give each team a namespace",
+        "note": "With its own rights and limits",
+        "controls": [
+          "AC-02",
+          "AC-03",
+          "SC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "change",
+        "phase": "deploy",
+        "from": "app-teams",
+        "to": "pipeline",
+        "does": "Change a workload",
+        "note": "In Git, with a second approval",
+        "controls": [
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "ask",
+        "phase": "deploy",
+        "from": "pipeline",
+        "to": "api",
+        "does": "Ask to run it",
+        "note": "With rights in one namespace",
+        "controls": [
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "admit",
+        "phase": "deploy",
+        "from": "api",
+        "to": "api",
+        "does": "Refuse what breaks the rules",
+        "note": "Signed image, no root, limits set",
+        "controls": [
+          "CM-07",
+          "CM-14",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "keep",
+        "phase": "deploy",
+        "from": "api",
+        "to": "store",
+        "does": "Store it encrypted",
+        "note": "With the key held in a key service",
+        "controls": [
+          "SC-28",
+          "SC-12"
+        ]
+      },
+      {
+        "id": "place",
+        "phase": "deploy",
+        "from": "api",
+        "to": "agent",
+        "does": "Start it on the right node",
+        "note": "Exposed and sensitive work apart",
+        "controls": [
+          "SC-39",
+          "SC-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "call",
+        "phase": "run",
+        "from": "gateway",
+        "to": "workloads",
+        "does": "Let a caller in",
+        "note": "Only to a service with a route",
+        "controls": [
+          "SC-07",
+          "SC-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "talk",
+        "phase": "run",
+        "from": "workloads",
+        "to": "workloads",
+        "does": "Talk to another service",
+        "note": "Only where a rule allows it",
+        "controls": [
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "fetch",
+        "phase": "run",
+        "from": "workloads",
+        "to": "secrets",
+        "does": "Fetch a secret, use the cloud",
+        "note": "With a token that soon expires",
+        "controls": [
+          "IA-05",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "watch",
+        "phase": "daily",
+        "from": "agent",
+        "to": "security-operations",
+        "does": "Send events and alerts",
+        "note": "What the API and containers did",
+        "controls": [
+          "AU-02",
+          "AU-12",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "review",
+        "phase": "daily",
+        "from": "security-operations",
+        "to": "api",
+        "does": "Compare it with the benchmark",
+        "note": "And list who has wide rights",
+        "controls": [
+          "RA-05",
+          "CM-06",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "renew",
+        "phase": "daily",
+        "from": "platform-team",
+        "to": "agent",
+        "does": "Replace the nodes",
+        "note": "New version in, old node deleted",
+        "controls": [
+          "SI-02",
+          "SI-14",
+          "SA-22",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "workloads",
+        "does": "Cut off the pod and its node",
+        "note": "And copy the evidence first",
+        "controls": [
+          "IR-04",
+          "AC-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "rebuild",
+        "phase": "bad",
+        "from": "platform-team",
+        "to": "api",
+        "does": "Rebuild from code",
+        "note": "Then change every secret it held",
+        "controls": [
+          "CP-10",
+          "IA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set up the cluster and deploy to it, the next show a workload running, then come the regular care and the response to a break-in. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A container platform runs hundreds of small programs on a shared group of machines. A control plane decides what runs where, and it can start, stop and read everything. That makes it quick to use, and it means that one stolen login or one careless setting can open every application at once.\n\nMuch of the protection is there and waits for you to turn it on. In Kubernetes, the most widely used platform, every pod accepts connections from every other pod until you write a network policy. Secrets sit unencrypted in the cluster's database until you set up encryption. The audit log records nothing until you give it a policy.\n\nFlaws in the platform matter too. On 8 December 2026 the Kubernetes project fixed one that let a user with modest rights obtain the token of a built-in service, the garbage collector, which can read and change everything in the cluster. Clusters whose control plane could connect only to its own API server were safe all along.\n\nThis pattern sets those defaults the safe way round and prepares for the day a container is broken into. The control plane has a private address. A check at the API server refuses workloads that ask for too much. Services reach only what a rule allows, so one stolen container leads to little else. Nodes are replaced on a schedule, and the cluster itself is written down as code.\n\nSP-058 Software Supply Chain covers what goes into an image, and SP-057 covers how a workload proves who it is. This pattern covers the platform that runs it. Start with the private address and the list of who has wide rights, which need no change to any application.",
+    "keyControlAreas": [
+      "Keep the control plane private (SC-07, SC-02, IA-02): Give the API server a private address, because many managed services give it a public one by default. People reach it through your access service and sign in as themselves, with phishing-resistant authentication. Close the node agent's port to everything except the control plane and your monitoring. Anyone who reaches that port directly passes round the API server's checks and leaves nothing in its audit log. Limit what the control plane may connect to as well, and run it on machines that carry no applications.",
+      "Build it from code (CM-02, CM-06, CM-03): Keep one definition of the cluster and its add-ons in Git, and have a second person approve each change. Take the settings from the CIS Benchmark for your platform. Let a tool compare the running cluster with the definition, report anything changed by hand, and put it back. The same definition builds a test cluster, and a replacement when you need one.",
+      "Stay on a supported version (SI-02, SA-22, CM-08, RA-05): Kubernetes brings out about three versions a year and fixes each one for about a year. In late December 2026 those are 1.35 to 1.38, and support for 1.35 ends on 28 February 2027. Plan an upgrade at least twice a year, and keep a list of every cluster with its version and add-ons. Add-ons go out of support too. Ingress NGINX, which about half of cloud native environments relied on, was retired in March 2026. A flaw announced in it that November will get no fix from the project. Scan the images that are running as well as the ones in the registry.",
+      "Give out few rights (AC-06, AC-02, AC-03): Grant rights inside one namespace, and name each action and object where a wildcard would be quicker to write. Two rights carry more than they seem to. Someone who can create a pod can use any service account in that namespace and read its secrets, and someone who can list secrets can read them. Keep the system:masters group for emergencies, because the cluster never checks its members' rights. Review the list every quarter and remove what nobody uses.",
+      "Refuse risky workloads at the API server (CM-07, CM-14, SI-07): Kubernetes defines three Pod Security Standards. Set the strictest, Restricted, on every namespace that can meet it, and Baseline on the rest, with a date to move up. Only the platform's own components need Privileged. Add your own rules with an admission policy: signed images from your own registry, named by digest, with a memory limit. Begin by warning, fix what that shows, then enforce.",
+      "Expect a container to be escaped (SC-39, SI-14): Containers share their node's kernel, so the wall between them is thinner than between virtual machines. runc, which starts the containers on many platforms, fixed three flaws rated high in November 2025 that allowed an escape, and has fixed two more rated high since. Turn on user namespaces, stable since Kubernetes 1.36, with hostUsers set to false in each pod. Root inside the container is then an ordinary user on the node. Keep exposed and sensitive workloads on separate nodes, and run code you don't trust in a sandbox with a kernel of its own. Replace every node at least once a month, which also removes anything an attacker left there.",
+      "Deny traffic by default (AC-04, SC-07, SC-08, IA-09): Give each namespace a policy that blocks traffic in both directions, then allow the connections each service needs. Test that a blocked connection really fails, because a policy does nothing when your network plugin doesn't enforce it. Block the cloud provider's metadata address, 169.254.169.254, for every workload without a need for it. Encrypt traffic between services and have each side prove who it is, as SP-057 describes.",
+      "Look after the secrets (IA-05, SC-28, SC-12): Encrypt the cluster's database with a key held in a key management service, and protect its backups in the same way. Better still, have workloads fetch secrets from a secret store with their own identity, so that the cluster holds few of them. Turn off the automatic service account token for each pod that never calls the API. Where a pod does call it, use the short-lived token that Kubernetes renews by itself.",
+      "One way in from outside (SC-07, SC-05, SA-22): Send all outside traffic through a gateway that ends TLS, accepts known routes and limits the rate of requests. The Gateway API, which the Kubernetes project now recommends, splits the work well: the platform team owns the gateway, and each application team owns its routes. Treat the gateway as the most exposed thing you run, on nodes of its own and with few rights. In March 2025 a flaw in Ingress NGINX let anyone on the pod network run code in the controller, which by default could read every secret in the cluster.",
+      "Share with limits (SC-06, SC-02, AC-03): Set a quota for each namespace and a memory limit for each container, so that one team's mistake leaves room for the others. A namespace is a fair boundary between teams that trust each other. Customers, and teams with very different needs, should have their own nodes, and a cluster of their own where a break-in between them would do serious harm.",
+      "See what happens (AU-02, AU-12, AU-09, SI-04): Turn on the API audit log, which is off until you give the API server a policy, and send it out of the cluster as it is written. Watch the nodes too, for a new process, a new outside connection or a change to a file that should stay the same. Raise an alert when someone opens a shell in a container, grants rights across the cluster or starts a privileged pod, and when a service account's token is used from a new place.",
+      "Plan for a break-in (IR-04, CP-10, CP-09, IA-05): Copy the evidence first, since deleting a pod deletes its files. Then block the pod's traffic and take its node out of use. Assume the attacker read every secret and token on that node, and change them all. If they reached the control plane, build a new cluster from code and bring the data back from a copy they could not change, as SP-056 describes. Practise the rebuild twice a year, and time it."
+    ],
+    "assumptions": "At least one application will be broken into, through a flaw of its own or a stolen token. The teams that share a cluster work for the same organisation, and customers' own code runs elsewhere or in a sandbox. If a cloud provider manages the control plane, it patches the control plane while you choose the version, the settings and who may use it. Your images are built and signed before they reach the platform.",
+    "typicalChallenges": "Older images expect to run as root, so the Restricted level breaks some of them, and each needs a small change. Nobody has a full list of which service talks to which, so record the traffic for a few weeks before you deny it. Suppliers' add-ons often ask for rights across the whole cluster, and it takes persistence to get a shorter list. Upgrades are easy to put off until a version loses support. Many small clusters are easier to isolate and harder to keep up to date than a few large ones.",
+    "indications": "Use this pattern when you run Kubernetes or a platform built on it, in your own data centre or as a managed service. It matters most when several teams share a cluster, when any of its workloads face the internet, or when the cluster handles personal or payment data. It also suits a cluster that has grown up quickly, where nobody can say who has full rights.",
+    "contraIndications": "A team with a few containers is better served by a managed container service with no cluster to look after, and should start with SP-011. So is anyone without people to upgrade a cluster several times a year. If you sell a platform on which customers run their own code, treat this pattern as a starting point, and give each customer a sandbox or a cluster of their own.",
+    "threatResistance": "The pattern answers exposed control planes, workloads with too many rights, escapes to the node and movement between services. The admission rules and user namespaces stop the common escapes, and denied traffic keeps a break-in close to where it began. Some risk remains. A new flaw in the kernel, the runtime or the control plane can cross those lines until you update, so the speed of your upgrades sets how long you are open to it. An administrator with full rights can still do anything, which is why there are few of them and their actions are logged outside the cluster.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "The network plugin enforces network policies in both directions, and someone has tested it."
+      },
+      {
+        "kind": "environment",
+        "statement": "Nodes can be replaced without stopping a service, because each important workload runs on more than one."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Images are built, scanned and signed before they reach the registry the cluster uses.",
+        "pattern": "SP-058"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Each workload has an identity that the secret store and the cloud accept.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security operations receives the logs and alerts and can act at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
+  },
+  "examples": {
+    "Managed Cluster in One Cloud": [
+      "The API server has a private address, and engineers reach it through the company's access service",
+      "The provider updates the control plane, and nodes are replaced with a new image every two weeks",
+      "Every namespace starts with a policy that denies traffic in and out",
+      "Workloads use cloud services with their own identity, and the metadata address is blocked"
+    ],
+    "Bank with Several Teams on Shared Clusters": [
+      "Payment workloads run in a cluster of their own, apart from internal tools",
+      "An admission policy refuses unsigned images and any pod that runs as root",
+      "Rights across the cluster last two hours and need a second person's approval",
+      "The audit log goes to an account that cluster administrators can't change"
+    ],
+    "Factory or Shop with Small Local Clusters": [
+      "Each site runs the same small cluster, built from one definition",
+      "Sites collect their settings from a central repository, so no site accepts outside connections for management",
+      "Disks are encrypted, because someone could carry the machine away",
+      "A site that fails is rebuilt from the definition within a day"
+    ],
+    "Software Company with Customers' Code": [
+      "Customers' code runs in sandboxed pods, each with a kernel of its own",
+      "Each customer has separate nodes, and the largest have separate clusters",
+      "Quotas stop one customer from slowing the others",
+      "The company's own services run in a different cluster"
+    ],
+    "Developing Areas": [
+      "AI agents now run code in containers. Put them in sandboxes on nodes of their own, with a short list of places they may connect to.",
+      "GPU nodes bring their own runtime parts. A flaw fixed in NVIDIA's Container Toolkit in July 2025 let code run with raised rights, so update those parts with the node.",
+      "WebAssembly and very small virtual machines start almost as fast as containers and separate workloads more firmly. Support for them varies between platforms.",
+      "Virtual control planes give each tenant an API server of its own inside a shared cluster. They sit between a namespace and a separate cluster in both cost and strength."
+    ]
+  },
+  "references": [
+    {
+      "title": "Kubernetes: Security Checklist",
+      "url": "https://kubernetes.io/docs/concepts/security/security-checklist/",
+      "note": "The project's own list of what to check, from access and networking to pods and secrets."
+    },
+    {
+      "title": "Kubernetes: Pod Security Standards",
+      "url": "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+      "note": "The three levels, Privileged, Baseline and Restricted, and what each one allows."
+    },
+    {
+      "title": "Kubernetes: Role Based Access Control Good Practices",
+      "url": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+      "note": "How to grant few rights, and which rights let someone gain more."
+    },
+    {
+      "title": "Kubernetes: API Server Bypass Risks",
+      "url": "https://kubernetes.io/docs/concepts/security/api-server-bypass-risks/",
+      "note": "The ways round the API server's checks, such as the node agent's port, and how to close them."
+    },
+    {
+      "title": "Kubernetes: User Namespaces",
+      "url": "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/",
+      "note": "How to make root in a container an ordinary user on the node. Stable since version 1.36."
+    },
+    {
+      "title": "Kubernetes: Multi-tenancy",
+      "url": "https://kubernetes.io/docs/concepts/security/multi-tenancy/",
+      "note": "The choices for separating teams or customers, from namespaces to clusters of their own."
+    },
+    {
+      "title": "Kubernetes: Releases",
+      "url": "https://kubernetes.io/releases/",
+      "note": "The supported versions, with the date each one loses support."
+    },
+    {
+      "title": "CVE-2026-126533: crafted owner references can disclose the garbage collector's service account token",
+      "url": "https://github.com/kubernetes/kubernetes/issues/144790",
+      "note": "The project's notice of 8 December 2026, with the affected versions, the fixes and a policy to use before you upgrade."
+    },
+    {
+      "title": "Ingress NGINX: Statement from the Kubernetes Steering and Security Response Committees",
+      "url": "https://kubernetes.io/blog/2026/01/29/ingress-nginx-statement/",
+      "note": "Why the most widely used way into a cluster was retired in March 2026, and how to see whether you still run it."
+    },
+    {
+      "title": "NIST SP 800-190: Application Container Security Guide",
+      "url": "https://csrc.nist.gov/pubs/sp/800/190/final",
+      "note": "The risks of images, registries, orchestrators, containers and hosts, with countermeasures for each. September 2017."
+    },
+    {
+      "title": "NSA and CISA Kubernetes Hardening Guidance, introduced by the Kubernetes project",
+      "url": "https://kubernetes.io/blog/2021/10/05/nsa-cisa-kubernetes-hardening-guidance/",
+      "note": "A summary of the two agencies' guidance, with the project's comments. The latest version of the guidance is 1.2, from August 2022."
+    },
+    {
+      "title": "CIS Kubernetes Benchmark",
+      "url": "https://www.cisecurity.org/benchmark/kubernetes",
+      "note": "Settings to check one by one, with versions for the main managed services. Free to download after you register."
+    },
+    {
+      "title": "OWASP Kubernetes Top Ten 2025",
+      "url": "https://kubernetes-top10.owasp.org/",
+      "note": "The ten most common risks, headed by insecure workload settings and rights that are too wide."
+    },
+    {
+      "title": "runc: security advisories",
+      "url": "https://github.com/opencontainers/runc/security/advisories",
+      "note": "Each flaw found in a widely used container runtime, with the versions that fix it."
+    },
+    {
+      "title": "MITRE ATT&CK: Containers Matrix",
+      "url": "https://attack.mitre.org/matrices/enterprise/containers/",
+      "note": "The techniques attackers use against containers and the platforms that run them."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-011",
+    "SP-028",
+    "SP-031",
+    "SP-056",
+    "SP-057",
+    "SP-058"
+  ],
+  "relatedPatternNames": [
+    "Cloud Computing Pattern",
+    "Secure DevOps Pipeline",
+    "Security Monitoring and Response",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Software Supply Chain"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-011": "SP-011 covers your cloud accounts and what you share with the provider. This pattern covers the clusters that run inside them.",
+    "SP-028": "SP-028 secures the pipeline that builds and deploys. This pattern checks what the pipeline asks the cluster to run.",
+    "SP-031": "SP-031 runs the monitoring and response. This pattern supplies the audit log and the alerts from the nodes, and a way to isolate a pod.",
+    "SP-056": "SP-056 keeps the copies of data that an attacker can't change. This pattern rebuilds the cluster that uses them.",
+    "SP-057": "SP-057 gives each workload an identity and short-lived credentials. This pattern runs the workloads and decides which may talk to each other.",
+    "SP-058": "SP-058 checks what goes into an image and signs it. This pattern refuses to run an image without that signature."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-02",
+      "name": "Separation of System and User Functionality",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-06",
+      "name": "Resource Availability",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SI-14",
+      "name": "Non-persistence",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 4,
+    "AU": 3,
+    "CM": 6,
+    "CP": 2,
+    "IA": 3,
+    "IR": 1,
+    "RA": 1,
+    "SA": 1,
+    "SC": 8,
+    "SI": 4
+  },
+  "threats": [
+    {
+      "id": "T-CTP-001",
+      "name": "The control plane is open to the internet",
+      "description": "An attacker scans for API servers and node agents that answer anyone, finds yours and starts sending commands. The API server has a private address and people sign in through the access service. The node agent answers only the control plane and your monitoring.",
+      "mitigatedBy": [
+        "SC-07",
+        "IA-02",
+        "CM-06",
+        "SC-02"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1609"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1613"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-002",
+      "name": "A stolen token opens the whole cluster",
+      "description": "An attacker breaks into one application and finds the token that Kubernetes put in its container. With wide rights, that token can read every secret and start new pods. Pods that never call the API have no token, the rest have rights in one namespace, and the tokens soon expire.",
+      "mitigatedBy": [
+        "AC-06",
+        "AC-02",
+        "AC-03",
+        "IA-05",
+        "SI-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.006"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-003",
+      "name": "Someone starts a harmful container",
+      "description": "A person or a program with the right to deploy starts a container that mines cryptocurrency, copies data or opens a way back in. Changes go through the pipeline with a second approval, and the API server refuses an image without your signature.",
+      "mitigatedBy": [
+        "CM-14",
+        "CM-03",
+        "SI-07",
+        "AC-06",
+        "SI-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1610"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1053.007"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-004",
+      "name": "An attacker escapes from a container to the node",
+      "description": "Code in a container uses a privileged setting, a mounted folder or a flaw in the runtime to act on the node itself, where it can reach every other container. The rules refuse privileged pods, root in a container is an ordinary user on the node, and sensitive work runs on other nodes.",
+      "mitigatedBy": [
+        "SC-39",
+        "CM-07",
+        "AC-06",
+        "SI-02",
+        "SI-14"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A new flaw in the kernel or the runtime can still allow an escape until the nodes are replaced with a fixed version.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1611"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1068"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-005",
+      "name": "A break-in spreads from one service to the next",
+      "description": "From one container the attacker looks for databases and internal services, and most of them answer because they trust the network. Each namespace denies traffic by default, services prove who they are to each other, and a run of refused connections raises an alert.",
+      "mitigatedBy": [
+        "AC-04",
+        "SC-07",
+        "IA-09",
+        "SC-08",
+        "SI-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1046"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1613"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-006",
+      "name": "The cluster opens the cloud account",
+      "description": "A container asks the cloud's metadata address for the node's own credentials, then uses them to read storage or create machines. The address is blocked, each workload has a cloud identity with few rights, and the node's own identity can do little.",
+      "mitigatedBy": [
+        "AC-04",
+        "AC-06",
+        "IA-05",
+        "IA-09"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-007",
+      "name": "Secrets are read from the cluster's database",
+      "description": "Someone gains a copy of the database, a backup of it or the right to list secrets, and has every password in the cluster. The database and its backups are encrypted with a key held elsewhere, few people can list secrets, and most secrets stay in the secret store.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "IA-05",
+        "AC-03",
+        "CP-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The API server has to read the secrets it stores, so an attacker who controls it can read them too.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.007"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-008",
+      "name": "A flaw in the gateway lets an attacker in",
+      "description": "The gateway reads requests from strangers, and a flaw in it gives an attacker code inside the cluster. It is a supported product on nodes of its own, with few rights and few places to connect to, and you update it before the rest.",
+      "mitigatedBy": [
+        "SI-02",
+        "SA-22",
+        "SC-07",
+        "AC-06",
+        "AC-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Attackers may use a new flaw before a fix exists. The limits on the gateway decide how far they go.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-009",
+      "name": "A flaw in the platform hands over control",
+      "description": "As in December 2026, a user with modest rights turns a flaw in the control plane into full control. You know every cluster's version, you can upgrade within days, and the control plane can connect to little outside itself. Until the upgrade, an admission policy can block the known trick.",
+      "mitigatedBy": [
+        "SI-02",
+        "CM-08",
+        "SC-07",
+        "CM-07",
+        "AC-06",
+        "RA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Between the announcement and your upgrade, anyone with an account on the cluster can try it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1068"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-010",
+      "name": "One team's workload starves the others",
+      "description": "A fault, an attack or a hidden cryptocurrency miner takes all the memory and processor time on a node, and other services stop. Every namespace has a quota, every container has a memory limit, and the gateway slows a flood of requests.",
+      "mitigatedBy": [
+        "SC-06",
+        "SC-05",
+        "SI-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1496.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-011",
+      "name": "Tenants reach each other's data",
+      "description": "Two groups share a cluster, and a mistake in one policy lets the first read the second's data. Each has a namespace, rights and nodes of its own. Those who would be badly harmed by a leak between them have separate clusters.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-04",
+        "SC-39",
+        "SC-02",
+        "CM-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Tenants in one cluster still share its control plane, so a flaw there crosses every line between them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1613"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1611"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-012",
+      "name": "The evidence disappears with the container",
+      "description": "The attacker deletes the pod, or the platform replaces it as it does every day, and the logs inside go with it. The audit log and the nodes' events leave the cluster as they are written, to a place its administrators can't change, and responders copy a pod's files before they stop it.",
+      "mitigatedBy": [
+        "AU-02",
+        "AU-12",
+        "AU-09",
+        "IR-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-013",
+      "name": "The cluster is destroyed or can't be trusted",
+      "description": "An attacker with full rights deletes everything, or you find they had full rights for weeks. You build a new cluster from code, restore the data from a copy they couldn't reach, and change every secret the old one held.",
+      "mitigatedBy": [
+        "CP-10",
+        "CP-09",
+        "CM-02",
+        "IA-05",
+        "IR-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1490"
+        }
+      ]
+    },
+    {
+      "id": "T-CTP-014",
+      "name": "A hand-made change opens a hole",
+      "description": "An engineer fixes an urgent fault directly in the cluster, with a wide right or an open rule that everyone forgets. A tool compares the cluster with its definition, reports the change and puts it back, and a scan against the benchmark finds what the definition itself has wrong.",
+      "mitigatedBy": [
+        "CM-06",
+        "CM-02",
+        "CM-03",
+        "RA-05",
+        "AC-02"
+      ],
+      "status": "mitigated"
+    }
+  ]
+}

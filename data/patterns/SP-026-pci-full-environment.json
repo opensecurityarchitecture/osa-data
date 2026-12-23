@@ -1,431 +1,1451 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-026",
   "slug": "pci-full-environment",
-  "joomla_id": 315,
   "title": "PCI Full Environment",
-  "description": "Security architecture for a fully PCI DSS compliant cardholder data environment. Covers CDE scoping and segmentation, cardholder data protection with encryption and key management, access control for payment systems, audit logging and monitoring, vulnerability management, and physical security for payment processing infrastructure.",
+  "description": "Security architecture for an organisation that stores, processes or transmits payment card data itself and has to meet PCI DSS v4.0.1. Covers deciding what is in scope, separating the card systems, protecting card numbers and keys, sign-in for administrators, scripts on payment pages, card terminals, logging and testing. Maps 46 NIST 800-53 controls to the parts of the standard they answer. Use it for merchants, payment processors and service providers with a cardholder data environment of their own.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-026",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Data & Privacy",
     "status": "published",
     "type": "pattern",
     "datePublished": "2013-06-09",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-23",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from hands-on experience conducting PCI DSS assessments of major card brand environments. The control selections and implementation guidance reflect lessons learned from real-world compliance programmes in payment processing infrastructure."
+    "provenance": "Derived from hands-on experience conducting PCI DSS assessments of major card brand environments. The control selections and implementation guidance reflect lessons learned from real-world compliance programmes in payment processing infrastructure. Rebuilt as a model in December 2026 against PCI DSS v4.0.1, OSA's own mapping of it and the PCI Security Standards Council's 2025 and 2026 guidance, with its diagram drawn from the data."
   },
   "diagram": {
-    "svg": "/images/patterns/13_05_Pattern_026_01_PCI_Full.svg",
-    "png": "/images/OSA_images/patterns/13_05_Pattern_026_01_PCI_Full.png"
+    "svg": "/images/drawn/sp-026-pci-full-environment.svg"
   },
-  "content": {
-    "description": "The PCI Full Environment pattern addresses the security architecture required for organisations that store, process, or transmit cardholder data and must achieve and maintain compliance with the Payment Card Industry Data Security Standard (PCI DSS). This is the most comprehensive of the PCI-related patterns -- it applies where the organisation operates a full Cardholder Data Environment (CDE) without scope reduction through tokenisation or outsourcing to a third-party payment gateway. The pattern maps NIST 800-53 controls to the practical requirements of building, operating, and demonstrating compliance for a payment processing environment.\n\nScoping is the single most consequential decision in PCI compliance. The CDE includes every system component that stores, processes, or transmits cardholder data, plus every system that is connected to or could impact the security of the CDE. Getting scope wrong -- either too narrow (creating compliance gaps and assessment failures) or too broad (inflating the cost and complexity of compliance) -- is the most common and most expensive mistake organisations make. Accurate network diagrams showing all system components within the CDE and all data flows for cardholder data are not optional documentation exercises; they are the foundation upon which the entire compliance programme rests. The Qualified Security Assessor (QSA) will verify these diagrams against actual network configurations and traffic flows during the assessment.\n\nData protection is at the heart of PCI DSS. Cardholder data must be protected at rest and in transit using strong cryptography. PAN (Primary Account Number) is the defining data element -- where PAN is present, all twelve PCI DSS requirements apply. Encryption key management is frequently the most technically challenging aspect of compliance: key generation must use approved algorithms and sufficient key lengths, keys must be stored securely with split knowledge and dual control, key rotation must occur at defined intervals and upon suspected compromise, and the entire lifecycle from generation through destruction must be documented and auditable. Organisations that treat encryption as a simple technical control and neglect key management invariably struggle during assessments.\n\nThe pattern demands defence in depth across network, system, application, and physical layers. Network segmentation via firewalls with deny-all default rules isolates the CDE from untrusted networks and limits the scope of the assessment. System hardening through documented build standards eliminates vendor defaults and unnecessary services. Application security, particularly for web-facing payment applications, requires secure development practices and regular testing. Physical access controls restrict entry to areas housing CDE components. Each layer must be documented with current standards, tested through regular assessments, and evidenced through repeatable processes -- PCI DSS compliance is not a point-in-time achievement but a continuous operational discipline.\n\nMonitoring and testing validate that controls are operating effectively. All access to cardholder data and all access to network resources in the CDE must be logged and monitored. Logs must be reviewed daily, retained for at least one year (with three months immediately available), and protected against tampering. Quarterly vulnerability scans by an Approved Scanning Vendor (ASV), annual penetration testing, and regular wireless scanning provide ongoing assurance. File integrity monitoring detects unauthorised changes to critical system files. These requirements reflect the reality that attackers are persistent and controls degrade over time -- compliance depends on continuous verification, not annual assessments alone.",
-    "keyControlAreas": [
-      "Network Segmentation and Boundary Protection (SC-07, CA-07): Network segmentation is the primary mechanism for defining and limiting PCI DSS scope. The CDE must be isolated from untrusted networks and non-CDE systems through properly configured firewalls with documented rule sets, deny-all default policies, and business justification for every permitted connection. SC-07 requires that all inbound and outbound traffic is explicitly authorised and that no direct connections exist between untrusted networks and the CDE. Continuous monitoring (CA-07) ensures that segmentation controls remain effective over time -- regular penetration testing of segmentation controls (PCI DSS 11.4.5) must verify that isolation is maintained. DMZ architecture should separate public-facing systems from internal CDE components, and all wireless networks must be evaluated for CDE connectivity.",
-      "Cardholder Data Encryption and Key Management (SC-12, SC-13, SC-09): These controls address the core PCI DSS requirement to render cardholder data unreadable wherever it is stored (Requirement 3) and protect it during transmission over open public networks (Requirement 4). Use of cryptography (SC-13) must employ industry-accepted algorithms with adequate key strength -- AES-256 for data at rest, TLS 1.2 or higher for data in transit. Cryptographic key management (SC-12) is the operational backbone: implement formal key management procedures covering generation using approved random number generators, secure distribution, protected storage with split knowledge and dual control, defined cryptoperiods with regular rotation, and secure destruction. Transmission confidentiality (SC-09) ensures that PAN is never sent in cleartext over public networks or via end-user messaging technologies. Document the entire encryption architecture including which data elements are encrypted, where encryption and decryption occur, and what key management procedures are in place.",
-      "Access Control and Least Privilege (AC-02, AC-06, AC-18, AC-19): PCI DSS Requirement 7 mandates that access to cardholder data is restricted to personnel with a legitimate business need. Account management (AC-02) requires unique IDs for all users, prohibition of shared and group accounts for CDE access, and documented procedures for granting, modifying, and revoking access. Least privilege (AC-06) ensures that user access rights are limited to the minimum permissions required for their job function, with quarterly reviews to verify ongoing appropriateness. Wireless access restrictions (AC-18) address PCI DSS Requirement 11.2 -- all wireless access points must be inventoried, authorised, and tested quarterly for rogue devices. Mobile device controls (AC-19) address the growing use of mobile payment terminals and the risks of portable devices accessing the CDE.",
-      "Audit Logging and Log Management (AU-02, AU-06, AU-08, AU-09): PCI DSS Requirement 10 is one of the most prescriptive in the standard. Auditable events (AU-02) must include all individual user access to cardholder data, all actions by anyone with root or administrative privileges, access to audit trails, invalid logical access attempts, use of identification and authentication mechanisms, initialisation of audit logs, and creation/deletion of system-level objects. Time stamps (AU-08) must be synchronised to a reliable time source using NTP to enable accurate event correlation -- a common QSA finding is clock drift across CDE systems. Audit monitoring and reporting (AU-06) requires daily review of logs and security events, with automated alerting for suspicious activity. Protection of audit information (AU-09) ensures logs cannot be altered or deleted by anyone including administrators, typically implemented through centralised log management with write-once storage or SIEM forwarding.",
-      "Vulnerability Management and System Integrity (RA-05, SI-02, SI-03, SI-04, SI-05, SI-06, SI-07): PCI DSS Requirements 5, 6, and 11 demand comprehensive vulnerability management. Vulnerability scanning (RA-05) requires quarterly ASV scans of all externally-facing IP addresses and URLs, plus quarterly internal vulnerability scans with rescanning to confirm remediation. Flaw remediation (SI-02) requires that critical security patches are installed within one month of release, with risk-ranked prioritisation for all identified vulnerabilities. Malicious code protection (SI-03) requires anti-malware on all systems commonly affected by malware, with regular updates and periodic scans. System monitoring (SI-04) implements intrusion detection or prevention at the CDE perimeter and at critical points within the CDE. File integrity monitoring (SI-07) detects unauthorised modification of critical system files, configuration files, and content files, with alerts generated and investigated at least weekly. Security functionality verification (SI-06) validates that security controls are operating as intended.",
-      "Physical Access and Media Protection (PE-03, PE-07, MP-03, MP-06): PCI DSS Requirement 9 requires physical restriction of access to cardholder data. Physical access control (PE-03) implements appropriate facility entry controls for the CDE: badge readers or locks on data centre doors, visitor escort requirements, and access logs retained for at least three months. Visitor control (PE-07) ensures visitors are identified, authorised, escorted in sensitive areas, and that visitor logs are maintained. Media labeling (MP-03) requires classification of media containing cardholder data so its sensitivity is apparent. Media sanitization (MP-06) mandates secure destruction of cardholder data when no longer needed -- cross-cut shredding for paper, cryptographic erasure or physical destruction for electronic media, with certificates of destruction maintained for audit evidence.",
-      "Risk Assessment, Change Control, and Asset Management (RA-03, CM-02, CM-03, CM-08, IR-01, PS-03): PCI DSS Requirement 12 establishes the governance framework. Risk assessment (RA-03) must be performed annually and upon significant environmental changes to identify threats, vulnerabilities, and their potential impact on the CDE. Baseline configuration (CM-02) implements documented build standards for all CDE system components that address all known security vulnerabilities and vendor defaults (PCI DSS Requirement 2). Configuration change control (CM-03) ensures all changes to CDE systems are formally authorised, tested, documented, and include rollback procedures. Component inventory (CM-08) maintains an accurate list of all hardware and software within the CDE, which is essential for accurate scoping. Incident response (IR-01) requires a documented, tested incident response plan ready for immediate deployment in the event of a breach. Personnel screening (PS-03) requires background checks for personnel with access to the CDE."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "People who run it",
+        "trust": "Named, trained and signed in",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "support",
+        "name": "Supporting systems",
+        "trust": "Can reach the cards, so in scope",
+        "icon": "osa_server_gateway"
+      },
+      {
+        "id": "front",
+        "name": "Where customers pay",
+        "trust": "Open to everyone, so watched",
+        "icon": "osa_payment_terminal"
+      },
+      {
+        "id": "cards",
+        "name": "Card systems",
+        "trust": "Only payment work happens here",
+        "icon": "osa_payment_card"
+      },
+      {
+        "id": "outside",
+        "name": "Banks and providers",
+        "trust": "Bound by contract, checked yearly",
+        "icon": "osa_ledger"
+      }
     ],
-    "assumptions": "The organisation has a working knowledge of PCI DSS requirements and has studied the standard in detail. The organisation is a merchant or payment services provider that stores, processes, or transmits cardholder data in its own environment rather than outsourcing payment processing entirely. The CDE has been clearly scoped with accurate network diagrams and data flow documentation. The organisation has access to a Qualified Security Assessor (QSA) for annual assessments and an Approved Scanning Vendor (ASV) for quarterly external scans. Budget and resources are available to implement and maintain the full range of controls required -- PCI DSS compliance is not a one-time project but an ongoing operational commitment. The organisation understands that compensating controls may be used where specific PCI DSS requirements cannot be met due to legitimate business or technical constraints, provided the QSA validates that the original control intent is satisfied.",
-    "typicalChallenges": "PCI DSS is a prescriptive and detailed security standard. The first and most persistent challenge is accurate scoping -- organisations must ensure they fully understand the boundaries of the Cardholder Data Environment with accurate network diagrams showing all relevant systems and cardholder data flows. Demonstrating these boundaries to the QSA requires evidence that control points (firewalls, remote access servers, segmentation controls) genuinely isolate the CDE. Documentation must be accurate and current, and many aspects are interlinked: build standards are needed for Requirement 2 (vendor defaults) but also play a critical role in implementing effective file integrity monitoring (Requirement 11.5). Providing evidence of ongoing control operation is essential -- quarterly security scans, daily log reviews, and annual penetration testing must be scheduled and executed consistently, not just prepared for assessment time. Encryption requirements can be technically challenging, particularly key management where split knowledge, dual control, and defined cryptoperiods must be implemented and evidenced. Scope creep is a constant risk as new systems and services are deployed, and maintaining segmentation requires ongoing vigilance. Compensating controls may be necessary where specific requirements cannot be met due to business process constraints, but these require additional documentation and QSA approval.",
-    "indications": "Apply this pattern where you are a merchant or payment services processor that stores, transmits, or processes payment card data in your own infrastructure. This includes organisations operating their own payment terminals, e-commerce platforms processing card-not-present transactions, payment processors and acquirers, and any service provider that can affect the security of cardholder data on behalf of other entities. The pattern applies regardless of transaction volume, though compliance validation requirements vary by merchant level (Level 1 through Level 4). Organisations handling payment data for the first time should engage a QSA early in the design phase to ensure the architecture is built for compliance rather than retrofitted.",
-    "contraIndications": "Do not use this pattern where you plan to reduce compliance scope using tokenisation or remove the environment from scope entirely by using a third-party payment services gateway. If your organisation never stores, processes, or transmits cardholder data -- for example, if you use an iframe or redirect to a payment service provider's hosted payment page -- the full PCI DSS requirements do not apply and the SAQ A or SAQ A-EP may be sufficient. Applying this pattern where a scope-reduction approach is viable will result in unnecessary cost and complexity.",
-    "threatResistance": "This pattern is designed to resist threats targeting payment card data and achieve compliance with PCI DSS. Theft of cardholder data at rest through database compromise, backup theft, or storage media loss -- mitigated by encryption, access controls, and media protection. Interception of cardholder data in transit through network sniffing or man-in-the-middle attacks on payment transactions -- mitigated by strong transmission encryption. Web application attacks against e-commerce platforms, including SQL injection, cross-site scripting, and payment page manipulation (Magecart-style attacks) -- mitigated by application security controls, file integrity monitoring, and content security policies. Exploitation of default credentials and misconfigurations on payment infrastructure -- mitigated by hardened build standards and configuration management. Malware and memory-scraping attacks on POS terminals and payment processing servers -- mitigated by anti-malware, application whitelisting, and network segmentation. Insider threats from employees with CDE access who abuse privileges to access cardholder data -- mitigated by least privilege, unique user IDs, and comprehensive audit logging. Non-compliance leading to fines, increased transaction fees, loss of card processing privileges, and brand damage -- mitigated by the comprehensive control framework and continuous monitoring approach."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Payment security owner",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Answers for PCI DSS, keeps the scope and the list of who does what, and meets the assessor."
+      },
+      {
+        "id": "administrators",
+        "name": "Administrators",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Run the systems in scope. Each has an account of their own."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security operations",
+        "zone": "people",
+        "kind": "actor",
+        "description": "Looks into alerts, day and night, and leads when card data may be out."
+      },
+      {
+        "id": "gateway",
+        "name": "Administration gateway",
+        "zone": "support",
+        "kind": "service",
+        "description": "The one way in for anybody who works on the card systems."
+      },
+      {
+        "id": "log-store",
+        "name": "Log store",
+        "zone": "support",
+        "kind": "service",
+        "description": "Holds a copy of every record, where the people recorded cannot change it."
+      },
+      {
+        "id": "scanner",
+        "name": "Scanners and testers",
+        "zone": "support",
+        "kind": "service",
+        "description": "Look for flaws, unknown devices and gaps in the fence."
+      },
+      {
+        "id": "customer",
+        "name": "Customer",
+        "zone": "front",
+        "kind": "actor",
+        "description": "Pays with a card, in person or in a browser."
+      },
+      {
+        "id": "payment-page",
+        "name": "Payment page",
+        "zone": "front",
+        "kind": "service",
+        "description": "The web page where a card number is typed, and every script that runs on it."
+      },
+      {
+        "id": "terminal",
+        "name": "Card terminal",
+        "zone": "front",
+        "kind": "service",
+        "description": "Reads the card and the PIN in a shop, and encrypts them inside the device."
+      },
+      {
+        "id": "payment-service",
+        "name": "Payment service",
+        "zone": "cards",
+        "kind": "service",
+        "description": "Takes a payment through, from the customer to the bank."
+      },
+      {
+        "id": "vault",
+        "name": "Card vault",
+        "zone": "cards",
+        "kind": "service",
+        "description": "The one place that keeps card numbers, unreadable without a key."
+      },
+      {
+        "id": "key-hardware",
+        "name": "Key hardware",
+        "zone": "cards",
+        "kind": "service",
+        "description": "Makes and holds the keys. A hardware security module."
+      },
+      {
+        "id": "acquirer",
+        "name": "Acquiring bank or processor",
+        "zone": "outside",
+        "kind": "actor",
+        "description": "Approves the payment, and needs to know first if card data is out."
+      }
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "pay",
+        "name": "Take a payment"
+      },
+      {
+        "id": "daily",
+        "name": "Run it every day"
+      },
+      {
+        "id": "bad",
+        "name": "On a bad day"
+      }
+    ],
+    "flows": [
+      {
+        "id": "scope",
+        "phase": "set",
+        "from": "owner",
+        "to": "owner",
+        "does": "Follow the card data",
+        "note": "And confirm it every year",
+        "icon": "osa_search",
+        "controls": [
+          "CM-12",
+          "CM-08",
+          "RA-03"
+        ]
+      },
+      {
+        "id": "less",
+        "phase": "set",
+        "from": "owner",
+        "to": "owner",
+        "does": "Keep less of it",
+        "note": "And agree who does what",
+        "icon": "osa_disposal",
+        "controls": [
+          "SI-12",
+          "MP-06",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "fence",
+        "phase": "set",
+        "from": "administrators",
+        "to": "payment-service",
+        "does": "Fence off the card systems",
+        "note": "Refuse all, allow a short list",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "CM-02",
+          "CM-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "enter",
+        "phase": "pay",
+        "from": "customer",
+        "to": "payment-page",
+        "does": "Type the card number",
+        "note": "Only approved scripts run",
+        "icon": "osa_window",
+        "controls": [
+          "SC-18",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "send",
+        "phase": "pay",
+        "from": "payment-page",
+        "to": "payment-service",
+        "does": "Send the payment",
+        "note": "Checked before it is used",
+        "icon": "osa_payment",
+        "controls": [
+          "SC-08",
+          "SC-13",
+          "SI-10",
+          "SC-07",
+          "IA-09"
+        ]
+      },
+      {
+        "id": "tap",
+        "phase": "pay",
+        "from": "terminal",
+        "to": "payment-service",
+        "does": "Or read it in a terminal",
+        "note": "Encrypted inside the device",
+        "icon": "osa_payment_terminal",
+        "controls": [
+          "SC-08",
+          "SC-13",
+          "IA-03",
+          "SR-10"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "pay",
+        "from": "payment-service",
+        "to": "acquirer",
+        "does": "Ask the bank",
+        "note": "Then erase the code and PIN",
+        "icon": "osa_approval",
+        "controls": [
+          "SC-08",
+          "IA-09",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "store",
+        "phase": "pay",
+        "from": "payment-service",
+        "to": "vault",
+        "does": "Store the number unreadable",
+        "note": "Everyone else sees a token",
+        "icon": "osa_safe",
+        "controls": [
+          "SC-28",
+          "SC-13",
+          "AC-06"
+        ]
+      },
+      {
+        "id": "keys",
+        "phase": "pay",
+        "from": "vault",
+        "to": "key-hardware",
+        "does": "Use a key, never see it",
+        "note": "Two people for each main key",
+        "icon": "osa_key",
+        "controls": [
+          "SC-12",
+          "AC-05"
+        ]
+      },
+      {
+        "id": "signin",
+        "phase": "daily",
+        "from": "administrators",
+        "to": "gateway",
+        "does": "Come in by one door",
+        "note": "A second factor every time",
+        "icon": "osa_hardware_token",
+        "controls": [
+          "IA-02",
+          "IA-05",
+          "AC-17",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "work",
+        "phase": "daily",
+        "from": "gateway",
+        "to": "payment-service",
+        "does": "Do the work",
+        "note": "With no more rights than it needs",
+        "icon": "osa_user_blue_sysadmin",
+        "controls": [
+          "AC-06",
+          "AC-02",
+          "CM-03",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "log",
+        "phase": "daily",
+        "from": "payment-service",
+        "to": "log-store",
+        "does": "Send every record out",
+        "note": "Kept for a year",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-09",
+          "AU-11",
+          "AU-08",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "read",
+        "phase": "daily",
+        "from": "log-store",
+        "to": "security-operations",
+        "does": "Look into what is odd",
+        "note": "A machine reads them all daily",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "test",
+        "phase": "daily",
+        "from": "scanner",
+        "to": "payment-service",
+        "does": "Scan, test and patch",
+        "note": "Every three months, and on change",
+        "icon": "osa_scan",
+        "controls": [
+          "RA-05",
+          "CA-08",
+          "SI-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "call",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "acquirer",
+        "does": "Tell the bank at once",
+        "note": "From a plan you have practised",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-08",
+          "IR-04",
+          "IR-06",
+          "IA-08",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps decide what is in scope and put a fence round it, the next follow a payment from the customer to the bank, then come the daily work and what to do if card data may be out. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "PCI DSS applies to any organisation that stores, processes or transmits payment card data, and to those that could affect its security. This pattern is for the ones that do it themselves, with card numbers passing through their own systems. The standard calls those systems the cardholder data environment.\n\nStart with less. Every system that touches a card number is in scope, and so is every system that can reach one. A payment page run by your provider, a token in place of the number, or terminals that encrypt inside the device each take whole systems out. The cheapest control for a card number is to have none.\n\nWhat stays goes behind a fence. Card systems do payment work and nothing else, they accept a short list of connections, and administrators come in by one door with a second factor. The number is stored in one place, unreadable without a key that no single person can use. The security code, the PIN and the full contents of the stripe or chip are erased once the bank has answered. The standard forbids keeping them, even encrypted.\n\nAttackers have moved to the page. A hostile script on a checkout copies the card as the customer types it, before any of your encryption begins. PCI DSS v4 answers with two requirements, 6.4.3 and 11.6.1. You approve every script on a payment page, and you are told when one changes.\n\nThe current version is v4.0.1, published in June 2024. It added no requirements to v4.0, and the 51 that v4.0 had marked for later became mandatory on 31 March 2025. OSA maps each requirement to NIST SP 800-53, so you can follow any control in this pattern to the clauses it answers.",
+    "keyControlAreas": [
+      "Know what is in scope (CM-12, CM-08, RA-03): Follow card data from the moment a customer presents a card to the moment you delete it, through backups, logs, test systems, spreadsheets and call recordings. List every system it passes and every system that can reach those. Draw both on one page. Confirm the scope every 12 months and after a big change (12.5.2), and every six months if you are a service provider (12.5.2.1). Search for card numbers in places where there should be none, and treat a find as an incident (12.10.7).",
+      "Keep less (SI-12, MP-06): Set a time limit for stored card numbers and delete them by machine (3.2.1). Erase the security code, the PIN and the full track after authorisation, even if they were encrypted (3.3.1). Give refunds, loyalty and analytics a token in place of the number. Shred paper, and destroy or wipe media that held card data.",
+      "Fence off the card systems (SC-07, CM-02, CM-06): Refuse all traffic and allow a short list, with a reason for each line. Put web servers in a zone of their own, so that nothing on the internet speaks to the card vault. Treat Wi-Fi as outside the fence, and look for unknown access points every three months (11.2.1). Build each system from a hardened standard, change every default password and remove what isn't used. In the cloud, the Council's 2024 guidance on modern networks explains how scope works with containers and zero trust.",
+      "Protect the number and its key (SC-28, SC-12, SC-13, AC-05): Make stored numbers unreadable with strong encryption or tokens (3.5.1). Encrypting the whole disk no longer counts on a server (3.5.1.2), because the disk is open whenever the server runs. Keep keys in a hardware security module, away from the data. Where people handle a key in the clear, two must take part and neither may know it all (3.7.6). Show staff only the digits that identify the bank and the last four, unless their job needs more (3.4.1). List every algorithm and certificate in use and have a plan for changing them (12.3.3), a duty the Council repeated in December 2026.",
+      "Encrypt it on the way (SC-08, IA-03, IA-09): Use current TLS wherever a card number crosses a network, inside your own as well as outside. Check the certificate at both ends. Never send a full number by email or chat. In shops, choose a point-to-point encryption product that the Council has listed. The terminal encrypts the card, only the provider can decrypt it, and most of the shop's systems leave the scope.",
+      "Guard the payment page (SC-18, SI-07, SI-10): Keep a list of every script on the page with the reason for each, approve it, and check that it is what you approved (6.4.3). Compare the page as a browser receives it with the page you published, at least weekly, and alert on a difference (11.6.1). Put an automated defence in front of public web applications (6.4.2). If you hand payment to a provider, how you do it matters. A full redirect leaves you with least to do. A provider's frame inside your page means showing that your page is safe from script attacks. A form of your own that posts to the provider keeps most of this section in scope.",
+      "Sign in by one door (IA-02, IA-05, AC-17): Everyone who enters the card systems uses a second factor, from inside the network as well as from outside (8.4.2). Send all administration through one gateway that records what was done. Give each person an account of their own, and keep system accounts out of people's hands, with their passwords out of code and scripts (8.6.2). A passkey or hardware key resists phishing, which a code sent by text doesn't. SP-033 shows how.",
+      "Limit what each account can do (AC-02, AC-06, PS-03): Give access by job, and refuse by default. Review every account and its rights every six months (7.2.4), and those of system accounts as often as your risk analysis says. Close accounts on the day someone leaves. Check the background of people who will work with card data, as far as local law allows.",
+      "Look after the terminals (SR-10, AT-02, PE-03): Keep a list of terminals with their serial numbers and places. Teach staff to look for skimmers and swapped units, to ask for proof from anyone who comes to repair one, and to report it (9.5.1). Lock rooms that hold card systems, record who enters and escort visitors.",
+      "Record everything, and read it (AU-02, AU-06, AU-08, AU-09, AU-11): Record every access to card data and every action by an administrator. Keep clocks in step. Send the records at once to a store that the administrators of the card systems can't change. Keep them for a year, with the last three months ready to search (10.5.1). Have a machine read them all every day (10.4.1.1), and people look into what it finds.",
+      "Find flaws before others do (RA-05, SI-02, CA-08, SI-03, SA-11): Scan from inside and outside every three months and after a big change. An approved vendor does the outside scan (11.3.2). Install fixes for critical flaws within a month of release (6.3.3), and within days for a flaw under attack. Test the fence itself with a penetration test every year (11.4.5), or every six months as a service provider (11.4.6). Review the code of your own payment software, and run protection against malware on every system it could affect.",
+      "Keep it working all year (CA-07, CA-02, CM-03, SI-04): An assessor sees a few weeks, and the standard expects every day. Alert when a firewall, a log feed or a scanner stops (10.7.2), and have someone answer. Check each change for its effect on scope before it goes live. Write a targeted risk analysis for each task whose frequency you set yourself (12.3.1). SP-018 describes the management system around it.",
+      "Share the work in writing (SA-09): For each provider that touches card data or could affect it, record which requirements they meet, which you meet and which you share (12.8.5). Ask for their attestation every year, and check that it covers the service you use. The Council's guidance of November 2026 on service providers has a decision flow for who counts, with worked examples.",
+      "Be ready to call the bank (IR-08, IR-04, IR-06, IA-08): Keep a plan that names who decides, who speaks to the acquiring bank and the card brands, and which forensic investigator you would use. Practise it every year. When card data may be out, isolate the systems, keep them running for the investigators, and call the bank the same day on a number you have checked before. SP-036 covers the rest."
+    ],
+    "assumptions": "Your organisation stores, processes or transmits card numbers in systems of its own. An acquiring bank or a card brand decides which kind of assessment you need, and asks for it every year. Some of your systems are older than the standard. Attackers want card data more than anything else you hold. You have access to a Qualified Security Assessor and an Approved Scanning Vendor.",
+    "typicalChallenges": "Card numbers turn up where nobody expected them: a debug log, a spreadsheet, a recorded phone call. Marketing adds a script to the checkout and tells no one. The fence has an old exception that nobody dares to close. Evidence is gathered in a rush before the assessor arrives, because the daily checks were never recorded. A provider's attestation covers a different service from the one you bought. Second factors for administrators are easy to add for people and hard for the scripts that sign in as people.",
+    "indications": "Use this pattern when card numbers pass through your own systems: a payment processor, an acquirer, an issuer, a retailer with its own payment switch, a call centre that takes cards by phone, or a service provider that can affect any of these. It suits a large merchant that has to be assessed by a Qualified Security Assessor.",
+    "contraIndications": "If you can stop handling card numbers, do that instead. Redirect customers to your provider's page, or show the provider's frame inside yours, and you may qualify for the short questionnaire, SAQ A. With a frame you also have to confirm that your page is safe from script attacks. A payment form on your own page that posts to the provider leads to SAQ A-EP, which is far longer. For shops, terminals with listed point-to-point encryption lead to a short questionnaire of their own. Your acquiring bank confirms which one applies.",
+    "threatResistance": "The pattern makes stored numbers useless to a thief, closes the usual ways into the card systems and shows you a changed payment page within days. It reduces the damage of a dishonest administrator, since keys and data need more than one person. Some risk remains. A script that turns hostile can copy cards until the change is noticed. A new flaw can be used before it is fixed. Card data in a place you didn't know about is protected by nothing.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "A named person answers for PCI DSS, with the authority to stop a change."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators sign in with a second factor that resists phishing.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a plan, a leader and a way to reach them.",
+        "pattern": "SP-036"
+      },
+      {
+        "kind": "environment",
+        "statement": "You have the current standard and your bank has said how it will assess you."
+      }
+    ]
   },
   "examples": {
-    "Payment security and tokenisation": [
-      "Thales CipherTrust for data-at-rest encryption and key management in CDE",
-      "Voltage SecureData for format-preserving encryption of PAN",
-      "AWS Payment Cryptography for cloud-based payment HSM services",
-      "Futurex VirtuCrypt for payment HSM and key management as a service"
+    "Online Retailer": [
+      "Customers pay in the provider's frame, and the shop holds tokens only",
+      "A list of seven approved scripts covers the checkout, down from forty",
+      "A monitor loads the checkout from outside every hour and compares its scripts and headers with the list",
+      "The provider's attestation is on file, with a page that says who meets which requirement"
     ],
-    "PCI compliance and assessment tools": [
-      "Qualys PCI Compliance module for ASV scanning and SAQ management",
-      "Tenable.io for internal vulnerability scanning and compliance assessment",
-      "Coalfire and Trustwave as Qualified Security Assessor (QSA) firms",
-      "SecurityMetrics for PCI compliance scanning and assessment services"
+    "Chain of Shops": [
+      "Terminals use a listed point-to-point encryption product, so tills and shop networks see only encrypted data",
+      "Each shop checks its terminals against photographs and serial numbers every week",
+      "Staff refuse a repair visit that head office hasn't announced",
+      "Shop Wi-Fi for customers has no path to the terminals"
     ],
-    "Logging and file integrity monitoring": [
-      "Splunk Enterprise for centralised log management and daily log review",
-      "Tripwire Enterprise for file integrity monitoring (PCI DSS 11.5)",
-      "LogRhythm for SIEM with PCI DSS compliance reporting",
-      "OSSEC for open-source file integrity monitoring and log analysis"
+    "Payment Processor": [
+      "The card vault is the only system that can decrypt, and it answers four services by name",
+      "Main keys live in hardware security modules in two places, and each ceremony needs three key holders",
+      "The fence is tested every six months by people from outside the team that built it",
+      "Administrators work from a gateway that records the session, and each has a hardware key"
     ],
-    "Network segmentation and firewalls": [
-      "Palo Alto Networks next-generation firewalls for CDE segmentation",
-      "Illumio for microsegmentation of cardholder data environment",
-      "Cisco Firepower for CDE boundary protection with IPS",
-      "AlgoSec for firewall rule analysis and PCI DSS compliance verification"
+    "Call Centre": [
+      "Customers type the card number on their phone's keypad, and the agent hears only tones",
+      "Recording pauses by itself during a payment",
+      "A weekly search looks for card numbers in recordings, chat and email",
+      "Agents see the last four digits"
     ],
     "Developing Areas": [
-      "PCI DSS v4.0 customised approach adoption is progressing slowly as both organisations and QSAs build confidence with the new methodology. The customised approach allows organisations to meet PCI DSS objectives through alternative controls that differ from the defined requirements, but it demands significantly more documentation, a formal targeted risk analysis per control, and QSA expertise in evaluating novel control implementations. Most organisations are defaulting to the defined approach for the majority of requirements and using the customised approach selectively, which limits the flexibility benefits the PCI SSC intended.",
-      "PCI compliance for serverless and container environments challenges traditional scoping assumptions. Ephemeral compute resources that exist for milliseconds, auto-scaling container orchestration, and serverless functions that process cardholder data without persistent infrastructure make traditional CDE boundary definition and network segmentation approaches inadequate. The PCI SSC has published cloud computing guidance, but practical implementation for Kubernetes-orchestrated payment processing with dynamic pod scheduling and service mesh networking requires architectural patterns that are still being established by the community.",
-      "Continuous compliance monitoring is replacing point-in-time QSA assessment as the operational model for PCI DSS, but the tooling and process maturity are uneven. PCI DSS v4.0 explicitly encourages continuous monitoring, and some QSA firms accept automated evidence from compliance platforms, yet the standard's testing procedures still assume periodic assessment. The industry is in transition between annual compliance snapshots and genuine continuous assurance, with the most mature organisations achieving near-real-time compliance dashboards while the majority still scramble to prepare evidence in the months before annual assessment.",
-      "Tokenisation maturity for cloud-native architectures is advancing but introducing new scoping complexity. Network-level tokenisation appliances are being replaced by API-based tokenisation services that can operate at the application layer across cloud providers, but the question of whether tokenised data in transit between cloud services is in scope remains contentious among QSAs. Format-preserving tokenisation enables backward compatibility with legacy systems but may not provide sufficient randomness to satisfy future PCI DSS requirements around cryptographic strength."
+      "The Council said in December 2026 that it isn't planning to change its minimum cryptography, and asked everyone to plan for change. Its guidance points to an inventory first. SP-040 covers the move to quantum-safe algorithms.",
+      "AI agents have begun to pay on a customer's behalf. Ask whose card data an agent holds, and who approved the payment, before you accept one.",
+      "Clouds and containers make a system that lasts for minutes. The inventory has to come from the platform itself, and SP-059 covers the containers.",
+      "The customised approach lets you meet a requirement in your own way. It needs a risk analysis for each control and an assessor who agrees, so most organisations use it for one or two."
     ]
   },
   "references": [
     {
-      "title": "PCI DSS v4.0.1: Payment Card Industry Data Security Standard",
+      "title": "PCI DSS v4.0.1, in the PCI SSC Document Library",
       "url": "https://www.pcisecuritystandards.org/document_library/",
-      "note": "The definitive standard. All twelve requirements with detailed testing procedures and guidance. Version 4.0.1 introduces the customised approach as an alternative to the defined approach for meeting requirements."
+      "note": "The standard itself, with its testing procedures, the self-assessment questionnaires and the information supplements named below. You accept a licence to download it."
     },
     {
-      "title": "PCI SSC Information Supplements and Guidance Documents",
-      "url": "https://www.pcisecuritystandards.org/document_library/",
-      "note": "Supplementary guidance on specific topics including network segmentation, cloud computing, scoping, penetration testing, and multi-factor authentication. Essential for interpreting complex requirements."
+      "title": "PCI SSC: Just Published, PCI DSS v4.0.1",
+      "url": "https://blog.pcisecuritystandards.org/just-published-pci-dss-v4-0-1",
+      "note": "What changed in June 2024: corrections and clarifications, with no requirement added or removed."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "NIST 800-53 provides the control framework used in this pattern. Mapping NIST controls to PCI DSS requirements enables organisations to maintain a single control framework that satisfies multiple compliance obligations."
+      "title": "PCI SSC: Adopting the Future-Dated Requirements of PCI DSS v4.x",
+      "url": "https://blog.pcisecuritystandards.org/now-is-the-time-for-organizations-to-adopt-the-future-dated-requirements-of-pci-dss-v4-x",
+      "note": "The 51 requirements that became mandatory on 31 March 2025."
     },
     {
-      "title": "PCI SSC Guidance for Scoping and Segmentation",
-      "url": "https://www.pcisecuritystandards.org/document_library/",
-      "note": "Detailed guidance on identifying CDE boundaries, segmentation techniques, and scope validation. The most critical reference for the architectural foundations of this pattern."
+      "title": "PCI SSC: Payment Page Security and Preventing E-Skimming",
+      "url": "https://blog.pcisecuritystandards.org/new-information-supplement-payment-page-security-and-preventing-e-skimming",
+      "note": "Introduces the guidance on requirements 6.4.3 and 11.6.1, for scripts and changes on payment pages."
     },
     {
-      "title": "Verizon Payment Security Report",
-      "url": "https://www.verizon.com/business/resources/reports/payment-security/",
-      "note": "Annual analysis of PCI DSS compliance trends, common control failures, and the correlation between sustained compliance and breach resistance. Provides industry benchmarking data."
+      "title": "PCI SSC FAQ 1588: SAQ A eligibility criteria for scripts",
+      "url": "https://www.pcisecuritystandards.org/faqs/1588/",
+      "note": "How a merchant with a provider's frame confirms that its page is safe from script attacks, and why a redirect is treated differently."
     },
     {
-      "title": "NIST SP 800-57: Recommendation for Key Management",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-57-part-1/rev-5/final",
-      "note": "Comprehensive guidance on cryptographic key management including key generation, distribution, storage, rotation, and destruction. Directly applicable to PCI DSS Requirement 3 encryption key management."
+      "title": "PCI SSC: Understanding PCI DSS Third-Party Service Providers",
+      "url": "https://blog.pcisecuritystandards.org/pci-ssc-publishes-new-guidance-on-understanding-pci-dss-third-party-service-providers",
+      "note": "Who counts as a service provider, what evidence to expect from one and how to split the work. November 2026."
+    },
+    {
+      "title": "PCI SSC: Statement on Acceptable Cryptography",
+      "url": "https://blog.pcisecuritystandards.org/pci-ssc-issues-statement-on-acceptable-cryptography",
+      "note": "The Council's position in December 2026, with its six recommendations for changing algorithms."
+    },
+    {
+      "title": "PCI SSC: Scoping and Segmentation Guidance for Modern Network Architectures",
+      "url": "https://blog.pcisecuritystandards.org/new-information-supplement-pci-dss-scoping-and-segmentation-guidance-for-modern-network-architectures",
+      "note": "How scope works with clouds, containers and zero trust."
+    },
+    {
+      "title": "PCI SSC: Point-to-Point Encryption",
+      "url": "https://www.pcisecuritystandards.org/standards/point-to-point-encryption-p2pe/",
+      "note": "The standard for terminals that encrypt inside the device, and the list of products that meet it."
+    },
+    {
+      "title": "OSA: PCI DSS v4.0.1 mapped to NIST SP 800-53",
+      "url": "https://www.opensecurityarchitecture.org/frameworks/pci-dss-v4/",
+      "note": "Every requirement with the controls that answer it, and the reasoning for each."
+    },
+    {
+      "title": "NIST SP 800-57 Part 1 Rev. 5: Recommendation for Key Management",
+      "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final",
+      "note": "How to choose, protect, change and retire cryptographic keys."
     }
   ],
   "relatedPatterns": [
+    "SP-008",
     "SP-013",
+    "SP-017",
     "SP-018",
-    "SP-025",
-    "SP-010",
-    "SP-017"
+    "SP-031",
+    "SP-036",
+    "SP-037",
+    "SP-057"
   ],
   "relatedPatternNames": [
+    "Public Web Server Pattern",
     "Data Security Pattern",
+    "Secure Network Zone Module",
     "Information Security Management System",
-    "Advanced Monitoring and Detection",
-    "Identity Management Pattern",
-    "Secure Network Zone Module"
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Privileged User Management",
+    "Workload Identity, Secrets and Certificates"
   ],
-  "threats": [
-    {
-      "id": "T-PC-001",
-      "name": "Cardholder Data Theft at Rest (Database Compromise, Backup Theft)",
-      "mitigatedBy": [
-        "SC-13",
-        "SC-12",
-        "AC-06",
-        "MP-06"
-      ]
-    },
-    {
-      "id": "T-PC-002",
-      "name": "Cardholder Data Interception in Transit (Network Sniffing, MITM)",
-      "mitigatedBy": [
-        "SC-09",
-        "SC-13",
-        "SC-07",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-PC-003",
-      "name": "Web Application Attacks (SQL Injection, XSS, Magecart-style Skimming)",
-      "mitigatedBy": [
-        "SI-07",
-        "SI-06",
-        "SI-09",
-        "CM-02"
-      ]
-    },
-    {
-      "id": "T-PC-004",
-      "name": "POS Malware and Memory Scraping",
-      "mitigatedBy": [
-        "SI-03",
-        "CM-02",
-        "SC-07",
-        "SI-07"
-      ]
-    },
-    {
-      "id": "T-PC-005",
-      "name": "Exploitation of Default Credentials and Misconfigurations",
-      "mitigatedBy": [
-        "CM-02",
-        "CM-03",
-        "AC-02",
-        "AC-06"
-      ]
-    },
-    {
-      "id": "T-PC-006",
-      "name": "Insider Threat (Privileged User Data Exfiltration)",
-      "mitigatedBy": [
-        "AC-06",
-        "AU-02",
-        "AU-06",
-        "PS-03"
-      ]
-    },
-    {
-      "id": "T-PC-007",
-      "name": "Unpatched Vulnerabilities in CDE Systems",
-      "mitigatedBy": [
-        "RA-05",
-        "SI-02",
-        "SI-05",
-        "CM-08"
-      ]
-    },
-    {
-      "id": "T-PC-008",
-      "name": "Inadequate Network Segmentation (Scope Expansion)",
-      "mitigatedBy": [
-        "SC-07",
-        "CA-07",
-        "CM-08",
-        "RA-03"
-      ]
-    },
-    {
-      "id": "T-PC-009",
-      "name": "Audit Log Tampering or Gaps",
-      "mitigatedBy": [
-        "AU-09",
-        "AU-08",
-        "AU-06",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-PC-010",
-      "name": "Physical Unauthorised Access to CDE Infrastructure",
-      "mitigatedBy": [
-        "PE-03",
-        "PE-07",
-        "MP-03",
-        "MP-06"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-008": "SP-008 covers the web application itself. This pattern adds what a payment page needs.",
+    "SP-013": "SP-013 classifies and protects data of every kind. This pattern applies it to card data, where the card brands set the rules.",
+    "SP-017": "SP-017 shows how to build a network zone. This pattern says what goes inside the one for cards, and how to prove the fence holds.",
+    "SP-018": "SP-018 runs the management system all year. This pattern supplies the card-specific checks.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which records PCI DSS asks for and how long to keep them.",
+    "SP-036": "SP-036 handles any incident. This pattern adds the calls to the bank and the card brands.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern requires it for anyone who enters the card systems.",
+    "SP-057": "SP-057 gives workloads their identity and keeps secrets. This pattern relies on it for system accounts."
+  },
   "controls": [
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-18",
-      "name": "Wireless Access",
+      "id": "AC-17",
+      "name": "Remote Access",
       "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-19",
-      "name": "Access Control for Mobile Devices",
-      "family": "AC",
-      "emphasis": "standard"
+      "id": "AT-02",
+      "name": "Literacy Training and Awareness",
+      "family": "AT",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-08",
       "name": "Time Stamps",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-09",
       "name": "Protection of Audit Information",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CA-02",
       "name": "Control Assessments",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-02",
       "name": "Baseline Configuration",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-08",
       "name": "System Component Inventory",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IR-01",
-      "name": "Policy and Procedures",
+      "id": "CM-12",
+      "name": "Information Location",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "MP-03",
-      "name": "Media Marking",
-      "family": "MP",
-      "emphasis": "standard"
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-08",
+      "name": "Incident Response Plan",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "MP-06",
       "name": "Media Sanitization",
       "family": "MP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PE-03",
       "name": "Physical Access Control",
       "family": "PE",
-      "emphasis": "important"
-    },
-    {
-      "id": "PE-07",
-      "name": "Visitor Control",
-      "family": "PE",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "PS-03",
       "name": "Personnel Screening",
       "family": "PS",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
-      "id": "SC-09",
-      "name": "Transmission Confidentiality",
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-18",
+      "name": "Mobile Code",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-02",
       "name": "Flaw Remediation",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-03",
       "name": "Malicious Code Protection",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "important"
-    },
-    {
-      "id": "SI-05",
-      "name": "Security Alerts, Advisories, and Directives",
-      "family": "SI",
-      "emphasis": "standard"
-    },
-    {
-      "id": "SI-06",
-      "name": "Security and Privacy Function Verification",
-      "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SI-09",
-      "name": "Information Input Restrictions",
+      "id": "SI-10",
+      "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-10",
+      "name": "Inspection of Systems or Components",
+      "family": "SR",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
     "AC": 4,
-    "AU": 4,
-    "CA": 2,
-    "CM": 3,
-    "IR": 1,
-    "MP": 2,
-    "PE": 2,
+    "AT": 1,
+    "AU": 5,
+    "CA": 3,
+    "CM": 5,
+    "IA": 5,
+    "IR": 3,
+    "MP": 1,
+    "PE": 1,
     "PS": 1,
     "RA": 2,
-    "SC": 4,
-    "SI": 7
+    "SA": 2,
+    "SC": 6,
+    "SI": 6,
+    "SR": 1
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-PC-001",
+      "name": "Stored card numbers are stolen",
+      "description": "An attacker copies the card database, or an old backup of it. The numbers are unreadable without a key held in other hardware, old ones have been deleted, and only the vault can ask for one in the clear.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "SC-13",
+        "SI-12",
+        "AC-06",
+        "MP-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1005"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-002",
+      "name": "Card numbers are read on the network",
+      "description": "Someone inside the network listens to traffic between two systems. Every connection that carries a card number is encrypted and checks who is at the other end, and in shops the card is encrypted inside the terminal.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "IA-03",
+        "IA-09",
+        "SC-07"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-003",
+      "name": "A script on the payment page copies cards as people type",
+      "description": "The attacker changes a script on the checkout, or one that a supplier hosts, and each card goes to them as well as to you. Only approved scripts run, each is checked, and a comparison of the page with the published one raises an alert.",
+      "mitigatedBy": [
+        "SC-18",
+        "SI-07",
+        "SI-04",
+        "SA-09",
+        "CM-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Cards typed between the change and the alert are lost. The more often you compare, the fewer there are.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1056.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.007"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-011",
+      "name": "The payment application itself is attacked",
+      "description": "A flaw in the web application lets an attacker run a database query or a command. The code is reviewed and tested, input is checked, a filter stands in front, and the application can't reach the vault's keys.",
+      "mitigatedBy": [
+        "SI-10",
+        "SA-11",
+        "SC-07",
+        "RA-05",
+        "AC-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw that nobody knows of can still be used. The fence and the vault limit what it gives.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-004",
+      "name": "Malware reads cards in a till's memory",
+      "description": "The number is in the clear for a moment while the till works on it. With point-to-point encryption the till never has it. Without that, only approved programs run, and the till can reach nothing but the payment service.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "SI-03",
+        "SI-07",
+        "SC-07",
+        "CM-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-012",
+      "name": "A terminal is swapped or fitted with a skimmer",
+      "description": "A visitor in a repair uniform changes the unit, and it copies cards and PINs for weeks. Staff know each terminal by its serial number, check it on a schedule, and ask for proof before anyone touches it.",
+      "mitigatedBy": [
+        "SR-10",
+        "AT-02",
+        "CM-08",
+        "PE-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A good copy can pass a quick look. Terminals that notice tampering and stop are the stronger answer.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1200"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-005",
+      "name": "A default password or loose setting opens a card system",
+      "description": "A new device keeps the password it was sold with, or a storage bucket is open to all. Every system starts from a hardened build, changes are checked against it, and scans look for what slipped through.",
+      "mitigatedBy": [
+        "CM-02",
+        "CM-06",
+        "IA-05",
+        "RA-05",
+        "CM-03"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.001"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-013",
+      "name": "An administrator's password is stolen",
+      "description": "A phishing message or a password from another breach gives the attacker a real account. The card systems have one door, it asks for a second factor every time, and rights are narrow once inside.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-17",
+        "AC-02",
+        "AC-06",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A code sent by text can be phished as well. Hardware keys and passkeys can't.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-006",
+      "name": "Someone who works on the card systems takes card data",
+      "description": "An administrator has the time and the access to copy what they manage. No single person can use a main key, card numbers are hidden by default, sessions are recorded, and people are checked before they start.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-06",
+        "AC-02",
+        "AU-02",
+        "AU-06",
+        "PS-03",
+        "SC-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people working together can still do it. Records in a store they can't reach are how you find out.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-007",
+      "name": "A known flaw is used before it is fixed",
+      "description": "An old version of a component has a flaw with a public exploit. You know every component in scope, scans find the old ones, critical fixes go in within a month and those under attack within days.",
+      "mitigatedBy": [
+        "RA-05",
+        "SI-02",
+        "CM-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some days always pass between the news and the fix.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-008",
+      "name": "The fence has a gap and nobody knows",
+      "description": "A rule added for one project joins the office network to the card systems, and the scope grows without a word. Each rule has a reason and an owner, changes are checked for their effect on scope, and testers try the fence every year.",
+      "mitigatedBy": [
+        "SC-07",
+        "CA-08",
+        "CM-03",
+        "CM-12",
+        "CA-07",
+        "CA-02"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1599"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-014",
+      "name": "Card data is found where nobody knew about it",
+      "description": "A debug log, a spreadsheet or a call recording holds thousands of numbers with no protection. You follow the data once a year and search for it in between, and treat each find as an incident.",
+      "mitigatedBy": [
+        "CM-12",
+        "SI-12",
+        "IR-04",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A search finds what it's told to look for. Pictures and recordings are the hardest.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-009",
+      "name": "Records are missing, wrong or changed",
+      "description": "After a theft the logs stop on the day it began. Records leave each system at once for a store its administrators can't change, clocks agree, and silence from a system raises an alert.",
+      "mitigatedBy": [
+        "AU-09",
+        "AU-02",
+        "AU-08",
+        "AU-11",
+        "CA-07"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-010",
+      "name": "Someone walks in, or paper and disks walk out",
+      "description": "A visitor reaches a server room, or an old disk is sold with card numbers on it. Rooms are locked, visits recorded and visitors escorted. Disks are wiped or destroyed, and paper is shredded.",
+      "mitigatedBy": [
+        "PE-03",
+        "MP-06",
+        "SC-28"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1200"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1052"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-015",
+      "name": "A provider has a breach, or never did its part",
+      "description": "You thought the hosting company patched the servers, and it thought you did. A signed list says who meets each requirement, you see the provider's attestation every year, and the contract says how soon it must tell you.",
+      "mitigatedBy": [
+        "SA-09",
+        "IA-08",
+        "IR-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You can check a provider's papers more easily than its work.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-016",
+      "name": "Card data is out and the first days go badly",
+      "description": "Systems are wiped before anyone has looked at them, and the bank hears from the newspapers. The plan names who decides and who calls, an investigator is chosen in advance, and the team has practised.",
+      "mitigatedBy": [
+        "IR-08",
+        "IR-04",
+        "IR-06",
+        "AU-11"
+      ],
+      "status": "mitigated"
+    }
+  ],
+  "joomla_id": 315
 }

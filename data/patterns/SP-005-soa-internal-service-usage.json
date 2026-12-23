@@ -27,55 +27,103 @@
       {
         "id": "people",
         "name": "Owners",
-        "trust": "People, signed in as themselves",
+        "trust": "Named accounts, changes through Git",
         "icon": "osa_users_blue_green"
       },
       {
         "id": "control",
         "name": "Control plane",
-        "trust": "Whoever runs it can be any service",
+        "trust": "Can impersonate any service",
         "icon": "osa_authority"
       },
       {
         "id": "caller",
         "name": "Calling service",
-        "trust": "Could be taken over tomorrow",
+        "trust": "Authenticated, never trusted by location",
         "icon": "osa_container"
       },
       {
         "id": "broker",
         "name": "Broker",
-        "trust": "Can read what passes through",
+        "trust": "Terminates TLS, sees plaintext",
         "icon": "osa_queue"
       },
       {
         "id": "called",
         "name": "Called service",
-        "trust": "Trusts no address and no neighbour",
+        "trust": "Verifies each call itself",
         "icon": "osa_container"
       }
     ],
     "components": [
       {
         "id": "service-owners",
-        "name": "Service owners",
+        "name": "Service Owner",
         "zone": "people",
         "kind": "actor",
-        "description": "Build a service, publish it and say who may call it."
+        "role": "service-owner",
+        "description": "Owns one service, and says who may call it.",
+        "answersFor": [
+          "AC-04",
+          "CM-05",
+          "CM-07",
+          "CM-08"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Writes the service, its contract and its checks.",
+        "answersFor": [
+          "AC-03",
+          "CM-03",
+          "SA-11",
+          "SC-05",
+          "SC-23",
+          "SI-07",
+          "SI-10",
+          "SI-11"
+        ]
       },
       {
         "id": "platform-team",
-        "name": "Platform team",
+        "name": "Platform Engineer",
         "zone": "people",
         "kind": "actor",
-        "description": "Runs the control plane and the broker."
+        "role": "platform-engineer",
+        "description": "Runs the control plane and the broker.",
+        "answersFor": [
+          "AC-05",
+          "AC-06",
+          "AU-12",
+          "CP-09",
+          "CP-10",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "IA-13",
+          "SC-08",
+          "SC-12",
+          "SC-13",
+          "SC-17"
+        ]
       },
       {
         "id": "security-operations",
-        "name": "Security operations",
+        "name": "Security Operations",
         "zone": "people",
         "kind": "actor",
-        "description": "Watch for calls that make no sense."
+        "role": "security-operations",
+        "description": "Watches for calls that make no sense, and cuts a service off.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "IR-04",
+          "SI-04"
+        ]
       },
       {
         "id": "issuer",
@@ -148,8 +196,8 @@
         "phase": "set",
         "from": "platform-team",
         "to": "issuer",
-        "does": "Guard the control plane",
-        "note": "Few hands, and the root key offline",
+        "does": "Guard the central controls",
+        "note": "Offline root CA, intermediate in an HSM, dual control for administrators",
         "icon": "osa_chip",
         "controls": [
           "SC-12",
@@ -162,10 +210,10 @@
       {
         "id": "publish",
         "phase": "set",
-        "from": "service-owners",
+        "from": "developer",
         "to": "directory",
         "does": "Publish a service",
-        "note": "Tested, signed, with a second yes",
+        "note": "OpenAPI or AsyncAPI contract linted, tests passed, entry signed",
         "icon": "osa_repository",
         "controls": [
           "CM-05",
@@ -181,7 +229,7 @@
         "from": "service-owners",
         "to": "call-rules",
         "does": "Say who may call it",
-        "note": "Everything else is refused",
+        "note": "Default-deny policy by SPIFFE ID, method and path, reviewed in Git",
         "icon": "osa_policy",
         "controls": [
           "AC-04",
@@ -196,7 +244,7 @@
         "from": "issuer",
         "to": "caller-service",
         "does": "Give each service an identity",
-        "note": "A certificate that lasts hours",
+        "note": "X.509-SVID valid for hours, rotated automatically",
         "icon": "osa_id_card",
         "controls": [
           "SC-17",
@@ -211,7 +259,7 @@
         "from": "caller-service",
         "to": "directory",
         "does": "Look up the address",
-        "note": "And check the signature on it",
+        "note": "Entry signature verified; cached with a TTL if the registry is down",
         "icon": "osa_search",
         "controls": [
           "SI-07",
@@ -224,8 +272,8 @@
         "phase": "call",
         "from": "caller-service",
         "to": "issuer",
-        "does": "Swap the user's token",
-        "note": "For one that fits the next service only",
+        "does": "Pass on who is asking",
+        "note": "RFC 8693 exchange: aud names one service, fewer scopes, short expiry",
         "icon": "osa_certificate",
         "controls": [
           "IA-13",
@@ -239,8 +287,8 @@
         "phase": "call",
         "from": "caller-service",
         "to": "called-service",
-        "does": "Call over an encrypted line",
-        "note": "Each side checks the other's name",
+        "does": "Call the service",
+        "note": "Mutual TLS, peer's SPIFFE ID checked, no plaintext fallback",
         "icon": "osa_encrypted_data",
         "controls": [
           "IA-09",
@@ -254,7 +302,7 @@
         "from": "called-service",
         "to": "called-service",
         "does": "Decide on this call",
-        "note": "Which service, for which person",
+        "note": "Caller ID, token aud, scope and record; request schema validated",
         "icon": "osa_shield_check",
         "controls": [
           "AC-03",
@@ -268,7 +316,7 @@
         "from": "called-service",
         "to": "caller-service",
         "does": "Answer, or fail fast",
-        "note": "Within the limit for this caller",
+        "note": "Deadline, per-caller quota, circuit breaker; generic error body",
         "icon": "osa_clock",
         "controls": [
           "SC-05",
@@ -283,7 +331,7 @@
         "from": "caller-service",
         "to": "topics",
         "does": "Sign it and send it",
-        "note": "To the topics it may write to",
+        "note": "JWS over payload, iat and jti; write ACL per topic",
         "icon": "osa_mail",
         "controls": [
           "SI-07",
@@ -298,7 +346,7 @@
         "from": "topics",
         "to": "called-service",
         "does": "Check it before use",
-        "note": "Who signed, how old, seen before",
+        "note": "JWS signature, iat window, jti replay cache, then schema",
         "icon": "osa_checklist",
         "controls": [
           "SC-23",
@@ -314,7 +362,7 @@
         "from": "called-service",
         "to": "security-operations",
         "does": "Record each call",
-        "note": "One number from end to end",
+        "note": "W3C trace ID, caller, subject and decision; tokens left out",
         "icon": "osa_log",
         "controls": [
           "AU-12",
@@ -330,7 +378,7 @@
         "from": "service-owners",
         "to": "directory",
         "does": "Take old services out",
-        "note": "With their rules and their identity",
+        "note": "Zero traffic confirmed; entry, policy and registration removed",
         "icon": "osa_disposal",
         "controls": [
           "CM-08",
@@ -342,10 +390,10 @@
       {
         "id": "cut",
         "phase": "bad",
-        "from": "platform-team",
+        "from": "security-operations",
         "to": "call-rules",
         "does": "Cut the service off",
-        "note": "Its rules, certificate and tokens",
+        "note": "Deny policy pushed, registration deleted; certificates and tokens expire",
         "icon": "osa_firewall",
         "controls": [
           "IR-04",
@@ -360,8 +408,8 @@
         "phase": "bad",
         "from": "platform-team",
         "to": "issuer",
-        "does": "Replace the issuer if it fell",
-        "note": "Trust the old and the new for a while",
+        "does": "Replace a broken issuer",
+        "note": "New root joins the trust bundle, SVIDs reissued, old root removed",
         "icon": "osa_lifecycle",
         "controls": [
           "CP-10",

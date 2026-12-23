@@ -27,55 +27,143 @@
       {
         "id": "people",
         "name": "Owners",
-        "trust": "People, signed in as themselves",
+        "trust": "Named accounts, phishing-resistant MFA",
         "icon": "osa_users_blue_green"
       },
       {
         "id": "visitors",
         "name": "Visitors",
-        "trust": "Anyone, attackers among them",
+        "trust": "Untrusted client, hostile input",
         "icon": "osa_globe"
       },
       {
         "id": "edge",
         "name": "Edge",
-        "trust": "Meets every request first",
+        "trust": "Terminates TLS; WAF and rate limits",
         "icon": "osa_shield_check"
       },
       {
         "id": "app",
         "name": "Web application",
-        "trust": "Assume a flaw in it",
+        "trust": "Assume a code flaw; no direct route in",
         "icon": "osa_server_web"
       },
       {
         "id": "store",
         "name": "Data",
-        "trust": "Answers the application only",
+        "trust": "Private subnet, application access only",
         "icon": "osa_server_database"
       }
     ],
     "components": [
       {
-        "id": "developers",
-        "name": "Developers",
+        "id": "service-owner",
+        "name": "Service Owner",
         "zone": "people",
         "kind": "actor",
-        "description": "Design, write and test the application, and fix what they find."
+        "role": "service-owner",
+        "description": "Accepts the risk and sets how fast a flaw is fixed.",
+        "answersFor": [
+          "RA-03"
+        ]
+      },
+      {
+        "id": "security-architect",
+        "name": "Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Models the threats and chooses the requirements.",
+        "answersFor": [
+          "SA-08",
+          "SC-07",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "developers",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Designs, writes and tests the application, and fixes its flaws.",
+        "answersFor": [
+          "AC-03",
+          "AC-07",
+          "AC-12",
+          "CM-03",
+          "IA-05",
+          "IA-08",
+          "SA-11",
+          "SC-18",
+          "SC-23",
+          "SI-03",
+          "SI-07",
+          "SI-10",
+          "SI-11",
+          "SI-15",
+          "SR-03"
+        ]
       },
       {
         "id": "operations",
-        "name": "Operations",
+        "name": "Administrator",
         "zone": "people",
         "kind": "actor",
-        "description": "Run the servers, install updates and rebuild after a break-in."
+        "role": "administrator",
+        "description": "Runs the servers, installs updates and rebuilds after a break-in.",
+        "answersFor": [
+          "AC-06",
+          "AC-17",
+          "CM-02",
+          "CM-06",
+          "CM-07",
+          "CM-08",
+          "CP-09",
+          "CP-10",
+          "IA-02",
+          "IA-09",
+          "SC-05",
+          "SC-08",
+          "SC-12",
+          "SC-28",
+          "SI-02"
+        ]
       },
       {
         "id": "security-operations",
-        "name": "Security operations",
+        "name": "Security Operations",
         "zone": "people",
         "kind": "actor",
-        "description": "Watch the logs and act on alerts."
+        "role": "security-operations",
+        "description": "Watches the logs and acts on alerts.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "penetration-tester",
+        "name": "Pen Tester",
+        "zone": "people",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Attacks the application before others do.",
+        "answersFor": [
+          "CA-08",
+          "RA-05"
+        ]
+      },
+      {
+        "id": "visitor",
+        "name": "Visitors",
+        "zone": "visitors",
+        "kind": "actor",
+        "role": "visitors",
+        "description": "Customers, crawlers and attackers alike."
       },
       {
         "id": "browser",
@@ -142,10 +230,10 @@
       {
         "id": "think",
         "phase": "build",
-        "from": "developers",
-        "to": "developers",
+        "from": "security-architect",
+        "to": "security-architect",
         "does": "Ask what could go wrong",
-        "note": "Before the first line of code",
+        "note": "Threat model on the data-flow diagram; OWASP ASVS 5.0 level chosen",
         "icon": "osa_risk",
         "controls": [
           "SA-08",
@@ -158,7 +246,7 @@
         "from": "developers",
         "to": "application",
         "does": "Ship a tested build",
-        "note": "With its parts fixed and listed",
+        "note": "SAST, SCA and authorisation tests in CI; pinned versions and an SBOM",
         "icon": "osa_test",
         "controls": [
           "SA-11",
@@ -174,7 +262,7 @@
         "from": "operations",
         "to": "application",
         "does": "Run it on a bare server",
-        "note": "With a few open ports and no spare tools",
+        "note": "CIS-hardened minimal image, non-root, read-only code, debug off",
         "icon": "osa_server",
         "controls": [
           "CM-07",
@@ -187,10 +275,10 @@
       {
         "id": "arrive",
         "phase": "serve",
-        "from": "browser",
+        "from": "visitor",
         "to": "edge-service",
         "does": "Send a request",
-        "note": "Encrypted, and filtered on arrival",
+        "note": "TLS 1.2+ ends here; WAF rules and per-client rate limits applied",
         "icon": "osa_window",
         "controls": [
           "SC-05",
@@ -205,7 +293,7 @@
         "from": "edge-service",
         "to": "application",
         "does": "Pass on the rest",
-        "note": "The application answers no one else",
+        "note": "Origin accepts only the edge's mTLS certificate",
         "icon": "osa_link",
         "controls": [
           "SC-07",
@@ -216,10 +304,10 @@
       {
         "id": "signin",
         "phase": "serve",
-        "from": "browser",
+        "from": "visitor",
         "to": "application",
         "does": "Sign in",
-        "note": "With a passkey, or a password that has never leaked",
+        "note": "WebAuthn passkey, or a password screened against breach lists, plus MFA",
         "icon": "osa_user_passkey",
         "controls": [
           "IA-08",
@@ -234,7 +322,7 @@
         "from": "application",
         "to": "browser",
         "does": "Start a session",
-        "note": "In a cookie that scripts cannot read",
+        "note": "Random 128-bit ID in a __Host- cookie: Secure, HttpOnly, SameSite",
         "icon": "osa_clock",
         "controls": [
           "SC-23",
@@ -249,7 +337,7 @@
         "from": "application",
         "to": "application",
         "does": "Check every request",
-        "note": "Who asks, for which record",
+        "note": "Object-level authorisation, deny by default; type, length and range",
         "icon": "osa_shield_check",
         "controls": [
           "AC-03",
@@ -263,7 +351,7 @@
         "from": "application",
         "to": "database",
         "does": "Ask the database",
-        "note": "Values apart from commands",
+        "note": "Parameterised SQL over TLS; least-privilege account without DDL",
         "icon": "osa_database",
         "controls": [
           "SI-10",
@@ -278,7 +366,7 @@
         "from": "application",
         "to": "files",
         "does": "Store uploads apart",
-        "note": "Renamed, scanned, never run",
+        "note": "Type allow-list by content, new name, malware scan, no-execute store",
         "icon": "osa_document",
         "controls": [
           "SI-03",
@@ -293,7 +381,7 @@
         "from": "application",
         "to": "browser",
         "does": "Return the page",
-        "note": "With only the scripts you chose",
+        "note": "Context-aware output encoding; nonce-based CSP, frame-ancestors none",
         "icon": "osa_code",
         "controls": [
           "SI-15",
@@ -308,7 +396,7 @@
         "from": "application",
         "to": "security-operations",
         "does": "Send logs and alerts",
-        "note": "Who did what, without the passwords",
+        "note": "Sign-in, access-denied and admin events as JSON; secrets redacted",
         "icon": "osa_log",
         "controls": [
           "AU-02",
@@ -321,10 +409,10 @@
       {
         "id": "attack",
         "phase": "look",
-        "from": "developers",
+        "from": "penetration-tester",
         "to": "application",
         "does": "Attack it yourself",
-        "note": "Before each big release",
+        "note": "Authenticated test against the OWASP WSTG, yearly and before each major release",
         "icon": "osa_target",
         "controls": [
           "CA-08",
@@ -339,7 +427,7 @@
         "from": "operations",
         "to": "application",
         "does": "Fix a flaw in days",
-        "note": "In hours if it is under attack",
+        "note": "SBOMs show which applications have it; WAF rule in hours, patch in days",
         "icon": "osa_lifecycle",
         "controls": [
           "SI-02",
@@ -354,7 +442,7 @@
         "from": "operations",
         "to": "application",
         "does": "Rebuild it from clean parts",
-        "note": "Then restore the data",
+        "note": "Signed image redeployed; data restored from before the intrusion",
         "icon": "osa_backup",
         "controls": [
           "CP-10",
@@ -370,7 +458,7 @@
         "from": "operations",
         "to": "secrets",
         "does": "Change every key it held",
-        "note": "And end every session",
+        "note": "Session-signing, database and API keys rotated; all sessions invalidated",
         "icon": "osa_key",
         "controls": [
           "SC-12",
@@ -390,7 +478,7 @@
       "Run it on a bare server (CM-02, CM-06, CM-07): Build from a small, hardened image with a few open ports, no compiler, no sample pages and no default password. Run the application as an account that can't write to its own code. Turn off directory listings, version banners and debug pages. Replace servers in place of repairing them.",
       "Let the edge be the only way in (SC-07, SC-05, SC-08, SC-13): Accept connections from the edge service alone, and check its certificate. Use TLS 1.2 or later everywhere, including on the way to the database. Limit where the application itself may connect. An application that fetches addresses for its visitors can be sent to an internal one, so allow a list of known hosts, resolve and check the address, and block the cloud metadata service.",
       "Sign visitors in safely (IA-08, IA-05, AC-07): Offer passkeys. Where you keep passwords, ask for length, refuse those found in leaks and allow password managers to paste. Slow down guessing by account, by address and by device. Someone with a list of leaked pairs tries each account once, so a lock after five tries sees nothing. Ask for a second factor before a payment or a change of email. Say the same thing for a wrong name and a wrong password. SP-032 and SP-033 have the detail.",
-      "Keep the session (SC-23, AC-12): Use the framework's own session code. Make identifiers random, with at least 64 bits of entropy. Issue a new one at sign-in. Keep it in a cookie marked Secure, HttpOnly and SameSite, with the __Host- prefix, and out of the browser's local storage. End it on the server at sign-out, after a time without use and after a fixed number of hours. Protect forms against requests from other sites.",
+      "Keep the session (SC-23, AC-12): Use the framework's own session code. Make identifiers random, with at least 128 bits of entropy. Issue a new one at sign-in. Keep it in a cookie marked Secure, HttpOnly and SameSite, with the __Host- prefix, and out of the browser's local storage. End it on the server at sign-out, after a time without use and after a fixed number of hours. Protect forms against requests from other sites.",
       "Check every request on the server (AC-03, SI-10, SI-11): Refuse by default. Check the person, the action and the record each time, in one piece of code that every route uses. Check the type, length and range of each value against what you expect. Hidden fields, menus and checks in the browser are a convenience for the visitor. Tell the visitor that something failed, and keep the reason in the log.",
       "Keep the data at a distance (AC-06, SI-10, SC-28, IA-09): Pass values to the database as parameters, so that text can never become a command. Give the application an account that can read and write the rows it needs, and keep changes to the tables for another. Encrypt stored data, and encrypt the most sensitive fields with a separate key. Put a limit on how many records one request can return.",
       "Handle uploads with care (SI-03, CM-07): Accept only the file types the business needs, and check the content as well as the name. Give each file a new name, set a size limit and scan it. Store it away from the application, serve it from a separate host name, and let nothing in that place run.",

@@ -26,7 +26,8 @@ GOOD = {
 
 MODEL = {
     "zones": [{"id": "outside", "name": "Outside", "trust": "None"}, {"id": "inside", "name": "Inside", "trust": "Some"}],
-    "components": [{"id": "caller", "zone": "outside"}, {"id": "service", "zone": "inside"}],
+    "components": [{"id": "caller", "zone": "outside"}, {"id": "service", "zone": "inside"},
+                   {"id": "owner", "zone": "inside", "answersFor": ["AC-02", "AC-03", "AU-02", "IA-02", "SC-08"]}],
     "flows": [{"id": "call", "from": "caller", "to": "service", "controls": ["AC-02", "IA-02", "SC-08"]},
               {"id": "record", "from": "service", "to": "service", "controls": ["AU-02"]}],
 }
@@ -63,6 +64,11 @@ class Rules(unittest.TestCase):
         self.assertEqual(found(components=[*MODEL["components"], {"id": "lost", "zone": "nowhere"}]), {"model-links": {"lost: no zone nowhere"}})
         self.assertEqual(found(zones=[*MODEL["zones"], {"id": "empty"}]), {"model-links": {"nothing sits in empty"}})
         self.assertEqual(found(components=[*MODEL["components"], {"id": "call", "zone": "inside"}]), {"model-links": {"call is used twice"}})
+        caller, service, owner = MODEL["components"]
+        self.assertEqual(found(components=[caller, service, {**owner, "answersFor": ["AC-02", "AC-03", "AU-02", "IA-02"]}]),
+                         {"model-owners": {"nobody answers for SC-08"}})
+        self.assertEqual(found(components=[{**caller, "answersFor": ["AC-02"]}, service, owner]), {"model-owners": {"2 actors answer for AC-02"}})
+        self.assertEqual(found(components=[{**caller, "answersFor": ["IR-04"]}, service, owner]), {"model-owners": {"IR-04 is not listed"}})
 
     def test_each_rule_finds_its_fault(self):
         threat = GOOD["threats"][0]
@@ -87,7 +93,7 @@ class Rules(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
-        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries"}
+        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners"}
         self.assertEqual(set(cases) | elsewhere, set(rules.RULES), "every rule has a case here")
 
 

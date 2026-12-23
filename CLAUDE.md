@@ -142,7 +142,18 @@ Optional fields for the quality dimensions (review deck at `/decks/quality-dimen
 - The gaps older patterns had when the check was added are in `scripts/pattern_open_items.json`, which only gets shorter. A new gap fails. So does a fixed one that is still listed: `python3 scripts/check_patterns.py --prune` takes it off. Never add to `open`. A finding that is right as it stands goes under `kept`, with the reason.
 - On a pull request it also compares each pattern with the commit the request starts from. A change to what a reader sees needs a new `metadata.dateModified`, which the page and the card print.
 
+## Pattern Models
+
+A pattern's `architecture` describes it as data (December 2026; SP-056 was the first). The website draws the diagram from it at each build, so nobody draws a new pattern by hand.
+
+- `zones` are the places, in order from left to right, each with what the pattern assumes about it. `components` say what sits in each zone. `flows` are the steps in order, each from one component to another, or to itself for work done in one place. `phases` group the steps by when they happen.
+- Keep a step to a few words that start with a verb, with one `note` where a practitioner needs a detail. Aim for eight to twelve steps, and three to five zones.
+- `check_patterns.py` checks the model. Each step joins components that exist and names controls the pattern lists. Every critical control acts at a step. A step between two zones names a control that proves who is calling (IA-02, IA-03, IA-08 or IA-09) and one that encrypts the link (SC-08 or SC-13).
+- The shape follows FINOS CALM 1.3: zones and components are its nodes, and a flow is a relationship that connects two of them.
+
 ## SVG Diagram Conventions
+
+These are for the older patterns, whose diagrams are drawn by hand.
 
 **Canonical reference: `data/patterns/SP-000-reference-pattern.json`** — always check this before creating or editing SVGs.
 

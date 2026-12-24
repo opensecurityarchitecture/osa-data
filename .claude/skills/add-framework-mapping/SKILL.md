@@ -40,6 +40,7 @@ OSA's data is CC BY-SA 4.0. The licence of the framework's text settles what the
 - Singapore's Cyber Trust and Cyber Essentials marks: the terms of the agency's website ask for written permission before its text is reproduced. The files keep the clause numbers and tiers, with OSA's own titles, rationale and gaps.
 - The CBN's 2024 framework for banks in Nigeria: no licence for reuse is stated. As for C5, the file keeps the CBN's section and item numbers, with OSA's own titles, rationale and gaps.
 - The Bank of Thailand's notification: under section 7 of Thailand's Copyright Act B.E. 2537, a state body's notification is not a copyright work, so the file quotes its Thai titles as `title_th`.
+- ISO/IEC 42001:2023: ISO sells the text, and OSA has worked without it. The raters had the 38 Annex A titles and the AI RMF outcomes NIST pairs with each one, from NIST's crosswalk to the final draft, which is a US government work. The file keeps the standard's control numbers, with OSA's own titles, rationale and gaps, and `nist_ai_rmf` on each clause. Its texts say what the subject needs, and leave out what the standard asks, since nobody on the work read it. The check script looks for that. Confirm the numbers and titles against public lists, because some are wrong: one of the four OSA read gave other titles to 27 of the numbers.
 - A publisher's mapping file that states no licence: use it for a cross-check only (step 3b).
 
 ## 2. Look for a published crosswalk first

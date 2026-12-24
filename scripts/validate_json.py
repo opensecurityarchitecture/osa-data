@@ -272,6 +272,20 @@ def threat_checks() -> list:
             + group_sector_problems(tagged, sectors, names))
 
 
+def summary_faults(coverage: dict) -> list:
+    """Where a coverage file's summary differs from what its own clauses give."""
+    figures = [clause.get("coverage_pct", 0) for clause in coverage["clauses"]]
+    want = {"total_clauses": len(figures)}
+    for level, band in coverage["weight_scale"].items():
+        want[f"{level}_count"] = sum(band["min"] <= figure <= band["max"] for figure in figures)
+    summary = coverage["summary"]
+    faults = [f"summary.{key} is {summary[key]}, and its clauses give {count}" for key, count in want.items() if summary[key] != count]
+    average = sum(figures) / len(figures)
+    if abs(summary["average_coverage"] - average) > 0.051:
+        faults.append(f"summary.average_coverage is {summary['average_coverage']}, and its clauses give {average:.1f}")
+    return faults
+
+
 def main():
     """Validate all JSON files."""
     print("Validating OSA JSON data files\n")
@@ -367,6 +381,11 @@ def main():
                 if not validate_against_schema(data, fc_schema, filepath):
                     errors += 1
                     continue
+            wrong = summary_faults(data)
+            if wrong:
+                print(f"  FAIL: {filepath.name}: {'; '.join(wrong)}")
+                errors += 1
+                continue
             validated += 1
             print(f"  OK: {filepath.name} ({len(data.get('clauses', []))} clauses, {data.get('summary', {}).get('average_coverage', 0)}%)")
 

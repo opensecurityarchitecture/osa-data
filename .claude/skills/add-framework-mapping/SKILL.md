@@ -90,7 +90,9 @@ A publisher's own mapping may follow a different method, such as listing every r
 
 ## 4. Write the coverage file
 
-Fields: `framework_id`, `framework_name`, `metadata` (`source`, `version`, `disclaimer`, `jurisdictions`, `applicability_type` and the record from step 3), `weight_scale` (copy it from an existing file), `clauses` (each with `id`, `title`, `controls`, `coverage_pct`, `rationale` and `gaps`) and `summary` (`total_clauses`, `average_coverage` and the count in each coverage band).
+Fields: `framework_id`, `framework_name`, `metadata` (`source`, `version`, `disclaimer`, `jurisdictions`, `applicability_type`, `applicability_note`, `applicability_source` and the record from step 3), `weight_scale` (copy it from an existing file), `clauses` (each with `id`, `title`, `controls`, `coverage_pct`, `rationale` and `gaps`) and `summary` (`total_clauses`, `average_coverage` and the count in each coverage band).
+
+Read the text's own scope clause for the label. `applicability_type` is the first of `mandatory`, `supervisory`, `market_driven` and `voluntary` that fits, as the schema defines them. The note says who has to meet the framework, or who chooses to, and by whose authority. The source is the page that settles it and the day you read it. Guidance from a regulator is `supervisory`, however firmly it is worded.
 
 Write OSA's own short title for each clause unless step 1 allows quoting the publisher's. The rationale and gaps are always OSA's own words.
 

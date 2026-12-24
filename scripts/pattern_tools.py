@@ -2,6 +2,8 @@
 """
 Help for writing a pattern. check_patterns.py says what is wrong with one.
 
+    python3 scripts/pattern_tools.py limits          how much of each thing a pattern holds
+    python3 scripts/pattern_tools.py new SP-063 "Managed File Transfer"   write an empty pattern with every field, to fill in
     python3 scripts/pattern_tools.py fill SP-063     write what follows from the rest: control names, counts, titles, the manifest
     python3 scripts/pattern_tools.py links SP-063    open every reference and print what it serves
     python3 scripts/pattern_tools.py icons [word]    how the patterns use each icon, or those that match a word
@@ -10,6 +12,7 @@ It needs the standard library, and curl for `links`.
 """
 
 import collections
+import datetime
 import html
 import json
 import re
@@ -69,6 +72,44 @@ def fill(pid: str) -> None:
     print(f"{pid}: {entry['controls']} controls, {len(pattern['threats'])} threats, {len(pattern.get('architecture', {}).get('flows', []))} steps")
 
 
+def limits() -> None:
+    """What the rules on size and length ask for. They are limits: a pattern outside one fails."""
+    for title, sizes in (("How many", rules.SIZES), ("Words in each section", rules.WORDS)):
+        print(title, *(f"  {name}: {low} to {high}" for name, (low, high) in sizes.items()), sep="\n")
+    print(f"Words in a sentence\n  at most {rules.LONGEST_SENTENCE}\nCharacters in the summary\n  30 to 80\nSteps with a critical control\n  at least 4")
+
+
+LEGEND = "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there."
+
+
+def new(pid: str, title: str) -> None:
+    """An empty pattern, with every field the library's patterns have."""
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    path, today = rules.PATTERNS / f"{pid}-{slug}.json", datetime.date.today().isoformat()
+    taken = [p.name for p in rules.PATTERNS.glob(f"{pid}-*.json")] or [f"{pid} in _reserved.json"] * (pid in read(rules.PATTERNS / "_reserved.json")["numbers"])
+    if not re.fullmatch(r"SP-\d{3}", pid) or not slug or taken:
+        sys.exit(f"{pid} {title}: " + (f"the number is taken by {taken[0]}" if taken else "give a number such as SP-063 and a title"))
+    flow = {"id": "", "phase": "", "from": "", "to": "", "does": "", "note": "", "icon": "", "controls": [], "test": "Expect "}
+    write(path, {
+        "$schema": "../schema/pattern.schema.json", "id": pid, "slug": slug, "title": title, "summary": "", "description": "",
+        "url": f"https://www.opensecurityarchitecture.org/patterns/{pid.lower()}",
+        "metadata": {"release": "", "classification": "", "status": "draft", "type": "pattern", "datePublished": today, "dateModified": today,
+                     "authors": [], "reviewers": [], "provenance": ""},
+        "diagram": {"svg": f"/images/drawn/{pid.lower()}-{slug}.svg"},
+        "architecture": {"zones": [{"id": "", "name": "", "trust": "", "protected": True}],
+                         "components": [{"id": "", "name": "", "zone": "", "kind": "", "icon": "", "description": ""},
+                                        {"id": "", "name": "", "zone": "", "kind": "actor", "role": "", "description": "", "answersFor": []}],
+                         "routes": [], "map": [], "phases": [{"id": "", "name": ""}], "flows": [flow]},
+        "legend": LEGEND,
+        "content": {**{section: "" for section in rules.SECTIONS}, "keyControlAreas": [], "preconditions": []},
+        "examples": {"Developing Areas": []}, "references": [{"title": "", "url": "https://", "note": ""}],
+        "relatedPatterns": [], "relatedPatternNames": [], "relatedPatternBoundaries": {},
+        "controls": [{"id": "", "name": "", "family": "", "emphasis": "", "functions": [], "tier": "", "effort": ""}], "controlFamilySummary": {},
+        "threats": [{"id": "T-XXX-001", "name": "", "description": "", "mitigatedBy": [], "status": "", "reason": "", "catalogueRefs": []}],
+    })
+    print(f"{path.relative_to(rules.PATTERNS.parent.parent)}: fill it in, then run fill {pid}")
+
+
 def look(url: str) -> str:
     """What an address serves: its status, where it ends up and the page's title. For a PDF, only the headers."""
     if not url.startswith("https://"):
@@ -113,7 +154,7 @@ def icon_list(word: str = "") -> None:
 
 
 def main() -> None:
-    commands = {"fill": (fill, 1, 1), "links": (links, 1, 1), "icons": (icon_list, 0, 1)}
+    commands = {"limits": (limits, 0, 0), "new": (new, 2, 2), "fill": (fill, 1, 1), "links": (links, 1, 1), "icons": (icon_list, 0, 1)}
     name, *words = sys.argv[1:] or [""]
     if name not in commands or not commands[name][1] <= len(words) <= commands[name][2]:
         sys.exit(__doc__)

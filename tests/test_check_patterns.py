@@ -1,13 +1,19 @@
 """The pattern rules, on made-up patterns: each rule finds its fault, and the list of open items only gets shorter."""
 
 import copy
+import contextlib
 import datetime
+import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 import check_patterns as rules  # noqa: E402
+import pattern_tools as tools  # noqa: E402
 
 GOOD = {
     "id": "SP-900",
@@ -104,6 +110,14 @@ class Rules(unittest.TestCase):
         self.assertEqual(problems("caller service . service", ". owner"), {"service is in two places"})
         self.assertEqual(problems("service caller", ". owner"), {"caller stands in inside"})
         self.assertEqual(problems(*MODEL["map"], zones=[{"id": "outside"}, {"id": "inside"}]), {"one zone is protected"})
+
+    def test_a_part_fits_the_box_it_is_drawn_in(self):
+        def problems(name, *rows):
+            return rules.map_problems({**MODEL, "map": rows, "components": [*MODEL["components"], {"id": "cache", "name": name, "zone": "inside", "partOf": "service"}]})
+
+        self.assertEqual(problems("Cache", "caller service", ". owner"), set())
+        self.assertEqual([p.split(":")[0] for p in problems("Partner accounts", "caller service", ". owner")], ["cache is too wide for the box of service"])
+        self.assertEqual(problems("Partner accounts", "caller service service", ". owner"), set())
 
     def test_a_model_is_checked_against_the_pattern(self):
         controls = [*GOOD["controls"], {"id": "IA-02", "emphasis": "standard"}, {"id": "SC-08", "emphasis": "standard"}]
@@ -328,6 +342,30 @@ class Dates(unittest.TestCase):
         renamed = copy.deepcopy(GOOD)
         renamed["controls"][0]["name"] = "Another Name"
         self.assertIsNone(self.problem(renamed))
+
+
+class NewPattern(unittest.TestCase):
+    """The empty pattern that pattern_tools.py writes."""
+
+    def write(self, *words):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(rules, "PATTERNS", Path(folder)), contextlib.redirect_stdout(io.StringIO()):
+            (Path(folder) / "_reserved.json").write_text('{"numbers": {"SP-902": {}}}', encoding="utf-8")
+            (Path(folder) / "SP-903-taken.json").write_text("{}", encoding="utf-8")
+            tools.new(*words)
+            return json.loads((Path(folder) / "SP-901-managed-file-transfer.json").read_text(encoding="utf-8"))
+
+    def test_it_has_every_field_the_patterns_have(self):
+        empty = self.write("SP-901", "Managed File Transfer")
+        self.assertEqual(empty["diagram"]["svg"], "/images/drawn/sp-901-managed-file-transfer.svg")
+        for pattern in rules.load_patterns().values():
+            if pattern["metadata"]["status"] == "draft":
+                self.assertEqual(set(pattern) - set(empty), set())
+                self.assertEqual(set(pattern["architecture"]) - set(empty["architecture"]), set())
+
+    def test_a_number_in_use_or_reserved_is_refused(self):
+        for words in (("SP-902", "Taken"), ("SP-903", "Taken"), ("SP-9", "Short"), ("SP-904", "!")):
+            with self.assertRaises(SystemExit):
+                self.write(*words)
 
 
 if __name__ == "__main__":

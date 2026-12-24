@@ -70,6 +70,9 @@ def consistency_checks() -> list:
             problems.append(f"{entry['id']}: title {pattern.get('title')!r} differs from the manifest's {entry.get('title')!r}")
         if entry.get("controls") != listed:
             problems.append(f"{entry['id']}: the manifest says {entry.get('controls')} controls, the pattern lists {listed}")
+        meta = pattern.get("metadata", {})
+        if ("deprecated" in (meta.get("status"), entry.get("status")) and meta.get("status") != entry.get("status")) or meta.get("supersededBy") != entry.get("supersededBy"):
+            problems.append(f"{entry['id']}: the manifest and the pattern disagree on whether it is deprecated, or on what replaces it")
         for found in stated_count.finditer(pattern.get("description", "")):
             if int(found.group(1)) != listed:
                 problems.append(f"{entry['id']}: the description says {found.group(0)!r}, the pattern lists {listed}")

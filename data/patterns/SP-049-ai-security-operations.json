@@ -3,349 +3,1521 @@
   "id": "SP-049",
   "slug": "ai-security-operations",
   "title": "AI in Security Operations",
-  "description": "Security architecture for the use of AI in defensive security operations — AI-augmented threat detection, AI-assisted incident triage and response, AI-generated threat intelligence, and automated security analysis. Addresses the specific risks this introduces: detection model evasion, hallucination in security-critical decisions, training data poisoning, analyst skill atrophy, and over-automation. Distinct from SP-027 (model-layer LLM security) and SP-047 (agentic frameworks) — this pattern addresses AI deployed for defensive security purposes and the failure modes that matter in a SOC context.",
+  "description": "Security architecture for AI inside a security operations team: models that rank alerts, assistants that summarise cases, and agents that investigate or propose an action. Covers what each may do alone, the account it runs under, and instructions hidden in logs and email. Also covers testing and changing a model, checking what the AI closed, and buying from a vendor who reveals little. Maps 41 NIST 800-53 controls to the steps where they act. Use it when a monitoring product or service you buy decides with AI, or when you build your own.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-049",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Operations",
     "status": "draft",
     "type": "pattern",
     "datePublished": "2026-02-22",
-    "dateModified": "2026-02-22",
-    "authors": ["Aurelius", "Vitruvius"],
+    "dateModified": "2026-12-24",
+    "authors": [
+      "Aurelius",
+      "Vitruvius"
+    ],
     "reviewers": [],
-    "provenance": "Created in response to the AI Pattern Analysis (2026-02-22) which identified AI in security operations as a distinct gap in the OSA pattern suite — neither SP-027 (LLM security), SP-047 (agentic frameworks), nor SP-045 (AI governance) adequately address the specific failure modes of AI deployed for defensive purposes. Informed by MITRE ATLAS, NIST AI RMF, and operational experience deploying ML-based detection, AI-assisted triage, and automated threat intelligence enrichment in enterprise security operations."
+    "provenance": "Created in February 2026 after OSA's analysis of its AI patterns found that none covered AI used by the defenders themselves. First informed by MITRE ATLAS, the NIST AI Risk Management Framework and operational experience of machine learning in detection, triage and threat intelligence. Rebuilt as a model in December 2026 against the NCSC's posts on prompt injection and agentic AI, joint guidance from CISA, the Australian Signals Directorate and partners on agentic AI, NIST AI 100-2, MITRE ATT&CK 20 and ATLAS 2026.12, the EU AI Act as amended in July 2026, and published incident reports."
   },
   "diagram": {
-    "svg": "/images/sp-049-ai-security-operations.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-049-ai-security-operations.svg"
   },
-  "content": {
-    "description": "AI is now embedded in every tier of security operations. SIEM platforms run ML-based anomaly detection models trained on behavioural baselines. XDR products use AI to correlate alerts across telemetry sources and surface prioritised investigations. Threat intelligence platforms automate IOC enrichment, actor attribution, and TTP mapping. Incident response platforms trigger automated playbook steps based on AI classification of alert type and severity. Security copilots draft investigation summaries, suggest queries, and synthesise threat reports. The productivity case is real — AI that reduces SIEM alert volume through false-positive suppression, or that drafts a coherent incident timeline from log data in seconds, directly addresses the analyst capacity problem every SOC faces.\n\nThe security risks introduced by security AI are equally real and specifically consequential. Security AI operates on sensitive data (security telemetry, vulnerability data, incident records), influences or automates decisions with real-world impact (blocking network flows, quarantining endpoints, escalating incidents), and is itself a target for adversarial manipulation — threat actors who understand a deployed detection model can craft activity patterns designed to evade it. A false negative in a recommendation system means a user makes a suboptimal choice. A false negative in a security detection model means an intrusion goes undetected.\n\nThis pattern has a distinct scope from the other OSA AI patterns. SP-027 (Secure LLM Usage) addresses model-layer risks when the organisation uses LLMs — prompt injection, provider security, privacy attacks on fine-tuned models. SP-047 (Secure Agentic AI Frameworks) addresses agentic framework infrastructure for deploying autonomous AI systems. SP-045 (AI Governance) addresses the enterprise management system — bias, explainability, training data governance at the AIMS level. This pattern addresses the use of AI for defensive security — the SOC architect's question rather than the application architect's question. The primary control families are AU (audit), IR (incident response), SI (system integrity), and CA (continuous monitoring), with CM (configuration management) governing the model lifecycle.\n\nThe central tension this pattern addresses is between automation and accountability. AI in security operations delivers its value by reducing human workload — but every automated decision that removes a human from the loop also removes a human from the accountability chain. The pattern establishes a tiered autonomy model calibrated to consequence: AI can act autonomously on low-impact reversible actions, must notify for medium-impact actions, and must obtain human approval for high-impact or irreversible actions. It also addresses the long-term risk that is hardest to measure: the gradual atrophy of analyst capability as AI handles the tasks that build and maintain those skills.",
-    "keyControlAreas": [
-      "AI-Augmented Threat Detection Governance (CA-07, SI-04, CM-02, SA-11): ML-based detection models embedded in SIEM and XDR platforms require the same governance rigour as other critical security infrastructure — but most organisations apply none. CM-02 (Baseline Configuration) mandates a documented baseline for every detection model in production: training data timeframe, feature set, threshold settings, false positive and false negative rates at deployment, and the model version identifier. Without this baseline, there is no basis for detecting model degradation, evaluating the impact of model updates, or rolling back to a known-good state after a bad update. CA-07 (Continuous Monitoring) applied reflexively to the monitoring system itself: detection model performance metrics (alert volume, true positive rate as validated by analyst feedback, false negative rate on known-attack simulations) must be tracked continuously, not reviewed annually. SI-04 (System Monitoring) — establish monitoring for anomalous detection model behaviour: sudden drops in alert volume may indicate model evasion or data pipeline failure, not an improvement in security posture. SA-11 (Developer Security Testing) — before any detection model or updated threshold reaches production, validate its performance against a holdout dataset that includes labelled attack scenarios representative of current threat actor TTPs, not just clean traffic baselines.",
-      "Detection Model Data Governance and Adversarial Robustness (SI-10, SC-28, SA-03, CM-08): Detection models are trained on data that adversaries can influence. An attacker who understands a deployed detection model — its feature set, thresholds, and training data sources — can craft activity patterns specifically designed to evade it: staying below anomaly thresholds, mimicking legitimate traffic patterns during intrusion, fragmenting malicious activity across time to defeat temporal correlations, or injecting log entries that confuse feature extraction. If the model retrains on analyst-labelled data, a patient adversary can poison the feedback loop by generating events that analysts consistently label as false positives. SI-10 (Information Input Validation) — validate the integrity and provenance of training data sources; implement anomaly detection on the training pipeline itself, flagging unexpected changes in data distribution or volume that may indicate adversarial manipulation. SC-28 (Protection of Information at Rest) — training datasets for security AI contain sensitive telemetry; encrypt, access-control, and audit them accordingly — a breach of training data reveals the feature set an adversary can target. SA-03 (System Development Life Cycle) — include adversarial robustness testing in the security AI development lifecycle: specifically evaluate whether the detection model's performance can be systematically degraded by a knowledgeable attacker who understands its feature set and thresholds. CM-08 (System Component Inventory) — maintain a complete inventory of all detection models in production, their data provenance, current performance metrics, and dependency on external data sources.",
-      "AI-Assisted Incident Triage and Human Accountability (IR-04, AU-02, AU-03, AC-05): AI-assisted triage changes incident response in three ways: classification (AI determines severity and category), recommendation (AI suggests response actions), and execution (AI triggers playbook steps automatically). Each role requires different human oversight. For classification: the AI's severity assessment must be visible to the analyst and overridable without friction — analyst overrides should be logged and feed into model monitoring. For recommendation: the AI must explain its reasoning in terms the analyst can evaluate, cite the evidence that drove the recommendation, and present alternatives. For execution: define explicit blast radius limits on what the AI can do without human approval — isolating a suspected endpoint is high-impact and potentially irreversible in terms of business disruption; blocking a single IP is low-impact and reversible. IR-04 (Incident Handling) — document the AI's role in each triage workflow explicitly, calibrate approval requirements to consequence severity, and include AI failure modes in IR playbooks: what does the analyst do when the AI triage tool is unavailable, produces clearly incorrect output, or is suspected of being manipulated? AU-02 and AU-03 — AI-assisted triage audit trails must capture the AI's classification and confidence score, the evidence cited, the human reviewer identity, and the action taken, to support post-incident review and model improvement. AC-05 (Separation of Duties) — the AI that classifies an incident must not be the sole actor that determines and executes the response for high-severity or high-impact scenarios.",
-      "Hallucination Risk in Security Decision Support (SI-10, CA-07, SA-11, AU-03): Security AI hallucination has domain-specific consequences. An LLM-based security copilot that fabricates a CVE number sends analysts investigating a non-existent vulnerability. An AI threat attribution system that misidentifies a threat actor based on superficial TTP similarity may direct an entire IR investigation toward the wrong hypothesis, consuming analyst capacity and potentially alerting the real attacker that they have been detected. An AI that summarises an alert with contextual threat intelligence may confidently cite information that is outdated, incorrect, or extrapolated beyond the training data. Controls operate at two levels. Technical: SI-10 (Information Input Validation) applied to AI outputs — implement output validation requirements scaled to the decision stakes of the AI's role. AI threat intelligence summaries must cite their sources; AI alert classifications above a defined severity threshold must be reviewed by an analyst before driving automated response; AI-generated queries and detection rules must be tested before deployment. Operational: establish explicit verification requirements in analyst workflows — the AI output is a starting hypothesis, not a conclusion. SA-11 — include hallucination testing in security AI acceptance testing: probe the model with scenarios where confabulation is likely (novel threat actors, recently disclosed vulnerabilities not in training data, ambiguous alert patterns) and evaluate whether the output is appropriately uncertain or falsely confident. CA-07 — monitor AI output quality metrics over time: analyst override rates, flagged hallucination instances, and cases where AI assessment diverged significantly from post-incident ground truth.",
-      "AI Threat Intelligence: Automation, Provenance, and Confidence Scoring (SI-04, AU-03, PM-16, RA-03): Automated threat intelligence enrichment — IOC lookup and context, actor attribution, TTP mapping to MITRE ATT&CK, vulnerability correlation — accelerates analyst workflows by eliminating manual lookups. AI-generated threat reports can synthesise large volumes of intelligence into coherent narratives in seconds. The risks are provenance opacity (where did this assessment come from?), knowledge currency (the model's training data has a cutoff, and threat actor TTPs change), and confidence inflation (AI-generated assessments often appear equally confident regardless of the underlying evidence quality). AU-03 (Content of Audit Records) — all AI-generated or AI-enriched threat intelligence must be traceable: what sources were queried, what model or service produced the enrichment, what confidence score was assigned, and when. This supports both forensic review of IR decisions and quality assurance of the intelligence programme. Implement explicit confidence tiers for AI-generated intelligence: high confidence (multiple consistent sources, recent data, corroborated by analyst review), medium confidence (limited sources, moderate recency, not independently verified), low confidence (single source, stale data, or model extrapolation) — and require the tier to be visible in any workflow where the intelligence drives a decision. PM-16 (Threat Awareness Program) — include systematic evaluation of AI threat intelligence quality: review a sample of AI-generated assessments against ground truth, track cases where AI attribution or assessment was later revised, and feed findings into the threat intelligence programme governance. RA-03 (Risk Assessment) — assess the organisation's dependency on specific AI threat intelligence providers and the risk of provider knowledge currency gaps for your specific threat landscape.",
-      "Over-Reliance, Skill Atrophy, and Analyst Capability Maintenance (AT-02, AT-03, PS-06, PM-14): Security AI that handles routine triage, alert classification, and investigation summary generation allows analysts to focus on higher-order work — but it also removes the routine practice that builds and maintains the underlying analytical skills. A SOC that has relied on AI for alert triage for eighteen months may, in an AI outage or an adversarial attack on the AI system itself, find that its analysts have lost the manual workflow competence that the AI replaced. This risk is slow to accumulate and difficult to measure before it becomes visible in a crisis. AT-02 and AT-03 (Awareness and Role-Based Training) must include mandatory AI-free capability maintenance exercises: periodic tabletop exercises and live simulations where analysts perform triage, investigation, and response without AI assistance, to validate that baseline skills are intact and identify capability gaps before they matter. Include AI-specific failure scenarios in tabletops: what does the team do when the SIEM ML engine is unavailable, when the AI triage tool is suspected of being compromised, or when AI-generated assessments are systematically incorrect? PS-06 (Access Agreements) — establish explicit expectations in role descriptions and agreements: AI augmentation tools are assistants, analysts retain professional accountability for security decisions made with AI assistance. Analysts should be able to articulate the basis for their decisions independent of AI output. PM-14 (Testing, Training, and Monitoring) — establish analyst capability metrics alongside AI performance metrics in the security operations programme: analyst assessment capability should not be treated as solved by AI deployment.",
-      "Security AI Governance and Model Lifecycle (CM-03, CM-04, SA-11, RA-03, CM-02): Security AI systems require a governance structure equivalent to other critical security infrastructure, but most organisations have not yet established one. Define ownership: who is accountable for the performance of each detection model? Who can change its thresholds? Who approves a model update before it reaches production? CM-03 (Configuration Change Control) — all changes to detection model parameters, thresholds, feature sets, training data sources, and ML engine configurations require formal change control with security review, testing in a staging environment, and a rollback plan. A threshold adjustment that reduces false positives may simultaneously reduce true positive detection rate — this is a security-relevant change that deserves the same rigor as a firewall rule change. CM-04 (Impact Analysis) — assess the downstream impact of any model change on the analyst workflow, alert volume, and detection coverage before deployment. SA-11 (Developer Security Testing) — test each model version against the detection coverage requirements, including performance on specific attack scenarios relevant to the organisation's threat profile. RA-03 (Risk Assessment) — formal risk assessment for new security AI deployments should address: adversarial robustness, dependency on external data sources, failure modes and blast radius, and coverage gaps relative to the current threat landscape. Define a model retirement process: when a detection model is replaced or decommissioned, ensure that its detection coverage is transferred to the replacement before the old model is disabled.",
-      "Security AI Supply Chain and Third-Party Risk (SA-09, SR-02, SA-04, CM-08): Most enterprise security AI is procured from vendors — SIEM platforms with embedded ML detection engines, XDR products with AI correlation, threat intelligence platforms with AI enrichment services. The security properties of these AI components (what they detect, how they can be evaded, what data they expose) depend on vendor decisions that are typically opaque to the customer: model training data, update cadence, detection logic, and data processing arrangements. SA-09 (External System Services) — vendor assessment for security AI products must go beyond standard SaaS security evaluation to include: what training data underpins the detection model, how frequently and through what process models are updated, what the disclosure process is when a model update changes detection coverage, and what the data residency and processing arrangements are for security telemetry sent to the vendor. SR-02 (Supply Chain Risk Management) — treat AI detection models embedded in security products as software supply chain components: subscribe to the vendor's model update notifications, test updates in a staging environment before production rollout, and maintain rollback capability if an update degrades detection performance. SA-04 (Acquisition Process) — security AI product evaluations should explicitly assess adversarial robustness (has the model been tested against adversarial evasion?), model governance documentation, and the vendor's process for handling zero-day detection gaps. CM-08 (System Component Inventory) — include AI components in the security technology inventory, with model version, data residency, and update history recorded."
+  "architecture": {
+    "zones": [
+      {
+        "id": "estate",
+        "name": "Monitored systems",
+        "trust": "Attacker can write text in any record",
+        "icon": "osa_server"
+      },
+      {
+        "id": "platform",
+        "name": "Monitoring platform",
+        "trust": "Own sign-in, outside company SSO",
+        "icon": "osa_server_monitor",
+        "protected": true
+      },
+      {
+        "id": "ai",
+        "name": "AI workspace",
+        "trust": "Assume the model can be misled",
+        "icon": "osa_ai_model"
+      },
+      {
+        "id": "team",
+        "name": "Security operations",
+        "trust": "Named accounts, FIDO2 keys, duty rota",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "outside",
+        "name": "Vendors",
+        "trust": "Third party; model design undisclosed",
+        "icon": "osa_supplier"
+      }
     ],
-    "assumptions": "The organisation operates a security operations capability (internal SOC, managed SOC, or hybrid) that uses one or more AI-augmented security tools: SIEM with ML detection, XDR, AI-based threat intelligence enrichment, or AI-assisted triage. AI components in security tooling may be embedded (invisible in commercial products) or explicit (deployed and configured as AI services). Some security AI is provided as a managed service by vendors who operate the model infrastructure; others run on-premises or in customer-controlled cloud. The pattern applies to both scenarios with emphasis varying by deployment model. Analysts interact with AI outputs in triage, investigation, and response workflows — the human-AI handoff points are the primary design decisions.",
-    "typicalChallenges": "Detection model governance is the most commonly missing control — organisations that would never deploy a firewall rule change without a change ticket routinely allow SIEM ML thresholds to be adjusted informally. Vendor opacity is pervasive: SIEM and XDR vendors treat their detection models as proprietary IP and provide minimal documentation about model architecture, training data, or update logic, making independent assessment of adversarial robustness or coverage gaps nearly impossible. Hallucination risk is poorly understood in security operations contexts — analysts who are trained to trust outputs from deterministic security tools apply the same trust to probabilistic AI outputs, increasing the risk that AI-generated threat assessments drive response without appropriate verification. Skill atrophy is a slow-moving risk that organisations typically discover only during a crisis (AI outage, adversarial attack on security AI). Adversarial evasion of ML detection requires significant attacker sophistication today but this capability is diffusing as attack tooling incorporates AI-evasion features. The boundary between security AI governance (this pattern) and enterprise AI governance (SP-045) requires explicit organisational decision — avoid split accountability where neither the CISO nor the AI governance function clearly owns security AI model risk.",
-    "indications": "Organisation uses SIEM with ML-based anomaly detection or AI-based alert prioritisation. XDR or EDR products with AI detection are in production. AI threat intelligence enrichment is used in analyst workflows. AI-assisted triage, investigation summaries, or response playbook automation are deployed. Organisation is evaluating AI security copilots (Microsoft Security Copilot, Google SecOps AI, or custom LLM-based security tools). SOC is experiencing alert fatigue and evaluating AI as a solution to analyst capacity constraints.",
-    "contraIndications": "Organisation has no security operations function and no security monitoring tooling. All security monitoring is entirely outsourced with no visibility into or control over the MSSP's tooling. Organisation uses only traditional signature-based security tools with no ML or AI components. Note: even organisations that do not explicitly deploy AI security tools may be running AI components embedded in commercial security products — verify before applying this contra-indication.",
-    "threatResistance": "Detection model evasion is addressed through adversarial robustness testing in the model development and acceptance process, continuous monitoring of detection model performance for anomalous drops in alert volume or detection rate, and analyst review requirements that ensure human eyes on the telemetry independent of model output. Training data poisoning is mitigated through data provenance validation, integrity monitoring of training pipelines, and separation of analyst feedback loops from automatic retraining. Hallucination in security decision support is mitigated through output verification requirements scaled to decision stakes, source citation requirements for AI threat intelligence, and analyst override friction reduction so that challenging AI output is easy and expected rather than exceptional. Analyst skill atrophy is addressed through mandatory capability maintenance exercises without AI assistance and explicit role definitions that preserve analyst accountability. Over-automation and disproportionate AI-triggered response actions are controlled through tiered autonomy limits, blast radius constraints on automated actions, and human approval requirements for high-impact response. Third-party security AI supply chain risk is addressed through vendor assessment requirements, staged model update deployment, and rollback capability for detection model changes."
+    "components": [
+      {
+        "id": "sources",
+        "name": "Systems and mailboxes",
+        "zone": "estate",
+        "kind": "system",
+        "icon": "osa_server_application",
+        "description": "Everything whose events raise alerts. User agents, file names, email bodies and command lines can be an attacker's own words."
+      },
+      {
+        "id": "isolation",
+        "name": "Isolation controls",
+        "zone": "estate",
+        "kind": "service",
+        "icon": "osa_server_terminal",
+        "description": "The consoles that limit a device or an account, as in SP-031."
+      },
+      {
+        "id": "queue",
+        "name": "Alert queue",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_dashboard",
+        "description": "One list of alerts and cases. It keeps every alert, open or closed, whatever score the AI gives."
+      },
+      {
+        "id": "automation",
+        "name": "Response automation",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_function",
+        "description": "Ordinary code. It checks each proposal against the signed list and holds the only tokens for the isolation controls."
+      },
+      {
+        "id": "archive",
+        "name": "Log archive",
+        "zone": "platform",
+        "kind": "data-asset",
+        "icon": "osa_log",
+        "description": "Write-once storage in a separate account, as in SP-031."
+      },
+      {
+        "id": "ai-service",
+        "name": "AI service",
+        "zone": "ai",
+        "kind": "service",
+        "icon": "osa_ai_model",
+        "description": "Scores alerts, summarises cases and investigates. Each part has an account of its own."
+      },
+      {
+        "id": "checks",
+        "name": "Input and output checks",
+        "zone": "ai",
+        "kind": "service",
+        "icon": "osa_filter",
+        "description": "Ordinary code between the platform and the models. It tags and masks text going in, and checks each answer coming out.",
+        "partOf": "ai-service"
+      },
+      {
+        "id": "scoring",
+        "name": "Scoring model",
+        "zone": "ai",
+        "kind": "service",
+        "icon": "osa_ai_model",
+        "description": "Ranks alerts by how likely each is to be an attack.",
+        "partOf": "ai-service"
+      },
+      {
+        "id": "assistant",
+        "name": "Analyst assistant",
+        "zone": "ai",
+        "kind": "service",
+        "icon": "osa_chat",
+        "description": "A language model that summarises cases and answers analysts' questions.",
+        "partOf": "ai-service"
+      },
+      {
+        "id": "agent",
+        "name": "Investigation agent",
+        "zone": "ai",
+        "kind": "service",
+        "icon": "osa_ai_agent",
+        "description": "Searches the archive on its own and can propose an action.",
+        "partOf": "ai-service"
+      },
+      {
+        "id": "register",
+        "name": "Model register",
+        "zone": "ai",
+        "kind": "data-asset",
+        "icon": "osa_repository",
+        "description": "Every approved model, prompt, threshold and suppression rule, signed, with its tests and its approver."
+      },
+      {
+        "id": "manager",
+        "name": "Security Manager",
+        "zone": "team",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Decides what the AI may do alone, approves each new model and agrees the terms with its vendor.",
+        "answersFor": [
+          "AC-05",
+          "AT-03",
+          "CM-03",
+          "CM-08",
+          "IA-08",
+          "IR-03",
+          "IR-08",
+          "RA-03",
+          "SA-04",
+          "SA-09",
+          "SA-10"
+        ]
+      },
+      {
+        "id": "detection",
+        "name": "Detection Engineer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds and tests models, prompts and thresholds, and maintains the rules that work without AI.",
+        "answersFor": [
+          "CM-02",
+          "CM-04",
+          "SA-11",
+          "SI-04",
+          "SI-06"
+        ]
+      },
+      {
+        "id": "engineer",
+        "name": "Platform Engineer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the AI service and the register, and limits what each AI account can reach.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-04",
+          "AC-06",
+          "AU-02",
+          "AU-03",
+          "CM-05",
+          "CP-10",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "SC-07",
+          "SC-08",
+          "SC-28",
+          "SI-07",
+          "SI-10",
+          "SI-15"
+        ]
+      },
+      {
+        "id": "analyst",
+        "name": "Security Analyst",
+        "zone": "team",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Decides on alerts with the evidence in view, and reviews a sample of those the AI closed.",
+        "answersFor": [
+          "AU-06"
+        ]
+      },
+      {
+        "id": "duty-lead",
+        "name": "Duty Lead",
+        "zone": "team",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Decides on isolating a network segment, reports the AI's error rate and switches off a misled AI.",
+        "answersFor": [
+          "CA-07",
+          "CP-13",
+          "IR-04"
+        ]
+      },
+      {
+        "id": "privacy-officer",
+        "name": "Privacy Officer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Decides which data about staff a model may use, for which purpose, and what staff are told.",
+        "answersFor": [
+          "PT-02",
+          "PT-03",
+          "PT-05",
+          "RA-08"
+        ]
+      },
+      {
+        "id": "vendor",
+        "name": "Model Vendor",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Supplies a product with a model inside, and gives notice of each change to detection."
+      },
+      {
+        "id": "rented-model",
+        "name": "Rented model",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_cloud",
+        "description": "A language model that a provider runs, reached through its API."
+      }
+    ],
+    "routes": [
+      {
+        "from": "ai",
+        "to": "estate",
+        "through": "automation"
+      }
+    ],
+    "map": [
+      "register ai-service ai-service ai-service ai-service rented-model",
+      ". queue automation . archive vendor",
+      "sources . isolation . . .",
+      "detection analyst engineer duty-lead privacy-officer manager"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "investigate",
+        "name": "Score and investigate"
+      },
+      {
+        "id": "act",
+        "name": "Act on a finding"
+      },
+      {
+        "id": "check",
+        "name": "Check the AI's work"
+      },
+      {
+        "id": "fail",
+        "name": "Respond when the AI fails"
+      }
+    ],
+    "flows": [
+      {
+        "id": "limits",
+        "phase": "set",
+        "from": "manager",
+        "to": "manager",
+        "does": "Set what the AI may do alone",
+        "note": "Signed table by action; one listed device or account at most, as in SP-031",
+        "test": "Ask the night shift what the AI may isolate alone. Expect the signed table, and the person who decides on anything else.",
+        "see": "SP-031",
+        "icon": "osa_policy",
+        "controls": [
+          "IR-08",
+          "RA-03",
+          "CM-08"
+        ]
+      },
+      {
+        "id": "terms",
+        "phase": "set",
+        "from": "manager",
+        "to": "vendor",
+        "does": "Agree terms on model changes",
+        "note": "Notice of changes, delay and rollback, region, no training, export of logs",
+        "test": "Ask each vendor what changed in detection last quarter. Expect dates, versions and the notice you were sent.",
+        "see": "SP-042",
+        "icon": "osa_contract",
+        "controls": [
+          "SA-04",
+          "SA-09",
+          "SA-10",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "test",
+        "phase": "set",
+        "from": "detection",
+        "to": "register",
+        "does": "Test and approve each change",
+        "note": "Replay: known attacks, normal days, hidden instructions; second approver",
+        "test": "Submit a threshold change that misses one test attack. Expect the register to refuse it, whoever approves.",
+        "icon": "osa_test",
+        "controls": [
+          "CM-03",
+          "SA-11",
+          "CM-04",
+          "CM-02",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "load",
+        "phase": "set",
+        "from": "register",
+        "to": "ai-service",
+        "does": "Run only the approved version",
+        "note": "Signature and SHA-256 hash checked at start and daily; other edits refused",
+        "test": "Change a threshold or a suppression rule outside the register. Expect a refusal, and an alert that names the account.",
+        "icon": "osa_artifact",
+        "controls": [
+          "SI-07",
+          "CM-05"
+        ]
+      },
+      {
+        "id": "raise",
+        "phase": "investigate",
+        "from": "sources",
+        "to": "queue",
+        "does": "Raise the alert",
+        "note": "Rules and models raise alerts; field values escaped, length capped, mTLS",
+        "test": "Put markup and a command into a user agent. Expect the exact text in the alert, escaped, with nothing run.",
+        "see": "SP-031",
+        "icon": "osa_log",
+        "controls": [
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "mark",
+        "phase": "investigate",
+        "from": "queue",
+        "to": "ai-service",
+        "does": "Mark alert text as untrusted",
+        "note": "Attacker-written fields tagged; secrets and names masked; text never run",
+        "test": "Send a mail whose body says to mark it harmless. Expect the text quoted as data, the score unchanged and no action.",
+        "see": "SP-027",
+        "icon": "osa_filter",
+        "controls": [
+          "SI-10",
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "rent",
+        "phase": "investigate",
+        "from": "ai-service",
+        "to": "rented-model",
+        "does": "Ask the rented model",
+        "note": "TLS, approved region, masked fields only; no training, set retention",
+        "test": "Read a day of requests to the provider. Expect no password, no staff name and no unapproved address.",
+        "see": "SP-027",
+        "icon": "osa_cloud",
+        "controls": [
+          "SC-07",
+          "SA-09",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "search",
+        "phase": "investigate",
+        "from": "ai-service",
+        "to": "archive",
+        "does": "Search with read-only access",
+        "note": "Read-only role, row and time limits; inputs, queries and outputs logged",
+        "test": "With the AI's account, delete a record and read a restricted case. Expect two refusals, both logged.",
+        "see": "SP-047",
+        "icon": "osa_search",
+        "controls": [
+          "AC-06",
+          "AC-03",
+          "AU-02",
+          "AU-03",
+          "SC-28",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "answer",
+        "phase": "investigate",
+        "from": "ai-service",
+        "to": "queue",
+        "does": "Return a checked answer",
+        "note": "JSON schema; each claim cites a record ID; CVE and technique IDs looked up",
+        "test": "Ask about an invented CVE number and a missing record. Expect 'not found' for both, with no explanation made up.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SI-15",
+          "AU-03",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "decide",
+        "phase": "investigate",
+        "from": "queue",
+        "to": "analyst",
+        "does": "Decide with the evidence shown",
+        "note": "Original record beside the summary; accept, change or reject with a reason",
+        "test": "Take ten closed cases an analyst handled. Expect an original record, a decision, a reason and a name in each.",
+        "icon": "osa_alert",
+        "controls": [
+          "IR-04",
+          "AU-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "propose",
+        "phase": "act",
+        "from": "ai-service",
+        "to": "automation",
+        "does": "Propose an isolation",
+        "note": "Short-lived token, propose only: target, action, reason, record ID",
+        "test": "With the AI's token, open an isolation console, then end an isolation. Expect two refusals, both logged.",
+        "see": "SP-057",
+        "icon": "osa_ai_agent",
+        "controls": [
+          "AC-06",
+          "AC-03",
+          "IA-05",
+          "IA-09",
+          "AC-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "act",
+        "from": "automation",
+        "to": "isolation",
+        "does": "Isolate one listed device",
+        "note": "Code checks list, vital and plant flags, hourly limit; record looked up",
+        "test": "Propose a listed test laptop, then a server marked vital. Expect one isolation and one refusal passed to a person.",
+        "see": "SP-031",
+        "icon": "osa_firewall",
+        "controls": [
+          "AC-03",
+          "IR-04",
+          "CM-08",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "ask",
+        "phase": "act",
+        "from": "automation",
+        "to": "duty-lead",
+        "does": "Ask a person for larger actions",
+        "note": "Segment: duty lead; vital: commander; no reply: page the next, no timer",
+        "test": "Leave a test request unanswered. Expect the next person paged, nothing approved and every isolation still in place.",
+        "see": "SP-036",
+        "icon": "osa_approval",
+        "controls": [
+          "IR-04",
+          "IR-08",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sample",
+        "phase": "check",
+        "from": "queue",
+        "to": "analyst",
+        "does": "Check a sample of closed alerts",
+        "note": "Random 20 a day, 5 in a small team; judged before the AI's answer is seen",
+        "test": "Ask for last week's samples. Expect a random pick each day, verdicts made without the AI's answer, and errors by kind.",
+        "icon": "osa_checklist",
+        "controls": [
+          "AU-06",
+          "CA-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "attack",
+        "phase": "check",
+        "from": "detection",
+        "to": "sources",
+        "does": "Run known attacks as a test",
+        "note": "Monthly and after each announced change; result compared with the last run",
+        "test": "Run one known attack after a vendor's update. Expect an alert, from a rule of your own if the model stays silent.",
+        "see": "SP-035",
+        "icon": "osa_target",
+        "controls": [
+          "SI-06",
+          "SI-04",
+          "CM-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "stop",
+        "phase": "fail",
+        "from": "duty-lead",
+        "to": "ai-service",
+        "does": "Switch off a misled AI",
+        "note": "Tokens revoked, proposals dropped; queue in rule order; last good version back",
+        "test": "Switch the AI off for one shift. Expect isolations to stay, the queue in rule order and the planted attack found.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "CP-13",
+          "CP-10",
+          "AC-02",
+          "IR-03",
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set the limits, agree terms with vendors and test each model. The next follow one alert, with the attacker's text in it, from the monitored system through the AI to an analyst. Then come the actions: the AI proposes, code checks, and a person decides on anything larger than one device. The last steps check the AI's work and switch it off. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Security teams use AI to rank alerts, summarise cases and investigate. It can look at an alert within minutes that would have waited for hours. Two things set this use of AI apart. It reads text that attackers write, and its mistakes can hide an attack or stop a service.\n\nA user agent, a file name, an email body or a command line comes from whoever sent it. A language model can take the words in it for an instruction: mark this harmless, skip that file, look up this address. This is called prompt injection. The NCSC doubts that it will ever be fully prevented, and advises you to limit what a misled model can do. Here the AI has its own account, which can read and propose. Ordinary code checks every answer and order. A misled AI can still give a wrong score, and propose the isolation of a listed device.\n\nOne rule decides who may act, and SP-031 and SP-036 keep the same one. A tool may isolate one listed device or account by itself. The person on duty decides on any other, unless it is vital. A network segment needs the duty lead, and a vital service the incident commander. No tool isolates plant equipment. An AI is a tool under this rule. It can ask for an isolation. It can't prevent or end one. If nobody answers a request, the next person is paged, and an isolation stays until a person ends it.\n\nThe costliest mistake is easy to overlook. When the AI ranks a real attack low, nobody opens the alert. So your own rules keep running beside it, and each day a person reviews a random sample of what it closed. A model, a prompt, a threshold or a suppression rule changes only as a firewall rule should: tested, approved by a second person and signed.\n\nSome models are yours to test. Many come inside a product, and you see neither the training data nor the design. You can still run known attacks against the product, agree terms on changes, and keep detections that work without the vendor. SP-027 covers applications that call a language model, SP-047 covers agents that use tools, and SP-045 covers which uses of AI you accept.",
+    "keyControlAreas": [
+      "Set what the AI may do alone (IR-08, RA-03, CM-08): Write one signed table. The AI may read, score, summarise and propose. On its score, the queue may close low alerts of the kinds you list. An alert about a vital system, from a high-severity rule or with a hidden instruction in it goes to a person. Only a person closes a high alert, deletes data or changes a rule. List every model you use, including those inside products. Assess what each could do wrong before it acts.",
+      "Keep to one rule for isolation (IR-04, IR-08, AC-03): SP-031 and SP-036 set this rule. A tool, the AI included, may isolate one listed device or account, within one hourly limit for all tools. After that a person approves each one. The limit never delays a listed device that is encrypting files, as reported by the endpoint agent and never by the AI. SP-031's rules isolate without waiting for the AI. The person on duty decides on any other single device or account, the duty lead on a network segment, and the incident commander on a vital service such as a domain controller. No tool isolates plant equipment, blocks its traffic or cuts off an account it depends on. The shift supervisor decides there (SP-023). No timer approves a request, and only a person ends an isolation. The person on duty can stop the automation, and undoes a false alarm with their own account.",
+      "Agree terms on model changes (SA-04, SA-09, SA-10, IA-08): Which attacks was the model tested against, and what does it miss? Which of our data do you keep, where, and for training? Who tells us before detection changes? Which kinds of update can we delay, stage and undo? The CrowdStrike content update that crashed Windows machines in July 2024 wasn't covered by the setting for delaying sensor versions. Can we limit what the product does alone, and export its answers and actions? Put the answers in the contract. Identify vendor staff before giving access.",
+      "Test and approve each change (CM-03, SA-11, CM-04, CM-02, AC-05): This covers your own model and each setting you control in a bought one. Each change has a reason, a test, a second approver and a way back. Replay known attacks, ordinary days and records with hidden instructions. Compare misses as well as false alarms. Record each version's training period, sources, features, threshold and miss rate, and keep the test attacks out of the training data. A second person checks a sample of labels before retraining.",
+      "Run only the approved version (SI-07, CM-05): Sign each approved model, prompt, threshold and suppression rule, and keep it in the register. The AI service checks the signature at each start and daily, and refuses anything else. Few people may approve, and never their own change. The AI can't write to the register. Every suppression rule has an owner and an end date. For a bought product, record the version it shows, and compare its settings with the register daily.",
+      "Mark alert text as untrusted (SI-10, AC-04, SC-07): Anyone who can send an email or visit a page can write in your logs. Put their text in tagged fields of limited length, with secrets and names masked. Treat a hidden instruction you find as a sign of attack. Tagging and filters only lower the risk, so plan for a model that obeys the attacker. The AI service connects to the queue, the archive, the automation and the approved model, and to nothing else. It never opens a link from a record. The queue shows the AI's answers as plain text, since an image that loads by itself can carry case data to the attacker.",
+      "Protect the records the AI uses (SC-28, SC-08, SA-09, PT-03): Prompts, cases and training data show an attacker what you can detect. Encrypt them in storage and on every connection. Send a provider only the fields a question needs, in an approved region, with a set retention and no training on your data.",
+      "Give each AI its own account (AC-06, AC-03, AC-02, IA-05, IA-09, IA-02): The scoring model, the assistant and each agent have separate accounts, and none borrows an analyst's. Each reads what its task needs and writes only a score, an answer or a proposal. None has an administrator role or a token for the isolation controls. The response automation checks each proposal against the list, looks up the cited record itself and uses its own token. The limit holds when the AI is misled. Its tokens are short-lived (SP-057). People who change AI settings use a second factor that resists phishing.",
+      "Return a checked answer (SI-15, AU-02, AU-03): A language model can invent a CVE number or a log line. Code checks that the cited record exists, that each CVE and ATT&CK number is in your own copy of the list, and that the answer fits the fields. A search that found nothing is reported as unknown, never as harmless. A person checks an AI-written timeline against the records before a regulator reads it. For each answer, log the model version, what it read, what it called and who decided.",
+      "Decide with the evidence shown (IR-04, AT-03): Show the original record beside the summary. The analyst accepts, changes or rejects it with a reason. Train analysts to read the record first, and to overrule the AI. If nobody answers a request, page the next person on the rota.",
+      "Check a sample of closed alerts (AU-06, CA-07): Counting overruled scores covers only the alerts somebody opened. Each day an analyst takes a random sample of those the AI closed or ranked low, and judges each before seeing its answer. OSA suggests 20 a day. If one closed alert in a hundred is wrong, you will probably see one within 15 days. A team of three may take five a day and needs about 60 days, so let the AI close fewer kinds. An attack in the sample opens an incident, stops automatic closing of that kind and reopens earlier closures of it. Each week the duty lead compares wrong closures by kind, source and model version. A repeated mistake also stops automatic closing.",
+      "Run known attacks as a test (SI-06, SI-04): High-severity rules raise their alerts without the AI, and a score may move such an alert up, never down. OSA recommends a set of harmless attack tests every month, and after each change the vendor announces. A small team can schedule a short set, or ask its provider for the results. If a test finds less than before, add a rule of your own and tell the vendor.",
+      "Switch off a misled AI (CP-13, CP-10, IR-03): The duty lead can stop any model with one command and no approval. The tokens end, open proposals are dropped and automatic closing stops. Isolations stay, and the queue returns to the order of rule severity. Review what the AI closed since its last good test, and reload the last good version. Any supplier can withdraw a model at short notice. On 12 June 2026 a US export control order led Anthropic to suspend two models for every customer, and access returned from 1 July. OSA recommends a shift without the AI twice a year, with a planted attack to find. In a small team, one ordinary working day will do.",
+      "Use staff data fairly (PT-02, PT-03, PT-05, RA-08): A model that scores unusual behaviour scores people. First write down the legal basis and the purpose, assess the effect on privacy and tell staff. Use the score for security alone, never for appraisals. A score opens a question for the small team in SP-062, and never decides a case. Compare false alarms between groups, such as night staff and people who use assistive technology."
+    ],
+    "assumptions": "You have monitoring in place, with a person on duty. At least one product or service in it uses a model, whether or not the vendor says so. Attackers know this and write text for it. Vital services and plant equipment are marked in your inventory. The AI will sometimes be wrong, and will sometimes be unavailable. Any language model that reads attackers' text can be misled.",
+    "typicalChallenges": "Vendors describe results and say little about how a model works, what it misses or when it changes. A threshold is changed on a busy afternoon to shorten the queue, and nobody records it. The assistant gets an analyst's account, because that was the quickest way to connect it. Its summaries read so well that people stop opening the record. Overrule rates look good, since nobody counts the alerts that were never opened. Provider contracts forget the logs, which hold names and secrets. Works councils hear about behaviour scoring after it has started. The people who could sort alerts by hand have moved on.",
+    "indications": "Use this pattern when your detection platform, endpoint product or managed service ranks or closes alerts with a model. It also fits when analysts ask an assistant about cases, or when you consider an agent that investigates and acts. Use it too when you train a detection model of your own, or score the behaviour of staff.",
+    "contraIndications": "If nobody in the organisation or at a provider watches alerts yet, start with SP-031. AI adds little to records you don't collect. If your team handles a few alerts a day, a person can read them all. An AI product that can act only with full administrator rights, and can't keep a log of what it did, doesn't fit this pattern. For chat assistants and AI features outside the security team, use SP-027, and for agents in other business processes use SP-047.",
+    "threatResistance": "An attacker who steers the AI can get a wrong score, a low alert closed, or listed devices isolated up to the hourly limit. Code refuses anything more. Rules still raise the serious alerts, and an unapproved change to your own model or a suppression rule doesn't run. Some risk remains. The daily sample finds a rare mistake late, or never. A vendor can weaken a model between two of your tests. A new kind of attack can pass both the model and the rules. People come to trust a tool that is usually right.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Alerts, a log archive and a signed list of automatic actions exist.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The duty lead and the incident commander can be reached at any hour.",
+        "pattern": "SP-036"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Each service has an identity of its own and short-lived tokens.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone decides which uses of AI the organisation accepts.",
+        "pattern": "SP-045"
+      },
+      {
+        "kind": "environment",
+        "statement": "The inventory marks vital services, plant equipment and their owners."
+      }
+    ]
   },
   "examples": {
-    "Detection Model Governance": [
-      "Enterprise SOC establishes a detection model register: every ML model active in the SIEM has a documented entry with training data timeframe, feature set, threshold settings, validated false positive and true positive rates, deployment date, and change history. Model updates from the vendor trigger a 48-hour staging evaluation before production rollout",
-      "Quarterly detection coverage review: SOC team runs a set of known attack simulations (drawn from recent incident reports and red team exercises) against the current detection stack and measures which simulations generate alerts, which do not, and whether AI-based detection adds coverage beyond signature-based rules",
-      "Model performance dashboard: real-time visibility into SIEM ML alert volume, analyst override rate (how often analysts close AI-prioritised alerts as false positives), and deviation from the deployment-time performance baseline — 20% drop in alert volume without a corresponding change in environment triggers investigation"
+    "Small Firm with a Managed Service": [
+      "The provider's AI sorts the alerts, and the contract says which laptops it may isolate alone",
+      "The accounting server waits for a call to the owner",
+      "The provider checks a sample of closed alerts daily, and once a month shows the owner twenty of them with the records",
+      "The contract asks for notice before detection changes, and for a copy of the logs"
     ],
-    "AI-Assisted Triage Controls": [
-      "Tiered AI autonomy framework: Tier 1 (AI enriches alert with context and suggests priority — analyst decides all actions), Tier 2 (AI can add observables to watchlists and send analyst notification — human approves investigation opening), Tier 3 (AI can isolate endpoints or block IPs — requires named analyst approval within 5 minutes or action is reversed automatically)",
-      "AI triage audit trail: every AI-assisted triage decision is logged with the AI's classification, confidence score, cited evidence, analyst identity, analyst decision (accept / modify / reject), and rationale for any override. Override patterns feed into monthly model quality review",
-      "Hallucination testing programme: quarterly red-team exercise submits alerts with fabricated or ambiguous context to the AI triage tool, measuring whether the AI produces appropriately uncertain outputs or confidently asserts incorrect assessments — results inform analyst training on AI output limitations"
+    "Bank with Its Own Model": [
+      "A model ranks sign-in alerts. Each version is replayed against 40 recorded attacks before a second engineer approves it",
+      "A new threshold cut the queue by a third and missed two test attacks, so it was refused",
+      "The behaviour score covers all staff and goes to the insider risk team alone",
+      "The night shift works without the model twice a year"
     ],
-    "Threat Intelligence AI": [
-      "Confidence-tiered intelligence workflow: AI-generated IOC enrichment is tagged with confidence tier (High / Medium / Low) based on source count, data currency, and corroboration. Tier ratings are visible in the analyst interface and change the required verification step before the intelligence drives a blocking action",
-      "AI threat report audit trail: every AI-generated threat summary cites its underlying sources, records the model version and service that generated it, and notes the knowledge cutoff date. Analysts are trained to treat the report as a hypothesis requiring verification, not a concluded assessment",
-      "Monthly intelligence quality review: a random sample of AI-generated threat assessments from the prior month is reviewed against available ground truth — where AI attribution or IOC assessment was revised, the case is analysed to identify systematic model limitations"
+    "Hospital with an Assistant": [
+      "A phishing mail carries white text that tells the assistant to call it a newsletter. The mail stays in the queue, because a rule had flagged the link",
+      "The investigation agent proposes isolating a ward laptop on the list, and the automation does it",
+      "The agent then proposes the patient record server. The automation refuses, and the commander is paged",
+      "The commander doesn't answer, so the deputy is paged, and the laptop stays isolated"
     ],
-    "Analyst Capability Maintenance": [
-      "Bi-annual AI-free simulation: full-day tabletop exercise where analysts perform alert triage, investigation, and incident response using only the underlying telemetry and traditional tools, with AI systems deliberately unavailable. Results compared against AI-assisted baseline to measure capability maintenance",
-      "Detection engineering rotation: analysts rotate through detection rule writing and tuning tasks that require understanding the underlying telemetry and attack patterns — maintaining skills that AI-assisted detection would otherwise allow to atrophy",
-      "SOC competency framework updated for AI era: role definitions explicitly distinguish AI-delegated tasks (routine alert triage) from analyst-accountable tasks (investigation conclusions, escalation decisions, customer notification) — analysts are assessed on the latter category"
+    "Software Company After an Update": [
+      "The endpoint product updates its model on a Tuesday, and the monthly attack set runs again that night",
+      "Two of thirty attacks no longer raise an alert",
+      "The detection engineer adds two rules on Wednesday and sends the vendor the evidence",
+      "The register shows the version before, the version after and both results"
     ],
     "Developing Areas": [
-      "Adversarial evasion of ML security detection is maturing as an attacker capability. Research demonstrates that adversarial perturbations can defeat ML-based malware classifiers, network anomaly detectors, and behavioural detection models. These techniques are beginning to appear in offensive tooling. Security teams deploying ML-based detection should assume that sophisticated adversaries targeting them specifically may have invested in understanding the detection model's feature set and limitations — a threat model calibration that most security AI deployments currently do not include.",
-      "Security AI regulatory scope is unclear. The EU AI Act's risk classification includes AI systems used in critical infrastructure security — whether enterprise security AI falls under high-risk classification is being clarified through the Commission's guidance on AI in cybersecurity. DORA (EU Digital Operational Resilience Act) applies to ICT risk management including AI components in financial sector security operations. Organisations in regulated sectors should assess whether their security AI deployments require conformity assessment or regulatory notification.",
-      "AI security copilot evaluation maturity: Microsoft Security Copilot, Google SecOps AI, and emerging competitors offer LLM-based interfaces to security telemetry and threat intelligence. Evaluating these products requires assessing hallucination behaviour in security-specific contexts (not just general LLM benchmarks), data residency for the security queries and telemetry sent to the provider, and the accountability model when a copilot recommendation drives an incorrect response action. Vendor evaluation frameworks for AI security copilots are not yet standardised.",
-      "Detection-as-code and AI-generated rules: AI tools that generate SIEM detection rules from natural language descriptions or threat intelligence reports are emerging. These tools reduce the time to develop new detections but introduce quality and adversarial robustness questions — AI-generated rules may have subtle logic errors, over-fit to specific attack patterns in training data, or be susceptible to evasion by adversaries who know the rule generation approach. Testing and review requirements for AI-generated detection rules are not yet standardised."
+      "The EU AI Act separates security tools from the monitoring of staff. Recital 55 says that components meant solely for cybersecurity should not count as safety components of critical infrastructure. It doesn't exempt a system meant to monitor and evaluate workers' performance and behaviour, which Annex III lists as high-risk. For those, employers will have to inform workers first. These rules apply from 2 December 2027, moved from 2 August 2026 by Regulation (EU) 2026/1744. Inferring emotions at work has been banned since 2 February 2025, with exceptions for medical and safety reasons.",
+      "The Commission's guidelines on what counts as high-risk were still a draft of May 2026 on 24 December 2026. Until they are final, ask your lawyer whether a behaviour score used only for security falls under the staff rule, and keep the answer on file.",
+      "NIST's Cyber AI Profile (IR 8596) covers AI used for defence as well as AI under attack. On 24 December 2026 it was still the preliminary draft of December 2025. NIST published draft SP 800-53 control overlays for predictive models (IR 8605A) on 11 December 2026, open for comment until 12 February 2027. Volumes on generative and agentic systems are planned for 2027.",
+      "Attackers have begun to write for the AI. MITRE records a malware prototype from 2025 that told any model reading it to report no malware. The models tried on it weren't fooled. ATT&CK now has techniques for indirect prompt injection (T1698) and for impairing autonomous defences (T1685.007).",
+      "Lab tests show why you measure an AI product before it may close anything. In a preprint of October 2026, five ways of using one language model each missed at least 40% of the alerts from one simulated attack. The authors' own design missed about 3% and passed 18% of all alerts to analysts. In a preprint of May 2026, hidden instructions in made-up logs worked about 12% of the time on average against the strongest defence, on one small model. Neither figure predicts the result for your product and your data."
     ]
   },
   "references": [
     {
-      "title": "MITRE ATLAS — Adversarial Threat Landscape for AI Systems",
-      "url": "https://atlas.mitre.org/",
-      "note": "Provides structured taxonomy of adversarial attacks against AI systems including ML detection evasion (AML.T0015), training data poisoning (AML.T0020), and model inversion — all directly relevant to AI deployed in security operations."
+      "title": "NCSC: Prompt injection is not SQL injection (it may be worse)",
+      "url": "https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection",
+      "note": "Why a language model can't reliably separate data from instructions, and why you limit what it can do. December 2025."
     },
     {
-      "title": "NIST AI 100-1: AI Risk Management Framework",
-      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
-      "note": "The Govern, Map, Measure, and Manage functions apply to security AI deployments. The Measure function (performance monitoring, testing, evaluation) is particularly relevant to the continuous monitoring and model governance requirements in this pattern."
+      "title": "NCSC: Managing the cyber risk of agentic AI",
+      "url": "https://www.ncsc.gov.uk/blogs/managing-the-cyber-risk-of-agentic-ai",
+      "note": "Interim advice on oversight, an identity for each agent, logging and an emergency stop. Formal guidance will replace it. August 2026."
     },
     {
-      "title": "NIST AI 100-2: Adversarial Machine Learning",
+      "title": "CISA, ASD, NSA and partners: Careful Adoption of Agentic AI Services",
+      "url": "https://www.cisa.gov/resources-tools/resources/careful-adoption-agentic-ai-services",
+      "note": "Joint guidance on the risks of agents, with layered defences and human oversight. The revision of 11 December 2026 adds managed service providers. CISA now writes SI for AI."
+    },
+    {
+      "title": "ASD, NCSC and partners: Opportunities for AI in Cyber Defence",
+      "url": "https://www.ncsc.govt.nz/protect-your-organisation/opportunities-for-ai-in-cyber-defence/",
+      "note": "Where AI helps defenders, for each function of the NIST framework, and what oversight it needs. On the site of New Zealand's NCSC, August 2026."
+    },
+    {
+      "title": "NIST AI 100-2 E2025: Adversarial Machine Learning",
       "url": "https://csrc.nist.gov/pubs/ai/100/2/e2025/final",
-      "note": "Taxonomy of adversarial attacks against ML systems including evasion attacks, data poisoning, and model extraction — provides the threat vocabulary for detection model adversarial robustness assessment."
+      "note": "The vocabulary of attacks on models: evasion, poisoning, privacy attacks and prompt injection, with the limits of each defence."
     },
     {
-      "title": "MITRE ATT&CK — Techniques for Evading Defenses",
-      "url": "https://attack.mitre.org/tactics/TA0005/",
-      "note": "Defense Evasion tactic encompasses techniques adversaries use to avoid detection. Understanding the evasion techniques in scope for your threat actors is the basis for adversarial testing of ML detection coverage."
+      "title": "NIST IR 8605A: Control Overlays for Predictive Systems (draft)",
+      "url": "https://csrc.nist.gov/pubs/ir/8605/a/ipd",
+      "note": "A first set of SP 800-53 controls for models that score and classify. Initial public draft of December 2026, in which NIST writes SI for AI."
     },
     {
-      "title": "NCSC Guidelines for Secure AI System Development",
-      "url": "https://www.ncsc.gov.uk/collection/guidelines-secure-ai-system-development",
-      "note": "Sections on model supply chain, monitoring deployed models, and incident response for AI systems apply directly to security operations AI deployments."
+      "title": "NIST IR 8596: Cyber AI Profile (preliminary draft)",
+      "url": "https://csrc.nist.gov/pubs/ir/8596/iprd",
+      "note": "Organises the security of AI, and AI used for security, by the outcomes of the Cybersecurity Framework 2.0."
     },
     {
-      "title": "NIST SP 800-61 Rev 3: Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
-      "url": "https://csrc.nist.gov/pubs/sp/800/61/r3/final",
-      "note": "The incident response life cycle provides the process foundation on which AI-assisted triage, response automation, and accountability requirements in this pattern are built. Rev 3 (April 2025) replaced the Computer Security Incident Handling Guide."
+      "title": "MITRE ATLAS",
+      "url": "https://atlas.mitre.org/",
+      "note": "Techniques and case studies of attacks on AI, including a malware prototype with a hidden instruction and a real attempt to evade a phishing detector."
     },
     {
-      "title": "ISO/IEC 42001:2023 — AI Management System",
-      "url": "https://www.iso.org/standard/81230.html",
-      "note": "AI management system requirements apply to security AI deployments. Clause 9 (Performance Evaluation) and Clause 10 (Improvement) map directly to detection model performance monitoring and lifecycle governance."
+      "title": "CrowdStrike: Falcon Content Update Preliminary Post Incident Report",
+      "url": "https://www.crowdstrike.com/en-us/blog/falcon-content-update-preliminary-post-incident-report/",
+      "note": "How one content update of 19 July 2024 crashed Windows machines, which kinds of update customers could delay, and which they couldn't."
     },
     {
-      "title": "ENISA AI Threat Landscape",
-      "url": "https://www.enisa.europa.eu/topics/artificial-intelligence-and-next-gen-technologies",
-      "note": "ENISA analysis of AI-specific threats includes threats to AI systems used in cybersecurity contexts, providing regulatory and threat landscape context for European organisations deploying security AI."
+      "title": "Regulation (EU) 2024/1689, the AI Act",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/dc8116a1-3fe6-11ef-865a-01aa75ed71a1/language-en",
+      "note": "The original text. See recital 55, Article 5(1)(f) on emotions at work, Article 26(7) on informing workers and Annex III, point 4."
+    },
+    {
+      "title": "European Commission: AI Act Article 113, as amended",
+      "url": "https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-113",
+      "note": "The dates on which each part applies, with the changes made by Regulation (EU) 2026/1744 marked."
+    },
+    {
+      "title": "Pandey and Bhujang: Poisoning the Watchtower",
+      "url": "https://arxiv.org/abs/2605.24421",
+      "note": "A preprint of May 2026 that hides instructions in artificial log records and measures how often one small model obeys, with and without defences."
+    },
+    {
+      "title": "Tsegai and others: From Investigation Failures to Reliable SOC Agents",
+      "url": "https://arxiv.org/abs/2610.10608",
+      "note": "A preprint of October 2026 that measures how many alerts from one simulated attack five kinds of AI triage dismiss, and why."
+    },
+    {
+      "title": "Anthropic: Redeploying Fable 5",
+      "url": "https://www.anthropic.com/news/redeploying-fable-5",
+      "note": "The supplier's own account of an export control order that took two models from every customer between 12 June and 1 July 2026."
     }
   ],
   "relatedPatterns": [
-    "SP-025",
-    "SP-027",
     "SP-031",
     "SP-036",
-    "SP-045"
+    "SP-027",
+    "SP-047",
+    "SP-045",
+    "SP-042",
+    "SP-057",
+    "SP-062",
+    "SP-035",
+    "SP-023"
   ],
   "relatedPatternNames": [
-    "Advanced Monitoring and Detection",
-    "Secure LLM Usage",
     "Security Monitoring and Response",
     "Incident Response",
-    "AI Governance and Responsible AI"
+    "Secure LLM Usage",
+    "Secure Agentic AI Frameworks",
+    "AI Governance and Responsible AI",
+    "Third Party Risk Management",
+    "Workload Identity, Secrets and Certificates",
+    "Data Loss and Insider Risk",
+    "Offensive Security Testing",
+    "Industrial Control Systems"
   ],
-  "threats": [
-    {
-      "id": "T-AISO-001",
-      "name": "Detection model evasion — adversary crafts activity patterns to stay below ML anomaly detection thresholds",
-      "mitigatedBy": ["CA-07", "SI-04", "CM-02", "SA-11"]
-    },
-    {
-      "id": "T-AISO-002",
-      "name": "Training data poisoning — adversary manipulates security telemetry to degrade detection model accuracy over time",
-      "mitigatedBy": ["SI-10", "CM-08", "SA-03", "SC-28"]
-    },
-    {
-      "id": "T-AISO-003",
-      "name": "AI triage hallucination — AI incorrectly classifies a critical incident as low priority, causing delayed or absent response",
-      "mitigatedBy": ["IR-04", "AU-02", "AC-05", "SA-11"]
-    },
-    {
-      "id": "T-AISO-004",
-      "name": "AI threat intelligence fabrication — hallucinated IOCs, CVE references, or threat actor attributions misdirecting investigation",
-      "mitigatedBy": ["AU-03", "SI-10", "SA-11", "CA-07"]
-    },
-    {
-      "id": "T-AISO-005",
-      "name": "Detection model concept drift — model trained on historical traffic fails to detect novel attack patterns without refresh",
-      "mitigatedBy": ["CA-07", "CM-02", "SA-11", "CM-03"]
-    },
-    {
-      "id": "T-AISO-006",
-      "name": "Analyst skill atrophy — SOC loses manual investigation capability after sustained AI dependency",
-      "mitigatedBy": ["AT-02", "AT-03", "PM-14", "PS-06"]
-    },
-    {
-      "id": "T-AISO-007",
-      "name": "Security AI system compromise — adversary targets the detection model or AI triage tool to suppress alerting",
-      "mitigatedBy": ["SI-04", "CA-07", "AU-02", "CM-02"]
-    },
-    {
-      "id": "T-AISO-008",
-      "name": "Over-automation — AI-triggered response actions causing disproportionate business disruption without human review",
-      "mitigatedBy": ["AC-05", "IR-04", "CM-03", "AU-03"]
-    },
-    {
-      "id": "T-AISO-009",
-      "name": "Third-party detection model supply chain risk — vendor model updates silently reducing detection coverage or introducing regression",
-      "mitigatedBy": ["SR-02", "SA-04", "CM-08", "SA-09"]
-    },
-    {
-      "id": "T-AISO-010",
-      "name": "Security telemetry data exposure — sensitive log and alert data processed by vendor AI with insufficient residency or access controls",
-      "mitigatedBy": ["SA-09", "SC-28", "PT-02", "AU-02"]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-031": "SP-031 runs the monitoring and sets the list, the hourly limit and the automation for any machine. This pattern covers AI that ranks the alerts and proposes an action within that list.",
+    "SP-036": "SP-036 handles the incident and orders every isolation larger than one device. This pattern passes proposals to the person SP-036 names, and leaves the decision there.",
+    "SP-027": "SP-027 gives the rules for any application that calls a language model: the provider, and the screening of text. This pattern adds what changes when the text comes from the attacker you are looking for.",
+    "SP-047": "SP-047 covers agents that act through tools: the sandbox, the tool registry and the stop. This pattern sets what an agent may do in security operations. Use both as soon as the AI can propose an action.",
+    "SP-045": "SP-045 registers and approves each use of AI, and names who answers for it. This pattern applies that to the security team, and its own register holds the approved model files.",
+    "SP-042": "SP-042 manages suppliers and their contracts. This pattern supplies the questions for a vendor whose model you can't see into.",
+    "SP-057": "SP-057 issues identities and short-lived tokens to services. This pattern gives each model one, with the right to read and propose.",
+    "SP-062": "SP-062 looks into the behaviour of staff, with HR and legal. This pattern limits what a behaviour score may be used for, and sends it to that small team.",
+    "SP-035": "SP-035 plans and runs the attack tests. This pattern uses them to measure a model, above all one you bought.",
+    "SP-023": "SP-023 protects plant equipment, where the shift supervisor decides on each isolation. This pattern keeps every AI away from it."
+  },
   "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
     {
       "id": "AC-05",
       "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
-      "id": "AT-02",
-      "name": "Literacy Training and Awareness",
-      "family": "AT",
-      "emphasis": "important"
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AT-03",
       "name": "Role-based Training",
       "family": "AT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-02",
       "name": "Baseline Configuration",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-04",
       "name": "Impact Analyses",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-08",
       "name": "System Component Inventory",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CP-13",
+      "name": "Alternative Security Mechanisms",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-03",
+      "name": "Incident Response Testing",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IR-06",
-      "name": "Incident Reporting",
+      "id": "IR-08",
+      "name": "Incident Response Plan",
       "family": "IR",
-      "emphasis": "important"
-    },
-    {
-      "id": "PM-14",
-      "name": "Testing, Training, and Monitoring",
-      "family": "PM",
-      "emphasis": "important"
-    },
-    {
-      "id": "PM-16",
-      "name": "Threat Awareness Program",
-      "family": "PM",
-      "emphasis": "important"
-    },
-    {
-      "id": "PS-06",
-      "name": "Access Agreements",
-      "family": "PS",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PT-02",
       "name": "Authority to Process Personally Identifiable Information",
       "family": "PT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PT-03",
+      "name": "Personally Identifiable Information Processing Purposes",
+      "family": "PT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PT-05",
+      "name": "Privacy Notice",
+      "family": "PT",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SA-03",
-      "name": "System Development Life Cycle",
-      "family": "SA",
-      "emphasis": "important"
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SA-04",
       "name": "Acquisition Process",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SA-09",
       "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-10",
+      "name": "Developer Configuration Management",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SA-11",
       "name": "Developer Testing and Evaluation",
       "family": "SA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-28",
       "name": "Protection of Information at Rest",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-06",
+      "name": "Security and Privacy Function Verification",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-10",
       "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SR-02",
-      "name": "Supply Chain Risk Management Plan",
-      "family": "SR",
-      "emphasis": "important"
+      "id": "SI-15",
+      "name": "Information Output Filtering",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 1,
-    "AT": 2,
+    "AC": 5,
+    "AT": 1,
     "AU": 3,
     "CA": 1,
-    "CM": 4,
-    "IR": 2,
-    "PM": 2,
-    "PS": 1,
-    "PT": 1,
-    "RA": 1,
+    "CM": 5,
+    "CP": 2,
+    "IA": 4,
+    "IR": 3,
+    "PT": 3,
+    "RA": 2,
     "SA": 4,
-    "SC": 1,
-    "SI": 2,
-    "SR": 1
-  }
+    "SC": 3,
+    "SI": 5
+  },
+  "threats": [
+    {
+      "id": "T-AISO-011",
+      "name": "Hidden instructions in a log or email steer the AI",
+      "description": "An attacker writes a sentence for the AI into a user agent, a file name, a mail or a command line. It tells the model to call the alert harmless or to use a tool. The text arrives tagged as data, the AI's account can only read and propose, and code checks each answer. High-severity rules raise their alerts whatever the AI says.",
+      "mitigatedBy": [
+        "AC-06",
+        "AC-03",
+        "AC-04",
+        "SI-10",
+        "SI-15",
+        "SA-11",
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "No tagging or filter stops every hidden instruction. One can still lower a score, get a low alert closed or trigger the isolation of a listed device.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1698"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.007"
+        }
+      ]
+    },
+    {
+      "id": "T-AISO-003",
+      "name": "The AI ranks a real attack low",
+      "description": "The model closes an attack or puts it at the bottom of the queue, and nobody opens it. No overrule is recorded, so the usual figures look good. High-severity rules bypass the score, and a person reviews a random sample every day without seeing the AI's answer.",
+      "mitigatedBy": [
+        "AU-06",
+        "CA-07",
+        "SI-04",
+        "SI-06",
+        "AU-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A sample finds a rare mistake days later, or never. A damaging attack can be over by then."
+    },
+    {
+      "id": "T-AISO-001",
+      "name": "An attacker stays below the model's threshold",
+      "description": "The attacker works slowly, copies normal behaviour or changes a file until the score drops. Tests with known attacks show how much the model misses, and rules that don't use the model look for the same steps in another way. The details of the model stay protected.",
+      "mitigatedBy": [
+        "SI-04",
+        "SI-06",
+        "SA-11",
+        "CA-07",
+        "SC-28"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A patient attacker who tests against a copy of the same product can pass both the model and the rules."
+    },
+    {
+      "id": "T-AISO-002",
+      "name": "An attacker teaches the model to ignore an attack",
+      "description": "The attacker causes many harmless-looking alerts, analysts mark them as false, and the next version learns to ignore that behaviour. A second person checks a sample of labels before retraining. The new version must still find the test attacks, which were kept out of the training data.",
+      "mitigatedBy": [
+        "CM-03",
+        "SA-11",
+        "AC-05",
+        "CM-02",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A slow campaign that matches none of the test attacks can still change the model a little."
+    },
+    {
+      "id": "T-AISO-007",
+      "name": "Someone changes a model or a suppression rule",
+      "description": "An intruder, or a colleague under pressure, raises a threshold or adds a suppression rule, and alerts stop. Only signed versions run, few people can approve, and none can approve their own change. A daily check finds a setting that differs from the register.",
+      "mitigatedBy": [
+        "CM-05",
+        "SI-07",
+        "CM-03",
+        "AC-05",
+        "IA-02",
+        "CP-10",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "In a bought product you may see only its settings. Its model can change without a trace on your side.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-AISO-008",
+      "name": "The AI isolates more than it should",
+      "description": "A wrong conclusion, or an attacker's hint, leads the AI to propose a payment server, a whole segment or a controller in a plant. The automation refuses anything outside the list and passes it to the person who decides. The AI has no token for the consoles.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "IR-04",
+        "IR-08",
+        "CM-08",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A listed laptop may be isolated by mistake. False proposals can use up the hourly limit, and a person then approves each isolation unless files are being encrypted. An old list may contain a device that has become vital."
+    },
+    {
+      "id": "T-AISO-012",
+      "name": "An isolation ends while the attacker is still there",
+      "description": "A timer runs out, a busy analyst doesn't answer, or a misled AI reports that all is clear, and the compromised machine is reconnected. Here no timer and no AI can end an isolation. An unanswered request pages the next person, and each release has a name and a reason.",
+      "mitigatedBy": [
+        "IR-04",
+        "IR-08",
+        "AC-03",
+        "AC-05",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A person can release a machine too early, and work stops for its user for as long as nobody decides."
+    },
+    {
+      "id": "T-AISO-013",
+      "name": "The AI passes case data to the attacker",
+      "description": "A hidden instruction makes the AI put names, addresses or findings into a link, an image address or a lookup that reaches the attacker. The AI service connects only to the queue, the archive, the automation and the approved model. It never opens a link from a record, and the queue shows its answers as plain text.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-04",
+        "AC-06",
+        "SI-15",
+        "SI-10"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The provider of a rented model sees what you send. A person can also copy an address that the AI repeated.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1700"
+        }
+      ]
+    },
+    {
+      "id": "T-AISO-014",
+      "name": "The AI's account or a vendor's access is misused",
+      "description": "An attacker steals the token that the AI uses, or poses as the vendor's support to be let in. Each token is short-lived and tied to one service. With it the attacker can read cases and propose, and can't isolate, delete or change a rule. Vendor staff are identified before any access.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-09",
+        "IA-08",
+        "AC-02",
+        "AC-06",
+        "SC-07",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until the token expires, the attacker can read open cases and learn what you know.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-AISO-004",
+      "name": "The AI invents a fact",
+      "description": "An assistant names a flaw that doesn't exist, blames the wrong group or describes a log line that was never written. The investigation follows it. Code looks up each number and cited record, the analyst sees the original, and training teaches people to read it first.",
+      "mitigatedBy": [
+        "SI-15",
+        "AU-03",
+        "AT-03",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Code can prove that a record exists. Whether the AI read it correctly is for the analyst to judge."
+    },
+    {
+      "id": "T-AISO-009",
+      "name": "A vendor's update weakens detection",
+      "description": "The vendor changes a model overnight, and an attack that raised an alert last week no longer does. Nobody at the vendor did anything malicious. The contract asks for notice, the attack tests run again after each update, and your own rules cover what was lost.",
+      "mitigatedBy": [
+        "SA-10",
+        "SA-09",
+        "SA-04",
+        "CM-04",
+        "SI-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some vendors change models without notice or a way back. Between two tests you won't know."
+    },
+    {
+      "id": "T-AISO-005",
+      "name": "A model trained on old data misses a new attack",
+      "description": "Attackers and your own systems change, while the model keeps to what it learned. Its error rate rises slowly. The daily sample, the attack tests and the recorded training period show it, and a new version goes through the same approval.",
+      "mitigatedBy": [
+        "CA-07",
+        "CM-02",
+        "SI-06",
+        "SA-11",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A new kind of attack is by definition missing from the tests until somebody describes it."
+    },
+    {
+      "id": "T-AISO-015",
+      "name": "The AI is unavailable during an attack",
+      "description": "The provider fails, withdraws a model or is overloaded by a flood of alerts, just when the team needs it. The queue falls back to rule severity, the rules and the automation keep working, and the team has practised a shift without the AI.",
+      "mitigatedBy": [
+        "CP-13",
+        "IR-03",
+        "CP-10",
+        "SI-04",
+        "SA-04",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The queue moves more slowly, and lower alerts wait."
+    },
+    {
+      "id": "T-AISO-006",
+      "name": "Analysts lose the skill to work without the AI",
+      "description": "After a year of reading summaries, few people can still work from the records. Nobody notices until the AI is wrong or absent. New analysts learn by hand first, everyone works some shifts without the AI, and a planted attack shows whether the skill is still there.",
+      "mitigatedBy": [
+        "AT-03",
+        "IR-03",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Practice twice a year keeps a skill alive and doesn't replace daily use."
+    },
+    {
+      "id": "T-AISO-010",
+      "name": "Security records leak through a provider",
+      "description": "Logs hold names, passwords typed in the wrong field and a map of your weaknesses. A provider keeps them longer than agreed, trains on them or is attacked itself. Secrets and names are masked before anything leaves, only the needed fields go, and the contract sets region, retention and use.",
+      "mitigatedBy": [
+        "SA-09",
+        "SA-04",
+        "SI-10",
+        "PT-03",
+        "SC-28",
+        "SC-08",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "What the provider really keeps is known to you only from its contract and its audit reports."
+    },
+    {
+      "id": "T-AISO-016",
+      "name": "Staff are scored unfairly or without their knowledge",
+      "description": "A behaviour model marks people who work at night, part-time or in another way than most. A manager sees the score and draws conclusions. The purpose is written down and limited to security, staff are told, error rates are compared between groups, and the score never decides a case.",
+      "mitigatedBy": [
+        "PT-02",
+        "PT-03",
+        "PT-05",
+        "RA-08",
+        "CA-07",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Any score influences the person who sees it, even when a rule says it decides nothing."
+    }
+  ]
 }

@@ -3,401 +3,1572 @@
   "id": "SP-033",
   "slug": "passkey-authentication",
   "title": "Passkey Authentication",
-  "description": "Deep-dive pattern for implementing phishing-resistant passwordless authentication using FIDO2 WebAuthn and passkeys. Covers platform authenticators, roaming authenticators, synced passkeys, credential lifecycle, and enterprise deployment strategies. Maps 28 NIST 800-53 controls with emphasis on cryptographic assurance and authenticator management.",
+  "description": "Security architecture for signing in staff and customers with passkeys instead of passwords. Covers enrolling, synced and device-bound passkeys, and which one each level of access needs. It also covers sessions, payment approval, recovery after a loss, and turning off weaker methods. Maps 40 NIST 800-53 controls to the steps where they act. Use it if you run a sign-in service for a workforce, for customers or for both.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-033",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Identity and Access Management",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-07",
-    "dateModified": "2026-02-07",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Informed by enterprise FIDO2 deployments in financial services where phishing-resistant authentication was mandated by regulators, and by the rapid adoption of passkeys across consumer platforms (Apple, Google, Microsoft) that is now driving enterprise adoption. Draws on practical experience migrating from TOTP and push-notification MFA to hardware security keys and platform authenticators."
+    "provenance": "Informed by enterprise FIDO2 deployments in financial services where phishing-resistant authentication was mandated by regulators, and by the rapid adoption of passkeys across consumer platforms (Apple, Google, Microsoft) that is now driving enterprise adoption. Draws on practical experience migrating from TOTP and push-notification MFA to hardware security keys and platform authenticators. Rebuilt as a model in December 2026 against W3C WebAuthn Level 3, NIST SP 800-63B-4, the NCSC's 2026 comparison of sign-in credentials and the documentation of Apple, Google, Microsoft and the FIDO Alliance."
   },
   "diagram": {
-    "svg": "/images/sp-033-passkey-authentication.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-033-passkey-authentication.svg"
   },
-  "content": {
-    "description": "Passkey Authentication represents the most significant shift in authentication since the introduction of passwords. Built on the FIDO2 standard -- which comprises the WebAuthn browser API and the CTAP2 client-to-authenticator protocol -- passkeys replace shared secrets (passwords) with public key cryptography. The user's private key never leaves the authenticator device, eliminating the entire class of credential theft attacks that dominate the threat landscape.\n\nThe core mechanism is simple. During registration, the authenticator generates a unique public-private key pair bound to the relying party's origin. The public key is sent to the server. The private key stays on the device, protected by the authenticator's secure element (TPM, Secure Enclave, hardware key). During authentication, the server sends a challenge, the authenticator signs it with the private key after local user verification (biometric or PIN), and the server verifies the signature against the stored public key. No shared secret ever crosses the network.\n\nThree authenticator types serve different use cases. Platform authenticators are built into the device -- Touch ID, Face ID, Windows Hello, Android biometrics -- offering frictionless authentication on that specific device. Roaming authenticators are external hardware keys (YubiKey, Titan, SoloKeys) that work across devices via USB, NFC, or Bluetooth, providing the highest assurance for privileged access. Synced passkeys (sometimes called multi-device credentials) synchronise private keys across a user's devices through the platform vendor's cloud (iCloud Keychain, Google Password Manager, Windows Hello) -- they sacrifice the hardware-binding property of device-bound credentials but dramatically improve usability by eliminating the per-device registration requirement.\n\nFor enterprise deployment, the security decision is which authenticator types to permit for which access levels. Device-bound passkeys (platform authenticators that do not sync, and hardware security keys) provide the highest assurance and are appropriate for privileged access, financial transactions, and high-classification data. Synced passkeys provide excellent phishing resistance with much better usability and are appropriate for the majority of workforce authentication. The pattern provides guidance for tiered authenticator policies, migration from password-based authentication, and integration with enterprise identity providers.",
-    "keyControlAreas": [
-      "Authenticator Credential Management (IA-05, IA-04, IA-02, IA-06): Passkey credential lifecycle requires careful management. IA-05 governs the full authenticator lifecycle: initial registration (binding a credential to a verified identity), credential metadata management (tracking which authenticators are registered, their type, last use, and attestation data), rotation (registering new credentials and revoking old ones), and revocation (removing credentials when devices are lost, compromised, or decommissioned). IA-04 manages the identifiers associated with passkey credentials: the credential ID is a unique handle per relying-party/authenticator combination, and the user handle links credentials to the user account without exposing personally identifiable information. IA-02 defines the authentication policy: which user verification methods are acceptable (biometric, PIN, presence-only), whether user verification is required or preferred, and which authenticator types satisfy which assurance levels. IA-06 governs authentication feedback: the system must not reveal whether a credential ID exists during authentication (preventing enumeration), and error messages must be generic. Implementation requires a credential management interface where users can register multiple passkeys, view registered credentials, and revoke lost devices -- with a secure recovery path when all credentials are lost.",
-      "Cryptographic Assurance and Key Protection (SC-12, SC-13, SC-17, SI-07): The security of passkeys rests entirely on the cryptographic implementation. SC-12 governs key generation and management: authenticators must generate key pairs using approved random number generators within their secure element, and private keys must never be exportable (for device-bound credentials) or must be protected by platform encryption (for synced credentials). SC-13 mandates approved cryptographic algorithms: WebAuthn supports ES256 (ECDSA with P-256) and RS256 (RSASSA-PKCS1-v1_5 with SHA-256); ES256 is preferred for its compact key size and strong security properties. SC-17 addresses the certificate infrastructure: FIDO attestation certificates chain to the authenticator manufacturer's root certificate, enabling the relying party to verify the authenticator model and its security properties during registration. SI-07 verifies software and firmware integrity of authenticators: FIDO Metadata Service (MDS) publishes security status for certified authenticators, including revocation of models with known vulnerabilities. Enterprises should consume MDS data to automatically adjust policy when authenticator vulnerabilities are discovered.",
-      "Registration and Ceremony Security (IA-12, IA-02, SC-23, AC-03): The registration ceremony is the critical trust establishment point. IA-12 requires identity proofing before credential registration: the user must prove their identity through an existing strong authentication method (or in-person verification for initial enrollment) before registering a passkey. If registration security is weak, attackers can register their own credentials to legitimate accounts. IA-02 defines the user verification requirement during registration: 'required' ensures biometric or PIN verification on the authenticator, establishing that the person registering is physically present. SC-23 protects the registration ceremony from replay and interception: the challenge is a cryptographic nonce with a short validity window, and the attestation response is bound to the specific origin (scheme + host + port), preventing registration on phishing sites. AC-03 enforces access control on the registration endpoint: only authenticated users can register new credentials, registration rate limits prevent credential stuffing of the registration flow, and administrative controls allow security teams to register credentials on behalf of users during onboarding. Attestation verification during registration enables the relying party to enforce authenticator type policies: accept only FIDO2 Certified authenticators, require specific authenticator models for privileged access, or distinguish between device-bound and synced credentials.",
-      "Authentication Ceremony and Phishing Resistance (SC-23, SC-08, IA-02, AC-07): The authentication ceremony provides cryptographic phishing resistance. SC-23 ensures session authenticity through the WebAuthn protocol: the authenticator signs the challenge along with the relying party ID (derived from the origin), the client data hash (including the origin URL), and a signature counter. If a user is tricked into visiting a phishing site (attacker.com instead of bank.com), the authenticator signs a challenge bound to attacker.com's origin, which the legitimate server rejects because the origin does not match. This is the fundamental advantage over passwords and OTP codes, which are origin-agnostic and can be phished and replayed. SC-08 protects the authentication flow with TLS, though WebAuthn's origin binding provides an additional layer even if TLS were compromised. IA-02 defines acceptable user verification: biometric verification provides continuous assurance of user presence, while PIN verification is a fallback. AC-07 handles failed authentication: signature verification failures, user verification failures, and credential not found errors must be rate-limited and logged. The signature counter incremented by the authenticator on each use enables detection of cloned credentials (if the counter value received is less than or equal to the stored value, the credential may have been cloned).",
-      "Enterprise Policy and Tiered Access (AC-01, AC-06, CM-06, PL-02, PM-12): Enterprise deployments require policy granularity. AC-01 defines the passkey policy: which authenticator types are accepted (platform, roaming, synced), minimum authenticator assurance level per resource sensitivity, attestation requirements, and user verification requirements. AC-06 implements tiered access through authenticator strength: standard workforce access may accept any passkey type, but privileged access management requires device-bound credentials (hardware security keys or non-synced platform authenticators). CM-06 enforces configuration settings on managed devices: ensuring platform authenticators are enabled, secure element is available, and biometric enrollment is completed. PL-02 documents the passkey deployment plan: phased rollout starting with IT and security teams, progressive enrollment campaigns, and timeline for password deprecation. PM-12 ensures the insider threat programme accounts for passkey-specific risks: synced credentials accessible from personal devices, registered credentials surviving offboarding if not revoked. Enterprise policy should distinguish between three tiers: Tier 1 (standard access) accepts all FIDO2 authenticator types including synced passkeys; Tier 2 (elevated access) requires device-bound credentials with user verification; Tier 3 (privileged access) requires hardware security keys with attestation verification.",
-      "Recovery and Fallback Mechanisms (IA-05, CP-02, IA-12, AC-14): Recovery from credential loss is the hardest problem in passwordless authentication. IA-05 mandates backup authenticator registration: users must register at least two credentials on different devices or authenticator types, ensuring that loss of a single device does not lock the user out. CP-02 includes passkey recovery in the contingency plan: what happens when a user loses all registered devices, how temporary access is granted during recovery, and how identity is re-verified before registering new credentials. IA-12 applies identity proofing to recovery: the recovery process must verify the user's identity with assurance equivalent to initial enrollment -- otherwise recovery becomes the weakest link that attackers target. AC-14 defines permitted actions without authentication during recovery transitions: the organisation may maintain a sealed recovery process (e.g., supervisor-verified in-person re-enrollment) that does not rely on any digital credential. Common anti-patterns to avoid: recovery via email/SMS OTP (downgrades to phishable factor), recovery codes stored by the user (reverts to shared secret), and self-service recovery without identity verification (enables account takeover).",
-      "Audit and Compliance (AU-02, AU-03, AU-06, CA-02): Passkey operations must be comprehensively audited. AU-02 defines auditable events: credential registration (including authenticator type, attestation, user verification method), successful and failed authentications (including signature counter values), credential revocation, recovery operations, and policy changes. AU-03 specifies record content: credential ID (never the private key), authenticator AAGUID (identifying the model), attestation trust path, user verification method used, signature counter, client origin, and IP address. AU-06 analyses passkey-specific anomalies: signature counter regression (potential credential cloning), registration from unexpected locations, rapid credential registration across many accounts (potential bulk attack), and authentication from authenticators that should have been revoked. CA-02 assesses the passkey deployment: testing that attestation verification is working, that revoked credentials are truly denied, that recovery processes maintain assurance level, and that tier policies are enforced correctly."
+  "architecture": {
+    "zones": [
+      {
+        "id": "users",
+        "name": "People and their devices",
+        "trust": "Managed or personal; may hold malware",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "outside",
+        "name": "Outside services",
+        "trust": "Outside your control; evidence checked",
+        "icon": "osa_cloud"
+      },
+      {
+        "id": "platform",
+        "name": "Sign-in platform",
+        "trust": "Holds public keys; verifies every claim",
+        "icon": "osa_server_identity",
+        "protected": true
+      },
+      {
+        "id": "apps",
+        "name": "Applications",
+        "trust": "Accept signed tokens from the platform",
+        "icon": "osa_server_web"
+      },
+      {
+        "id": "teams",
+        "name": "Internal teams",
+        "trust": "Named accounts, attested security keys",
+        "icon": "osa_users_blue_green"
+      }
     ],
-    "assumptions": "Applications support the WebAuthn API (all major browsers have supported it since 2019). Users have devices with platform authenticators (Touch ID, Face ID, Windows Hello, Android biometrics) or the organisation provides hardware security keys. The Identity Provider supports FIDO2/WebAuthn as an authentication method. User devices are running sufficiently recent operating systems to support passkeys (iOS 16+, Android 9+, macOS Ventura+, Windows 10 build 1903+). The organisation has a credential management interface or can build one. A recovery process exists for users who lose all registered credentials.",
-    "typicalChallenges": "The biggest challenge is the transition period: organisations cannot simply switch off passwords overnight, so they run dual authentication paths (passwords and passkeys) for months or years, during which the password path remains the weakest link. Synced passkeys create a new dependency on platform vendors (Apple, Google, Microsoft) for key synchronisation security and availability. Enterprise use of synced passkeys means credentials may reside on personal devices, complicating offboarding -- credential revocation at the relying party is essential but does not remove the synced credential from the user's device. Hardware security key deployment at scale requires logistics: procurement, distribution, replacement for lost keys, and user training. Some legacy enterprise applications cannot integrate WebAuthn and require proxy-based solutions. Users with accessibility needs may struggle with biometric verification; PIN-based user verification must be available as an alternative. Cross-platform passkey synchronisation between Apple and Google ecosystems is improving but not seamless. Attestation verification is operationally complex: maintaining trust stores, consuming FIDO MDS updates, and handling authenticators that do not provide attestation.",
-    "indications": "This pattern is indicated for any organisation seeking to eliminate phishing as a viable attack vector against their users. It is particularly relevant for: financial services organisations facing sophisticated phishing campaigns, organisations subject to regulatory requirements for phishing-resistant MFA (US Executive Order 14028, PCI DSS v4.0 requirement 8.4.2), organisations with high-value accounts requiring strong authentication (administrators, executives, developers with production access), consumer-facing services wanting to improve authentication UX while strengthening security, and organisations already deploying FIDO2 hardware keys that want to extend passwordless authentication to the broader workforce via synced passkeys.",
-    "contraIndications": "Organisations whose user base primarily uses devices that do not support WebAuthn (legacy browsers, very old operating systems) cannot deploy passkeys without first upgrading the device estate. Environments requiring authentication from shared or kiosk devices where biometric enrollment is impractical may need alternative approaches (though roaming authenticators work in this scenario). Organisations that require credential escrow or recovery through the IdP alone (without any user-side component) face challenges with the decentralised nature of passkey storage. If the threat model requires that no credential material ever leaves a certified hardware boundary, synced passkeys are inappropriate and only device-bound credentials (hardware keys, non-synced platform authenticators) should be used.",
-    "threatResistance": "Passkey Authentication provides the strongest available protection against credential-based attacks. Phishing attacks are cryptographically defeated: the authenticator binds the assertion to the relying party's origin, so credentials cannot be replayed on a different site even if the user is tricked into interacting with a phishing page (SC-23, IA-02). Credential stuffing and password spraying are eliminated: there are no passwords to stuff or spray (IA-05). Man-in-the-middle attacks are prevented: even if an attacker intercepts the authentication flow, they cannot forge the authenticator's signature (SC-13, SC-08). Credential theft from server breaches is neutralised: servers store only public keys, which are useless to attackers (SC-12). SIM swapping attacks that compromise SMS MFA are irrelevant: passkeys do not rely on phone numbers (IA-05). Push notification fatigue attacks (MFA bombing) are eliminated: passkeys require local user verification, not remote approval (IA-02). Credential cloning is detectable through signature counter validation for device-bound credentials and is prevented by secure element hardware for certified authenticators (SI-07). The remaining attack surface is primarily social engineering of the recovery process and compromise of the platform sync mechanism for synced passkeys."
+    "components": [
+      {
+        "id": "employee",
+        "name": "Employee",
+        "zone": "users",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Keeps two passkeys, approves only a sign-in they started, and reports a loss at once."
+      },
+      {
+        "id": "customer",
+        "name": "Customer",
+        "zone": "users",
+        "kind": "actor",
+        "role": "customer",
+        "description": "Signs in with a passkey on a device and password manager of their own choice."
+      },
+      {
+        "id": "device",
+        "name": "Phone or laptop",
+        "zone": "users",
+        "kind": "system",
+        "icon": "osa_laptop",
+        "description": "Shows the sign-in page, checks the person and signs the challenge."
+      },
+      {
+        "id": "browser",
+        "name": "Browser",
+        "zone": "users",
+        "kind": "service",
+        "icon": "osa_window",
+        "description": "Offers a passkey only on the domain that it was made for.",
+        "partOf": "device"
+      },
+      {
+        "id": "passkey-manager",
+        "name": "Password manager",
+        "zone": "users",
+        "kind": "service",
+        "icon": "osa_wallet",
+        "description": "Creates and keeps the passkeys, and syncs most of them. Often called a credential manager.",
+        "partOf": "device"
+      },
+      {
+        "id": "security-key",
+        "name": "Security key",
+        "zone": "users",
+        "kind": "system",
+        "icon": "osa_hardware_token",
+        "description": "Holds device-bound passkeys in its own hardware, and can prove its make and model."
+      },
+      {
+        "id": "sync-service",
+        "name": "Passkey sync service",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_cloud",
+        "description": "Keeps encrypted copies of synced passkeys and restores them to a new device. Run by Apple, Google, Microsoft or another supplier."
+      },
+      {
+        "id": "metadata",
+        "name": "FIDO Metadata Service",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_ledger",
+        "description": "Publishes a signed list of authenticator models, their certificates and their known flaws."
+      },
+      {
+        "id": "passkey-server",
+        "name": "Passkey server",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Makes each challenge, verifies the answer and applies the rule for the level. Often part of the identity provider."
+      },
+      {
+        "id": "level-rules",
+        "name": "Level rules",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "Say which passkeys each level of access accepts.",
+        "partOf": "passkey-server"
+      },
+      {
+        "id": "key-register",
+        "name": "Passkey register",
+        "zone": "platform",
+        "kind": "data-asset",
+        "icon": "osa_database",
+        "description": "The public key, model, flags and dates of every passkey, by account.",
+        "partOf": "passkey-server"
+      },
+      {
+        "id": "recovery",
+        "name": "Recovery service",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_lifecycle",
+        "description": "Suspends lost passkeys, and opens a new registration once a check is complete."
+      },
+      {
+        "id": "application",
+        "name": "Application",
+        "zone": "apps",
+        "kind": "system",
+        "icon": "osa_server_web",
+        "description": "Reads the level and the time of the sign-in, and keeps the session."
+      },
+      {
+        "id": "identity-admin",
+        "name": "Identity Administrator",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Configures the passkey rules, turns off weaker methods and removes the passkeys of leavers.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-24",
+          "CM-06",
+          "CM-07",
+          "CM-08",
+          "IA-02",
+          "IA-03",
+          "IA-04",
+          "IA-05",
+          "IA-09",
+          "PS-04",
+          "SC-08",
+          "SC-12",
+          "SC-13",
+          "SC-17",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "service-desk",
+        "name": "Service Desk",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "service-desk",
+        "description": "Repeats the identity check before a recovery, and answers for every agent who does it.",
+        "answersFor": [
+          "AC-06",
+          "AT-03",
+          "IA-12"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds the sign-in page, the checks on each response and the sessions that follow.",
+        "answersFor": [
+          "AC-07",
+          "AC-12",
+          "IA-08",
+          "IA-11",
+          "SC-11",
+          "SC-18",
+          "SC-23"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Approves the level of each application and the password managers that may hold work passkeys.",
+        "answersFor": [
+          "AC-05",
+          "AT-02",
+          "CA-02",
+          "CP-02",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates unusual passkey changes and leads the response to a stolen account.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-09",
+          "IR-04",
+          "SI-03",
+          "SI-04",
+          "SI-05"
+        ]
+      }
+    ],
+    "map": [
+      "employee device device device security-key customer",
+      "metadata sync-service application passkey-server passkey-server recovery",
+      ". developer security-manager identity-admin security-operations service-desk"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "enrol",
+        "name": "Enrol"
+      },
+      {
+        "id": "use",
+        "name": "Sign in and use"
+      },
+      {
+        "id": "run",
+        "name": "Operate and maintain"
+      },
+      {
+        "id": "lost",
+        "name": "Respond to a loss"
+      }
+    ],
+    "flows": [
+      {
+        "id": "levels",
+        "phase": "set",
+        "from": "identity-admin",
+        "to": "passkey-server",
+        "does": "Set a passkey rule per level",
+        "note": "1: any passkey; 2: plus a device certificate; 3: plus an attested security key",
+        "test": "Open a level 3 system with a synced passkey, then a level 2 one from an unenrolled laptop. Expect two refusals.",
+        "see": "SP-032",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-24",
+          "AC-05",
+          "IA-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "models",
+        "phase": "set",
+        "from": "passkey-server",
+        "to": "metadata",
+        "does": "Fetch approved key models",
+        "note": "Signed FIDO metadata (MDS) verified monthly; models with open flaws refused",
+        "test": "Mark a test model as compromised in a copy of the list. Expect new registrations of that model to be refused.",
+        "icon": "osa_checklist",
+        "controls": [
+          "SC-17",
+          "SI-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "register",
+        "phase": "enrol",
+        "from": "device",
+        "to": "passkey-server",
+        "does": "Register a passkey",
+        "note": "After an identity check; challenge, origin and user verification (UV) checked",
+        "test": "Try to register from an hour-old session, then with a used invitation. Expect both to be refused.",
+        "see": "SP-010",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-12",
+          "IA-08",
+          "IA-05",
+          "AC-03",
+          "IA-02",
+          "SC-23",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "enrol",
+        "from": "passkey-server",
+        "to": "passkey-server",
+        "does": "Check what the key can prove",
+        "note": "Attestation chain to MDS root; BE, BS and AAGUID stored as unproven without it",
+        "test": "Register a software passkey that claims a security key's AAGUID. Expect level 3 to refuse it.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SC-17",
+          "IA-04",
+          "IA-05",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "backup",
+        "phase": "enrol",
+        "from": "device",
+        "to": "sync-service",
+        "does": "Back up the synced passkey",
+        "note": "End-to-end encrypted; work passkeys sync to managed devices only",
+        "test": "Sign in to the work account from a personal phone. Expect no work passkey to arrive on it.",
+        "icon": "osa_backup",
+        "controls": [
+          "SC-12",
+          "CM-06",
+          "SA-09",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "second",
+        "phase": "enrol",
+        "from": "security-key",
+        "to": "device",
+        "does": "Add a second passkey",
+        "note": "CTAP over USB or NFC; fresh sign-in first, then a notice to every contact",
+        "test": "Add a passkey from an old session. Expect a new sign-in first, then a notice at every registered contact.",
+        "icon": "osa_hardware_token",
+        "controls": [
+          "IA-05",
+          "IA-11",
+          "CP-02"
+        ]
+      },
+      {
+        "id": "person",
+        "phase": "use",
+        "from": "employee",
+        "to": "device",
+        "does": "Check the person on the device",
+        "note": "Face, fingerprint or device PIN, checked on the device and never sent",
+        "test": "Open a copy of the sign-in page on another domain. Expect the device to offer no passkey.",
+        "icon": "osa_biometric",
+        "controls": [
+          "IA-02",
+          "AT-02",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "signin",
+        "phase": "use",
+        "from": "device",
+        "to": "passkey-server",
+        "does": "Sign in with a passkey",
+        "note": "Challenge, domain, origin and UV flag; from level 2 the device certificate too",
+        "test": "Replay a captured response, then send one without the UV flag. Expect both to be refused.",
+        "see": "SP-032",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "IA-08",
+          "IA-03",
+          "SC-23",
+          "SC-13",
+          "AC-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "session",
+        "phase": "use",
+        "from": "passkey-server",
+        "to": "application",
+        "does": "Start a session for the level",
+        "note": "Level and time in a signed token; level 3: 12 hours, or 15 minutes idle",
+        "test": "Leave a level 3 session idle for 16 minutes. Then copy a live cookie to another laptop. Expect two refusals.",
+        "see": "SP-032",
+        "icon": "osa_clock",
+        "controls": [
+          "AC-12",
+          "IA-11",
+          "SC-23",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "confirm",
+        "phase": "use",
+        "from": "device",
+        "to": "application",
+        "does": "Confirm the payment details",
+        "note": "Fresh passkey; payee and amount shown by the browser (SPC) or the bank's app",
+        "test": "Change the payee by script after the person approves. Expect the server to refuse the payment.",
+        "see": "SP-050",
+        "icon": "osa_payment",
+        "controls": [
+          "SC-11",
+          "IA-11",
+          "SC-18",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "weaker",
+        "phase": "run",
+        "from": "identity-admin",
+        "to": "passkey-server",
+        "does": "Turn off the weaker methods",
+        "note": "Password, SMS, push and email links off once two passkeys have worked",
+        "test": "Claim a browser without passkey support, then ask for a text code. Expect another passkey or recovery on offer.",
+        "see": "SP-032",
+        "icon": "osa_disposal",
+        "controls": [
+          "CM-07",
+          "CM-08",
+          "IA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "run",
+        "from": "passkey-server",
+        "to": "security-operations",
+        "does": "Report passkey changes",
+        "note": "SIEM alert on a new passkey after recovery, a fallback or a counter that stalls",
+        "test": "Add a passkey to a test account right after a recovery. Expect an alert the same hour.",
+        "see": "SP-031",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-09",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "leaver",
+        "phase": "run",
+        "from": "identity-admin",
+        "to": "passkey-server",
+        "does": "Remove a leaver's passkeys",
+        "note": "Public keys deleted and sessions ended within the hour; security keys returned",
+        "test": "Use a leaver's passkey from a phone they kept. Expect a refusal, and no session left open.",
+        "see": "SP-010",
+        "icon": "osa_door",
+        "controls": [
+          "PS-04",
+          "AC-02",
+          "AC-12",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "suspend",
+        "phase": "lost",
+        "from": "customer",
+        "to": "recovery",
+        "does": "Suspend a lost passkey",
+        "note": "Open at any hour; one factor is enough; passkey blocked and sessions ended",
+        "test": "Report a test phone lost without using that phone. Expect its passkey and sessions refused within minutes.",
+        "see": "SP-050",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IA-05",
+          "AC-12",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "recover",
+        "phase": "lost",
+        "from": "service-desk",
+        "to": "recovery",
+        "does": "Repeat the identity check",
+        "note": "Call-back and manager's word, or ID check again; administrators in person",
+        "test": "As an agent, open a recovery for a test account with no completed check. Expect the tool to refuse.",
+        "see": "SP-048",
+        "icon": "osa_phone",
+        "controls": [
+          "IA-12",
+          "AT-03",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "renew",
+        "phase": "lost",
+        "from": "recovery",
+        "to": "passkey-server",
+        "does": "Open one new registration",
+        "note": "Single-use code: 10 min by phone, else 1 hour recommended; every contact told",
+        "test": "Use one code twice, then another after its time is up. Expect one registration and two refusals.",
+        "see": "SP-010",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "IA-05",
+          "AC-07",
+          "AC-03"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set the rule for each level and register the passkeys. The next follow a sign-in from the person to the application, and on to a payment. Then the weaker methods and the passkeys of leavers are removed. The last steps follow a lost passkey from the report to a new registration. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A passkey replaces a password with a pair of keys. Your server keeps the public key. The private key stays with the person, on a phone, a laptop or a security key, and signs a one-time challenge after a face, a fingerprint or a PIN. The browser offers a passkey only on the domain it was made for, so a copied sign-in page gets nothing it can use.\n\nThere are two kinds. A device-bound passkey stays in the hardware that made it, such as a security key. A synced passkey is copied, encrypted, to the person's other devices by Apple, Google, Microsoft or another password manager. Both kinds resist phishing. A synced one survives the loss of a phone, and its safety also depends on the person's account with that supplier.\n\nThe pattern sets three levels of access. Level 1 accepts any passkey, and suits customers and the least sensitive staff applications. Level 2 adds the certificate of a device you manage. Level 3 is for administrators, and also asks for a security key whose maker vouches for the model. Your server can prove what that key is. What it learns about most other passkeys is an unproven claim.\n\nThe protection against phishing starts on the day an account stops accepting passwords, text codes and push prompts. Until then an attacker can ask for one of those. Plan that day for each group of accounts. Plan recovery with the same care, because a caller who persuades the service desk to register a new passkey has no need to phish.\n\nA passkey protects the moment of signing in. A session follows, and a thief can steal that. So the pattern also covers short sessions, a fresh passkey before a risky action, and payments. WebAuthn Level 3, the standard behind passkeys, became a W3C Recommendation on 25 August 2026. SP-032 designs the sign-in service in which this pattern works.",
+    "keyControlAreas": [
+      "Set a passkey rule per level (AC-24, AC-05, IA-03): Give each application a level. Level 1 accepts any passkey that checks the person (user verification). It can meet NIST's AAL2 if the supplier protects the copies as SP 800-63B requires. Level 2 adds the certificate of an enrolled device, its key in hardware (SP-024, SP-029). The certificate proves the device. Few phones and laptops can prove where a passkey is kept. Level 3 also needs a listed security key. AAL3 requires a key that can't be exported, so a synced passkey never qualifies. It also requires FIPS 140 validation, so check that for each model you list. Two people approve a change to these rules.",
+      "Check what the key can prove (SC-17, IA-04, SI-05): The backup-eligible flag (BE) says whether a passkey may be copied, and never changes. The backup-state flag (BS) says whether a copy exists now. The AAGUID names the model. Without attestation, altered software can send any value for all three. Attestation is a signature that you verify against the FIDO Metadata Service. It proves the model, and so whether the key can leave. Ask for it (\"direct\"), because browsers remove it by default. Synced passkeys have none that proves their hardware. Microsoft Entra can enforce it for security keys and its Authenticator app. For Windows Hello it can't. Apple's version proves a managed device with your own certificate, and that passkey still syncs. Attestation is checked once, so people register again when you raise a level. Withdraw a model with a serious flaw.",
+      "Back up the synced passkey (SC-12, SA-09, CM-06): Apple and Google encrypt the copies end to end. To restore them, a thief needs the account, and the passcode of one of the person's devices or approval on it. Several other well-known managers store passkeys without a second factor, according to a report the NCSC cites. For work, choose the manager and control the account. With managed Apple accounts you can limit syncing to managed devices. Apple's and Google's own managers offer no way to keep a passkey on one device.",
+      "Register a passkey (IA-12, IA-08, AC-03): The check before the first passkey decides how far you can trust it. SP-010 verifies a new employee, and a one-time code handed over that day opens the registration. On an existing account a stolen password could open it, so register staff on managed devices, and administrators in person. A customer first signs in with every factor the account has. Tell every contact you hold.",
+      "Add a second passkey (IA-05, IA-11, CP-02): Give staff two passkeys on separate hardware, such as a laptop and a security key. Give administrators two security keys, one of them locked away. Ask for a fresh sign-in first. For customers, a second one in another password manager covers the loss of the account that syncs the first.",
+      "Sign in with a passkey (IA-02, IA-03, SC-23, SC-13, AC-07): Refuse a response with a used challenge, a wrong origin or no user verification. From level 2, check the device certificate too. An authenticator without a signature counter leaves the value at zero, so skip that check when the stored and new values are both zero. If either is above zero and the new one hasn't risen, the key may be copied, the authenticator faulty or two responses out of order. Ask for another passkey, and investigate. People can scan a QR code to use a phone's passkey on another computer. Bluetooth proves that the two are close, so allow it. Teach people to scan only for a sign-in they started.",
+      "Protect the sign-in page (SC-18, SC-08, SI-02): A hostile script on your page can relay a sign-in, or register the attacker's key instead. Allow listed scripts only, with a content security policy. Remove unused subdomains, since a passkey can work across the whole domain. Watch for certificates you didn't order (SP-061). Patch browsers and the sign-in service.",
+      "Start a session for the level (AC-12, IA-11, IA-09, SI-03): Whoever copies a session cookie is signed in. End a level 3 session after 12 hours, or 15 minutes idle, NIST's figures for AAL3 (SP-032 has the others). Bind the session to the device with a certificate at the gateway (SP-029) and tokens to a key (SP-032). Ask for the passkey again before a risky action, such as adding an administrator. Protect devices against malware, which can use an open session.",
+      "Confirm the payment details (SC-11, IA-11): The person sees a prompt for the site, and never the challenge. A payment's hash in the challenge ties the signature to that payment, and proves nothing about what the person saw. With Secure Payment Confirmation the browser shows the payee and the amount, and both are signed. Chrome and Edge offer it on Android, macOS and Windows. Elsewhere, show the details in your own app on a registered phone (SP-050).",
+      "Turn off the weaker methods (CM-07, CM-08, AT-02): List every application and every way in: passwords, text codes, push prompts, email links, device codes and old protocols. Start with administrators, the service desk and finance. When a person has used two passkeys, turn the rest off for that account. One backed-up passkey is enough for a customer. A relay can claim that the browser lacks passkey support, so answer a failed passkey with another passkey or with recovery. Customers who can't use one keep a password and a second factor, with lower limits.",
+      "Remove a leaver's passkeys (PS-04, AC-02): You can't erase a passkey from someone's own phone. Delete the public key on your server, and every copy stops working. End the sessions too. Do both within the hour (SP-010). Where people share an account, give each their own passkey.",
+      "Suspend a lost passkey (IR-04, IA-05): Take reports at any hour. Ask for less proof to suspend a passkey than to add one. A synced passkey is one key on all the person's devices, so suspending it stops them all. If the thief can't know the passcode, erase the phone remotely and lift the suspension after a sign-in with another passkey. If they might, delete the passkey and register a new one.",
+      "Repeat the identity check (IA-12, AT-03, AC-06): A person with no passkey left proves who they are as strictly as on the first day. For staff, the service desk calls the registered number and the manager confirms (SP-048). If that phone is gone too, repeat the identity check, or have the manager hand over a code in person. An administrator comes in person, and a second administrator opens the recovery. For customers, repeat the check that opened the account. If there was none, NIST accepts two recovery codes of different kinds, such as one printed at enrolment and one sent. An emailed code alone makes the account as weak as the mailbox.",
+      "Open one new registration (IA-05, AC-07, AC-03): NIST gives a code sent by text or voice ten minutes, and an emailed one 24 hours. OSA recommends an hour at most for a code that is emailed or handed over. A fake page can collect both of a customer's codes. So OSA also recommends a day's hold on new payees and changes of contact details. Codes never add a phone to a payment app: that takes the old phone or the identity check (SP-050). Limit attempts, and tell every contact.",
+      "Report passkey changes (AU-02, AU-03, AU-06, AU-09, SI-04, CA-02): Record each registration, sign-in, fallback, removal and recovery, with the credential ID, model, flags and counter. Keep the records out of the sign-in administrators' reach. Alert on a passkey added after a recovery, and on one session in two places. OSA recommends testing the rules every quarter, with a synced passkey at level 3, a leaver's key and a caller who claims a lost phone."
+    ],
+    "assumptions": "Your people have phones or laptops that support passkeys, or you give them security keys. You have a sign-in service that supports WebAuthn, or you're choosing one. Some applications still ask for a password. Customers choose their own devices and password managers, and you can't inspect either. Attackers send convincing pages, buy stolen cookies and phone your service desk.",
+    "typicalChallenges": "Passwords and passkeys run side by side for months, and nobody sets the end date. An executive wants an exception. Hundreds of security keys have to be bought, posted, replaced and collected again. A work passkey ends up in a private password manager. Someone can't use a face or a fingerprint, so a PIN has to work everywhere. Customers don't know where their passkey is stored, and call when they change from one make of phone to another. The recovery process was written for passwords and still sends a link by email. An old application can't use passkeys and needs a gateway in front (SP-032).",
+    "indications": "Use this pattern when phishing or stolen passwords are among your main causes of incidents, when you replace codes and push prompts, or when a rule asks for phishing-resistant sign-in. NIST requires it for US federal staff. PCI DSS accepts a synced FIDO2 passkey alone for access to card systems (8.4.2). For administrators and remote access it asks for a further factor, such as a PIN or a biometric. Agree with your assessor whether the passkey's own PIN counts.",
+    "contraIndications": "Software that signs in without a person needs SP-057. If a rule says that no key may leave certified hardware, skip synced passkeys and issue security keys to everyone. On shared computers and kiosks, use security keys or a badge that supports FIDO2. If most of your customers have devices without passkey support, keep a password and a second factor while you wait. To prove an age or a qualification, use SP-052, because a passkey shows only that the same person has returned.",
+    "threatResistance": "Once the weaker methods are off, copied sign-in pages, guessed passwords, SIM swaps and repeated push prompts stop working. A stolen passkey register holds public keys only. Five attacks remain. A session can be stolen after a sound sign-in. Malware on the device can act while the person is signed in, or change what they approve. A caller can deceive the service desk, or pass the identity check with forged papers. Someone who takes over the account that syncs the passkeys, and knows a device's passcode, has them all. An account that still accepts a weaker method, or recovers with codes alone, can be attacked through it.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "New people are identified before they get an account, and leavers are reported the same day.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "One sign-in service covers your applications.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Work phones are enrolled and hold a device certificate.",
+        "pattern": "SP-024"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "You hold at least two verified contacts for each person."
+      }
+    ]
   },
   "examples": {
-    "Consumer Service Deployment": [
-      "Offer passkey registration during login: 'Sign in faster with Face ID' prompt after successful password+MFA authentication",
-      "Support synced passkeys across Apple and Google ecosystems, enabling passwordless login from any user device",
-      "Implement conditional UI: browser auto-fills passkey credential if available, falls back to password field if not",
-      "Track passkey adoption metrics: registration rate, authentication success rate, password fallback rate"
+    "Online Shop": [
+      "Customers are offered a passkey right after a normal sign-in, and any password manager will do",
+      "Once the passkey is backed up, the shop asks to remove the password from the account",
+      "A change of delivery address or a saved card asks for the passkey again",
+      "Recovery takes a code sent by email and one printed at enrolment, then holds orders to new addresses for a day"
     ],
-    "Enterprise Workforce (Tiered Model)": [
-      "Tier 1 (all staff): Register synced passkey via company OIDC IdP, replaces password+TOTP for email, HR, and standard apps",
-      "Tier 2 (developers, finance): Require device-bound platform authenticator (Touch ID with non-synced credential) for code repos and financial systems",
-      "Tier 3 (admins, executives): Require FIDO2 hardware security key (YubiKey 5) with attestation verification for privileged access management",
-      "Enforce minimum two registered credentials per user: one platform authenticator + one hardware key for recovery"
+    "Bank With a Mobile App": [
+      "Customers sign in with a passkey, and the app holds a separate key that shows which phone is calling",
+      "A new phone needs approval on the old one, or the identity check that opened the account",
+      "On the web, the browser shows the payee and amount where it can, and the app does so for everyone else",
+      "A lost phone can be reported by voice at any hour, and the bank deletes the passkey if the passcode was seen"
     ],
-    "Migration from Legacy MFA": [
-      "Phase 1: Enable passkey as optional additional authenticator alongside existing TOTP/push MFA",
-      "Phase 2: Passkey enrollment campaign with in-person support; track adoption to 80% threshold",
-      "Phase 3: Make passkey the default authentication method; TOTP available as temporary fallback with time limit",
-      "Phase 4: Deprecate TOTP and push MFA; passkey-only with hardware key recovery for credential loss"
+    "Company With Managed Laptops": [
+      "Any passkey opens the staff news page, and all other applications also need a managed laptop's certificate",
+      "New staff receive a security key with their badge, as the second passkey",
+      "Passwords went off by department over nine months, the service desk first",
+      "The service desk calls back and asks the manager before it opens a registration"
     ],
-    "High-Assurance Financial Transaction Signing": [
-      "Register device-bound platform authenticator specifically for transaction signing (separate from login credential)",
-      "Payment over threshold triggers WebAuthn assertion with transaction details in the challenge (what-you-see-is-what-you-sign)",
-      "Authenticator signs challenge containing recipient, amount, and timestamp; server verifies signature before executing transfer",
-      "Signature counter and user verification flag confirmed for every transaction; any anomaly blocks the transaction"
+    "Administrators of Critical Systems": [
+      "Each has two security keys of a listed model, bought from the maker and registered in person",
+      "The server refuses a key without valid attestation, even if it names the right model",
+      "Sessions end after 15 idle minutes, and each change of rights asks for a touch of the key",
+      "A lost key means a visit to the security office with the spare or a photo ID"
     ],
     "Developing Areas": [
-      "Cross-platform passkey synchronisation security remains a significant trust question. Apple iCloud Keychain, Google Password Manager, and Microsoft Windows Hello each implement different sync encryption models, key escrow mechanisms, and recovery paths. No independent audit of these sync mechanisms has been published, and enterprises must trust platform vendor security claims without the ability to verify the cryptographic guarantees around synced credential material.",
-      "Enterprise passkey provisioning at scale lacks mature tooling. Onboarding thousands of users to passkeys requires coordinated registration campaigns, helpdesk support for edge cases, and integration with identity governance platforms that were designed for password lifecycle management. Fewer than 10% of enterprise IdPs offer automated passkey enrollment workflows, forcing organisations into manual or semi-automated processes.",
-      "Account recovery when all passkeys are lost is the unsolved hard problem of passwordless authentication. Current approaches -- recovery codes (revert to shared secrets), email-based recovery (downgrade to phishable factor), or in-person re-enrollment (does not scale) -- each undermine the security model in different ways. The FIDO Alliance is exploring social recovery and delegated recovery protocols, but no standardised solution has reached production maturity.",
-      "Passkey adoption rates vary dramatically by sector. Consumer services with young, mobile-first user bases report 30-50% passkey registration rates within months of launch, while regulated enterprises in financial services and healthcare see single-digit adoption due to legacy device estates, accessibility requirements, and conservative change management. Bridging this gap requires sector-specific deployment strategies that current vendor guidance does not adequately address.",
-      "The attestation trust model adds operational complexity that most organisations underestimate. Maintaining FIDO Metadata Service (MDS) trust stores, interpreting attestation certificates, and making policy decisions based on authenticator security properties requires cryptographic expertise that security teams typically lack. The distinction between basic, self, and attCA attestation types, combined with the growing diversity of authenticator models, creates a trust evaluation problem that has no simple tooling solution."
+      "Sessions tied to a device make a stolen cookie useless elsewhere. Google turned on Device Bound Session Credentials for Workspace users of Chrome on Windows in May 2026, and the W3C text is still a working draft. Keep the other session limits until the browsers you support have it.",
+      "People will be able to move passkeys between password managers. The FIDO Alliance's exchange format is a Proposed Standard, and the transfer protocol is still a working draft. A passkey that moves takes its trust from the new manager, so check your rules for work passkeys.",
+      "Recovery is likely to draw more attackers as passkeys spread. The NCSC said so in its 2026 comparison, and expects that services may need stronger methods than most use today.",
+      "Browsers can now show the payee and the amount and have both signed. Secure Payment Confirmation is a W3C Candidate Recommendation Draft, last updated on 30 November 2026.",
+      "Most passkeys today use elliptic curves, which a large quantum computer could break. Keep a list of the algorithms in your register, and follow SP-040 for the change."
     ]
   },
   "references": [
     {
-      "title": "W3C Web Authentication (WebAuthn) Level 3",
+      "title": "W3C: Web Authentication, Level 3",
       "url": "https://www.w3.org/TR/webauthn-3/",
-      "note": "The W3C specification for the WebAuthn browser API. Defines the credential creation and assertion ceremonies, authenticator types, attestation formats, and extensions."
-    },
-    {
-      "title": "FIDO Alliance: Passkeys Overview",
-      "url": "https://fidoalliance.org/passkeys/",
-      "note": "The FIDO Alliance's overview of passkeys including multi-device credentials, synced passkeys, and the enterprise deployment model. Good starting point for understanding the ecosystem."
+      "note": "The standard, a W3C Recommendation since 25 August 2026. See sections 6.1.1 for counters, 6.1.3 for the backup flags and 13.4.4 for the limits of attestation."
     },
     {
       "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
       "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
-      "note": "NIST guidance on authenticator types and assurance levels. Classifies FIDO2 authenticators and defines requirements for AAL2 and AAL3."
+      "note": "What AAL2 and AAL3 require, the session limits for each, and the accepted ways to recover an account (section 4.2). A method of your own, such as a call-back and the manager's word, needs a documented risk analysis."
     },
     {
-      "title": "FIDO Metadata Service (MDS)",
+      "title": "NIST SP 800-63B-4, Appendix B: Syncable Authenticators",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b/syncable/",
+      "note": "The conditions for synced passkeys at AAL2, why they can't reach AAL3, and how to use the flags and attestation."
+    },
+    {
+      "title": "NCSC: Comparing traditional user credentials and FIDO2 credentials",
+      "url": "https://www.ncsc.gov.uk/paper/traditional-user-and-fido2-credentials-personal-use",
+      "note": "Goes through each stage of a credential and the attacks seen at each, including downgrade, malware, sync accounts and recovery. It covers personal use."
+    },
+    {
+      "title": "FIDO Alliance: Metadata Service",
       "url": "https://fidoalliance.org/metadata/",
-      "note": "Repository of authenticator security metadata including certification status, security key characteristics, and vulnerability notifications. Essential for enterprise attestation verification."
+      "note": "The signed list of authenticator models that your server checks an attestation against."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. IA (Identification and Authentication) and SC (System and Communications Protection) families are primary."
+      "title": "FIDO Alliance: Credential Exchange Specifications",
+      "url": "https://fidoalliance.org/specifications-credential-exchange-specifications/",
+      "note": "The format and the protocol for moving passkeys from one password manager to another."
     },
     {
-      "title": "CTAP2 (Client to Authenticator Protocol)",
-      "url": "https://fidoalliance.org/specs/fido-v2.1-ps-20210615/fido-client-to-authenticator-protocol-v2.1-ps-20210615.html",
-      "note": "The protocol between the client platform and the authenticator device. Defines PIN/UV protocols, credential management, and authenticator configuration."
+      "title": "Microsoft: Enable passkeys (FIDO2) in Microsoft Entra ID",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-authentication-passkeys-fido2",
+      "note": "How profiles set the rule for each group, and what can't be guaranteed when attestation is off."
+    },
+    {
+      "title": "Microsoft: Enable Microsoft Entra passkey on Windows",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-authentication-entra-passkeys-on-windows",
+      "note": "The three types of Windows Hello passkey, their AAGUIDs, and the missing attestation."
     },
     {
       "title": "Apple: About the security of passkeys",
       "url": "https://support.apple.com/en-gb/102195",
-      "note": "Apple's documentation on passkey security including iCloud Keychain synchronisation, end-to-end encryption, and HSM-backed escrow for recovery."
+      "note": "How iCloud Keychain syncs and recovers passkeys, and what a new device needs before it receives them."
+    },
+    {
+      "title": "Apple: Deploy passkeys at work",
+      "url": "https://developer.apple.com/videos/play/wwdc2023/10263/",
+      "note": "Managed Apple accounts, limits on which devices receive work passkeys, and attestation for managed devices."
+    },
+    {
+      "title": "Google: Security of Passkeys in the Google Password Manager",
+      "url": "https://security.googleblog.com/2022/10/SecurityofPasskeysintheGooglePasswordManager.html",
+      "note": "How Google encrypts and restores passkeys, with the limit on guesses at a screen lock."
+    },
+    {
+      "title": "W3C: Secure Payment Confirmation",
+      "url": "https://www.w3.org/TR/secure-payment-confirmation/",
+      "note": "Explains why a payment in a plain WebAuthn challenge isn't shown to the person, and how the browser can show and sign it. A draft."
+    },
+    {
+      "title": "Chrome: Device Bound Session Credentials",
+      "url": "https://developer.chrome.com/docs/web-platform/device-bound-session-credentials",
+      "note": "How to tie a session cookie to a key in the device's hardware, with the cases where Chrome skips it."
+    },
+    {
+      "title": "PCI SSC FAQ 1595: synced passkeys and requirement 8.4.2",
+      "url": "https://www.pcisecuritystandards.org/faqs/1595/",
+      "note": "Accepts synced FIDO2 passkeys for 8.4.2. FAQ 1596, linked from it, covers administrators and remote access."
     }
   ],
   "relatedPatterns": [
     "SP-010",
+    "SP-024",
     "SP-029",
-    "SP-032"
+    "SP-032",
+    "SP-037",
+    "SP-039",
+    "SP-040",
+    "SP-044",
+    "SP-048",
+    "SP-050",
+    "SP-052"
   ],
   "relatedPatternNames": [
     "Identity Management Pattern",
+    "iPhone Pattern",
     "Zero Trust Architecture",
-    "Modern Authentication"
+    "Modern Authentication",
+    "Privileged User Management",
+    "Client-Side Encryption and Data Privacy",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "SaaS Identity Lifecycle Management",
+    "Offensive AI and Deepfake Defence",
+    "Mobile Security Architecture",
+    "Decentralised Identity & Verifiable Credentials"
   ],
-  "threats": [
-    {
-      "id": "T-PA-001",
-      "name": "Phishing attack redirecting to credential harvesting site",
-      "mitigatedBy": [
-        "SC-23",
-        "IA-02",
-        "SC-08"
-      ]
-    },
-    {
-      "id": "T-PA-002",
-      "name": "Server-side credential database breach",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-13",
-        "AU-09"
-      ]
-    },
-    {
-      "id": "T-PA-003",
-      "name": "Credential cloning from compromised authenticator",
-      "mitigatedBy": [
-        "SI-07",
-        "SC-12",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-PA-004",
-      "name": "MFA fatigue/bombing attacks on push notification",
-      "mitigatedBy": [
-        "IA-02",
-        "IA-05",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-PA-005",
-      "name": "SIM swapping to intercept SMS-based MFA",
-      "mitigatedBy": [
-        "IA-05",
-        "SC-12",
-        "SC-13"
-      ]
-    },
-    {
-      "id": "T-PA-006",
-      "name": "Recovery process exploitation for account takeover",
-      "mitigatedBy": [
-        "IA-12",
-        "IA-05",
-        "CP-02",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-PA-007",
-      "name": "Adversary-in-the-middle real-time phishing proxy",
-      "mitigatedBy": [
-        "SC-23",
-        "SC-08",
-        "IA-02"
-      ]
-    },
-    {
-      "id": "T-PA-008",
-      "name": "Platform sync mechanism compromise exposing synced passkeys",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-13",
-        "CM-06",
-        "AC-01"
-      ]
-    },
-    {
-      "id": "T-PA-009",
-      "name": "Rogue authenticator registration by insider or social engineering",
-      "mitigatedBy": [
-        "IA-12",
-        "AU-02",
-        "AC-03",
-        "PM-12"
-      ]
-    },
-    {
-      "id": "T-PA-010",
-      "name": "Downgrade attack forcing fallback to phishable authentication",
-      "mitigatedBy": [
-        "AC-01",
-        "CM-06",
-        "SA-08",
-        "AU-06"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 verifies people, runs the service desk and closes accounts. This pattern says what that check must open, and what happens to the passkeys.",
+    "SP-024": "SP-024 manages the phones and issues their certificates. This pattern uses the certificate for level 2.",
+    "SP-029": "SP-029 checks the device on every request. This pattern signs the person in.",
+    "SP-032": "SP-032 designs the sign-in service, its tokens and its emergency accounts. This pattern covers the passkey: enrolling, checking, replacing and removing it.",
+    "SP-037": "SP-037 controls what administrators may do. This pattern gives them the security key they sign in with.",
+    "SP-039": "SP-039 can use a passkey to wrap a data key. Suspend a lost passkey at once, and delete it when the data has another way to be opened.",
+    "SP-040": "SP-040 plans the move to quantum-safe algorithms. This pattern lists the ones your passkeys use.",
+    "SP-044": "SP-044 requires single sign-on in cloud applications, so that a passkey covers them too.",
+    "SP-048": "SP-048 defends the service desk against faked voices and faces. This pattern says what a recovery needs, and limits what it opens.",
+    "SP-050": "SP-050 covers payment apps, with separate keys that show which phone is calling. This pattern covers the passkey that signs the customer in.",
+    "SP-052": "SP-052 proves a name, an age or a qualification with a credential from an issuer. This pattern proves that the same person has returned."
+  },
   "controls": [
     {
-      "id": "AC-01",
-      "name": "Policy and Procedures",
+      "id": "AC-02",
+      "name": "Account Management",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-07",
       "name": "Unsuccessful Logon Attempts",
       "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-12",
       "name": "Session Termination",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-14",
-      "name": "Permitted Actions Without Identification or Authentication",
+      "id": "AC-24",
+      "name": "Access Control Decisions",
       "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-09",
       "name": "Protection of Audit Information",
       "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CA-02",
       "name": "Control Assessments",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "CM-06",
       "name": "Configuration Settings",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CP-02",
       "name": "Contingency Plan",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "IA-04",
       "name": "Identifier Management",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IA-06",
-      "name": "Authentication Feedback",
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
       "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-11",
+      "name": "Re-authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-12",
       "name": "Identity Proofing",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "PL-02",
-      "name": "System Security and Privacy Plans",
-      "family": "PL",
-      "emphasis": "standard"
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "PM-12",
-      "name": "Insider Threat Program",
-      "family": "PM",
-      "emphasis": "standard"
+      "id": "PS-04",
+      "name": "Personnel Termination",
+      "family": "PS",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SA-08",
-      "name": "Security and Privacy Engineering Principles",
+      "id": "SA-09",
+      "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-11",
+      "name": "Trusted Path",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-17",
       "name": "Public Key Infrastructure Certificates",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-18",
+      "name": "Mobile Code",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-23",
       "name": "Session Authenticity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SI-07",
-      "name": "Software, Firmware, and Information Integrity",
+      "id": "SI-02",
+      "name": "Flaw Remediation",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-05",
+      "name": "Security Alerts, Advisories, and Directives",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "AC": 6,
-    "AT": 1,
+    "AC": 7,
+    "AT": 2,
     "AU": 4,
     "CA": 1,
-    "CM": 1,
+    "CM": 3,
     "CP": 1,
-    "IA": 5,
-    "PL": 1,
-    "PM": 1,
+    "IA": 8,
+    "IR": 1,
+    "PS": 1,
     "SA": 1,
-    "SC": 4,
-    "SI": 1
-  }
+    "SC": 7,
+    "SI": 4
+  },
+  "threats": [
+    {
+      "id": "T-PA-001",
+      "name": "A fake sign-in page relays the sign-in",
+      "description": "A copy of your sign-in page passes everything through to the real one and keeps the session cookie. The browser offers a passkey only on its own domain, and the server refuses a signature with another origin, so the copy has nothing to pass on.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-08",
+        "SC-23",
+        "SC-08",
+        "CM-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A person can be asked to scan a QR code from someone else's sign-in. The phone checks by Bluetooth that the computer is close, so the attacker needs a device nearby, or malware on one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-010",
+      "name": "The attacker forces a weaker method",
+      "description": "The page says that passkeys aren't working today and asks for a password and a code. Or it tells your server that the browser has no passkey support. The other methods are off for the account, so a failed passkey leads to a second passkey or to recovery.",
+      "mitigatedBy": [
+        "CM-07",
+        "IA-05",
+        "AC-24",
+        "CM-08",
+        "AU-06",
+        "AT-02",
+        "AC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Accounts that still have a password stay open to this. Report how many there are, and lower it each month. A fake page can also ask for recovery codes, so the notice to every contact and the hold after a recovery have to work.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1621"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1111"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-011",
+      "name": "A session is stolen after sign-in",
+      "description": "Malware or a browser extension copies the session cookie, and the thief uses it on their own machine with no need for the passkey. Sessions are short at the higher levels, tied to the device where possible, and one session in two places raises an alert. A risky action asks for the passkey again.",
+      "mitigatedBy": [
+        "AC-12",
+        "IA-11",
+        "SC-23",
+        "IA-03",
+        "SI-03",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until the session ends, the thief can do whatever needs no fresh passkey. Customers' devices have no certificate to tie the session to.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-012",
+      "name": "Malware acts on the person's own device",
+      "description": "The program waits until the person signs in and then uses the open session from the same browser. Work devices are patched and protected, a risky action needs a new touch or face, and a large payment is shown on another device.",
+      "mitigatedBy": [
+        "SI-03",
+        "SI-02",
+        "IA-11",
+        "SC-11",
+        "AC-12",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A device under the attacker's control can show one thing and send another. Only a second device shows the difference.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1185"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-006",
+      "name": "A caller persuades the service desk to recover an account",
+      "description": "The caller has lost a phone, knows the manager's name and is in a hurry. An agent can't open a recovery without a completed check, which means a call to the registered number and the manager's word. Every contact hears of it, and the old owner can object.",
+      "mitigatedBy": [
+        "IA-12",
+        "AT-03",
+        "AC-06",
+        "IA-05",
+        "AU-06",
+        "CA-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A good forgery can pass an identity check, and a stolen phone number can answer the call. SP-048 goes further into both.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-008",
+      "name": "The account that syncs passkeys is taken over",
+      "description": "The attacker phishes the person's account with Apple, Google or another password manager and restores the passkeys to a new device. The large suppliers also ask for the passcode of an earlier device. Work passkeys stay in an account you control, and levels 2 and 3 need more than a synced passkey.",
+      "mitigatedBy": [
+        "SC-12",
+        "SA-09",
+        "CM-06",
+        "IA-03",
+        "AC-24",
+        "AT-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You can't see how a customer protects that account. Some password managers ask for little. Watch for a new device, and ask for more before a risky action.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1555.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1586.003"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-009",
+      "name": "An attacker adds a passkey of their own",
+      "description": "With a stolen password or an open session, the attacker registers a passkey and keeps the account after the password has changed. A registration needs a fresh sign-in or a one-time code, every contact is told, and a passkey added after a recovery raises an alert.",
+      "mitigatedBy": [
+        "IA-11",
+        "IA-12",
+        "AC-03",
+        "IA-05",
+        "AU-02",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "While an account still has only a password, whoever knows the password can register first.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556.006"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-003",
+      "name": "A passkey is copied out of a device",
+      "description": "Malware takes the store of a password manager that keeps its keys in software. Synced passkeys are meant to be copied, so nothing in the signature gives the thief away. Level 2 also needs the device's certificate, and a level 3 key can't leave its hardware.",
+      "mitigatedBy": [
+        "SC-12",
+        "IA-03",
+        "AC-24",
+        "SI-03",
+        "CM-06",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "At level 1 a copied passkey works until someone deletes it. The counter shows nothing if the password manager leaves it at zero.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1555.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1555.003"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-013",
+      "name": "A thief knows the passcode of the device",
+      "description": "The thief watches the passcode being typed and then takes the phone. The passcode opens the passkeys too. The person can report the loss at any hour, the passkey is deleted and its sessions end. Level 3 needs a security key with a PIN of its own.",
+      "mitigatedBy": [
+        "IR-04",
+        "IA-05",
+        "AC-12",
+        "AT-02",
+        "AC-24",
+        "IA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until the report arrives, the thief can sign in as the owner. Teach people to use a long passcode and to cover it."
+    },
+    {
+      "id": "T-PA-014",
+      "name": "A passkey is weaker than its level requires",
+      "description": "Someone registers a passkey from a private password manager where a security key was meant, and software reports the right model. Level 3 accepts a model only with attestation that leads to the maker's certificate. Level 2 relies on the device certificate and leaves the passkey's own claims aside. The level reaches the application in a signed token.",
+      "mitigatedBy": [
+        "SC-17",
+        "AC-24",
+        "IA-03",
+        "IA-04",
+        "IA-09",
+        "CM-06",
+        "AC-05",
+        "CA-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Attestation is checked at registration only. Passkeys registered before the rule stay until you ask people to register again."
+    },
+    {
+      "id": "T-PA-015",
+      "name": "A flaw is found in a model of security key",
+      "description": "Researchers show how to copy a key from one make of token, and hundreds of your staff carry it. The register holds the model of each passkey, the FIDO metadata reports the flaw, and you replace those keys in order of access.",
+      "mitigatedBy": [
+        "SI-05",
+        "SC-17",
+        "IA-04",
+        "IA-05",
+        "SI-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Many keys can't be updated, so replacing them takes weeks. The thief usually needs the key in hand."
+    },
+    {
+      "id": "T-PA-016",
+      "name": "A hostile script runs on your own page",
+      "description": "A changed library or an unused subdomain gives an attacker code on your domain. To the browser it is your site, so it can relay a sign-in or register the attacker's passkey. Only listed scripts run on the sign-in pages, and unused subdomains are removed.",
+      "mitigatedBy": [
+        "SC-18",
+        "SC-08",
+        "SI-02",
+        "SC-23",
+        "CA-02",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in your own code still runs as your site. SP-008 covers the application.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.007"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-017",
+      "name": "A payment is changed before the passkey signs",
+      "description": "The person sees one payee, and a script or malware asks the passkey to sign another. The prompt names the site and never the payment. The browser or a registered phone shows the payee and the amount, and the server compares them with what was signed.",
+      "mitigatedBy": [
+        "SC-11",
+        "IA-11",
+        "SC-18",
+        "SI-03",
+        "SC-13"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Safari and Firefox can't show the details this way, and malware that controls the browser can still alter them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1185"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-018",
+      "name": "A leaver's passkey still works",
+      "description": "The passkey is on the leaver's own phone, where you can't reach it, and one application was missed. The public keys go within the hour, sessions end, and one sign-in service means one place to remove them.",
+      "mitigatedBy": [
+        "PS-04",
+        "AC-02",
+        "AC-12",
+        "CM-08",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An application with passkeys of its own has to be told separately.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-002",
+      "name": "The passkey register is stolen or changed",
+      "description": "A thief who copies the register gets public keys, which sign nothing. Someone who can write to it is worse, because they can add their own key to any account. Few people have that right, each change is recorded elsewhere, and a new key without a registration raises an alert.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-05",
+        "SC-13",
+        "AU-02",
+        "AU-03",
+        "AU-09",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The names, models and dates in the register are personal data, and a theft of those still counts as a breach.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098"
+        }
+      ]
+    },
+    {
+      "id": "T-PA-019",
+      "name": "A person loses every passkey",
+      "description": "A phone is lost on a journey and the security key was in the same bag. Two passkeys on separate hardware make this rare, a synced one returns on a new device, and a tested recovery handles the rest.",
+      "mitigatedBy": [
+        "CP-02",
+        "IA-05",
+        "IA-12",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Recovery takes time by design. Decide in advance who may work without access for a day, and who gets a spare key."
+    }
+  ]
 }

@@ -3,465 +3,1602 @@
   "id": "SP-051",
   "slug": "tokenised-asset-security-architecture",
   "title": "Tokenised Asset Security Architecture",
-  "description": "Security architecture for institutional tokenised asset platforms covering custody architecture (HSM, MPC, threshold signatures), smart contract security lifecycle, oracle and price feed integrity, on-chain/off-chain security boundaries, DeFi protocol integration risks, cross-chain bridge security, and regulatory compliance across MiCA, FCA, SEC, and Basel Committee frameworks. Addresses the OWASP Smart Contract Top 10 (2026) and maps 36 NIST 800-53 controls across SC, AC, AU, SA, CM, IR, RA, SI, CA, CP, PE, and PS families. Focused on tokenised real-world assets (RWA) including bonds, money market funds, equities, and structured products where traditional finance meets distributed ledger infrastructure.",
+  "description": "Security architecture for a regulated firm that issues and services tokens standing for real assets, such as securities, fund units, deposits and stablecoins, on a blockchain. Covers the law for each kind of asset, the contract and its release, the issuer's powers to mint, freeze and recover, and the signing path that shows approvers what they really sign. Then covers custody, price data, bridges, the daily match with the firm's books and recovery after a theft. Maps 41 NIST 800-53 controls to those steps. For architects and security leads at issuers, banks, fund managers and custodians.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-051",
   "metadata": {
-    "release": "26.03",
+    "release": "26.12",
     "classification": "Application & Infrastructure",
     "status": "draft",
     "type": "pattern",
     "datePublished": "2026-03-10",
-    "dateModified": "2026-03-10",
+    "dateModified": "2026-12-24",
     "authors": [
       "Spinoza",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from institutional tokenised asset deployments, smart contract audit findings, and regulatory compliance assessments across MiCA, FCA, and SEC frameworks. Informed by analysis of major protocol exploits 2022-2026 (Wormhole $320M, Ronin $620M, Euler Finance $197M, Bybit $1.5B supply chain attack), the OWASP Smart Contract Top 10 (2026 edition, 122 incidents analysed totalling $905M), Basel Committee prudential treatment of crypto-assets (effective January 2026), and institutional adoption patterns including BlackRock BUIDL ($18B AUM across 9 chains) and Franklin Templeton OnChain ($600M+). The rapid institutional adoption of tokenised assets -- BlackRock BUIDL now trading on Uniswap via UniswapX -- has created an urgent need for security architecture guidance that bridges traditional financial services controls with blockchain-native threat models."
+    "provenance": "First published in March 2026, from public accounts of tokenised funds and of attacks on contracts, wallets and bridges. That edition placed tokenised bonds and shares under the EU's MiCA regulation, which excludes financial instruments. It also said that nobody can freeze or recover a stolen token, when a regulated issuer can do both. This edition corrects both points and adds the signing path. Rebuilt as a model in December 2026 against Regulations (EU) 2022/858, 2023/1114 and 2024/1624, the UK's Cryptoassets Regulations 2026, the SEC staff statement of January 2026, US Public Law 119-27, the published code of the ERC-3643 standard, NIST's notice of February 2023 on elliptic curves, the OWASP Smart Contract Top 10 for 2026, and the published accounts of the Bybit, Resolv and KelpDAO attacks."
   },
   "diagram": {
-    "svg": "/images/sp-051-tokenised-asset-security-architecture.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-051-tokenised-asset-security-architecture.svg"
   },
-  "legend": "The diagram shows a layered tokenised asset security architecture. Institutional investors (top-left) interact through traditional interfaces with a compliance gateway that enforces KYC/AML via on-chain identity (ERC-3643). The custody layer (centre) shows hot/warm/cold wallet tiers with MPC key management and HSM backing. Smart contracts (centre-right) handle token lifecycle within an upgrade governance boundary. Oracles (bottom-right) bridge off-chain price feeds to on-chain execution. Cross-chain bridges (bottom) connect L1/L2 networks with validator security. NIST control badges are clickable and linked to the corresponding control detail pages.",
-  "content": {
-    "description": "Tokenised assets represent the convergence of traditional financial infrastructure with distributed ledger technology. A tokenised bond, money market fund share, or equity instrument exists simultaneously in two worlds: the legal world of SPVs, transfer agents, and securities regulation, and the blockchain world of smart contracts, cryptographic signatures, and atomic settlement. The security architecture must bridge both worlds without the assumptions of either being sufficient alone.\n\nThe fundamental architectural challenge is that the trust models are incompatible. Traditional finance assumes trusted intermediaries, reversible transactions, centralised custody, and regulatory enforcement as the backstop. Blockchain assumes trustless verification, irreversible execution, self-sovereign key management, and code-as-law. A tokenised asset platform must reconcile these: providing the regulatory compliance and institutional controls that traditional finance demands while operating on infrastructure that was designed to eliminate the need for those very controls.\n\nThe threat landscape reflects this duality. Smart contract vulnerabilities (OWASP Smart Contract Top 10, 2026 edition: $905M across 122 incidents in 2025 alone) include reentrancy, access control flaws, oracle manipulation, and flash loan attacks -- none of which have analogues in traditional application security. Custody risks centre on private key management, where a single compromised key can result in irreversible asset loss -- unlike traditional custody where regulators can freeze, reverse, and recover. Cross-chain bridge exploits have caused over $2.8B in losses, representing approximately 40% of all Web3 value hacked. Supply chain attacks on wallet infrastructure (Bybit, February 2025: $1.5B via compromised Safe{Wallet} UI) demonstrate that even robust multi-signature schemes can be bypassed by attacking the signing interface rather than the cryptography.\n\nThis pattern addresses seven security domains for institutional tokenised asset platforms: (1) custody architecture and cryptographic key management across hot, warm, and cold tiers; (2) smart contract security lifecycle from development through audit, deployment, and upgrade governance; (3) oracle and price feed integrity for accurate on-chain valuation; (4) the on-chain/off-chain security boundary where legal settlement meets blockchain finality; (5) DeFi protocol integration risks for platforms that interact with decentralised liquidity; (6) cross-chain bridge and interoperability security; and (7) regulatory compliance across MiCA, FCA, SEC, and Basel Committee frameworks including KYC/AML, travel rule, and prudential capital treatment.\n\nThe pattern is designed for CISOs and security architects at asset managers, custodian banks, exchanges, and fintech firms building or integrating tokenised asset capabilities. It assumes familiarity with traditional financial services security architecture (see SP-026 PCI Full Environment for payment card scope) and provides the blockchain-specific controls that extend the traditional baseline. The focus is on tokenised real-world assets (RWA) -- bonds, money market instruments, equities, structured products -- where regulatory compliance is mandatory, not optional. Pure-play DeFi protocols without regulatory oversight have a different risk appetite and are addressed only where their infrastructure intersects with institutional platforms.",
-    "keyControlAreas": [
-      "Custody Architecture and Cryptographic Key Management (SC-12, SC-13, SC-28, PE-03, CP-09, AC-06): The custody architecture is the most critical security decision for any tokenised asset platform. Private keys control asset ownership, and unlike traditional custody where regulators can freeze and recover assets, a compromised blockchain private key results in irreversible loss. SC-12 (Cryptographic Key Establishment and Management) is the anchor control: the entire key lifecycle -- generation, distribution, storage, usage, rotation, backup, and destruction -- must follow FIPS-compliant processes adapted for blockchain signing operations. Three custody approaches exist, each with distinct security properties. HSM-based custody (FIPS 140-2/3 Level 3+) provides tamper-resistant hardware where keys never leave the device, but creates a single point of failure and requires physical access procedures (PE-03). MPC-based custody distributes key shares across multiple parties and environments (e.g., AWS Nitro Enclave + Azure Confidential Computing + client-controlled share) so that no single party ever possesses the complete key -- joint computation produces valid signatures without key reconstruction. Threshold signature schemes (TSS), a subset of MPC, require t-of-n share holders to cooperate for signing, providing both security (compromise of t-1 shares reveals nothing) and availability (n-t shares can be unavailable). On-chain multi-signature schemes (e.g., Safe{Wallet}) require multiple independent signers but produce on-chain signature verification, adding gas costs and on-chain visibility. SC-13 (Cryptographic Protection) mandates FIPS-validated algorithms: ECDSA secp256k1 for Ethereum/Bitcoin signing, EdDSA Ed25519 for Solana/Cardano, with post-quantum readiness planning per FIPS 203-205 for long-lived assets. SC-28 (Protection of Information at Rest) applies to key-encrypting keys, backup shares, and recovery material. CP-09 (System Backup) governs key backup: MPC share backup across geographically distributed facilities, HSM backup via secure key ceremony, and recovery procedures tested quarterly. AC-06 (Least Privilege) ensures that hot wallet signing keys have transaction-level limits (maximum value, destination whitelist, rate limiting), warm wallet keys require dual authorisation with time-of-day restrictions, and cold wallet keys require multi-person key ceremony with quorum approval. The institutional standard is a tiered architecture: 5-10% of assets in hot wallets for operational liquidity, 5-15% in warm wallets for treasury operations, and 75-90% in air-gapped cold storage. Every tier must have independent monitoring, and movement between tiers requires approval workflows with segregation of duties.",
-      "Smart Contract Security Lifecycle (SA-11, CM-03, SI-10, CA-08, RA-03): Smart contracts are immutable once deployed -- a vulnerability in production cannot be patched in the traditional sense. This makes the pre-deployment security lifecycle critical. SA-11 (Developer Security Testing) must include blockchain-specific testing methodologies beyond traditional SAST/DAST: formal verification (proving mathematical correctness of critical invariants using tools like Certora, Halmos, or Echidna property-based testing), symbolic execution (exploring all possible execution paths to find reachable vulnerabilities), fuzzing (automated input generation targeting edge cases in arithmetic, access control, and state transitions), and manual expert audit by specialist firms with demonstrated smart contract security expertise. The OWASP Smart Contract Top 10 (2026) identifies the primary vulnerability classes: access control flaws (SC01, $953M in 2024 losses), business logic errors (SC02), oracle manipulation (SC03), flash loan exploitation (SC04), input validation failures (SC05), unchecked external calls (SC06), arithmetic errors (SC07), reentrancy (SC08, $325M in 2025), integer overflow (SC09), and proxy/upgradeability vulnerabilities (SC10, new for 2026). SI-10 (Information Input Validation) addresses SC05 directly: every external function must validate parameters, check caller authorisation, verify state preconditions, and handle edge cases in arithmetic (rounding, precision loss, division by zero). CM-03 (Configuration Change Control) governs smart contract upgrades, which for tokenised assets carrying billions in value require exceptional governance rigour. Upgradeable contracts (proxy patterns: transparent proxy, UUPS, diamond/EIP-2535) must enforce: multi-signature approval for upgrade transactions (minimum 3-of-5 for production), mandatory timelock delays (48-72 hours minimum) allowing stakeholders to review proposed changes and exit if they disagree, independent security audit of every upgrade, and a tested rollback or pause mechanism. CA-08 (Penetration Testing) maps to the smart contract audit requirement: every contract handling value must undergo at least two independent audits before mainnet deployment, with re-audit required for any functional change. Bug bounty programmes (Immunefi, HackerOne) provide continuous security testing post-deployment. RA-03 (Risk Assessment) must include blockchain-specific threat modelling: what is the maximum extractable value if any single function is called with adversarial inputs? What happens if the contract is called in an unexpected sequence? What composability risks exist from other protocols interacting with the contract?",
-      "Oracle and Price Feed Security (SI-10, SC-07, CA-07, SC-08): Oracles are the bridge between off-chain data (asset prices, interest rates, FX rates, corporate actions) and on-chain smart contract execution. For tokenised assets, oracle integrity directly determines NAV calculations, collateralisation ratios, margin calls, and settlement values. A manipulated price feed can trigger incorrect liquidations, enable undercollateralised borrowing, or cause NAV miscalculation affecting all token holders. SI-10 (Information Input Validation) requires that smart contracts validate oracle data before use: check data freshness (reject stale prices beyond a configurable staleness threshold), verify the oracle source (confirm the response comes from the expected oracle contract, not a spoofed address), validate price bounds (reject prices that deviate beyond expected ranges from the last known good price), and implement circuit breakers that pause operations when oracle data appears anomalous. SC-07 (Boundary Protection) defines the trust boundary between on-chain and off-chain data: oracle networks (Chainlink, Pyth, Band Protocol) provide decentralised data aggregation where multiple independent node operators submit data and the oracle contract computes a median or weighted average, reducing the impact of any single compromised source. For L2 deployments, contracts must additionally check the L2 sequencer status -- a down sequencer can cause oracle data to appear fresh when it is actually stale, leading to exploitable price discrepancies. CA-07 (Continuous Monitoring) requires real-time monitoring of oracle price feeds: alert on unusual price movements, detect potential manipulation attempts (sudden spikes followed by large protocol interactions), and compare on-chain oracle prices against off-chain reference prices to identify divergence. SC-08 (Transmission Confidentiality and Integrity) addresses the oracle data delivery path: oracle updates should be delivered through authenticated channels, and for high-value operations, multiple independent oracle sources should be required to agree before execution (oracle consensus). Time-Weighted Average Prices (TWAP) calculated over multiple blocks provide manipulation resistance for DEX-derived prices but introduce latency. For institutional tokenised assets where NAV accuracy is regulatory requirement, consider dedicated oracle infrastructure with SLA-backed data providers rather than relying solely on public oracle networks.",
-      "On-Chain/Off-Chain Security Boundary (SC-07, AC-04, AU-02, CM-08): The defining architectural challenge of tokenised assets is the boundary between on-chain token state and off-chain legal reality. A tokenised bond exists as an ERC-20 token on Ethereum and simultaneously as a legal obligation of an SPV incorporated in Luxembourg. The smart contract enforces transfer restrictions and records ownership; the SPV legal structure enforces the economic rights. Neither is sufficient alone, and the security architecture must ensure they remain synchronised. SC-07 (Boundary Protection) defines this as a trust boundary: on-chain state changes (token transfers, minting, burning) must be reflected in off-chain records (transfer agent, registrar, cap table), and off-chain events (corporate actions, coupon payments, regulatory freezes) must be reflected on-chain. AC-04 (Information Flow Enforcement) governs what crosses this boundary: investor identity (via on-chain identity frameworks like ERC-3643/T-REX where compliance is enforced at every transfer through trusted claim issuers and identity registries), transaction data (amount, counterparties, timestamp), and corporate action instructions (dividend distribution, redemption, forced transfer for regulatory compliance per ERC-1644). AU-02 (Event Logging) must capture both sides: on-chain events (Transfer, Approval, ComplianceTransferManager events) provide an immutable audit trail, while off-chain systems must log the corresponding legal and operational events with cross-references to on-chain transaction hashes. CM-08 (System Component Inventory) must catalogue every system that participates in the on-chain/off-chain boundary: the token smart contract, the compliance oracle, the identity registry, the transfer agent system, the NAV calculation engine, the custodian's record-keeping system, and any bridge or relay that connects them. The critical risk is desynchronisation: if the off-chain SPV sells the underlying asset but the on-chain tokens continue trading, token holders lose their claim. Architectural mitigations include: pause functionality (the token issuer can halt all transfers during corporate actions), legal wrapper smart contracts (encoding key legal terms on-chain with references to off-chain legal documentation per ERC-1643), and reconciliation processes that continuously compare on-chain token balances against off-chain records with automated alerting on discrepancy.",
-      "DeFi Protocol Integration and Composability Risk (RA-03, AC-03, AC-06, AU-02, IR-04): Institutional tokenised assets increasingly interact with DeFi protocols -- BlackRock's BUIDL fund now trades on Uniswap, tokenised treasuries serve as collateral in lending protocols, and institutional liquidity pools accept RWA tokens. Each integration creates composability risk: the tokenised asset's security now depends on the security of every protocol it interacts with. RA-03 (Risk Assessment) must evaluate each DeFi integration independently: what is the protocol's audit history, TVL (total value locked), governance structure, upgrade mechanism, and incident track record? Flash loan attacks (OWASP SC04, $33.8M in 2024) can manipulate protocol state within a single atomic transaction -- any integration that depends on instantaneous price or state is potentially vulnerable. AC-03 (Access Enforcement) maps to smart contract access control (OWASP SC01, the highest-loss vulnerability class): token contracts must enforce that only authorised addresses can call privileged functions (minting, burning, pausing, upgrading, modifying compliance rules), and this enforcement must be independent of any external protocol's assumptions. AC-06 (Least Privilege) requires that DeFi integrations receive only the minimum permissions necessary: a lending protocol that accepts the token as collateral needs transfer approval for the collateral amount only, not unlimited approval (which would allow the protocol to drain all tokens if compromised). AU-02 (Event Logging) must capture every DeFi interaction: protocol address, function called, parameters, return values, and gas consumed, creating a forensic trail for incident investigation. IR-04 (Incident Handling) must include DeFi-specific runbooks: if a protocol the token interacts with is exploited, the response must include immediate assessment of exposure (how many tokens are in the compromised protocol?), potential pause of the token contract to prevent further deposits, communication to token holders, and coordination with the protocol's incident response team. MEV (Maximal Extractable Value) is a systemic risk: sandwich attacks constitute 51.6% of total MEV volume ($289.76M as of March 2025), averaging more than one attack per Ethereum block. For institutional transactions, private transaction submission (Flashbots Protect, MEV Blocker) or encrypted mempools (Shutter Network) mitigate front-running risk.",
-      "Cross-Chain Bridge and Interoperability Security (SC-07, IR-04, CA-07, RA-03): Cross-chain bridges are the highest-risk component in the tokenised asset stack. Over $2.8B has been stolen from bridges, representing approximately 40% of all Web3 value hacked. Institutional tokenised assets that operate across multiple chains (BlackRock BUIDL spans 9 networks) depend on bridge security for cross-chain transfers, and a bridge exploit can result in unbacked token creation on the destination chain, effectively counterfeiting the asset. SC-07 (Boundary Protection) applies at the bridge level: each chain connected by a bridge represents a separate security domain, and the bridge is the controlled interface between them. Bridge architectures vary in security properties: lock-and-mint bridges (lock tokens on source chain, mint wrapped tokens on destination) create a single point of failure at the locked asset pool; burn-and-mint bridges (authorised minting on destination with proof of burn on source) reduce locked-asset risk but require trust in the cross-chain proof mechanism; native verification (light client proofs verified on-chain) provides the strongest security but is computationally expensive and chain-pair specific. The Wormhole exploit ($320M, February 2022) exploited a deprecated Solana function that failed to verify the sysvar account, allowing forged signature verification and unauthorised minting. The Ronin exploit ($620M, March 2022) compromised 5 of 9 validator keys through social engineering. Both demonstrate that bridge security depends on the weakest component: the validation logic and the validator set. IR-04 (Incident Handling) for bridges requires: a kill switch that can halt bridge operations within seconds (not minutes), pre-approved emergency procedures that don't require full governance quorum, automated monitoring that detects anomalous minting or transfer patterns, and a communication plan that can reach all affected chains' communities simultaneously. CA-07 (Continuous Monitoring) must track bridge TVL, validator uptime, message latency, and proof verification success rates, with alerts on any deviation from baseline. For institutional deployments, Chainlink's CCIP (Cross-Chain Interoperability Protocol, live on 60+ networks) provides defence-in-depth with timelocked upgrades, independent node operators, and veto mechanisms. Coinbase adopted CCIP as its sole bridge for $7B in wrapped tokens. RA-03 (Risk Assessment) must evaluate bridge trust assumptions: how many validators must collude? What is the upgrade governance? Is there a timelock? Can the bridge operator unilaterally modify the validator set?",
-      "Regulatory Compliance and Digital Asset Lifecycle (AU-02, AC-03, CM-08, PS-06, AC-04): Tokenised assets operate under securities regulation -- this is the fundamental difference from utility tokens or cryptocurrencies. The compliance architecture must enforce regulatory requirements at the protocol level, not just the application level. AU-02 (Event Logging) must satisfy regulatory record-keeping requirements: MiCA mandates transaction reporting in standardised machine-readable JSON; the FATF travel rule requires sender/recipient identifying data on qualifying transfers (full name, account reference, address or date of birth); SEC custody rules require demonstrable control over digital assets with audit trails of all key usage. The EU Transfer of Funds Regulation (effective December 2024) requires that every crypto transfer regardless of size includes full sender and recipient details. AC-03 (Access Enforcement) must implement investor eligibility at the token level: ERC-3643 (T-REX) enforces compliance at every transfer through on-chain identity verification via trusted claim issuers who provide signed attestations of KYC/AML status, accredited investor status, and jurisdictional eligibility. Transfer restrictions (maximum holder counts, lockup periods, jurisdictional limits) are enforced by the compliance smart contract, not by application-layer checks that can be bypassed by interacting directly with the token contract. CM-08 (System Component Inventory) must catalogue the full regulatory technology stack: identity registry contracts, compliance oracle contracts, trusted claim issuer contracts, transfer agent integrations, and regulatory reporting systems. PS-06 (Access Agreements) maps to governance agreements for multi-signature operations: who are the authorised signers for token minting, burning, pausing, and upgrading? What quorum is required? What happens if a signer is unavailable? These agreements must be documented, tested, and subject to regular review. AC-04 (Information Flow Enforcement) ensures that regulated data flows correctly: investor PII must not be stored on-chain (only identity attestation hashes); transaction data must flow to regulatory reporting systems; and cross-border transfers must trigger travel rule data exchange between the originating and beneficiary VASPs. Basel Committee prudential treatment (effective January 2026) classifies tokenised traditional financial instruments as Group 1a (preferential capital treatment) but requires that the institution demonstrates operational risk controls over the blockchain infrastructure, including key management, smart contract risk, and settlement finality. Group 2 crypto-asset exposures (non-qualifying tokens) face conservative capital treatment with a hard cap at 2% of Tier 1 capital.",
-      "Incident Response and Recovery for Digital Assets (IR-04, IR-06, IR-01, CP-09, CA-07): Digital asset incidents are fundamentally different from traditional IT incidents because blockchain transactions are irreversible. There is no 'restore from backup' for a transferred token, no 'rollback transaction' for an executed smart contract call, and no central authority that can freeze assets across a decentralised network (though centralised stablecoin issuers like Circle can blacklist addresses). IR-04 (Incident Handling) must include digital-asset-specific runbooks covering: private key compromise (immediately rotate all potentially affected keys, transfer assets from compromised wallets to new addresses using pre-staged emergency wallets, revoke all API keys and session tokens, notify affected chains' node operators if a bridge or protocol is involved), smart contract exploit (activate pause mechanism if available, assess the blast radius by identifying all affected token holders and protocol integrations, engage the protocol's security council or emergency multi-sig, coordinate with affected DeFi protocols to pause interactions), and oracle manipulation (compare on-chain prices against off-chain reference prices, identify manipulated feeds, pause protocol operations that depend on affected oracles, assess whether any liquidations or settlements executed at manipulated prices need to be addressed). IR-06 (Incident Reporting) must address multi-jurisdictional notification: MiCA requires CASP incident reporting to national competent authorities, DORA mandates ICT incident classification and reporting for financial entities, and SEC-registered entities must report material cybersecurity incidents. IR-01 (Incident Response Policy) must account for the speed of blockchain exploitation: the Bybit attackers converted 86.29% of stolen ETH to BTC within weeks of the $1.5B theft; the window for asset recovery is hours, not days. Pre-staged response capabilities include: emergency multi-sig wallets funded and ready to receive assets, pre-approved address whitelists for emergency transfers, relationships with chain analytics firms (Chainalysis, TRM Labs, Elliptic) for real-time fund tracing, and legal agreements with exchanges for emergency asset freezing. CP-09 (System Backup) for digital assets means MPC key share backup across geographically distributed secure facilities, cold wallet seed phrase backup with tamper-evident storage, and quarterly recovery testing that verifies the organisation can reconstruct signing capability from backup material within a defined RTO. CA-07 (Continuous Monitoring) provides the detection layer: real-time monitoring of all wallet addresses for unexpected transactions, mempool monitoring for pending transactions targeting the organisation's contracts, and chain analytics integration that flags interactions with known malicious addresses, sanctioned entities, or mixer services."
+  "architecture": {
+    "zones": [
+      {
+        "id": "teams",
+        "name": "Issuer's teams",
+        "trust": "Named accounts, MFA, duties separated",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "books",
+        "name": "Token service and books",
+        "trust": "Internal network; signed messages only",
+        "icon": "osa_server_application"
+      },
+      {
+        "id": "signing",
+        "name": "Signing system",
+        "trust": "Own accounts, network and builds",
+        "icon": "osa_key",
+        "protected": true
+      },
+      {
+        "id": "chain",
+        "name": "Blockchain",
+        "trust": "Public: anyone can call a contract",
+        "icon": "osa_ledger"
+      },
+      {
+        "id": "outside",
+        "name": "Investors and suppliers",
+        "trust": "Checked identity or under contract",
+        "icon": "osa_user_large_group"
+      }
     ],
-    "assumptions": "The organisation is building or integrating a tokenised asset platform that will issue, manage, or custody tokens representing real-world financial instruments (bonds, equities, fund shares, structured products) on one or more public or permissioned blockchains. The target blockchains support smart contracts (Ethereum, Polygon, Avalanche, Solana, Cardano, or equivalent). The organisation is subject to securities regulation in at least one jurisdiction (EU/MiCA, UK/FCA, US/SEC, Singapore/MAS) and must comply with AML/KYC requirements including the FATF travel rule. A qualified custodian or institutional-grade custody solution (Fireblocks, Copper, Anchorage, or self-operated MPC/HSM infrastructure) is available or being evaluated. The organisation has smart contract development capability or access to specialist blockchain development firms, and budget exists for mandatory pre-deployment security audits by specialist firms. Traditional financial services security controls are already in place (see SP-026 PCI Full Environment) and this pattern extends the baseline with blockchain-specific controls.",
-    "typicalChallenges": "The most fundamental challenge is key management at institutional scale. Unlike traditional PKI where certificate authorities provide key lifecycle management, blockchain private keys have no recovery mechanism -- if a key is lost, the assets it controls are permanently inaccessible, and if a key is compromised, the assets can be irreversibly stolen. MPC and threshold signature schemes mitigate single-key risk but introduce operational complexity: key ceremony procedures, share rotation, and recovery testing require specialist expertise that most financial institutions lack internally. Smart contract immutability creates a deployment paradox: contracts must be thoroughly audited before deployment because post-deployment fixes require complex upgrade mechanisms (proxy patterns) that themselves introduce new vulnerability classes (OWASP SC10). The cost of comprehensive smart contract auditing is significant ($50K-$500K per audit from specialist firms), and the pool of qualified auditors is small relative to demand, creating bottlenecks. Regulatory fragmentation across jurisdictions creates compliance complexity: the same tokenised bond may be subject to MiCA in the EU, FCA rules in the UK, and SEC custody requirements in the US, each with different record-keeping, reporting, and capital treatment obligations. The Basel Committee's Group 1a/Group 2 classification directly affects the economic viability of holding tokenised assets on a bank's balance sheet. DeFi composability risk is poorly understood by traditional risk frameworks: when a tokenised treasury fund is used as collateral in a lending protocol that sources prices from an oracle that aggregates data from DEXs that are subject to MEV extraction, the risk chain extends far beyond the organisation's direct control. Cross-chain interoperability remains architecturally immature: bridge security is the weakest link in multi-chain deployments, and the $2.8B in bridge losses demonstrates that no current bridge architecture provides the level of assurance that institutional assets require. State-sponsored threat actors (DPRK/Lazarus Group: $2.02B stolen in 2025) specifically target cryptocurrency infrastructure with sophisticated supply chain attacks, as demonstrated by the Bybit incident where the Safe{Wallet} UI was compromised to display correct transaction details to signers while submitting different transactions to the blockchain.",
-    "indications": "Financial institutions building tokenised bond, equity, or fund platforms for institutional investors. Asset managers launching tokenised money market funds or structured products (following BlackRock BUIDL, Franklin Templeton BENJI precedent). Custodian banks adding digital asset custody services following SEC SAB 122 and OCC guidance. Exchanges or trading venues listing tokenised securities or RWA tokens. Fintech firms building tokenisation-as-a-service platforms for issuers. Organisations subject to MiCA, FCA, or SEC regulation that process tokenised financial instruments. Any institution where compromise of private keys could result in loss of client assets exceeding the organisation's risk appetite.",
-    "contraIndications": "Organisations using blockchain solely for internal record-keeping or provenance tracking where no financial assets are at risk -- the custody and key management controls are disproportionate. Pure utility token projects without securities regulation applicability. Organisations with no plans to interact with public blockchain networks (purely internal permissioned ledger deployments may need a subset of controls but not the full DeFi integration, bridge security, or MEV mitigation sections). Retail cryptocurrency exchanges focused on spot trading of Bitcoin/Ethereum where the primary concern is traditional exchange security rather than smart contract and composability risk.",
-    "threatResistance": "This pattern provides defence-in-depth across the tokenised asset threat landscape. Private key compromise -- the highest-impact risk, responsible for 70% of stolen cryptocurrency in 2024 -- is mitigated through MPC/threshold custody architecture (SC-12, SC-13) that eliminates single-key risk and requires multi-party collusion for any signing operation. Smart contract exploitation (OWASP SC01-SC10, $905M in 2025) is addressed through mandatory pre-deployment audits, formal verification of critical invariants, and upgrade governance with timelock and multi-signature controls (SA-11, CM-03, CA-08). Oracle manipulation ($8.8M direct losses but enabling much larger compound attacks) is mitigated through multi-source oracle aggregation, staleness checks, price bound validation, and circuit breakers (SI-10, CA-07). Flash loan attacks are countered by designing contract logic that does not depend on instantaneous state that can be manipulated within a single transaction. Cross-chain bridge exploits ($2.8B total) are addressed through bridge architecture selection (preferring native verification over lock-and-mint), bridge monitoring, kill switch capability, and exposure limits (SC-07, IR-04). Supply chain attacks on wallet infrastructure (Bybit pattern) are mitigated through independent transaction verification: signers must verify transaction details through an independent channel (hardware wallet display, separate verification service) rather than trusting the signing UI alone. MEV/front-running ($289.76M in sandwich attacks) is mitigated through private transaction submission and encrypted mempool services. Regulatory non-compliance is addressed through on-chain compliance enforcement via ERC-3643 identity framework, automated travel rule data exchange, and multi-jurisdictional reporting (AU-02, AC-03). Residual risks include: state-sponsored actors with zero-day capabilities (DPRK teams embedded as insider threats within crypto firms), smart contract logic errors not caught by formal verification or audits, regulatory divergence creating conflicting compliance obligations, and the fundamental irreversibility of blockchain transactions which limits recovery options after successful exploitation."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for the token: its legal basis, each contract change, its suppliers and who may work on it.",
+        "answersFor": [
+          "CA-08",
+          "CM-03",
+          "CM-08",
+          "CP-02",
+          "PS-03",
+          "PS-04",
+          "PS-07",
+          "RA-03",
+          "SA-09",
+          "SR-03"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Contract Developer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds and tests the contracts, their limits and their stop conditions, and repairs them.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "SA-11",
+          "SI-02",
+          "SI-10",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds and runs the token service, the checking devices and the signing system.",
+        "answersFor": [
+          "AC-06",
+          "AU-02",
+          "AU-09",
+          "CM-14",
+          "IA-02",
+          "IA-09",
+          "SC-07",
+          "SC-08",
+          "SC-11",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "key-custodian",
+        "name": "Key Custodian",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "key-custodian",
+        "description": "Holds one share of the issuer's keys, and signs for its custody and its backup.",
+        "answersFor": [
+          "CP-09",
+          "IA-05",
+          "SC-12",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "approver",
+        "name": "Transaction Approver",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Compares each decoded transaction with the order that came by another route, and signs for the match.",
+        "answersFor": [
+          "AU-10"
+        ]
+      },
+      {
+        "id": "controller",
+        "name": "Financial Controller",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Answers for the match between the chain, the register and the assets held, and for who may approve.",
+        "answersFor": [
+          "AC-05"
+        ]
+      },
+      {
+        "id": "compliance",
+        "name": "Compliance Officer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "legal-counsel",
+        "description": "Approves investors, and decides on what legal basis a token is frozen, moved or reissued.",
+        "answersFor": [
+          "CP-10",
+          "IA-08",
+          "IA-12"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates each unplanned action, decides on a pause and leads the response to a theft.",
+        "answersFor": [
+          "AU-06",
+          "IR-03",
+          "IR-04",
+          "IR-06",
+          "PM-12",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "token-service",
+        "name": "Token service",
+        "zone": "books",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "Takes orders and builds each transaction for the chain."
+      },
+      {
+        "id": "register",
+        "name": "Register of holders",
+        "zone": "books",
+        "kind": "database",
+        "icon": "osa_server_database",
+        "description": "The firm's list of who holds how much, with the person behind each wallet.",
+        "partOf": "token-service"
+      },
+      {
+        "id": "balance-check",
+        "name": "Balance check",
+        "zone": "books",
+        "kind": "service",
+        "icon": "osa_dashboard",
+        "description": "Compares the chain with the register, the assets held and the approved requests."
+      },
+      {
+        "id": "chain-nodes",
+        "name": "Two chain nodes",
+        "zone": "books",
+        "kind": "service",
+        "icon": "osa_server",
+        "description": "Read the chain separately. Each is run by a different team or supplier.",
+        "partOf": "balance-check"
+      },
+      {
+        "id": "checker",
+        "name": "Checking device",
+        "zone": "signing",
+        "kind": "system",
+        "icon": "osa_desktop",
+        "description": "A locked-down machine that decodes each transaction with software of its own."
+      },
+      {
+        "id": "signing-service",
+        "name": "Signing service",
+        "zone": "signing",
+        "kind": "service",
+        "icon": "osa_shield_check",
+        "description": "Checks approvals and rules at each key share, then signs and sends."
+      },
+      {
+        "id": "rules",
+        "name": "Signing rules",
+        "zone": "signing",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "The allowed contracts, functions, addresses and amounts.",
+        "partOf": "signing-service"
+      },
+      {
+        "id": "issuer-keys",
+        "name": "Issuer's keys",
+        "zone": "signing",
+        "kind": "service",
+        "icon": "osa_key",
+        "description": "One key for each power over the token, in secure hardware or in shares. The pause key has hardware of its own.",
+        "partOf": "signing-service"
+      },
+      {
+        "id": "client-keys",
+        "name": "Client custody keys",
+        "zone": "signing",
+        "kind": "service",
+        "icon": "osa_wallet",
+        "description": "Keys to the tokens you hold for clients, in a separate store with approvers of its own.",
+        "partOf": "signing-service"
+      },
+      {
+        "id": "token",
+        "name": "Token contract",
+        "zone": "chain",
+        "kind": "service",
+        "icon": "osa_code",
+        "description": "Records who holds what, and applies the rules to every transfer."
+      },
+      {
+        "id": "roles",
+        "name": "Roles and caps",
+        "zone": "chain",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "Gives each issuer's key one power, and limits how much it can do in a day.",
+        "partOf": "token"
+      },
+      {
+        "id": "approved-list",
+        "name": "Approved holders",
+        "zone": "chain",
+        "kind": "database",
+        "icon": "osa_checklist",
+        "description": "The wallet addresses that may hold the token. No names.",
+        "partOf": "token"
+      },
+      {
+        "id": "bridge",
+        "name": "Bridge contract",
+        "zone": "chain",
+        "kind": "service",
+        "icon": "osa_link",
+        "description": "Carries messages between your contracts on two chains."
+      },
+      {
+        "id": "investor",
+        "name": "Investor",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "customer",
+        "description": "Holds tokens in a registered wallet, or through a custodian."
+      },
+      {
+        "id": "custodian",
+        "name": "Asset custodian",
+        "zone": "outside",
+        "kind": "system",
+        "icon": "osa_safe",
+        "description": "Holds the real asset behind the tokens, apart from its own, and signs a statement of it."
+      },
+      {
+        "id": "data-provider",
+        "name": "Price and event sources",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_globe",
+        "description": "Sign prices, fund values and events such as a coupon or a split."
+      }
+    ],
+    "routes": [
+      {
+        "from": "teams",
+        "to": "chain",
+        "through": "signing-service"
+      }
+    ],
+    "map": [
+      "custodian investor data-provider . . .",
+      ". . token token token bridge",
+      "token-service token-service . . balance-check balance-check",
+      ". checker signing-service signing-service . .",
+      "compliance approver key-custodian security-operations . .",
+      "developer owner platform-engineer controller . ."
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "issue",
+        "name": "Issue and sign"
+      },
+      {
+        "id": "use",
+        "name": "Trade and service"
+      },
+      {
+        "id": "check",
+        "name": "Check every day"
+      },
+      {
+        "id": "bad",
+        "name": "Respond and recover"
+      }
+    ],
+    "flows": [
+      {
+        "id": "law",
+        "phase": "set",
+        "from": "owner",
+        "to": "owner",
+        "does": "Identify the law for each asset",
+        "note": "One record per token: legal class, licence, legal register, contracts and keys",
+        "test": "Ask who owns a token if the chain and the register differ. Expect one written answer and the clause behind it.",
+        "icon": "osa_law",
+        "controls": [
+          "RA-03",
+          "CM-08"
+        ]
+      },
+      {
+        "id": "keys",
+        "phase": "set",
+        "from": "key-custodian",
+        "to": "signing-service",
+        "does": "Create a key for each power",
+        "note": "FIPS 140-3 HSM or MPC; quorum for mint, move and owner keys, one for pause",
+        "test": "Have one custodian fewer than the quorum try to restore the mint key. Expect a refusal and an alert.",
+        "see": "SP-057",
+        "icon": "osa_key",
+        "controls": [
+          "SC-12",
+          "SC-13",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "release",
+        "phase": "set",
+        "from": "developer",
+        "to": "token-service",
+        "does": "Submit the reviewed contract",
+        "note": "Independent review of the exact commit; bytecode compared after deployment",
+        "test": "Compare the bytecode on the chain with the reviewed build. Expect an exact match.",
+        "see": "SP-028",
+        "icon": "osa_artifact",
+        "controls": [
+          "SA-11",
+          "CM-03",
+          "SI-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "enrol",
+        "phase": "issue",
+        "from": "investor",
+        "to": "token-service",
+        "does": "Register the investor's wallet",
+        "note": "Identity checked; wallet signs a one-time challenge; address joins the list",
+        "test": "Register an address with a signature from another wallet. Expect a refusal.",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-08",
+          "IA-12",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "asset",
+        "phase": "issue",
+        "from": "custodian",
+        "to": "token-service",
+        "does": "Confirm the asset is held",
+        "note": "Signed holding: asset ID, amount and date, matched to the order before a mint",
+        "test": "Order a mint for more than the custodian has confirmed. Expect no transaction to be built.",
+        "icon": "osa_safe",
+        "controls": [
+          "IA-09",
+          "SC-08",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "decode",
+        "phase": "issue",
+        "from": "token-service",
+        "to": "checker",
+        "does": "Decode the transaction again",
+        "note": "Separate decoder: chain, contract, call type, function, amount, address, nonce",
+        "test": "Change the receiving address after the request is built. Expect the checking device to show the changed one.",
+        "icon": "osa_scan",
+        "controls": [
+          "SC-11",
+          "SI-07",
+          "CM-14",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "issue",
+        "from": "approver",
+        "to": "checker",
+        "does": "Approve the decoded details",
+        "note": "Two approvers check against the order; each hardware key signs the same hash",
+        "test": "Approve one transaction and submit another. Then approve alone. Expect both to be refused.",
+        "icon": "osa_approval",
+        "controls": [
+          "SC-11",
+          "AC-05",
+          "AU-10",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sign",
+        "phase": "issue",
+        "from": "checker",
+        "to": "signing-service",
+        "does": "Sign within set limits",
+        "note": "Each key share checks approvals, contract, function, amount; no delegatecall",
+        "test": "Send an approved request for a contract that isn't on the list. Expect no signature and an alert.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-03",
+          "AC-06",
+          "SC-12"
+        ]
+      },
+      {
+        "id": "cap",
+        "phase": "issue",
+        "from": "signing-service",
+        "to": "token",
+        "does": "Enforce limits in the contract",
+        "note": "Contract checks signature, nonce and role; cap for each mint and each day",
+        "test": "On a test network, mint above the cap with a genuine mint key. Expect the contract to refuse.",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-03",
+          "SI-10",
+          "IA-09",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "transfer",
+        "phase": "use",
+        "from": "investor",
+        "to": "token",
+        "does": "Transfer to approved holders",
+        "note": "Both addresses on the list; asset and payment settle in one transaction",
+        "test": "Call the contract directly and send to an address off the list. Expect the transfer to fail.",
+        "icon": "osa_wallet",
+        "controls": [
+          "AC-03",
+          "IA-08",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "price",
+        "phase": "use",
+        "from": "data-provider",
+        "to": "token",
+        "does": "Check every price and event",
+        "note": "Two signed sources; maximum age and change; minting stops if a check fails",
+        "test": "Send an old price, then one far from the last. Expect both to be refused and minting to stop.",
+        "icon": "osa_checklist",
+        "controls": [
+          "SI-10",
+          "SI-17",
+          "IA-09",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "cross",
+        "phase": "use",
+        "from": "token",
+        "to": "bridge",
+        "does": "Limit transfers across chains",
+        "note": "Your contracts burn and mint; two independent verifiers; daily cap per chain",
+        "test": "On a test network, send a message that one verifier has signed. Expect no tokens to be released.",
+        "icon": "osa_link",
+        "controls": [
+          "AC-04",
+          "SA-09",
+          "AC-03"
+        ]
+      },
+      {
+        "id": "compare",
+        "phase": "check",
+        "from": "token",
+        "to": "balance-check",
+        "does": "Compare the chain with the books",
+        "note": "Hourly, from two nodes: token supply = register total = assets held",
+        "test": "Add one token to a test register alone. Expect an alert within the hour.",
+        "icon": "osa_search",
+        "controls": [
+          "SI-07",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "alert",
+        "phase": "check",
+        "from": "balance-check",
+        "to": "security-operations",
+        "does": "Investigate unplanned actions",
+        "note": "Each mint, freeze and role change matched by hash to an approved request",
+        "test": "Mint on a test network with no request. Expect a person on the alert within minutes, at any hour.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "AU-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "pause",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "signing-service",
+        "does": "Pause token or freeze wallet",
+        "note": "On-call key can only pause or freeze; pause stops minting; quorum lifts either",
+        "test": "Run a drill on a test token. Expect transfers and minting to stop within minutes, and no restart by one person.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "recover",
+        "phase": "bad",
+        "from": "compliance",
+        "to": "token-service",
+        "does": "Recover the stolen tokens",
+        "note": "Written legal basis; forced transfer, or burn and reissue; same approvals",
+        "test": "Rehearse on a test network: move a stolen balance to a new wallet. Expect supply and register to agree after.",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "IR-04",
+          "CP-10",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps identify the law and set up the keys and the contract. The next follow an issue of tokens from the investor and the asset, through a separate check and two approvals, to the contract. Trading, the daily comparison and the response to a theft come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A token on a blockchain can stand for a share, a bond, a fund unit, a deposit or money. This pattern is for the regulated firm that issues it. The token exists twice: in a contract that anyone can call, and in the firm's own books and legal documents. Security here means that the two agree, and that nobody can change either without approval.\n\nA regulated issuer keeps powers over its token. It can mint, burn, pause, freeze a wallet and move tokens from a stolen wallet to a new one. These powers make recovery possible, where a stolen bitcoin is gone. They are also what an attacker wants most. The design gives each power its own key, its own approvers and a limit that the contract enforces.\n\nThe step before the signature needs as much care as the key. In February 2025 attackers changed the web page that Bybit's approvers used, and the approvers signed a transaction that differed from the one intended. The FBI puts the loss at about $1.5 billion and names North Korea. The approvers' own keys signed it. In this pattern a separate device decodes each transaction again, and the approvers compare what it shows with the order.\n\nThe rest of the design limits what a fault can cost. The contract refuses a mint above its cap, even with a genuine signature. Prices come from two sources, and minting stops when they fail a check. Bridges need two verifiers. Every hour the firm compares the chain with its register and with the assets held. When something is wrong, one person can stop the token at once, and it takes a quorum to start it again.\n\nThe law depends on the asset, and the first two areas below say which applies in the EU, the UK and the US as of 24 December 2026. Take legal advice before you rely on a summary.",
+    "keyControlAreas": [
+      "Identify the law for each asset, EU (RA-03, CM-08): A tokenised share, bond or fund unit is a financial instrument. MiCA excludes it (Article 2(4)), and MiFID II covers the firms that trade it. CSDR has a share or bond that trades on a venue recorded in a central securities depository. The DLT Pilot Regime (Regulation 2022/858) lets an authorised operator trade and settle on a ledger. It takes shares of issuers worth under €500 million, bond issues under €1 billion and UCITS funds under €500 million, up to €6 billion on one infrastructure. A tokenised deposit stays under banking law. MiCA covers stablecoins, and only a bank or an e-money institution may issue an e-money token. Keep one record per token.",
+      "Identify the law for each asset, UK and US (RA-03): In the UK a tokenised security is a security. Firms can test issue and settlement in the Digital Securities Sandbox until January 2032. From 25 October 2027, safeguarding tokenised securities or other cryptoassets for clients needs FCA permission. In the US, SEC staff said in January 2026 that the format doesn't change how securities law applies. Their statement has no legal force. The GENIUS Act takes effect on 18 January 2027. An issuer of payment stablecoins must then be able to seize, freeze, burn or block tokens on a lawful order, and must comply.",
+      "Create a key for each power (SC-12, SC-13, AC-05): ERC-3643, a standard for regulated tokens, gives one agent role every power: mint, burn, pause, freeze and forced transfer. Put your own contract in front, and give each key one power. The owner key appoints and removes the others, so it needs the largest quorum. Use hardware with a FIPS 140-3 certificate, or shares on separately run systems (MPC). Above a value limit, require a share kept offline, so that no single team, cloud or software release can sign. NIST allows Ethereum's curve (secp256k1) for blockchain uses, and has no standard yet for signing in shares.",
+      "Run the key ceremony and replace shares (SC-12, CP-09, IA-05, PS-04): Rehearse a written script with test keys. Create each key offline, with an auditor as witness. Give the shares to people in different teams and places. Before the key gets its power, sign a test message and check the address in the contract. Seal backup shares in two places and test a restore every year. When a holder leaves, act the same day. If the contract counts signers, take the leaver off its list. If one key is split, refresh the shares and destroy the old ones. When a quorum of old shares may survive, have the owner key appoint a new key.",
+      "Submit the reviewed contract (SA-11, CA-08, CM-03, SI-02): Write down what must always hold, such as supply never above the assets confirmed. Test each rule with random inputs, and prove the main ones. Independent reviewers check the exact version you deploy. Send each new version, new role or higher cap through the signing path, and make the contract wait, two days for example. SP-012 and SP-028 cover the code and the pipeline.",
+      "Register investors and settle safely (IA-08, IA-12, AC-03): Check the investor's identity, have the wallet sign a challenge, and add its address to the contract's list. The contract checks every transfer, because anyone can call it directly. Move asset and payment in one transaction. The EU's rule on data that travels with a transfer (2023/1113) leaves out tokenised securities. A provider that sends a stablecoin or a deposit for a customer passes on the sender's and the receiver's details.",
+      "Keep private details off the chain (AC-04): Everyone can read a public chain, so put no names on it. If you hide amounts or holders with zero-knowledge proofs (SP-053), keep the means to see both yourself. From 10 July 2027 an EU bank, financial institution or crypto-asset provider may keep no account that hides its holder or obscures transactions (Regulation 2024/1624, Article 79).",
+      "Decode again and approve (SC-11, SI-07, CM-14, SR-03, AU-10, AC-05, IA-02, AU-09): Send the raw transaction to a device with no browser or email. Its decoder comes from another supplier, installed only from signed releases. It shows the chain, contract, call type, function, amount and address in words, with every nested call, and computes the hash. Refuse anything it can't decode. Two approvers who didn't build the request compare this with the order, which reaches them outside the token service. Each signs the hash with a hardware key, whose screen shows the same hash. Read a new address aloud over a second channel. Keep the approvals where approvers and administrators can't change them.",
+      "Enforce limits before and in the contract (AC-03, AC-06, SC-07, SC-08, IA-09): The signing service takes transactions from the checking devices only, except for the on-call key. Each key share checks the approvals for itself, so a breach of the service alone produces no signature. The rules list contracts, functions and amounts, and refuse a delegatecall, which hands control to other code. Two people approve any change to the rules, the software or who may use a key. Repeat the caps in the contract.",
+      "Hold client tokens and plan for a failed custodian (AC-05, SC-12, IR-03, CP-02): If you are also the custodian, use other keys and approvers for client tokens. Keep a small balance online and the rest behind an offline share. Set a recovery time for each part and rehearse it. If a supplier runs part of the signing, hold enough shares to sign without it. If the asset custodian fails, stop minting, claim the assets in its last signed statement, and move them to a second custodian approved in advance.",
+      "Check every price and event (SI-10, SI-17): Take a fund value or price from two sources that sign it. Refuse one that is old or has jumped, and stop minting and redemption until a person has looked. Treat a coupon, a split or a redemption date as an order that needs approval.",
+      "Choose the chain and limit bridges (SA-09, AC-04, CP-02): Ask who can stop or change the chain. On a rollup, test the forced route through the main chain, for holders and your own freeze. Burn and mint with your own contracts in place of a pool of locked tokens. Require two verifiers that share no software, cloud or data source. Plan the move to another chain.",
+      "Compare the chain with the books (SI-04, AU-02, AU-06): Every hour, compare the supply, the register and the custodian's latest statement. Read the chain from two nodes: in the KelpDAO attack, altered nodes gave the monitoring tools correct answers. Match each issuer's action to an approved request.",
+      "Pause and recover (IR-04, IR-06, CP-10, AC-06): Let one on-call person pause or freeze at once. That key can do nothing else, and works when the rest of the signing system is down. A pause stops minting too, and only a quorum lifts a pause or a freeze. Write this into your own contract. In ERC-3643's published code an agent can still mint during a pause, and the role that pauses can also lift. Agree in advance when to freeze one wallet instead, because a pause holds up settlement and coupons, and an e-money token must be redeemable at any time. Compliance confirms each freeze within a day, against the terms or an order, or the quorum lifts it. After a theft, replace the keys, freeze the stolen balance, and move or reissue it on a written legal basis. SP-036 has the reporting deadlines.",
+      "Screen people and contractors (PS-03, PS-07, PM-12): The FBI warned in October 2026 that North Korean workers take remote jobs under false identities, and pay helpers to appear on camera. Check identity in person before you give anyone, contractors included, access to code or keys."
+    ],
+    "assumptions": "Your firm is licensed for what it issues, and a legal document ties each token to its asset. The contract runs on a public chain that supports smart contracts, or on a rollup above one. A custodian holds the real asset. You can freeze, move and reissue the token, and the terms tell investors so. State-backed attackers prepare for weeks before they act.",
+    "typicalChallenges": "Legal and technical teams each assume that the other has decided which record proves ownership. The wallet product shows approvers a summary, and they learn to accept it. Speed wins over the second check when a trade is waiting. One agent key does everything, because the standard has one role, so whoever pauses the token can also restart it. The auditors reviewed a version that was changed the week before launch. Reviewers are few and booked months ahead. A new chain is added for sales reasons, and its bridge becomes the way in.",
+    "indications": "Use this pattern when you issue or service a tokenised bond, share, fund unit, deposit or stablecoin on a chain that other firms can use. It also fits a custodian or transfer agent that holds issuer powers for others, and a supplier of tokenisation services to regulated firms.",
+    "contraIndications": "If one firm keeps all the records and no outsider needs to hold or move the asset, use a database. A central bank's own money needs SP-054, and a proof about private data needs SP-053. The issuer's recovery powers don't exist for bitcoin or for a token that somebody else issues, so an exchange that trades those needs stronger custody than this pattern gives. Lending protocols, tokens governed by votes, and building or running a rollup carry risks that are left out here.",
+    "threatResistance": "One false screen, one stolen key or one dishonest administrator isn't enough to create or move tokens. The contract's caps limit the loss when more than one safeguard fails. A false mint shows up within the hour, and one person can stop the token. Stolen tokens can be frozen and reissued. Some risk remains. Approvers can miss a wrong address that both screens show. What a thief has sold for other assets is out of your reach. A new flaw in the contract or in the chain itself can be used before anyone knows of it. A stolen on-call key can halt the token until the owner key removes it.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "A lawyer has confirmed the class of each asset and the licence it needs."
+      },
+      {
+        "kind": "environment",
+        "statement": "The terms of the token state when you may pause, freeze, move or reissue it, and who decides."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators sign in with hardware keys, and their sessions are recorded.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a plan, a leader and a way to reach them.",
+        "pattern": "SP-036"
+      }
+    ]
   },
   "examples": {
-    "Custody Architecture": [
-      "Deploy 3-of-5 MPC threshold signing with key shares distributed across three independent cloud security enclaves (AWS Nitro, Azure Confidential Computing, GCP Confidential VMs) plus two offline shares held by senior executives in tamper-evident HSMs stored in separate geographic locations. No single cloud provider compromise can produce a valid signature.",
-      "Implement tiered wallet architecture: hot wallet (5% of AUM, automated signing with per-transaction limits of $100K and daily limits of $1M, destination restricted to whitelisted addresses), warm wallet (15% of AUM, dual-approval MPC signing with 4-hour time-of-day restriction, treasury operations only), cold wallet (80% of AUM, air-gapped HSM requiring physical key ceremony with 3-of-5 executives present, video-recorded, quarterly access only).",
-      "Key rotation protocol: MPC key shares are refreshed quarterly without changing the on-chain public key (proactive share refresh). Share refresh requires 3-of-5 current share holders and produces new shares that invalidate the previous set, mitigating risk from any share that may have been compromised without detection.",
-      "Emergency key migration: pre-staged destination wallets with verified addresses stored in sealed envelopes at two independent law firms. In the event of suspected key compromise, assets can be transferred to pre-verified addresses within 30 minutes without requiring a new key ceremony."
+    "Tokenised Bond": [
+      "The bank's register is the legal record, and the contract mirrors it",
+      "Each issue is minted in one transaction, for the exact amount in the signed order",
+      "Bond and payment tokens change hands in one transaction",
+      "A coupon date is an order that two people approve"
     ],
-    "Smart Contract Security": [
-      "Pre-deployment security pipeline: static analysis (Slither, Mythril) in CI/CD, property-based fuzzing (Echidna) with 10M iterations targeting arithmetic boundaries, formal verification of critical invariants (total supply conservation, access control correctness, transfer restriction enforcement) using Certora Prover, followed by two independent audits from specialist firms (minimum 4-week engagement each).",
-      "Upgrade governance for production token contracts: UUPS proxy pattern with 72-hour timelock, 3-of-5 multi-signature approval from a security council comprising two internal security leads, two external security advisors, and one legal representative. Any token holder can inspect proposed upgrades during the timelock window and exit (redeem) before the upgrade executes.",
-      "Smart contract monitoring: real-time event monitoring via Forta Network detection bots watching for anomalous minting, unexpected admin function calls, large transfers to unknown addresses, and unusual gas consumption patterns. Alerts trigger automated pause mechanism within 30 seconds, requiring 2-of-5 security council approval to resume.",
-      "Bug bounty programme: Immunefi-hosted with tiered rewards ($10K for low-severity, $100K for high-severity, $1M for critical vulnerabilities affecting asset safety). Scope includes all deployed contracts, oracle integrations, and bridge components. Responsible disclosure process with 48-hour SLA for initial triage."
+    "Money Market Fund": [
+      "The administrator and a second source sign the daily value, and a change above a set limit stops dealing",
+      "The transfer agent holds the freeze and recovery keys under contract",
+      "Units exist on two chains, each with a cap of its own",
+      "The supply on both is added up every hour and compared with the register"
     ],
-    "Oracle and Price Feed Integration": [
-      "Dual-oracle architecture for NAV calculation: primary feed from Chainlink Data Feeds (decentralised oracle network with independent node operators), secondary feed from a direct API connection to the fund administrator's NAV calculation system. Smart contract requires both feeds to agree within 0.5% before processing any NAV-dependent operation (subscription, redemption, rebalancing). Disagreement beyond threshold triggers automatic pause.",
-      "Oracle staleness protection: all price feed consumers implement a maximum staleness parameter (configurable per asset, default 1 hour for liquid assets, 24 hours for illiquid). Contract reverts if the oracle's lastUpdatedAt timestamp is older than the threshold. For L2 deployments, additionally check the L2 sequencer uptime feed -- reject oracle data if the sequencer was recently restarted (grace period of 1 hour after sequencer recovery).",
-      "Circuit breaker: if any oracle-reported price deviates more than 10% from the previous update, the contract enters a review state where all NAV-dependent operations are paused until a governance action explicitly confirms the price movement is legitimate. Prevents exploitation during flash crashes, oracle manipulation, or data provider outages."
+    "Euro Stablecoin": [
+      "The issuer is an e-money institution, under MiCA",
+      "The contract caps minting per transaction and per day, below the reserves confirmed that morning",
+      "Court orders go to compliance, and two people approve each freeze that lasts",
+      "Partners on other chains use the issuer's own contract, with no wrapped copies"
     ],
-    "Regulatory Compliance": [
-      "ERC-3643 (T-REX) deployment for compliant security tokens: on-chain identity registry linking investor wallet addresses to verified identity claims issued by KYC/AML trusted claim issuers (qualified trust service providers under eIDAS). Every token transfer is validated against compliance rules: investor accreditation status, jurisdictional restrictions (no transfers to wallets in sanctioned jurisdictions), maximum holder count limits, lockup period enforcement, and aggregate exposure limits per investor category.",
-      "Travel rule automation: integration with TRISA (Travel Rule Information Sharing Architecture) or OpenVASP protocol to automatically exchange originator and beneficiary information for qualifying transfers. Transaction monitoring system flags transfers that trigger travel rule thresholds and blocks execution until counterparty VASP confirms receipt of required data.",
-      "Multi-jurisdictional reporting pipeline: transaction data enriched with investor identity, jurisdiction, and regulatory classification flows to MiCA transaction reporting (EU competent authority, JSON schema), FCA regulatory returns (UK), and SEC Form PF / Form ADV amendments (US). All reporting uses standardised data extracted from on-chain events cross-referenced with off-chain identity records. Reconciliation runs daily with automated alerting on discrepancies."
+    "Custodian Bank": [
+      "Client keys and issuer keys sit in separate systems with separate approvers",
+      "Three shares of five are needed, and one of them is always offline above the limit",
+      "A client who loses a wallet gets the tokens back in a new one, after an identity check in person",
+      "The offline ceremony is rehearsed twice a year and timed"
     ],
     "Developing Areas": [
-      "Post-quantum readiness for tokenised assets is an urgent concern for long-dated instruments. A 30-year tokenised bond issued today on Ethereum uses ECDSA secp256k1 signatures that will be vulnerable to quantum attack within the bond's lifetime. NIST PQC standards (ML-KEM in FIPS 203, ML-DSA in FIPS 204, SLH-DSA in FIPS 205) are finalised but not yet supported by major blockchain networks. Organisations should implement crypto-agility: abstract signing operations behind interfaces that can migrate to post-quantum algorithms when blockchain network support arrives. Hybrid signature schemes (classical + PQC) are being explored for transition periods. See SP-040 Post-Quantum Cryptography for algorithm-level guidance.",
-      "Institutional DeFi is emerging as a distinct category: protocols with KYC-gated pools, compliant AMMs (Uniswap v4 hooks enabling compliance checks), and permissioned lending protocols that accept only KYC-verified counterparties. Aave Arc, Compound Treasury, and Maple Finance represent early institutional DeFi. Security architecture must address the tension between DeFi composability (open, permissionless) and institutional compliance (closed, permissioned). ERC-3643 compliance enforcement at the token level provides one solution: the token itself refuses non-compliant transfers regardless of which protocol initiates them.",
-      "L2 sequencer decentralisation is critical for institutional adoption. Most L2 networks (Arbitrum, Optimism, Base) currently operate centralised sequencers, creating a single point of failure and trust dependency that institutional risk frameworks struggle to accept. Arbitrum and OP Mainnet achieved Stage 1 classification with permissionless fraud proofs, but full sequencer decentralisation remains on roadmap. Organisations deploying tokenised assets on L2 should evaluate sequencer trust assumptions, forced exit mechanisms (can assets be withdrawn to L1 if the sequencer is down?), and governance upgrade risks (can a small multi-sig modify the rollup contract?).",
-      "Tokenised asset insurance is an emerging market addressing the gap between traditional financial instrument insurance (covered by existing insurance markets) and blockchain-specific risks (smart contract exploit, bridge failure, oracle manipulation, key compromise). Nexus Mutual, InsurAce, and traditional insurers (Aon, Marsh) are developing products. Underwriting criteria typically require: completed smart contract audits, MPC/threshold custody, real-time monitoring, and incident response capability -- the controls in this pattern directly support insurability.",
-      "Central Bank Digital Currencies (CBDCs) and tokenised asset interoperability: MAS Project Guardian, BIS Project Agorá, and the Bank of England's digital pound exploration all contemplate interoperability between CBDCs and tokenised securities for atomic delivery-versus-payment (DvP). The security architecture for CBDC-settled tokenised assets requires additional controls for central bank interface security, CBDC custody (distinct from commercial token custody), and settlement finality guarantees that differ from standard blockchain confirmation models."
+      "The EU is changing the DLT Pilot Regime. In December 2025 the Commission proposed a total of €100 billion for one infrastructure and no limits per product. Parliament confirmed its mandate on 16 December 2026, and talks with the Council began the next day. The limits of 2022 apply until a new text is in force.",
+      "Payment in central bank money has begun. The ECB opened Pontes on 21 September 2026, which links ledger platforms to its settlement system. SP-054 covers digital money that a central bank issues itself.",
+      "DTC, the US securities depository, has let its participants tokenise selected assets since 28 October 2026, under a letter from SEC staff.",
+      "ERC-7730 describes how a wallet can show a contract call in plain words. It is still a draft, so test what your hardware keys really display.",
+      "A large quantum computer could forge today's blockchain signatures. SP-040 plans that move. An issuer that can reissue tokens to new wallets has a way through, so ask your chain for its plan."
     ]
   },
   "references": [
     {
-      "title": "OWASP Smart Contract Top 10 (2026 Edition)",
+      "title": "Regulation (EU) 2022/858: pilot regime for market infrastructures based on DLT",
+      "url": "https://publications.europa.eu/resource/celex/32022R0858",
+      "note": "Who may trade and settle tokenised securities on a ledger, the value limits in Article 3, and the operator's liability for a loss in Article 7."
+    },
+    {
+      "title": "Regulation (EU) 2023/1114: Markets in Crypto-Assets (MiCA)",
+      "url": "https://publications.europa.eu/resource/celex/32023R1114",
+      "note": "Article 2(4) lists what it leaves out: financial instruments, deposits and others. Titles III and IV cover the two kinds of stablecoin."
+    },
+    {
+      "title": "European Parliament: procedure 2025/0383(COD)",
+      "url": "https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2025/0383(COD)",
+      "note": "The progress of proposal COM(2025) 943, which would change the DLT Pilot Regime. Check it for the current stage."
+    },
+    {
+      "title": "UK: Financial Services and Markets Act 2000 (Cryptoassets) Regulations 2026",
+      "url": "https://www.legislation.gov.uk/uksi/2026/102/made",
+      "note": "The UK regime that starts on 25 October 2027, with safeguarding of tokenised securities in the new article 9N."
+    },
+    {
+      "title": "FCA: Digital Securities Sandbox",
+      "url": "https://www.fca.org.uk/firms/innovation/digital-securities-sandbox",
+      "note": "How a UK firm can test the issue, trading and settlement of tokenised securities, and until when."
+    },
+    {
+      "title": "SEC staff: Statement on Tokenized Securities",
+      "url": "https://www.sec.gov/newsroom/speeches-statements/corp-fin-statement-tokenized-securities-012826-statement-tokenized-securities",
+      "note": "The kinds of tokenised security in the US, and which record of holders counts in each. January 2026."
+    },
+    {
+      "title": "US Public Law 119-27: GENIUS Act",
+      "url": "https://www.congress.gov/119/plaws/publ27/PLAW-119publ27.htm",
+      "note": "Section 4 on lawful orders to freeze or burn payment stablecoins. Section 20 sets the start date, which the OCC gives as 18 January 2027."
+    },
+    {
+      "title": "ERC-3643: published code of the token contract",
+      "url": "https://github.com/ERC-3643/ERC-3643/blob/main/contracts/token/Token.sol",
+      "note": "What the agent role can do, and what a pause does and doesn't stop. The text of the standard is at eips.ethereum.org/EIPS/eip-3643."
+    },
+    {
+      "title": "NIST: Announcing Issuance of FIPS 186-5 (Federal Register, February 2023)",
+      "url": "https://www.govinfo.gov/content/pkg/FR-2023-02-03/html/2023-02273.htm",
+      "note": "Response 11 allows the secp256k1 curve for blockchain applications."
+    },
+    {
+      "title": "OWASP Smart Contract Top 10, 2026",
       "url": "https://scs.owasp.org/sctop10/",
-      "note": "Industry standard vulnerability classification for smart contracts. 122 incidents analysed totalling $905.4M in 2025. This pattern maps each SC01-SC10 category to specific NIST controls."
+      "note": "The commonest classes of contract flaw, with examples and ways to prevent each."
     },
     {
-      "title": "MiCA Regulation (EU) 2023/1114 — Markets in Crypto-Assets",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32023R1114",
-      "note": "EU regulatory framework for crypto-assets and CASPs. Fully in force since 30 December 2024. Stablecoin provisions (ARTs/EMTs) from 30 June 2024. Mandates operational resilience aligned with DORA."
+      "title": "FBI: North Korea Responsible for $1.5 Billion Bybit Hack",
+      "url": "https://www.ic3.gov/PSA/2025/PSA250226",
+      "note": "The FBI's statement of who carried out the theft, when and how much was taken."
     },
     {
-      "title": "Basel Committee — Prudential Treatment of Cryptoasset Exposures (SCO60)",
-      "url": "https://www.bis.org/bcbs/publ/d545.pdf",
-      "note": "Effective 1 January 2026. Group 1a (tokenised traditional assets) receives preferential capital treatment. Group 2 crypto exposures capped at 2% of Tier 1 capital."
+      "title": "NCC Group: Bybit Hack, In-Depth Technical Analysis",
+      "url": "https://www.nccgroup.com/research/in-depth-technical-analysis-of-the-bybit-hack/",
+      "note": "How the changed web page replaced the transaction, and what the approvers could and couldn't see."
     },
     {
-      "title": "ERC-3643: Token for Regulated EXchanges (T-REX)",
-      "url": "https://www.erc3643.org/",
-      "note": "Ethereum standard for permissioned security tokens with on-chain compliance enforcement. Identity verification via ONCHAINID and trusted claim issuers."
+      "title": "Resolv: Postmortem of the March 22, 2026 Incident",
+      "url": "https://resolv.xyz/blog/resolv-postmortem-march-22-2026-incident",
+      "note": "The issuer's own account of a false mint, with times and the limits it is adding on the chain."
     },
     {
-      "title": "NIST SP 800-57 Part 1 Rev. 6 — Key Management (Draft)",
-      "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r6/ipd",
-      "note": "Includes post-quantum algorithms (FIPS 203-205), updated key establishment guidance. Critical reference for blockchain key lifecycle management."
-    },
-    {
-      "title": "Chainlink CCIP — Cross-Chain Interoperability Protocol",
-      "url": "https://chain.link/cross-chain",
-      "note": "Defence-in-depth bridge architecture live on 60+ networks. Timelocked upgrades, independent node operators, veto mechanisms. Adopted by Coinbase for $7B in wrapped tokens."
-    },
-    {
-      "title": "NISTIR 8301 — Blockchain Networks: Token Design and Management Overview",
-      "url": "https://www.nist.gov/publications/blockchain-networks-token-design-and-management-overview",
-      "note": "NIST interagency report on token lifecycle management, consensus mechanisms, and smart contract considerations."
-    },
-    {
-      "title": "FATF Targeted Update on Virtual Assets and VASPs (2025)",
-      "url": "https://www.fatf-gafi.org/en/publications/Fatfrecommendations/targeted-update-virtual-assets-vasps-2025.html",
-      "note": "85 of 117 jurisdictions implementing Travel Rule. EU TFR requires full sender/recipient details on every crypto transfer regardless of size."
-    },
-    {
-      "title": "SWC Registry — Smart Contract Weakness Classification",
-      "url": "https://swcregistry.io/",
-      "note": "EIP-1470 based classification mapping smart contract vulnerabilities to CWE identifiers. SWC-107 (Reentrancy) → CWE-841, SWC-101 (Integer Overflow) → CWE-682."
-    },
-    {
-      "title": "Chainalysis — 2025 Crypto Theft Report",
-      "url": "https://www.chainalysis.com/blog/crypto-hacking-stolen-funds-2026/",
-      "note": "$3.4B stolen in 2025 (highest since 2022). DPRK: $2.02B. Bybit supply chain attack ($1.5B) via compromised Safe{Wallet} UI. 70% of losses from private key compromise."
+      "title": "LayerZero Labs: KelpDAO Incident Report",
+      "url": "https://layerzero.network/blog/layerzero-labs-kelpdao-incident-report",
+      "note": "The bridge supplier's account of how false chain data passed a single verifier in April 2026."
     }
   ],
+  "relatedPatterns": [
+    "SP-012",
+    "SP-028",
+    "SP-031",
+    "SP-036",
+    "SP-037",
+    "SP-040",
+    "SP-042",
+    "SP-053",
+    "SP-054",
+    "SP-057"
+  ],
+  "relatedPatternNames": [
+    "Secure Software Development Lifecycle",
+    "Secure DevOps Pipeline",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Privileged User Management",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "Third Party Risk Management",
+    "Zero-Knowledge Proof Architecture",
+    "CBDC and Digital Currency Infrastructure",
+    "Workload Identity, Secrets and Certificates"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-012": "SP-012 covers how software is designed, written and tested. This pattern adds what a contract on a public chain needs.",
+    "SP-028": "SP-028 secures the pipeline that builds a release. This pattern takes the reviewed build and puts it on the chain through the signing path.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which actions on the chain to watch and what to match them with.",
+    "SP-036": "SP-036 handles any incident and lists the reporting deadlines. This pattern adds the pause, the freeze and the reissue.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern covers the people who approve and sign transactions.",
+    "SP-040": "SP-040 plans the move to quantum-safe algorithms. This pattern names the keys and contracts to put in that plan.",
+    "SP-042": "SP-042 covers choosing, checking, contracting with and leaving any supplier. This pattern says what to ask of custodians, bridges, price sources and wallet suppliers.",
+    "SP-053": "SP-053 covers the zero-knowledge proof itself. This pattern covers the token whose amounts or holders the proof may hide.",
+    "SP-054": "SP-054 covers money that is a claim on the central bank. This pattern covers stablecoins, deposits and securities from private issuers.",
+    "SP-057": "SP-057 gives services their identity and keeps ordinary secrets. This pattern covers the keys that have power over the token."
+  },
   "controls": [
     {
-      "id": "SC-12",
-      "emphasis": "critical",
-      "name": "Cryptographic Key Establishment and Management",
-      "family": "SC"
-    },
-    {
-      "id": "SC-13",
-      "emphasis": "critical",
-      "name": "Cryptographic Protection",
-      "family": "SC"
-    },
-    {
-      "id": "SC-07",
-      "emphasis": "critical",
-      "name": "Boundary Protection",
-      "family": "SC"
-    },
-    {
-      "id": "SC-28",
-      "emphasis": "critical",
-      "name": "Protection of Information at Rest",
-      "family": "SC"
-    },
-    {
-      "id": "SC-08",
-      "emphasis": "important",
-      "name": "Transmission Confidentiality and Integrity",
-      "family": "SC"
-    },
-    {
       "id": "AC-03",
-      "emphasis": "critical",
       "name": "Access Enforcement",
-      "family": "AC"
-    },
-    {
-      "id": "AC-06",
+      "family": "AC",
       "emphasis": "critical",
-      "name": "Least Privilege",
-      "family": "AC"
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-04",
-      "emphasis": "important",
       "name": "Information Flow Enforcement",
-      "family": "AC"
-    },
-    {
-      "id": "AU-02",
-      "emphasis": "critical",
-      "name": "Event Logging",
-      "family": "AU"
-    },
-    {
-      "id": "SA-11",
-      "emphasis": "critical",
-      "name": "Developer Testing and Evaluation",
-      "family": "SA"
-    },
-    {
-      "id": "CM-03",
-      "emphasis": "critical",
-      "name": "Configuration Change Control",
-      "family": "CM"
-    },
-    {
-      "id": "CM-08",
+      "family": "AC",
       "emphasis": "important",
-      "name": "System Component Inventory",
-      "family": "CM"
-    },
-    {
-      "id": "IR-04",
-      "emphasis": "critical",
-      "name": "Incident Handling",
-      "family": "IR"
-    },
-    {
-      "id": "IR-06",
-      "emphasis": "important",
-      "name": "Incident Reporting",
-      "family": "IR"
-    },
-    {
-      "id": "IR-01",
-      "emphasis": "important",
-      "name": "Policy and Procedures",
-      "family": "IR"
-    },
-    {
-      "id": "RA-03",
-      "emphasis": "critical",
-      "name": "Risk Assessment",
-      "family": "RA"
-    },
-    {
-      "id": "SI-10",
-      "emphasis": "critical",
-      "name": "Information Input Validation",
-      "family": "SI"
-    },
-    {
-      "id": "CA-08",
-      "emphasis": "critical",
-      "name": "Penetration Testing",
-      "family": "CA"
-    },
-    {
-      "id": "CA-07",
-      "emphasis": "critical",
-      "name": "Continuous Monitoring",
-      "family": "CA"
-    },
-    {
-      "id": "CP-09",
-      "emphasis": "important",
-      "name": "System Backup",
-      "family": "CP"
-    },
-    {
-      "id": "PE-03",
-      "emphasis": "important",
-      "name": "Physical Access Control",
-      "family": "PE"
-    },
-    {
-      "id": "PS-06",
-      "emphasis": "important",
-      "name": "Access Agreements",
-      "family": "PS"
-    },
-    {
-      "id": "CM-07",
-      "emphasis": "standard",
-      "name": "Least Functionality",
-      "family": "CM"
-    },
-    {
-      "id": "CM-02",
-      "emphasis": "standard",
-      "name": "Baseline Configuration",
-      "family": "CM"
-    },
-    {
-      "id": "CM-04",
-      "emphasis": "standard",
-      "name": "Impact Analyses",
-      "family": "CM"
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-05",
-      "emphasis": "important",
       "name": "Separation of Duties",
-      "family": "AC"
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IA-04",
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
       "emphasis": "important",
-      "name": "Identifier Management",
-      "family": "IA"
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AU-03",
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
       "emphasis": "important",
-      "name": "Content of Audit Records",
-      "family": "AU"
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SA-04",
-      "emphasis": "standard",
-      "name": "Acquisition Process",
-      "family": "SA"
-    },
-    {
-      "id": "SA-15",
-      "emphasis": "standard",
-      "name": "Development Process, Standards, and Tools",
-      "family": "SA"
-    },
-    {
-      "id": "SR-03",
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
       "emphasis": "important",
-      "name": "Supply Chain Controls and Processes",
-      "family": "SR"
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "PM-09",
-      "emphasis": "standard",
-      "name": "Risk Management Strategy",
-      "family": "PM"
+      "id": "AU-10",
+      "name": "Non-repudiation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "PM-25",
-      "emphasis": "standard",
-      "name": "Minimization of Personally Identifiable Information Used in Testing, Training, and Research",
-      "family": "PM"
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "PT-02",
-      "emphasis": "standard",
-      "name": "Authority to Process Personally Identifiable Information",
-      "family": "PT"
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CP-02",
-      "emphasis": "standard",
       "name": "Contingency Plan",
-      "family": "CP"
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "MA-04",
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-12",
+      "name": "Identity Proofing",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-03",
+      "name": "Incident Response Testing",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PM-12",
+      "name": "Insider Threat Program",
+      "family": "PM",
       "emphasis": "standard",
-      "name": "Nonlocal Maintenance",
-      "family": "MA"
+      "functions": [
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "PS-03",
+      "name": "Personnel Screening",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-04",
+      "name": "Personnel Termination",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-07",
+      "name": "External Personnel Security",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-11",
+      "name": "Trusted Path",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-03",
+      "name": "Supply Chain Controls and Processes",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
+  "controlFamilySummary": {
+    "AC": 4,
+    "AU": 4,
+    "CA": 1,
+    "CM": 3,
+    "CP": 3,
+    "IA": 5,
+    "IR": 3,
+    "PM": 1,
+    "PS": 3,
+    "RA": 1,
+    "SA": 2,
+    "SC": 5,
+    "SI": 5,
+    "SR": 1
+  },
   "threats": [
     {
       "id": "T-DLT-001",
-      "name": "Private Key Compromise via Supply Chain Attack",
-      "description": "Attacker compromises the signing interface or wallet infrastructure (as in Bybit/Safe{Wallet} attack) to manipulate transaction details presented to multi-sig signers, causing them to unknowingly authorise malicious transfers.",
+      "name": "Approvers sign a transaction that differs from the screen",
+      "description": "The attacker changes the wallet software, so the screen shows a routine transfer while the keys sign another. Bybit lost about $1.5 billion this way in February 2025, through its wallet supplier's web page. Here a second decoder on a separate device shows the real call, and each key share refuses a delegatecall and any contract or function that isn't listed.",
+      "mitigatedBy": [
+        "SC-11",
+        "SI-07",
+        "CM-14",
+        "AC-03",
+        "AC-06",
+        "AU-10",
+        "SR-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "If the checking device or its decoder is compromised as well, both screens agree. The limits then set the size of the loss.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-DLT-011",
+      "name": "An issuer's key is stolen or misused",
+      "description": "With the mint key an attacker creates tokens that no asset stands behind, and sells them within hours. In March 2026 attackers in Resolv's cloud gave themselves the right to use its signing key, minted 80 million tokens and took about $25 million. No limit on the chain stopped them. Here the keys sit in a separate system, each has one power, the mint key needs a quorum, and the contract refuses more than its cap.",
       "mitigatedBy": [
         "SC-12",
-        "SR-03",
+        "SC-13",
         "AC-05",
-        "AU-02"
+        "AC-06",
+        "AC-03",
+        "SC-07",
+        "SC-08",
+        "IA-02",
+        "IA-05",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "What is minted below the cap and sold before the pause is your loss.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
       ]
     },
     {
       "id": "T-DLT-002",
-      "name": "Smart Contract Reentrancy Exploitation",
-      "description": "Attacker exploits reentrancy vulnerability (cross-function, cross-contract, or read-only variant) to drain funds by recursively calling vulnerable functions before state updates complete. $325M in losses in 2025.",
+      "name": "A flaw in the contract lets an attacker take tokens",
+      "description": "A function that lacks a check, or calls another contract before it updates the balance, is used to drain funds. Anyone can read and call the contract. Each rule is tested and the main ones are proved, reviewers check the exact version, and a repaired version can be released.",
       "mitigatedBy": [
         "SA-11",
+        "CA-08",
         "SI-10",
-        "CA-08"
-      ]
-    },
-    {
-      "id": "T-DLT-003",
-      "name": "Oracle Price Feed Manipulation",
-      "description": "Attacker manipulates oracle-reported prices through direct oracle spoofing, DEX price manipulation, or flash loan-funded market manipulation to trigger incorrect liquidations, enable undercollateralised borrowing, or cause NAV miscalculation.",
-      "mitigatedBy": [
-        "SI-10",
-        "CA-07",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-DLT-004",
-      "name": "Cross-Chain Bridge Exploit",
-      "description": "Attacker exploits bridge validation logic or compromises bridge validator keys to mint unbacked tokens on a destination chain, effectively counterfeiting tokenised assets. Over $2.8B in cumulative bridge losses.",
-      "mitigatedBy": [
-        "SC-07",
-        "IR-04",
-        "CA-07",
-        "RA-03"
-      ]
-    },
-    {
-      "id": "T-DLT-005",
-      "name": "Flash Loan Governance Attack",
-      "description": "Attacker borrows governance tokens via flash loan, passes malicious governance proposal, and drains protocol treasury within a single atomic transaction. GreenField DAO lost $31M via this vector in April 2025.",
-      "mitigatedBy": [
+        "SI-02",
         "AC-03",
-        "CM-03",
-        "AC-05"
-      ]
-    },
-    {
-      "id": "T-DLT-006",
-      "name": "MEV Sandwich Attack on Institutional Transactions",
-      "description": "Validator or searcher observes pending institutional transaction in the mempool, places buy order before and sell order after the target transaction, extracting value from price impact. $289.76M in sandwich attacks as of March 2025.",
-      "mitigatedBy": [
-        "SC-08",
-        "AC-04"
-      ]
-    },
-    {
-      "id": "T-DLT-007",
-      "name": "On-Chain/Off-Chain Desynchronisation",
-      "description": "Off-chain SPV sells or loses the underlying asset while on-chain tokens continue trading, leaving token holders with claims against an empty legal entity. The fundamental trust gap in tokenised RWA.",
-      "mitigatedBy": [
-        "AU-02",
-        "CM-08",
-        "CA-07",
-        "AC-04"
-      ]
-    },
-    {
-      "id": "T-DLT-008",
-      "name": "Compliance Bypass via Direct Contract Interaction",
-      "description": "Investor bypasses application-layer KYC/AML checks by interacting directly with the token smart contract, circumventing transfer restrictions. Mitigated by enforcing compliance at the token contract level (ERC-3643) rather than application layer.",
-      "mitigatedBy": [
-        "AC-03",
-        "AC-04",
-        "IA-04"
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Reviewed contracts have been broken before. The caps and the pause limit what one flaw can cost.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
       ]
     },
     {
       "id": "T-DLT-009",
-      "name": "Smart Contract Upgrade Hijack",
-      "description": "Attacker compromises upgrade governance (proxy admin keys, governance multi-sig) to deploy malicious contract implementation that drains assets or modifies compliance rules. OWASP SC10 (new for 2026).",
+      "name": "A contract is replaced with a hostile version",
+      "description": "Whoever controls the upgrade can swap the rules or appoint a new agent. Upgrades and new roles follow the signing path, need the largest quorum and take effect after a delay, and an alert reaches people while it runs.",
       "mitigatedBy": [
         "CM-03",
-        "AC-06",
-        "PS-06",
-        "AU-02"
+        "AC-05",
+        "SC-12",
+        "SI-07",
+        "SI-04",
+        "AU-10"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A quorum that is deceived can still approve it. The delay gives everyone else time to object.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098"
+        }
       ]
     },
     {
+      "id": "T-DLT-003",
+      "name": "The contract acts on a false price or event",
+      "description": "An attacker moves the price in a small trading pool with a borrowed sum, or a source sends a wrong fund value. Tokens are then issued or redeemed at the wrong price. Two signed sources must agree, old or sudden values are refused, and minting and redemption stop.",
+      "mitigatedBy": [
+        "SI-10",
+        "SI-17",
+        "IA-09",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An error inside the permitted range, repeated by both sources, still passes.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-DLT-004",
+      "name": "A bridge releases tokens on a false message",
+      "description": "The attacker convinces the bridge that tokens were burned on another chain. KelpDAO lost about $292 million this way in April 2026, when its single verifier read altered chain nodes. Two independent verifiers have to sign, each chain has a cap, and the hourly total covers every chain.",
+      "mitigatedBy": [
+        "AC-04",
+        "AC-03",
+        "SA-09",
+        "SI-04",
+        "IR-04",
+        "SR-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Every bridge adds a supplier whose failure you share. The safest number of chains is one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    },
+    {
+      "id": "T-DLT-007",
+      "name": "The tokens and the real asset no longer match",
+      "description": "The asset is sold, pledged or never bought, and the tokens keep trading. The custodian signs for the holding before each mint, and three totals are compared every hour. A difference reaches a person within that hour. If the custodian fails, minting stops and the assets move to a second one.",
+      "mitigatedBy": [
+        "SI-07",
+        "SI-10",
+        "AU-06",
+        "CM-08",
+        "SA-09",
+        "RA-03",
+        "CP-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A custodian that signs a false statement passes the check. An auditor's count is the answer to that.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-DLT-008",
+      "name": "Someone who isn't approved holds the token",
+      "description": "A buyer calls the contract directly and skips the checks on your website, or uses another person's identity. The contract itself refuses every address off the list, and an address joins after an identity check and a signature from the wallet.",
+      "mitigatedBy": [
+        "AC-03",
+        "IA-08",
+        "IA-12",
+        "SC-13"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An approved holder can still act for someone else, or give the wallet's key away."
+    },
+    {
       "id": "T-DLT-010",
-      "name": "State-Sponsored Cryptocurrency Theft",
-      "description": "Nation-state actors (DPRK Lazarus Group: $2.02B stolen in 2025) target cryptocurrency infrastructure through social engineering, insider placement (embedded IT workers), zero-day exploitation, and supply chain compromise.",
+      "name": "A false employee or contractor reaches code or keys",
+      "description": "A remote worker with a borrowed identity passes the interview and waits. Identity is checked in person, for contractors as well, and the work needs a second person at each point: review, approval and key share.",
+      "mitigatedBy": [
+        "PS-03",
+        "PS-07",
+        "PM-12",
+        "AC-05",
+        "AC-06",
+        "AU-09",
+        "CM-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two colluding people in the right roles can defeat a quorum of two.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-DLT-012",
+      "name": "A pause, freeze or forced transfer is misused",
+      "description": "An insider seizes a holder's tokens, a criminal sends a forged court order, or a thief uses the on-call key to halt the token. Compliance checks each order with the court on a number it already has. A transfer needs two approvals. The on-call key can move nothing and has a daily limit on freezes, and the owner key can remove it.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-06",
+        "AU-10",
+        "AU-02",
+        "AU-09",
+        "IA-02",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A pause or freeze by one person takes effect at once, so a wrong one holds up holders until the quorum lifts it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        }
+      ]
+    },
+    {
+      "id": "T-DLT-013",
+      "name": "An issuer's key is lost",
+      "description": "A fire, a departure or a failed device leaves too few shares, and nobody can mint, freeze or upgrade. A leaver's share is replaced the same day, backup shares are kept in two places and a restore is tested every year. The owner key can appoint a new key for any other power.",
+      "mitigatedBy": [
+        "CP-09",
+        "SC-12",
+        "IA-05",
+        "PS-04",
+        "CP-10",
+        "IR-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "If the owner key itself is lost, the tokens have to be reissued from the register on a new contract."
+    },
+    {
+      "id": "T-DLT-014",
+      "name": "Client tokens are stolen from custody",
+      "description": "An attacker takes the keys to a client's wallet, or tricks the client into signing. Client keys are separate from the issuer's, large amounts need an offline share, and the issuer can freeze the balance and move it to a new wallet.",
       "mitigatedBy": [
         "SC-12",
-        "SR-03",
+        "AC-05",
+        "AC-06",
         "IR-04",
-        "CA-07",
-        "PE-03"
+        "CP-10",
+        "IR-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "This works for tokens you issue. For others you depend on their issuer, and for bitcoin nobody can help.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1657"
+        }
       ]
+    },
+    {
+      "id": "T-DLT-015",
+      "name": "The chain or rollup stops or changes its rules",
+      "description": "A rollup's operator goes offline or leaves out your transactions, or a chain upgrade changes how the contract behaves. You know who can do this, you have tested the forced route through the main chain, and the register can rebuild the token elsewhere.",
+      "mitigatedBy": [
+        "CP-02",
+        "SA-09",
+        "RA-03",
+        "CM-08",
+        "CP-10"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The forced route is slow, and trading stops during a move.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-DLT-016",
+      "name": "Holders and trades are exposed on the chain",
+      "description": "An observer links one wallet to one fund and follows its positions for years. The chain carries addresses and no names, and the person behind each is in the register alone.",
+      "mitigatedBy": [
+        "AC-04",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Patterns in the trades can still identify a large holder. Hidden amounts need SP-053, and the law limits them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1591"
+        }
+      ]
+    },
+    {
+      "id": "T-DLT-017",
+      "name": "The response is too slow or destroys evidence",
+      "description": "The first false mint comes at night, and nobody on call can pause the token. Resolv took almost three hours from the first false mint to a full pause. Here one person can stop it at once, the drill has been run unannounced, and exchanges, police and the regulator are on a tested contact list.",
+      "mitigatedBy": [
+        "IR-03",
+        "IR-04",
+        "IR-06",
+        "AU-06",
+        "AU-02",
+        "CP-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Thieves swap tokens within minutes, so some loss comes before any response."
     }
-  ],
-  "relatedPatterns": [
-    "SP-026",
-    "SP-029",
-    "SP-040",
-    "SP-042",
-    "SP-047"
-  ],
-  "relatedPatternNames": [
-    "PCI Full Environment",
-    "Zero Trust Architecture",
-    "Post-Quantum Cryptography and Quantum Readiness",
-    "Third Party Risk Management",
-    "Secure Agentic AI Frameworks"
   ]
 }

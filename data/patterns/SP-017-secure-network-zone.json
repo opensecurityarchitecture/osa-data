@@ -3,381 +3,1540 @@
   "id": "SP-017",
   "slug": "secure-network-zone",
   "title": "Secure Network Zone Module",
-  "description": "Network segmentation and zone architecture module covering trust boundary design, micro-segmentation, firewall rule management, east-west traffic controls, zone classification, inter-zone policy enforcement, and network access control. Addresses the architectural foundation for containing lateral movement, enforcing least-privilege network access, and providing the segmentation layer that supports Zero Trust and defence-in-depth strategies. Maps 23 NIST 800-53 controls across network architecture, access control, monitoring, and configuration management domains.",
+  "description": "Security architecture for dividing an internal network, on site and in the cloud, so that a compromised machine can reach few others. Covers choosing the zones, where the directory, DNS and updates sit, a separate administration zone, firewall rules with an owner and an end date, micro-segmentation between workloads, and testing that the boundaries hold. Maps 34 NIST 800-53 controls to the steps where they act. For architects and network teams, above all those who have to change a network that is already running.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-017",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Network Security",
     "status": "active",
     "type": "module",
     "datePublished": "2026-02-07",
-    "dateModified": "2026-02-07",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from designing and operating network zone architectures for financial market infrastructure where the blast radius of a network compromise must be contained to prevent disruption to trading, clearing, and settlement operations. Informed by building segmentation models that separated exchange operations from corporate networks, market surveillance from trading systems, and by evolving flat network architectures into zone-based models that satisfied regulatory expectations for operational resilience."
+    "provenance": "First written from designing and running zoned networks for financial market infrastructure, where trading, clearing and settlement had to continue when one part of the network was compromised. It drew on separating exchange operations from corporate networks and market surveillance from trading systems, and on dividing networks that were already in use. Rebuilt as a model in December 2026 against CISA's planning guidance on micro-segmentation of July 2025, the NCSC's guidance on lateral movement and on secure system administration, NIST SP 800-215 and SP 800-207A, and Microsoft's tier model and port list for Active Directory."
   },
   "diagram": {
-    "svg": "/images/sp-017-secure-network-zone.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-017-secure-network-zone.svg"
   },
-  "content": {
-    "description": "The Secure Network Zone Module provides the architectural blueprint for dividing a network into zones of trust, each with defined security properties, access controls, and monitoring requirements. Network segmentation is the foundational control that limits an attacker's ability to move laterally after gaining initial access -- transforming what would be full network compromise into containment within a single zone.\n\nNetwork zones are defined by trust level, data classification, and function. A typical enterprise zone model includes: Internet-facing (DMZ) zones for services exposed to the public internet; application zones for internal business applications; data zones for databases and data stores with the highest classification; management zones for infrastructure management traffic (Active Directory, DNS, DHCP, monitoring); user zones for endpoint access segmented by business function or sensitivity; and restricted zones for regulatory-sensitive processing (PCI, SWIFT, trading systems). Each zone has defined ingress and egress rules, monitoring requirements, and permitted communication paths.\n\nThe evolution of network segmentation spans three generations. First-generation segmentation uses VLANs and firewall zones: coarse-grained, typically 5-15 zones, with perimeter firewalls controlling inter-zone traffic. This is the baseline and remains the reality for most organisations. Second-generation segmentation adds internal firewalls and more granular zones: separate zones for different application tiers (web, app, data), dedicated management zones, and tighter inter-zone policies. Third-generation segmentation introduces micro-segmentation: software-defined policies applied at the workload level (VMware NSX, Illumio, Guardicore), where every workload has its own security policy regardless of network location. Micro-segmentation is the target state for Zero Trust (SP-029) but the journey from flat networks to micro-segmentation is multi-year.\n\nThis module complements SP-016 (DMZ Module) which focuses specifically on the internet-facing demilitarised zone. SP-017 covers the complete internal zone architecture -- the much larger and more complex challenge of segmenting internal networks where most lateral movement occurs. Together they provide comprehensive network segmentation from edge to core.\n\nFirewall rule management is often the most operationally challenging aspect of zone architecture. Rule sets grow over years, become poorly documented, and accumulate technical debt. Rules added for temporary projects become permanent. Rules that reference IP addresses survive server decommissioning, creating rules that serve no purpose but nobody dares remove. Effective zone architecture requires not just initial design but ongoing governance: regular rule reviews, automated rule analysis, change management that links every rule to a business justification, and periodic re-certification of entire rule sets.",
-    "keyControlAreas": [
-      "Zone Architecture and Trust Boundary Design (SC-07, AC-04, PL-08, SC-32, SA-08): Zone design is the foundation. SC-07 defines boundary protection between zones: firewalls, security groups, or SDN policies that control all traffic crossing zone boundaries. Every inter-zone communication path must be explicitly permitted -- default deny is the fundamental principle. AC-04 enforces information flow between zones: defining which zones can communicate with which, on which protocols, and in which direction. The principle of minimal connectivity: zones should only be able to reach the zones they need, and only on the ports required. PL-08 establishes the security architecture: the zone model as a documented architecture artefact showing all zones, their trust levels, data classifications, and permitted communication paths. This architecture document is the authoritative reference against which firewall rules are validated. SC-32 partitions the system into zones: logical or physical separation of components into defined security domains. The granularity of partitioning is a design decision: too few zones provide insufficient containment, too many zones create operational complexity that leads to workarounds. SA-08 applies security engineering principles to zone design: defence in depth (multiple zones between the internet and crown jewels), least privilege (minimum connectivity between zones), and fail-secure (zone boundaries default to deny).",
-      "Firewall Rule Management and Policy Enforcement (SC-07, CM-03, CM-06, AC-04, AU-02): Firewall rules are the enforcement mechanism. SC-07 mandates managed interfaces at zone boundaries: every packet crossing a zone boundary is evaluated against the policy. Rules should be ordered from most specific to least specific, with explicit deny-all as the final rule. CM-03 governs firewall rule changes: every rule change requires a documented justification, approval from the zone owner and security team, testing before deployment, and rollback capability. Rule changes must reference the business requirement and have an expiry date where applicable. CM-06 defines firewall configuration standards: naming conventions, rule documentation requirements, logging configuration, and prohibited rule patterns (any-any, broad source ranges, insecure protocols). AC-04 validates that information flow enforcement matches the zone architecture: automated tools (Tufin, AlgoSec, FireMon) analyse rule sets to detect rules that violate zone policy, identify redundant or shadowed rules, and map actual connectivity against the intended architecture. AU-02 logs all firewall activity: permitted and denied connections at zone boundaries, providing the data for both operational troubleshooting and security investigation. High-value zone boundaries (data zones, management zones) should log all connections; lower-value boundaries may log only denied connections to manage volume.",
-      "Micro-Segmentation and Software-Defined Security (SC-07, AC-04, CM-02, SI-04, SC-03): Micro-segmentation extends zone controls to individual workloads. SC-07 at the micro-segmentation level applies boundary protection to every workload: each server, container, or serverless function has its own security policy defining which other workloads it can communicate with. AC-04 enforces workload-to-workload information flow: policies defined by application identity (not IP address), so security policy follows the workload regardless of where it runs. CM-02 establishes baseline communication profiles: learning mode observes normal traffic patterns, generates baseline policies, then enforcement mode blocks deviations. This application-aware approach is essential for cloud and container environments where IP addresses are ephemeral. SI-04 monitors east-west traffic: micro-segmentation platforms provide visibility into lateral traffic that traditional perimeter firewalls never see. Anomalous communication patterns -- a web server suddenly talking to a database it has never accessed, a workload attempting to reach the internet directly -- generate alerts. SC-03 provides security function isolation: the micro-segmentation control plane itself must be protected from the workloads it manages, ensuring that a compromised workload cannot modify its own security policy.",
-      "Network Access Control and Device Trust (IA-03, AC-17, CM-08, IA-02, SC-08): Devices must prove their identity and compliance before joining a zone. IA-03 authenticates devices connecting to the network: 802.1X for wired and wireless networks, ensuring that only authenticated and authorised devices receive network access and are placed in the correct zone. Unauthenticated devices are placed in a quarantine zone with limited connectivity. AC-17 governs remote access placement: VPN and ZTNA connections terminate in defined zones based on user role and device posture, not a single flat remote-access zone. CM-08 maintains the device inventory that maps devices to zones: every device has a designated zone, and devices appearing in unexpected zones generate alerts. IA-02 authenticates users in addition to devices: user identity determines which zone resources are accessible, providing a second layer of access control beyond network placement. SC-08 protects inter-zone traffic: encrypted tunnels (IPsec, MACsec) for sensitive inter-zone communications, particularly management traffic and traffic crossing physical site boundaries.",
-      "Zone Monitoring and Anomaly Detection (SI-04, AU-06, AU-02, CA-07, IR-04): Zones enable detection. SI-04 monitors traffic at zone boundaries: IDS/IPS at critical zone interfaces, network flow analysis (NetFlow/sFlow) for all inter-zone traffic, and full packet capture at high-value zone boundaries. AU-06 analyses zone traffic logs: baseline normal inter-zone communication patterns, then detect deviations -- new communication paths, unusual protocols, traffic volume changes, and connections to previously unused services. AU-02 defines logging requirements per zone: management zone logs all authentication events, data zone logs all access attempts, DMZ logs all inbound connections. CA-07 provides continuous monitoring of zone health: are all zone boundaries enforcing policy, have any rule changes bypassed the change management process, are monitoring tools functioning correctly. IR-04 uses zone architecture for incident containment: isolating a compromised zone (revoking its inter-zone connectivity) contains the incident while preserving evidence and maintaining operation of other zones. Zone architecture is what makes surgical containment possible rather than shutting down entire network segments.",
-      "Zone Classification and Data Flow Mapping (RA-03, SC-07, PM-11, AC-04, PL-02): Zones must be classified and documented. RA-03 assesses risk per zone: each zone has a classification based on the sensitivity of data it processes, its exposure to threats, and the impact of its compromise. Classification drives security requirements: restricted zones get the most controls, user zones get the baseline. SC-07 enforces protection proportional to zone classification: restricted zones have the tightest ingress/egress rules, the most monitoring, and the strictest change management. PM-11 defines the mission and business processes that map to zones: understanding which business functions depend on which zones enables impact assessment and recovery prioritisation. AC-04 documents permitted data flows: a data flow map showing how data moves between zones, what transforms it undergoes, and what controls protect it at each stage. This map is essential for compliance (PCI DSS network segmentation testing, GDPR data processing records) and for incident investigation. PL-02 captures zone architecture in the system security plan: the authoritative documentation of zone design, including the rationale for each zone boundary and the criteria for zone membership.",
-      "Cloud and Hybrid Zone Architecture (SC-07, AC-04, SA-09, CM-02, CA-07): Cloud environments require zone architecture adaptation. SC-07 in cloud contexts uses VPCs/VNets, security groups, network ACLs, and service endpoints as zone boundaries instead of physical firewalls. The principles are identical -- least privilege connectivity, default deny, explicit permit -- but the implementation is software-defined. AC-04 controls cross-VPC and cross-account information flow: VPC peering, transit gateways, and PrivateLink connections must be governed with the same rigour as physical firewall rules. SA-09 manages external cloud service boundaries: cloud services (SaaS, PaaS) that process corporate data create implicit zone boundary crossings that must be controlled through service endpoints, private connectivity, and IP restrictions. CM-02 establishes baseline configurations for cloud zone components: security group templates, network ACL standards, and infrastructure-as-code modules that embed zone architecture. CA-07 monitors cloud zone health: cloud-native tools (VPC Flow Logs, NSG Flow Logs) combined with cloud security posture management (CSPM) that detects zone boundary misconfigurations -- security groups allowing 0.0.0.0/0 ingress, VPCs with internet gateways that shouldn't have them, cross-account access that bypasses zone controls."
+  "architecture": {
+    "zones": [
+      {
+        "id": "users",
+        "name": "User zone",
+        "trust": "Assumed compromised, no peer traffic",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "boundary",
+        "name": "Zone boundaries",
+        "trust": "Default deny, IPv4 and IPv6, logged",
+        "icon": "osa_firewall"
+      },
+      {
+        "id": "shared",
+        "name": "Shared services",
+        "trust": "Listed ports from all zones, none back",
+        "icon": "osa_server_identity"
+      },
+      {
+        "id": "applications",
+        "name": "Application zones",
+        "trust": "No internet route, named callers only",
+        "icon": "osa_server_application",
+        "protected": true
+      },
+      {
+        "id": "administration",
+        "name": "Administration zone",
+        "trust": "Separate network, receives records only",
+        "icon": "osa_user_privileged"
+      }
     ],
-    "assumptions": "The organisation has network infrastructure that supports segmentation (managed switches with VLAN capability, firewalls or security groups at zone boundaries). An IP addressing scheme exists or can be redesigned to align with zone architecture. Network operations staff have the skills to manage firewall rules and troubleshoot inter-zone connectivity. A change management process exists for network changes. Network monitoring tools (flow analysis, IDS/IPS) are deployed or budgeted for. The organisation has documented which systems process which data classifications.",
-    "typicalChallenges": "The greatest challenge is legacy flat networks: re-architecting a flat network into zones requires careful planning, phased implementation, and extensive application dependency mapping to avoid breaking connectivity. Application dependency discovery is harder than expected -- undocumented inter-system communications surface only when you block them. Firewall rule set complexity grows exponentially: a 10-zone model has 90 potential inter-zone paths, each requiring explicit rules. Rule bloat accumulates over years as rules are added but rarely removed, leading to rule sets with thousands of rules where nobody understands the full picture. Micro-segmentation requires significant investment: the tooling is expensive, the learning/profiling period is lengthy, and the initial policy generation requires validation with application owners who may not understand their own applications' network requirements. Cloud and on-premises zone architectures often evolve independently, creating inconsistent segmentation models that require different management tools and skills. Network performance concerns: every zone boundary adds latency and potential bottlenecks, particularly for latency-sensitive applications. Zone boundary bypass: developers and operations teams request 'temporary' broad rules that become permanent, gradually eroding the zone model.",
-    "indications": "This pattern applies to every organisation with more than a trivially small network. It is particularly critical for: organisations with regulatory segmentation requirements (PCI DSS requires network segmentation for scope reduction), financial services firms where regulators expect defence-in-depth network architecture, organisations running mixed-trust workloads on shared infrastructure (production and development, corporate and operational technology), organisations implementing Zero Trust Architecture (SP-029) where network segmentation is a foundational control, data centre environments with multiple applications and data classifications, hybrid cloud environments where consistent segmentation must span on-premises and cloud, and any organisation that has experienced lateral movement during a security incident.",
-    "contraIndications": "Very small organisations (under 20 devices) may not need formal zone architecture -- a single flat network with endpoint protection and cloud-based security may suffice. Fully cloud-native organisations with no on-premises infrastructure may implement segmentation entirely through cloud-native controls (VPCs, security groups) without traditional firewall-based zone architecture. Organisations should not attempt micro-segmentation before achieving solid baseline segmentation (VLANs + firewalls) -- the fundamentals must work before adding complexity.",
-    "threatResistance": "Network zone architecture is the primary control for containing lateral movement. An attacker who gains initial access to a user zone cannot reach the data zone or management zone without crossing a zone boundary that detects and blocks the attempt (SC-07, AC-04). East-west movement between servers in the same tier is constrained by micro-segmentation that limits communication to known-good patterns (SC-07, SI-04). Ransomware propagation is limited to the zone where initial execution occurs -- zone boundaries prevent the encryption spread that turns a single-system incident into an enterprise-wide event (SC-07, SC-32). Data exfiltration is constrained by zone egress controls: data zones have no direct internet access, so exfiltration requires traversing multiple zone boundaries, each of which provides a detection opportunity (AC-04, AU-02). Rogue device placement (physical or virtual) is detected by network access control that authenticates devices and enforces zone placement (IA-03, CM-08). Management plane compromise is contained by isolating management traffic in dedicated zones with the strictest access controls and monitoring (SC-07, SC-03). Cloud resource misconfiguration exposing data to the internet is detected by continuous monitoring of zone boundary configurations (CA-07, CM-02). The key insight: zone architecture does not prevent initial compromise, but it dramatically limits what an attacker can do after gaining access, buying time for detection and response."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "users",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for one system: what it connects to, the harm if it stops, and the date an old one is replaced.",
+        "answersFor": [
+          "CM-08",
+          "RA-09",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "tester",
+        "name": "Pen Tester",
+        "zone": "users",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Tests from inside each zone that forbidden traffic can't cross, and reports every path that is open.",
+        "answersFor": [
+          "CA-02",
+          "CA-08"
+        ]
+      },
+      {
+        "id": "laptop",
+        "name": "User's device",
+        "zone": "users",
+        "kind": "system",
+        "icon": "osa_laptop",
+        "description": "A managed laptop or desktop. The pattern assumes that one of them is compromised at any time."
+      },
+      {
+        "id": "access-switch",
+        "name": "Access switch",
+        "zone": "users",
+        "kind": "network",
+        "icon": "osa_switch",
+        "description": "Checks each device's certificate, puts the device in its zone and blocks traffic between devices."
+      },
+      {
+        "id": "firewall",
+        "name": "Zone firewalls",
+        "zone": "boundary",
+        "kind": "network",
+        "icon": "osa_firewall",
+        "description": "Check every connection between zones and drop the ones that no rule allows."
+      },
+      {
+        "id": "site-firewalls",
+        "name": "On-site firewalls",
+        "zone": "boundary",
+        "kind": "network",
+        "icon": "osa_site-data-centre",
+        "description": "A pair of firewalls that routes and filters the traffic between networks in your buildings.",
+        "partOf": "firewall"
+      },
+      {
+        "id": "cloud-rules",
+        "name": "Cloud network rules",
+        "zone": "boundary",
+        "kind": "network",
+        "icon": "osa_cloud",
+        "description": "Security groups, route tables and central policies that do the same work in a cloud network.",
+        "partOf": "firewall"
+      },
+      {
+        "id": "directory",
+        "name": "Directory",
+        "zone": "shared",
+        "kind": "service",
+        "icon": "osa_server_directory",
+        "description": "Signs in people and machines. It has a segment of its own, because whoever controls it controls every machine that trusts it. It opens no connection to a client or an application server."
+      },
+      {
+        "id": "network-services",
+        "name": "Network services",
+        "zone": "shared",
+        "kind": "service",
+        "icon": "osa_server_distribution",
+        "description": "Answer requests from every zone, and open no connection to a client or an application server."
+      },
+      {
+        "id": "dns-time",
+        "name": "DNS and time",
+        "zone": "shared",
+        "kind": "service",
+        "icon": "osa_dns",
+        "description": "Looks up names, inside and outside, and keeps every clock the same.",
+        "partOf": "network-services"
+      },
+      {
+        "id": "updates",
+        "name": "Update server",
+        "zone": "shared",
+        "kind": "service",
+        "icon": "osa_artifact",
+        "description": "Holds signed updates and packages for machines to fetch.",
+        "partOf": "network-services"
+      },
+      {
+        "id": "application",
+        "name": "Application",
+        "zone": "applications",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "The part of a system that users connect to, on one port."
+      },
+      {
+        "id": "database",
+        "name": "Database",
+        "zone": "applications",
+        "kind": "database",
+        "icon": "osa_server_database",
+        "description": "Holds the application's data and accepts connections from that application alone."
+      },
+      {
+        "id": "host-firewall",
+        "name": "Host firewall",
+        "zone": "applications",
+        "kind": "service",
+        "icon": "osa_filter",
+        "description": "Holds the rules for this one workload. A proxy beside it or the cloud network can do the same.",
+        "partOf": "database"
+      },
+      {
+        "id": "architect",
+        "name": "Security Architect",
+        "zone": "administration",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Accountable for the zone plan, and for approving each rule, change and exception against it.",
+        "answersFor": [
+          "AC-05",
+          "CA-07",
+          "CM-03",
+          "CM-04",
+          "PL-08",
+          "SC-02",
+          "SC-03",
+          "SC-32"
+        ]
+      },
+      {
+        "id": "network-admin",
+        "name": "Network Administrator",
+        "zone": "administration",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Configures and patches the firewalls and switches, and keeps their settings the same as the approved ones.",
+        "answersFor": [
+          "AC-04",
+          "CM-02",
+          "CM-06",
+          "CM-07",
+          "IA-03",
+          "MA-04",
+          "SC-07",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "identity-admin",
+        "name": "Identity Administrator",
+        "zone": "administration",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Accountable for administrator and service accounts, and for the machines on which each one works.",
+        "answersFor": [
+          "AC-02",
+          "AC-06",
+          "IA-02",
+          "IA-05"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "administration",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Gives each workload its identity and its rules, and answers for signed updates and for the backups.",
+        "answersFor": [
+          "CM-14",
+          "CP-09",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "administration",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates unusual traffic between zones, and isolates a zone during an attack.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "gateway",
+        "name": "Administration gateway",
+        "zone": "administration",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "The only place from which systems accept administration. The directory has a separate one."
+      },
+      {
+        "id": "policy-manager",
+        "name": "Policy manager",
+        "zone": "administration",
+        "kind": "service",
+        "icon": "osa_checklist",
+        "description": "Holds the approved rules under version control, and is the only system that changes a firewall rule."
+      },
+      {
+        "id": "records",
+        "name": "Traffic records",
+        "zone": "administration",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Keep who connected to whom, where no firewall administrator can change it."
+      }
+    ],
+    "routes": [
+      {
+        "from": "users",
+        "to": "applications",
+        "through": "firewall"
+      },
+      {
+        "from": "users",
+        "to": "shared",
+        "through": "firewall"
+      },
+      {
+        "from": "administration",
+        "to": "applications",
+        "through": "firewall"
+      }
+    ],
+    "map": [
+      "owner tester laptop access-switch . .",
+      "directory firewall firewall firewall firewall application",
+      "network-services records policy-manager gateway identity-admin database",
+      ". security-operations architect network-admin platform-engineer ."
+    ],
+    "phases": [
+      {
+        "id": "plan",
+        "name": "Design and introduce"
+      },
+      {
+        "id": "use",
+        "name": "Connect"
+      },
+      {
+        "id": "operate",
+        "name": "Operate and test"
+      },
+      {
+        "id": "respond",
+        "name": "Respond to an attack"
+      }
+    ],
+    "flows": [
+      {
+        "id": "list",
+        "phase": "plan",
+        "from": "owner",
+        "to": "owner",
+        "does": "List what each system needs",
+        "note": "60 days of flow records with a month-end; owner explains each connection",
+        "test": "Pick ten connections from the records. Expect a named owner and a reason for each, or an open question with a date.",
+        "icon": "osa_search",
+        "controls": [
+          "CM-08",
+          "RA-09"
+        ]
+      },
+      {
+        "id": "group",
+        "phase": "plan",
+        "from": "architect",
+        "to": "architect",
+        "does": "Group systems into zones",
+        "note": "By function, harm and administrators; production, test and old systems apart",
+        "test": "Pick ten servers at random. Expect the plan to give each one zone and one owner, and its address to match.",
+        "icon": "osa_server",
+        "controls": [
+          "PL-08",
+          "SC-32",
+          "RA-09"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "plan",
+        "from": "architect",
+        "to": "policy-manager",
+        "does": "Approve each rule",
+        "note": "Owner, reason, source, target, port and end date; two people; no any-to-any",
+        "test": "Submit one rule without an end date and one that allows any source. Expect the policy manager to refuse both.",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-03",
+          "AC-05",
+          "CM-07"
+        ]
+      },
+      {
+        "id": "enforce",
+        "phase": "plan",
+        "from": "policy-manager",
+        "to": "firewall",
+        "does": "Enforce one zone at a time",
+        "note": "Log-only first, then default deny on IPv4 and IPv6; rollback in 15 minutes",
+        "test": "Try a port that no rule names, over IPv4 and IPv6. Expect both dropped and logged. Then time a rollback.",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "CM-04",
+          "CM-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "join",
+        "phase": "use",
+        "from": "laptop",
+        "to": "access-switch",
+        "does": "Assign each device to a zone",
+        "note": "802.1X with EAP-TLS sets the VLAN; peers blocked; ARP inspection on",
+        "test": "Open SMB from one laptop to the next, then join with no certificate. Expect a refusal, then the quarantine network.",
+        "see": "SP-006",
+        "icon": "osa_label",
+        "controls": [
+          "IA-03",
+          "SC-07",
+          "CM-06"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "use",
+        "from": "access-switch",
+        "to": "firewall",
+        "does": "Check every connection",
+        "note": "Source, target and port must match a rule; application data in TLS; rest dropped",
+        "test": "From a laptop, try RDP, SMB and a database port on ten servers. Expect every one dropped, with a log entry.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "signin",
+        "phase": "use",
+        "from": "firewall",
+        "to": "directory",
+        "does": "Sign in at the directory",
+        "note": "Kerberos, signed LDAP, SMB and RPC on fixed ports; no RDP or WinRM",
+        "test": "From a laptop, sign in, then try RDP and WinRM on a domain controller. From there, try SMB to the laptop. Expect only the sign-in to work.",
+        "see": "SP-032",
+        "icon": "osa_server_directory",
+        "controls": [
+          "IA-02",
+          "AC-04",
+          "SC-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "services",
+        "phase": "use",
+        "from": "firewall",
+        "to": "network-services",
+        "does": "Use the shared services",
+        "note": "DNS, NTP and signed updates over HTTPS; no connection back to clients",
+        "test": "From the update server, connect to a laptop and a database. Expect two refusals. Offer an unsigned package. Expect another.",
+        "icon": "osa_server_distribution",
+        "controls": [
+          "CM-14",
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "use",
+        "from": "firewall",
+        "to": "application",
+        "does": "Open one application",
+        "note": "HTTPS to the front end only; the user signs in; no rule leads to the database",
+        "test": "From a laptop, open the application, then connect straight to its database. Expect a sign-in page, then a refusal.",
+        "see": "SP-029",
+        "icon": "osa_link",
+        "controls": [
+          "AC-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "workload",
+        "phase": "use",
+        "from": "application",
+        "to": "database",
+        "does": "Check the calling workload",
+        "note": "Host firewall admits one caller on one port; mTLS, or TLS and its own account",
+        "test": "Connect to the database from another server in the same zone. Expect a refusal and an alert.",
+        "see": "SP-057",
+        "icon": "osa_certificate",
+        "controls": [
+          "IA-09",
+          "AC-04",
+          "SC-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "admin",
+        "phase": "operate",
+        "from": "identity-admin",
+        "to": "gateway",
+        "does": "Single access route",
+        "note": "FIDO2 sign-in from an administrator workstation; session recorded",
+        "test": "From an administrator's workstation, connect straight to a server's administration port. Expect a refusal.",
+        "see": "SP-037",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "MA-04",
+          "SC-02"
+        ]
+      },
+      {
+        "id": "tier",
+        "phase": "operate",
+        "from": "gateway",
+        "to": "firewall",
+        "does": "Separate administration by tier",
+        "note": "Tier 0 accounts only from tier 0 workstations; SSH, RDP and WinRM from here only",
+        "test": "Use a directory administrator's account on a laptop, on a server, and from a laptop on the directory. Expect three refusals and an alert.",
+        "see": "SP-037",
+        "icon": "osa_user_privileged",
+        "controls": [
+          "AC-06",
+          "AC-02",
+          "IA-02",
+          "SC-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "record",
+        "phase": "operate",
+        "from": "firewall",
+        "to": "records",
+        "does": "Record and check the traffic",
+        "note": "Allowed and refused flows over TLS; alert on the first contact of two servers",
+        "test": "From a test server, contact a server it has never used. Expect an alert that names both within 15 minutes.",
+        "see": "SP-031",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "test",
+        "phase": "operate",
+        "from": "tester",
+        "to": "laptop",
+        "does": "Test that the boundaries hold",
+        "note": "Weekly from a test machine in each zone, one try per port; pen test yearly",
+        "test": "Open a forbidden path between two test zones on purpose. Expect the next weekly run to report it.",
+        "icon": "osa_target",
+        "controls": [
+          "CA-08",
+          "CA-02",
+          "CA-07"
+        ]
+      },
+      {
+        "id": "remove",
+        "phase": "operate",
+        "from": "network-admin",
+        "to": "policy-manager",
+        "does": "Remove old rules",
+        "note": "Every 6 months: past the end date, no owner, or no traffic for a year",
+        "test": "Let a test rule reach its end date. Expect its owner to hear a week before, and the connection to stop that day.",
+        "icon": "osa_disposal",
+        "controls": [
+          "CM-07",
+          "CM-03",
+          "CM-06"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "respond",
+        "from": "security-operations",
+        "to": "policy-manager",
+        "does": "Isolate the affected zone",
+        "note": "Prepared rule set on the firewalls in 15 minutes; open sessions ended",
+        "test": "Each quarter, isolate a test zone that has a session open. Expect new and open connections to stop within 15 minutes.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "SC-07"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a zone, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps choose the zones, approve the rules and enforce them. The next follow a user's device to the directory, the shared services and one application. Administration, records, testing and the removal of old rules come after, and the isolation of a zone comes last. Every arrow between two zones starts or ends at the zone firewalls. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "An attacker who controls one machine looks for others that it can reach, and for an administrator's account that works on many. In an undivided network both are easy to find. This pattern divides an internal network, on site and in the cloud, into zones with a firewall or a network policy between them. A compromised laptop then reaches a few listed services and nothing else.\n\nUsers' devices have a zone where they can't connect to each other. Applications are grouped by what they do and the harm if they are lost. The directory, DNS, time and updates have a zone apart from administration, because every machine needs them. Administration has a separate network that accepts records from the others and nothing more. Every connection between zones passes a zone firewall, which drops what no rule allows.\n\nFollow one request. A laptop shows its certificate, and the switch puts it in the user zone. Its user signs in at the directory over a short list of ports, and opens one application. That application may query its database, which knows the caller by its certificate or its own account. The laptop can't reach the database, and neither can the server beside the application.\n\nZones have a limit. Group policy, software deployment and backup systems reach into every zone by design, and ransomware groups use them to run their program everywhere at once. The rules have to let that traffic through. So this pattern also limits where an administrator's account works, gives the directory management tools of its own, and relies on backups that those accounts can't delete (SP-056). Zones make the directory harder to take over. An attacker who controls it can still reach every machine that trusts it.\n\nMost networks are already running when somebody decides to divide them. Change one zone at a time. Record the traffic, agree each rule with an owner, run the rules without blocking, then block. Count a boundary as finished when a test shows that forbidden traffic can't cross.\n\nSP-016 covers the segment that faces the internet, and SP-029 the gateway that decides who may open an application.",
+    "keyControlAreas": [
+      "List what each system needs (CM-08, RA-09): Record the traffic between systems. OSA recommends 60 days, with a month-end in them. Ask each service owner to explain every connection, and to name the quarterly and yearly jobs that the records miss. Ask what harm follows if the system stops or its data is stolen. The answer decides how strictly you separate it. Leave a connection that nobody can explain off the list, and settle it in log-only mode.",
+      "Group systems into zones (PL-08, SC-32): Put systems together when they do similar work, would cause similar harm and have the same administrators. Keep production apart from test and development. Give card systems, payments and others under special rules a zone each. Ten zones have 90 one-way paths between them, so start with fewer and leave most paths without a rule. A VLAN alone separates nothing while a router passes traffic between them. Draw the zones, their owners and the permitted paths on one plan, and check every rule against it.",
+      "Approve each rule and remove old ones (CM-03, AC-05, CM-07): A rule names the owner of the system it opens, the reason, the source, the target, the port and an end date. Its author can't approve it. Keep rules as text under version control, and have a check refuse any-to-any rules and whole address ranges. A standing rule ends at the next review unless its owner confirms it. OSA recommends a week's notice before a rule ends, a review every six months, and 30 days switched off before you delete a rule that had no traffic for a year. Ask about recovery and yearly jobs first.",
+      "Enforce one zone at a time (SC-07, AC-04, CM-04, CM-02): Start with administration, the backups and the directory, then the systems whose loss does most harm. Run the new rules in log-only mode through a month-end, and settle each connection that they would have blocked. Then block, with the owner present. OSA recommends a tested rollback within 15 minutes. Give log-only mode an end date, because it stops nothing.",
+      "Separate shared services from administration (SC-02, SC-03, CM-14): Every zone may call these services, and they never call a client or an application server. Give the directory a segment of its own. Clients need Kerberos, signed LDAP, SMB for group policy, RPC, and often DNS and time from the same servers. Windows picks RPC ports from 49152 to 65535, so set fixed ones on the domain controllers and open those. DNS resolvers, time and update servers share a second segment, and reach the internet through SP-016's outbound servers. Machines fetch updates themselves, and install only what a trusted key has signed. Give domain controllers an update server of their own, because whoever controls their updates can control them.",
+      "Assign each device to a zone (IA-03, CM-06): The switch checks a certificate with 802.1X and assigns the VLAN. A printer or camera without one is let in by its hardware address, which can be copied, so its zone reaches very little. Set user ports to access mode with trunk negotiation off, and use a native VLAN that carries nothing else. Turn on DHCP snooping and ARP inspection. Block traffic between user devices at the switch and in each device's own firewall.",
+      "Check the calling workload (IA-09, SC-08): Micro-segmentation puts the rule at each workload. Start with the most sensitive applications. Write rules for named workloads, because addresses change. A label only filters traffic, and whoever can edit the label can change the access. For proof, have both ends show a certificate on each call (SP-057). Without certificates, a host firewall rule, TLS and a separate database account for each application still keep out a neighbouring server. An application behind SP-029's gateway gets a segment of its own.",
+      "Limit outbound traffic (SC-07, AC-04): Servers have no route to the internet. What they need goes through the outbound proxy in the DMZ (SP-016), with a list of destinations for each group of servers. Allow DNS to your own resolver and to no other.",
+      "Separate administration by tier (AC-06, AC-02, IA-02, IA-05, MA-04): Accounts that control the directory work there, and every other machine refuses them. The ports that clients use on a domain controller also carry administration, so set an authentication policy that accepts these accounts from tier 0 workstations alone. Give each machine a different local administrator password. Make no service account an administrator on many machines. Administrators sign in with FIDO2 at a gateway, and firewalls accept administration from no other address. The directory has its own gateway. SP-037 covers requests, time limits and recording.",
+      "Protect the systems that reach every zone (SC-03, AC-05, CP-09, SI-02): List whatever can run a program in every zone: group policy, software deployment, hypervisors, endpoint agents and the policy manager. Treat each one as tier 0, and require two people for a change. Manage the directory with separate tools, so that those for laptops can't reach it. Keep backups in a vault with tools and a sign-in of its own (SP-056). Firewalls have flaws too, and SP-038 sets the limits for fixing them.",
+      "Apply the zones in the cloud (SC-07, CM-02, CA-07): Give production, test and each sensitive application an account and a network of its own (SP-011), with no route from test to production. Write rules between named groups. Reach databases and storage through private endpoints, and block public access for the whole account. Set the main rules centrally, where an application team can't override them. A Kubernetes pod accepts all traffic until a policy selects it, and a policy has no effect unless the network plugin enforces it (SP-059). OSA recommends a daily comparison of live rules with the approved ones.",
+      "Isolate systems that can't be fixed (SA-22, SC-07): Give an unsupported system a segment of its own, with no internet route, listed ports only and a replacement date. If it can't encrypt, put SP-040's gateway in front as the single route. A supplier's connection reaches one agreed system, with no route onwards (SP-042).",
+      "Record and check the traffic (AU-02, AU-06, AU-09, SI-04): Record allowed and refused connections at the directory, administration and the most sensitive zones. Elsewhere, refused connections and a flow summary may do. Alert when two servers connect for the first time, when user devices try each other, and when an administration port is used from outside the gateway. OSA recommends an alert within 15 minutes. Keep the records where no firewall administrator can change them.",
+      "Test that the boundaries hold (CA-08, CA-02, CA-07): A correct rule doesn't prove that traffic stops. Put a test machine in each zone, with an ordinary address and no passwords on it. It tries every forbidden path to the test machines in the other zones, over IPv4 and IPv6, with one connection per port. It also tries a permitted path, to show that the test itself works. Then it tries a few real servers. Leave out old systems that a connection could stop, and check their rules by path analysis, such as AWS Network Access Analyzer. Tell security operations first, and check their alerts. OSA recommends a run each week and after each change, and a yearly attack by someone outside the team from an ordinary laptop and an ordinary server.",
+      "Isolate the affected zone (IR-04): Write the isolation rules for each zone in advance, with a list of what will stop working. SP-036 says who decides. OSA recommends 15 minutes from the decision to the block, and practice each quarter. A new rule often leaves open sessions running, so end those too. Keep a way to load the rules on the firewalls directly, in case the policy manager is affected. If the directory may be under an attacker's control, isolate it as well and rebuild sign-in first (SP-056)."
+    ],
+    "assumptions": "At least one device in the user zone is compromised at any time. Your firewalls, switches and cloud networks can filter between networks, and can log without blocking. Machines depend on a directory, on site or in the cloud. Some systems are old and nobody knows all their connections. Each system has an owner who can be found, or you're willing to appoint one.",
+    "typicalChallenges": "Old applications connect in ways that nobody wrote down, and you learn of it when a rule blocks them. A temporary rule becomes permanent because nobody asked for its end. Log-only mode runs for years, since blocking always feels risky. The cloud team and the network team keep separate plans of the same company. A domain controller needs a wide range of ports until you fix them. Rules for each workload soon become too many to check by hand. Teams ask for a broad rule to save time, and the approver has no plan to check it against.",
+    "indications": "Use this pattern when servers, users and administration share one network, or when nobody can say which systems a laptop can reach. PCI DSS scope shrinks when segmentation holds. For most EU financial entities, DORA's technical standards ask for segmentation, a separate administration network and, for critical functions, a check of firewall rules at least every six months. Regulation (EU) 2024/2690 asks cloud, DNS and managed service providers, among others, for network zones.",
+    "contraIndications": "A small company with managed laptops, SaaS applications and no servers needs less. Block incoming connections in each laptop's firewall, separate guests and simple devices, and start with SP-044 and SP-029. If all your systems are in a cloud, use the cloud parts and skip the switches. Use SP-016 for services that the internet can reach and SP-023 for a plant. Leave micro-segmentation until the directory, the backups and administration are separated, because those steps remove more risk for less work. A host firewall rule in front of each database may be all that you need after that.",
+    "threatResistance": "A compromised laptop can't connect to its neighbours, to a database or to an administration port. An attacker who tries is refused, and the attempt is recorded. The accounts that control the directory don't work on an ordinary machine, or from one. Some risk remains. Every machine must reach the directory's sign-in ports, so a flaw there can be used from any zone. An attack can travel over a connection that a rule allows. An attacker with control of the directory or the deployment tools can reach every zone, and recovery then depends on your backups.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "Each system has a named owner who can agree to a rule."
+      },
+      {
+        "kind": "environment",
+        "statement": "Firewalls and switches can enforce rules between networks, and can log without blocking."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators use separate accounts and workstations.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A copy of your data exists that no production administrator can delete.",
+        "pattern": "SP-056"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone investigates alerts at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
   },
   "examples": {
-    "Enterprise Zone Model": [
-      "Design 8-zone architecture: Internet/DMZ, External Services, Application Tier, Data Tier, Management, User (Corporate), User (Guest), Restricted/PCI",
-      "Implement zone boundaries: next-gen firewalls (Palo Alto/Fortinet) at all tier boundaries, default deny, application-aware rules with user identity correlation",
-      "Deploy network access control (802.1X): all wired ports authenticated, devices auto-placed in correct zone based on device certificate and user role",
-      "Document zone architecture: Visio/Lucidchart diagram showing all zones, trust levels, permitted flows, firewall locations, updated quarterly"
+    "Company With One Network": [
+      "In the first month, every laptop's firewall starts to refuse incoming connections",
+      "Backups and domain controllers then move to segments of their own, and administrators to a gateway",
+      "Log-only mode shows a payroll export from a server that nobody had listed",
+      "Applications follow one at a time over a year, starting with the finance system"
     ],
-    "Firewall Rule Management": [
-      "Implement firewall rule lifecycle: request -> justify -> approve -> implement -> test -> document, with 12-month recertification for all rules",
-      "Deploy rule analysis tooling (Tufin/AlgoSec): weekly automated reports on shadowed rules, unused rules, overly permissive rules, and compliance violations",
-      "Conduct annual rule set review: remove 30% of legacy rules, tighten 20% from any-source to specific, convert 15% from IP-based to application-ID",
-      "Establish rule naming convention: RuleName = ZoneFrom-ZoneTo-Application-TicketRef, mandatory expiry date for temporary rules"
+    "Regional Hospital": [
+      "Each scanner on unsupported software has a segment, with one port to the image archive",
+      "Ward computers reach the patient record system on port 443 and no other application",
+      "The scanner's maker reaches its own machines through the supplier gateway, for the hours of one repair",
+      "Wards practise with printed lists while their zone is isolated"
     ],
-    "Micro-Segmentation": [
-      "Deploy Illumio/Guardicore in learning mode for 30 days on production application tier: map all workload-to-workload communications",
-      "Generate application dependency maps from flow data: validate with application owners, identify and document undocumented communications",
-      "Switch to enforcement mode for first application group: web servers can talk to app servers on port 8443 only, app servers to database on 5432 only",
-      "Extend micro-segmentation to container environment: Kubernetes network policies enforcing pod-to-pod communication restrictions"
+    "Clearing House": [
+      "Clearing, settlement and market surveillance have separate zones, and office systems have no route to them",
+      "Rule owners check the firewall rules for clearing every six months, as DORA requires",
+      "Testers start from an office laptop once a year, and try to reach settlement",
+      "A quarterly exercise isolates one zone while the others keep working"
     ],
-    "Cloud Zone Architecture": [
-      "Design AWS multi-account zone model: separate accounts for production, staging, development, management -- Service Control Policies enforce boundaries",
-      "Configure VPC architecture: private subnets for applications, isolated subnets for databases, no internet gateways on data-tier VPCs",
-      "Deploy AWS Transit Gateway with route tables as zone enforcement: production VPCs cannot route to development, management VPC can reach all via specific ports",
-      "Implement CSPM (Prisma Cloud/Wiz): continuous monitoring for security group misconfigurations, public S3 buckets, overly permissive IAM policies"
+    "Cloud-Only Software Company": [
+      "Production, test and security tools have separate accounts, with no route from test to production",
+      "A build check refuses any rule that opens an internal port to the internet",
+      "The order database accepts one service, which it knows by its certificate",
+      "Path analysis runs after each network change and alerts on a new path from the internet"
     ],
     "Developing Areas": [
-      "Software-defined networking (SDN) is fundamentally changing how zone boundaries are created and managed, moving from hardware-defined VLAN and firewall configurations to policy-as-code abstractions. While this enables infrastructure-as-code approaches to zone architecture (Terraform-managed security groups, Kubernetes NetworkPolicy resources, NSX-T distributed firewall rules), it also introduces new risks: policy drift between code repositories and running configuration, misconfigured automation that can open zone boundaries at scale in seconds, and the need for security teams to review code rather than firewall GUIs. The operational model for SDN-based zone management is still being established.",
-      "Network-as-code for zone policy management promises repeatability and audit trails but introduces a new class of operational risk. When zone boundaries are defined in Terraform modules or Ansible playbooks, a mismerged pull request can remove critical firewall rules across an entire environment. The security review process for infrastructure code changes requires network security expertise that many DevOps teams lack, and the tools for automated security validation of network-as-code (Batfish, Checkov network policies) are less mature than their application code counterparts.",
-      "The granularity debate between coarse zone segmentation and fine-grained micro-segmentation is far from settled. Micro-segmentation vendors (Illumio, Guardicore/Akamai, VMware NSX) promise per-workload policies, but the operational reality is that generating, validating, and maintaining thousands of individual workload policies requires application dependency knowledge that most organisations do not have. The learning/profiling phase generates false positives that break production communication, and the ongoing maintenance as applications evolve creates a continuous operational burden that many organisations underestimate by a factor of 3-5x.",
-      "Identity-based segmentation is emerging as an alternative to network-based zone architecture, where access decisions are based on authenticated workload and user identity rather than IP addresses and VLAN membership. Technologies like Google BeyondCorp, Azure Conditional Access with Entra Private Access, and SPIFFE-based service identity enable this model. However, identity-based segmentation requires mature identity infrastructure, consistent authentication across all workloads (including legacy systems), and a fundamentally different mental model for network security teams accustomed to thinking in terms of IP addresses and firewall rules. The transition from network-based to identity-based segmentation is a multi-year journey that most organisations have barely started.",
-      "East-west traffic visibility remains the single largest blind spot in enterprise network security. Studies consistently show that 70-80% of network traffic is east-west (server-to-server within data centres), yet most monitoring and inspection capability is focused on north-south (client-to-server, internet-to-DMZ) traffic. Network flow analysis tools (NetFlow, sFlow) provide metadata-level visibility, but deep packet inspection of east-west traffic at data centre speeds requires hardware investment that few organisations have made. The rise of encrypted east-west traffic (mTLS in service meshes) further reduces visibility, creating a monitoring gap that attackers actively exploit for lateral movement."
+      "CISA published planning guidance on micro-segmentation in July 2025 for US federal agencies, and says that any organisation can use it. It plans a second, technical guide.",
+      "Attackers use the tools that cross zones. In August 2026 CISA added to its advisory on Medusa ransomware how the group pushes its encryptor through PDQ Deploy, an ordinary software deployment tool.",
+      "In Kubernetes, ClusterNetworkPolicy reached beta in November 2026. It lets a platform team set rules for the whole cluster, ahead of the ones that each team writes. Check that your network plugin supports it before you rely on it.",
+      "Azure's flow logs for network security groups retire on 30 September 2027, and you can no longer create new ones. Virtual network flow logs replace them. Move the alerts that depend on them.",
+      "Rules kept as code can be tested before they run, and one wrong merge can open many zones at once. Have the build work out the paths a change would open, and ask a second person when there is a new one."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. System and Communications Protection (SC) and Access Control (AC) families are primary."
+      "title": "CISA: Microsegmentation in Zero Trust, Part One: Introduction and Planning",
+      "url": "https://www.cisa.gov/resources-tools/resources/microsegmentation-zero-trust-part-one-introduction-and-planning",
+      "note": "What micro-segmentation is, its difficulties and how to plan it. July 2025."
     },
     {
-      "title": "NIST SP 800-125B: Secure Virtual Network Configuration for VM Protection",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-125b/final",
-      "note": "NIST guidance on virtual network segmentation. Covers virtual firewalls, network isolation, and security group configuration for virtualised environments."
+      "title": "NCSC: Preventing Lateral Movement",
+      "url": "https://www.ncsc.gov.uk/guidance/preventing-lateral-movement",
+      "note": "How attackers move between machines, and the measures against it: protected credentials, tiers of administration, firewalls on each host, segments and monitoring."
     },
     {
-      "title": "PCI DSS v4.0: Network Segmentation Guidance",
-      "url": "https://www.pcisecuritystandards.org/",
-      "note": "PCI DSS network segmentation requirements and testing guidance. Demonstrates how zone architecture reduces compliance scope and protects cardholder data."
+      "title": "NCSC: Secure system administration, risk manage administration using tiers",
+      "url": "https://www.ncsc.gov.uk/collection/secure-system-administration/risk-manage-administration-using-tiers",
+      "note": "How to rank administration by the harm a compromise would do, with the root of trust as tier 0."
     },
     {
-      "title": "CIS Controls v8: Control 12 - Network Infrastructure Management",
-      "url": "https://www.cisecurity.org/controls/network-infrastructure-management",
-      "note": "CIS guidance on network security management including segmentation, firewall rules, and network access control."
+      "title": "NIST SP 800-215: Guide to a Secure Enterprise Network Landscape",
+      "url": "https://csrc.nist.gov/pubs/sp/800/215/final",
+      "note": "How firewalls, micro-segmentation and zero trust access fit together across sites and clouds. November 2022."
     },
     {
-      "title": "Gartner: Micro-Segmentation Market Guide",
-      "url": "https://www.gartner.com/reviews/market/microsegmentation",
-      "note": "Market landscape for micro-segmentation solutions. Useful for vendor evaluation and understanding implementation approaches."
+      "title": "NIST SP 800-207A: A Zero Trust Architecture Model for Access Control in Cloud-Native Applications in Multi-Cloud Environments",
+      "url": "https://csrc.nist.gov/pubs/sp/800/207/a/final",
+      "note": "Rules based on the identity of a service, used with network rules. September 2023."
     },
     {
-      "title": "SANS: Network Segmentation and Micro-Segmentation",
-      "url": "https://www.sans.org/white-papers/",
-      "note": "SANS research on network segmentation strategies. Practical guidance on designing zone architectures and implementing micro-segmentation."
+      "title": "Microsoft: Configure firewall for AD domain and trusts",
+      "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/config-firewall-for-ad-domains-and-trusts",
+      "note": "Every port that clients and domain controllers use, with links on how to fix the RPC ports."
     },
     {
-      "title": "NCSC: Network Security Principles",
-      "url": "https://www.ncsc.gov.uk/guidance/network-security-fundamentals",
-      "note": "UK NCSC guidance on network security fundamentals including segmentation, monitoring, and access control."
+      "title": "CISA: #StopRansomware: Medusa Ransomware (AA25-071A)",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-071a",
+      "note": "How one group moves between machines and spreads its encryptor with ordinary administration tools. Updated August 2026."
+    },
+    {
+      "title": "Microsoft: Active Directory Domain Services tier model",
+      "url": "https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/tier-model",
+      "note": "Which systems count as tier 0, including the ones that patch, back up and monitor domain controllers, and the common mistakes. Updated July 2026."
+    },
+    {
+      "title": "Microsoft: Authentication policies and authentication policy silos",
+      "url": "https://learn.microsoft.com/en-us/windows-server/security/credentials-protection-and-management/authentication-policies-and-authentication-policy-silos",
+      "note": "How a domain controller refuses an administrator's account from any computer except the ones you name, and what that needs."
+    },
+    {
+      "title": "Delegated Regulation (EU) 2024/1774: DORA technical standards on ICT risk management",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/dc25b21e-328d-11ef-a61b-01aa75ed71a1/language-en",
+      "note": "Article 13 covers segmentation, a separate administration network, reviews of firewall rules and isolating a part of the network."
+    },
+    {
+      "title": "Implementing Regulation (EU) 2024/2690: NIS2 security measures for digital providers",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/28f15de8-8ce9-11ef-a130-01aa75ed71a1/language-en",
+      "note": "Point 6.8 of the annex covers network zones, administration channels and keeping production apart from test."
+    },
+    {
+      "title": "Kubernetes: Network Policies",
+      "url": "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+      "note": "What a pod accepts by default, how policies add up, and why the network plugin matters."
+    },
+    {
+      "title": "AWS: What is Network Access Analyzer?",
+      "url": "https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/what-is-network-access-analyzer.html",
+      "note": "Finds network paths that your settings allow and your requirements don't."
+    },
+    {
+      "title": "Microsoft: Migrate to virtual network flow logs",
+      "url": "https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-migrate",
+      "note": "The end date for the older flow logs in Azure, and how to move."
     }
   ],
   "relatedPatterns": [
+    "SP-006",
+    "SP-011",
+    "SP-013",
+    "SP-015",
     "SP-016",
     "SP-023",
+    "SP-026",
     "SP-029",
     "SP-031",
-    "SP-015"
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-040",
+    "SP-042",
+    "SP-056",
+    "SP-057",
+    "SP-059"
   ],
   "relatedPatternNames": [
+    "Wireless Private Network Pattern",
+    "Cloud Computing Pattern",
+    "Data Security Pattern",
+    "Secure Remote Working",
     "DMZ Module",
     "Industrial Control Systems",
+    "PCI Full Environment",
     "Zero Trust Architecture",
     "Security Monitoring and Response",
-    "Secure Remote Working"
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "Third Party Risk Management",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Container Platform"
   ],
-  "threats": [
-    {
-      "id": "T-NZ-001",
-      "name": "Lateral movement across flat network after initial compromise",
-      "mitigatedBy": [
-        "SC-07",
-        "AC-04",
-        "SC-32",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-NZ-002",
-      "name": "Ransomware propagation across unsegmented network encrypting entire environment",
-      "mitigatedBy": [
-        "SC-07",
-        "SC-32",
-        "SI-04",
-        "IR-04"
-      ]
-    },
-    {
-      "id": "T-NZ-003",
-      "name": "Data exfiltration from data tier directly to internet due to missing egress controls",
-      "mitigatedBy": [
-        "AC-04",
-        "SC-07",
-        "AU-02",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-NZ-004",
-      "name": "Rogue device placement on privileged network zone",
-      "mitigatedBy": [
-        "IA-03",
-        "CM-08",
-        "SC-07",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-NZ-005",
-      "name": "Management plane compromise via unrestricted management access",
-      "mitigatedBy": [
-        "SC-07",
-        "SC-03",
-        "AC-17",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-NZ-006",
-      "name": "Firewall rule bloat creating unintended connectivity paths between zones",
-      "mitigatedBy": [
-        "CM-03",
-        "CM-06",
-        "AC-04",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-NZ-007",
-      "name": "Zone bypass through application-layer tunnelling (HTTP tunnels, DNS exfiltration)",
-      "mitigatedBy": [
-        "SC-07",
-        "SI-04",
-        "AC-04",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-NZ-008",
-      "name": "Cloud security group misconfiguration exposing internal services to internet",
-      "mitigatedBy": [
-        "CM-02",
-        "CA-07",
-        "SC-07",
-        "CM-06"
-      ]
-    },
-    {
-      "id": "T-NZ-009",
-      "name": "VLAN hopping or other layer-2 attacks crossing zone boundaries",
-      "mitigatedBy": [
-        "SC-07",
-        "CM-06",
-        "SC-08",
-        "IA-03"
-      ]
-    },
-    {
-      "id": "T-NZ-010",
-      "name": "Compliance scope expansion due to inadequate network segmentation (PCI, SWIFT)",
-      "mitigatedBy": [
-        "SC-07",
-        "SC-32",
-        "PL-02",
-        "RA-03"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-006": "SP-006 runs the Wi-Fi and puts each wireless device in a segment. This pattern builds the segments and does the same at wired ports.",
+    "SP-011": "SP-011 sets up the cloud accounts and the rules that no account can break. This pattern divides the networks inside them.",
+    "SP-013": "SP-013 classifies data and protects it where it is stored. This pattern closes the direct network routes to it.",
+    "SP-015": "SP-015 brings in people who work elsewhere. This pattern limits what their connection can reach once inside.",
+    "SP-016": "SP-016 builds the segment between you and the internet, and the outbound proxy. This pattern separates the internal systems from each other.",
+    "SP-023": "SP-023 decides the zones of a plant and what may cross them. This pattern gives the general method, and the segment for a single machine.",
+    "SP-026": "SP-026 says what goes inside the zone for card systems and what PCI DSS asks of it. This pattern builds the zone. SP-026 also gives the intervals for testing it.",
+    "SP-029": "SP-029 decides each request from a person or a device at a gateway. This pattern supplies the segment around each application, which makes the gateway the only route. Micro-segmentation is one stage of that move.",
+    "SP-031": "SP-031 runs the monitoring and sets how long records are kept. This pattern says which traffic to record and which connections should raise an alert.",
+    "SP-036": "SP-036 leads the response to an incident. This pattern prepares the rules that isolate a zone.",
+    "SP-037": "SP-037 covers how administrators request, use and lose access. This pattern gives them a separate zone and blocks administration from everywhere else.",
+    "SP-038": "SP-038 sets the limits for fixing flaws. This pattern isolates systems that can't be fixed.",
+    "SP-040": "SP-040 puts an encryption gateway in front of old systems. This pattern makes that gateway the only route.",
+    "SP-042": "SP-042 agrees what a supplier may reach. This pattern enforces it at the firewall.",
+    "SP-056": "SP-056 keeps the backups out of an attacker's reach and rebuilds the directory. This pattern slows the attack that makes them necessary.",
+    "SP-057": "SP-057 gives each workload its identity and renews it. This pattern uses that identity in the rules between workloads.",
+    "SP-059": "SP-059 runs containers and denies traffic between them by default. This pattern covers the networks around the cluster."
+  },
   "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
-      "id": "AC-17",
-      "name": "Remote Access",
+      "id": "AC-05",
+      "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CA-02",
+      "name": "Control Assessments",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-02",
       "name": "Baseline Configuration",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-04",
+      "name": "Impact Analyses",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-06",
       "name": "Configuration Settings",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-08",
       "name": "System Component Inventory",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-03",
       "name": "Device Identification and Authentication",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "PL-02",
-      "name": "System Security and Privacy Plans",
-      "family": "PL",
-      "emphasis": "standard"
+      "id": "MA-04",
+      "name": "Nonlocal Maintenance",
+      "family": "MA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "PL-08",
       "name": "Security and Privacy Architectures",
       "family": "PL",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "PM-11",
-      "name": "Mission and Business Process Definition",
-      "family": "PM",
-      "emphasis": "standard"
-    },
-    {
-      "id": "RA-03",
-      "name": "Risk Assessment",
+      "id": "RA-09",
+      "name": "Criticality Analysis",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SA-08",
-      "name": "Security and Privacy Engineering Principles",
+      "id": "SA-22",
+      "name": "Unsupported System Components",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SA-09",
-      "name": "External System Services",
-      "family": "SA",
-      "emphasis": "standard"
+      "id": "SC-02",
+      "name": "Separation of System and User Functionality",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-03",
       "name": "Security Function Isolation",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-32",
       "name": "System Partitioning",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 2,
-    "AU": 2,
-    "CA": 1,
-    "CM": 4,
-    "IA": 2,
+    "AC": 4,
+    "AU": 3,
+    "CA": 3,
+    "CM": 7,
+    "CP": 1,
+    "IA": 4,
     "IR": 1,
-    "PL": 2,
-    "PM": 1,
+    "MA": 1,
+    "PL": 1,
     "RA": 1,
-    "SA": 2,
-    "SC": 4,
-    "SI": 1
-  }
+    "SA": 1,
+    "SC": 5,
+    "SI": 2
+  },
+  "threats": [
+    {
+      "id": "T-NZ-001",
+      "name": "An attacker moves from one machine to the next",
+      "description": "Malware on a laptop looks for file shares, remote desktops and databases, and uses stolen passwords to open them. User devices can't connect to each other, the firewall drops every port that no rule names, and a database accepts its own application alone. Each refused attempt is recorded.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-04",
+        "SC-32",
+        "IA-05",
+        "IA-09",
+        "SI-04",
+        "RA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attack can travel over a connection that a rule allows, such as a flaw in the application itself.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1570"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-002",
+      "name": "Ransomware spreads with administrator rights",
+      "description": "The attacker becomes a domain administrator, then runs an encryptor on every machine through group policy or a software deployment tool. The rules between zones have to let these tools through. Accounts that control the directory work from tier 0 workstations alone, and a deployment needs a second person. The directory and the backups have management tools of their own, and an unapproved change to group policy raises an alert.",
+      "mitigatedBy": [
+        "AC-06",
+        "AC-02",
+        "AC-05",
+        "IA-02",
+        "IA-05",
+        "SC-02",
+        "SC-03",
+        "SI-04",
+        "CP-09",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Zones don't stop an attacker who already controls the directory. Recovery then depends on the backups.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1486"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1484.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.002"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-003",
+      "name": "Data leaves a server zone for the internet",
+      "description": "The attacker copies a database to a cloud storage account or their own server. Servers have no route to the internet, the proxy allows listed destinations, and a first connection to a new system raises an alert.",
+      "mitigatedBy": [
+        "AC-04",
+        "SC-07",
+        "AU-02",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An approved destination can also receive stolen data.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1041"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1048"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-004",
+      "name": "An unknown device joins an internal zone",
+      "description": "A visitor plugs a small computer into a meeting room socket. The switch asks for a certificate, and puts a device without one in quarantine. The inventory shows which devices belong in each zone.",
+      "mitigatedBy": [
+        "IA-03",
+        "CM-08",
+        "CM-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Devices admitted by hardware address can be imitated, so their zone reaches very little.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1200"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-005",
+      "name": "Administration ports are reached from a user's device",
+      "description": "Malware on a laptop tries the management page of a firewall, a hypervisor or a server. These ports accept the administration gateway and no other address, and the gateway asks for a FIDO2 sign-in.",
+      "mitigatedBy": [
+        "SC-02",
+        "MA-04",
+        "IA-02",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A compromised administrator workstation is already inside the administration zone. SP-037 covers it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-006",
+      "name": "An old rule leaves a path between zones",
+      "description": "A rule for a finished project still opens a database to the office. An attacker finds it with a simple scan. Every rule has an owner and an end date, unused ones are removed, and a weekly test tries each forbidden path.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-07",
+        "CA-08",
+        "CA-07",
+        "AC-05",
+        "PL-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A path can stay open between two test runs.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1046"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-007",
+      "name": "Traffic is hidden inside an allowed protocol",
+      "description": "Malware sends commands and data inside DNS lookups or web requests that a rule allows. Machines may ask only your own resolver, web traffic goes through a proxy, and unusual volume or new destinations raise an alert.",
+      "mitigatedBy": [
+        "AC-04",
+        "SC-07",
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Slow traffic to an approved site looks normal. Signs on the device itself (SP-001) are the better evidence.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1572"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1071.004"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-008",
+      "name": "A cloud setting exposes an internal system",
+      "description": "An engineer opens a database port to every address to test something, and scanners on the internet find it. A central rule blocks public access for the whole account, the build refuses such a rule, and live settings are compared with the approved ones every day.",
+      "mitigatedBy": [
+        "CM-02",
+        "CM-06",
+        "CA-07",
+        "SC-07",
+        "CM-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone with rights over the central rules can still remove them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-009",
+      "name": "A device on the local network changes zone or poses as the router",
+      "description": "A device negotiates a trunk to the switch and joins every VLAN, or sends false ARP and DHCP answers to read its neighbours' traffic. User ports have a fixed access mode, trunks use a native VLAN that carries nothing else, and the switch checks ARP and DHCP messages. Encrypted traffic is no use to the listener.",
+      "mitigatedBy": [
+        "CM-06",
+        "IA-03",
+        "SC-08",
+        "CM-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in the switch's own software could still join two zones. Use separate hardware for the most sensitive zone.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1599"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-011",
+      "name": "The directory or another shared service is attacked",
+      "description": "Every machine may connect to these services, so an attacker on any laptop can try too. The directory accepts listed ports only, runs no other application, and is patched among the first. A request to copy its passwords from any machine except a domain controller raises an alert. Service accounts have long random passwords, and machines refuse unsigned packages.",
+      "mitigatedBy": [
+        "SC-03",
+        "AC-04",
+        "IA-05",
+        "SI-02",
+        "CM-14",
+        "AC-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in a sign-in protocol can be used from any zone until it is fixed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1558.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1003.006"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-012",
+      "name": "An attacker changes the zone rules",
+      "description": "Someone who controls the policy manager or a firewall can open any path and hide it. Both accept administration from the gateway alone, a rule needs two people, and a daily comparison shows a change that nobody approved. The records are kept where a firewall administrator can't delete them.",
+      "mitigatedBy": [
+        "SC-03",
+        "CM-03",
+        "AC-05",
+        "IA-02",
+        "CA-07",
+        "AU-09",
+        "SI-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A path opened by an attacker works until the next comparison.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1686.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1686.002"
+        }
+      ]
+    },
+    {
+      "id": "T-NZ-013",
+      "name": "A workload poses as another",
+      "description": "Policy that trusts an address or a label can be deceived by a machine that takes over the address, or an engineer who edits the label. Both ends of a call show a certificate that the platform issued for that workload, or the caller signs in with an account that it alone holds.",
+      "mitigatedBy": [
+        "IA-09",
+        "IA-05",
+        "SC-08",
+        "AC-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A compromised workload keeps its real identity, and can do all that its rules allow. A copied password works until you change it."
+    },
+    {
+      "id": "T-NZ-014",
+      "name": "A boundary is never enforced",
+      "description": "The rules were left in log-only mode, or the container network never enforced them, and everyone believes that the zone is closed. Log-only mode has an end date, and live traffic is tested across every boundary each week.",
+      "mitigatedBy": [
+        "CA-08",
+        "CA-02",
+        "CA-07",
+        "CM-04"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-NZ-015",
+      "name": "A new rule stops a service",
+      "description": "A block goes live and a payment run fails, because nobody knew that it used a second server. Traffic is recorded for 60 days, owners explain each connection, new rules log before they block, and the old ones can be back in 15 minutes.",
+      "mitigatedBy": [
+        "CM-04",
+        "CM-08",
+        "CM-03",
+        "CM-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A yearly job can still be missed. Keep its owner's name with the rule."
+    },
+    {
+      "id": "T-NZ-016",
+      "name": "A system that can't be patched is taken over",
+      "description": "An old server or a medical device has a known flaw and no fix. It has a segment of its own with listed ports and no internet route, so few machines can reach it, and it can reach few others.",
+      "mitigatedBy": [
+        "SA-22",
+        "SC-07",
+        "AC-04",
+        "CM-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The ports it needs stay open, and the flaw stays with them until the system is replaced.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    }
+  ]
 }

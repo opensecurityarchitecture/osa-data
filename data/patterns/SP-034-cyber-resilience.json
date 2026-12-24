@@ -3,488 +3,1612 @@
   "id": "SP-034",
   "slug": "cyber-resilience",
   "title": "Cyber Resilience",
-  "description": "Enterprise architecture pattern for designing systems that survive cyber attacks, maintain critical operations under degraded conditions, and recover rapidly. Covers graceful degradation, immutable infrastructure, isolated recovery environments, and business continuity integration. Maps 37 NIST 800-53 controls across prevention, absorption, adaptation, and recovery phases.",
+  "description": "How to keep your most important services running, or bring them back, after an attacker has destroyed your systems or left them unfit to trust. Covers how long each service may be down, what it depends on, and how to continue in a reduced form, on a fallback or by hand. Then covers the separate recovery environment, the check that a restored service is clean, and the decision to return to normal. Maps 43 NIST 800-53 controls to the steps. Use it for organisations whose customers would be harmed by a long outage, and for those under DORA, NIS2 or the UK's operational resilience rules.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-034",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Enterprise Architecture",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-07",
-    "dateModified": "2026-02-07",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from responding to and recovering from major cyber incidents in financial services, including ransomware events that tested every assumption about backup integrity and recovery speed. Informed by regulatory expectations (DORA, operational resilience frameworks) and the hard-won lesson that prevention eventually fails and recovery capability determines survival."
+    "provenance": "Derived from responding to and recovering from major cyber incidents in financial services, ransomware among them, and informed by the operational resilience rules for that sector. Rebuilt as a model in December 2026 against the NCSC's 2026 guidance on disruptive cyber attacks, NIST SP 800-160 Vol. 2 Rev. 1, DORA and its Delegated Regulation 2024/1774, NIS2 and its Implementing Regulation 2024/2690, the FCA's and the PRA's operational resilience rules, and the state of the UK's Cyber Security and Resilience Bill on 24 December 2026."
   },
   "diagram": {
-    "svg": "/images/sp-034-cyber-resilience.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-034-cyber-resilience.svg"
   },
-  "content": {
-    "description": "Cyber Resilience is the capacity of an organisation to anticipate, withstand, recover from, and adapt to adverse cyber events. It goes beyond traditional security (preventing attacks) and traditional disaster recovery (restoring from backups) to address the reality that sophisticated adversaries will eventually breach preventive controls. The question is not whether you will be compromised, but whether your architecture allows you to continue operating and recover quickly when you are.\n\nThe pattern is built on four phases. Anticipation identifies critical business services, maps their dependencies, sets impact tolerances, and designs architectures that can absorb disruption. Withstanding maintains critical operations under attack through graceful degradation, isolation, and failover -- the system bends but does not break. Recovery restores full operations from a known-good state through immutable backups, isolated recovery environments, and tested restoration procedures. Adaptation feeds lessons from each incident back into the architecture, continuously improving resilience posture.\n\nThis is fundamentally an architecture problem, not a technology problem. A resilient system is designed from the ground up with failure modes in mind: critical services have no single points of failure, data stores have immutable backups that attackers cannot reach, identity systems can be rebuilt independently, and recovery procedures are tested regularly -- not just documented. The most common failure mode in real cyber incidents is not the initial compromise but the discovery during recovery that backups are corrupted, that no one knows the restoration sequence, or that the recovery environment depends on the same compromised infrastructure.\n\nThe pattern aligns with regulatory frameworks that increasingly mandate operational resilience: the EU Digital Operational Resilience Act (DORA), the UK PRA/FCA operational resilience framework, and the US Federal Financial Institutions Examination Council (FFIEC) business continuity guidance. These regulations recognise that financial stability depends not on preventing every attack but on ensuring critical services recover within defined impact tolerances.",
-    "keyControlAreas": [
-      "Critical Service Identification and Impact Tolerance (PM-08, PM-11, PL-02, RA-03, RA-09): Resilience starts with knowing what matters. PM-08 establishes a critical infrastructure plan that identifies the systems and services essential to the organisation's mission. PM-11 defines mission and business processes with their supporting technology dependencies, creating the map from business outcomes to infrastructure components. PL-02 documents the security architecture including trust boundaries, data flows, and single points of failure. RA-03 assesses risk to critical services: what threats are most likely, what is the impact of disruption, and where are the architectural weaknesses? RA-09 (criticality analysis) determines which components, if compromised, would cause the most damage -- these are the crown jewels that receive the highest resilience investment. The output is a tiered service catalogue with impact tolerances: Tier 1 services (e.g., payment processing) must recover within 2 hours, Tier 2 (e.g., customer portal) within 24 hours, Tier 3 (e.g., internal reporting) within 72 hours. Impact tolerances drive every subsequent architectural decision.",
-      "Resilient Architecture and Graceful Degradation (SA-08, SC-36, SC-07, SC-32, SI-13, SI-17): Architecture must be designed to absorb disruption. SA-08 applies resilience engineering principles: no single points of failure for critical services, blast radius containment through isolation, fail-safe defaults that maintain safety when components fail. SC-36 provides distributed processing and storage: critical services run across multiple availability zones or regions, with data replicated to ensure availability if one location is lost. SC-07 enforces boundary protection between resilience zones: if one zone is compromised, network segmentation prevents lateral movement to recovery infrastructure. SC-32 creates system partitions that isolate critical components: the backup infrastructure is in a separate trust domain from production, with separate credentials, separate network paths, and separate administrative access. SI-13 addresses predictable failure prevention: monitoring for early warning signs (disk degradation, certificate expiry, capacity limits) that could compound during an incident. SI-17 provides fail-safe procedures when automated systems fail: manual fallback processes for critical business functions, paper-based procedures for essential operations, and clear escalation paths when technology is unavailable. Graceful degradation means designing systems with progressive feature reduction: when under attack, non-essential features are shed to preserve core functionality.",
-      "Immutable Backup and Data Protection (CP-09, CP-06, SC-28, SI-07, SC-13): Backups are the last line of defence and must be treated as critical infrastructure. CP-09 mandates system backup with specific attention to integrity: backups must be immutable (write-once-read-many or append-only storage), stored in a separate trust domain with separate credentials, and regularly tested through actual restoration. CP-06 provides alternate storage sites: backup data must be geographically separated from production and accessible through independent network paths that do not traverse potentially compromised infrastructure. SC-28 protects data at rest: backup encryption with keys managed independently of the production key management system -- if the attacker compromises production encryption keys, backup data must remain protected. SI-07 verifies backup integrity: cryptographic hashes computed at backup time and verified before restoration, detecting tampering or corruption that would make restoration fail. SC-13 mandates approved cryptographic mechanisms for backup encryption. The 3-2-1-1-0 rule provides a practical target: three copies of data, on two different media types, one offsite, one immutable, zero errors in recovery testing. Ransomware specifically targets backup systems: the architecture must assume that backup credentials, backup servers, and backup network paths will be attacked.",
-      "Isolated Recovery Environment (CP-07, CP-10, CP-02, SC-07, AC-02): Recovery must happen from a clean, trusted environment. CP-07 provides an alternate processing site: an isolated recovery environment (sometimes called a clean room or cyber vault) that can reconstitute critical services independently of the production environment. CP-10 governs system recovery and reconstitution: the process of rebuilding systems from immutable images, verified backups, and trusted software repositories. CP-02 defines the contingency plan: step-by-step recovery procedures that have been tested and can be executed under the stress of an active incident. SC-07 enforces strict boundary protection around the recovery environment: air-gapped or network-isolated, accessible only through tightly controlled jump boxes, with no trust relationship to the production domain. AC-02 manages separate recovery accounts: recovery environment credentials are stored offline (printed, in a safe), not in the production directory service that may be compromised. The recovery environment must include: independent DNS, independent identity provider, independent certificate authority, network-isolated backup access, and pre-staged recovery tooling. Testing must validate that the recovery environment can actually reconstitute services without any dependency on the production environment.",
-      "Identity and Access Resilience (IA-02, IA-05, AC-02, CP-02, SC-12): Identity infrastructure is often the first and hardest thing to recover. IA-02 in the resilience context means maintaining the ability to authenticate users even when the primary identity provider is compromised. IA-05 addresses authenticator management during crisis: break-glass accounts with offline credentials, emergency access procedures that bypass normal authentication while maintaining auditability. AC-02 manages emergency account provisioning: predefined emergency accounts sealed in secure storage, used only during recovery, with full audit trails. CP-02 includes identity recovery in the contingency plan: how to rebuild Active Directory from backup, how to re-establish certificate trust, how to provision temporary access during rebuilding. SC-12 ensures cryptographic key recovery: backup of critical encryption keys (data encryption, TLS certificates, code signing) in offline key escrow, enabling service restoration without regenerating all cryptographic material. The most common recovery failure is circular dependency: you need Active Directory to access the backup system, but Active Directory is the thing you need to restore. Break this cycle by designing the recovery environment with independent identity.",
-      "Testing, Exercising, and Continuous Improvement (CP-04, IR-03, PM-14, CA-02, CA-07): Resilience that is not tested is theoretical. CP-04 mandates contingency plan testing: at minimum annual tabletop exercises, quarterly technical recovery tests for Tier 1 services, and periodic full-scale simulation exercises. IR-03 provides incident response testing through red team exercises, purple team collaboration, and scenario-based simulations that test detection, response, and recovery holistically. PM-14 ensures continuous testing and monitoring of resilience capabilities. CA-02 conducts control assessments of resilience architecture: verifying that backup immutability is actually enforced, that recovery environments are truly isolated, that recovery time objectives can actually be met. CA-07 provides continuous monitoring of resilience indicators: backup completion rates, backup age, recovery environment readiness, certificate expiry timelines, and capacity headroom. Every test should produce findings, and findings should drive architectural improvements. Organisations that treat resilience testing as a compliance checkbox rather than a genuine learning exercise discover their gaps during real incidents rather than before them.",
-      "Regulatory Alignment and Governance (PM-08, PM-09, PM-30, PL-02, SA-08): Cyber resilience is increasingly regulated. PM-08 establishes critical infrastructure plans aligned with regulatory requirements: DORA mandates ICT risk management frameworks with specific resilience requirements for financial entities. PM-09 develops the risk management strategy that balances resilience investment against organisational risk appetite. PM-30 provides supply chain risk management: understanding and managing resilience dependencies on third-party providers (cloud platforms, SaaS applications, managed services) whose failure could disrupt critical services. PL-02 documents resilience architecture in system security plans that demonstrate regulatory compliance. SA-08 applies security and privacy engineering principles to resilience design: defence in depth (multiple independent resilience mechanisms), least privilege (recovery access restricted to minimum necessary), and fail-safe defaults (systems fail to a safe state rather than an insecure one). Board-level reporting on resilience posture should include: recovery time objective vs actual recovery time in tests, backup integrity verification results, and resilience gap remediation progress."
+  "architecture": {
+    "zones": [
+      {
+        "id": "outside",
+        "name": "Outside your network",
+        "trust": "Second provider; no production accounts",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "business",
+        "name": "Business teams",
+        "trust": "Printed plan; phones off company sign-in",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "systems",
+        "name": "Business systems",
+        "trust": "The plan assumes all of these are lost",
+        "icon": "osa_server_application"
+      },
+      {
+        "id": "vault",
+        "name": "Recovery vault",
+        "trust": "Own accounts; starts every transfer",
+        "icon": "osa_safe"
+      },
+      {
+        "id": "recovery",
+        "name": "Recovery environment",
+        "trust": "No account or route from production",
+        "icon": "osa_shield_check",
+        "protected": true
+      }
     ],
-    "assumptions": "The organisation has identified its critical business services and their technology dependencies. Executive sponsorship exists for resilience investment (resilience costs money upfront and pays off during incidents). IT operations teams have the skills to implement and maintain backup and recovery infrastructure. Network architecture supports the creation of isolated recovery environments. The organisation can tolerate the operational overhead of maintaining and testing recovery capabilities. Regulatory requirements for operational resilience are understood and prioritised.",
-    "typicalChallenges": "Cost is the primary barrier: resilient architecture requires investment in redundancy, backup infrastructure, recovery environments, and testing programmes that deliver no visible benefit until an incident occurs. Recovery testing disrupts production operations and requires dedicated time from teams already under pressure. Organisations discover circular dependencies during recovery exercises: the backup system depends on DNS which depends on Active Directory which is the thing being recovered. Cloud provider resilience is often assumed but not verified: multi-region deployments may share control plane dependencies that create correlated failures. Immutable backup storage increases cost and complexity compared to traditional backup approaches. The human factor is critical and often underestimated: recovery under the stress of an active incident with exhausted teams and executive pressure is fundamentally different from a planned test. Shadow IT and undocumented systems create recovery gaps: you cannot recover what you do not know exists. Third-party dependencies (SaaS providers, cloud platforms) may have their own resilience limitations that constrain your recovery timeline. Keeping recovery environments current and tested requires ongoing operational investment that competes with feature development.",
-    "indications": "This pattern is essential for any organisation where a prolonged technology outage would cause significant financial, reputational, or safety harm. It is particularly critical for: financial services organisations subject to DORA or operational resilience regulation, healthcare organisations where system availability affects patient safety, critical national infrastructure operators, organisations that have experienced (or closely observed peers experiencing) destructive cyber attacks, any organisation with high-value data that would be targeted by ransomware, and organisations with complex technology estates where recovery sequence and dependencies are not well understood.",
-    "contraIndications": "Very small organisations with simple technology environments and high tolerance for downtime may find the full resilience architecture disproportionate, though basic backup and recovery capability is always appropriate. Organisations in early startup phase where the entire technology estate can be rebuilt from code repositories in hours may prioritise development speed over resilience architecture. Environments that are entirely ephemeral and stateless (pure functions with no persistent data) have different resilience characteristics and may not need traditional backup and recovery.",
-    "threatResistance": "Cyber Resilience addresses the threats that preventive controls alone cannot fully mitigate. Ransomware that encrypts production data is neutralised by immutable backups in isolated storage that the attacker cannot reach or corrupt (CP-09, CP-06, SC-28). Destructive wiper malware that destroys systems is countered by the ability to reconstitute from immutable images in an isolated recovery environment (CP-07, CP-10). Supply chain attacks that compromise trusted software are contained by verified software repositories and integrity checking during recovery (SI-07, SR-10). Advanced persistent threats that compromise the domain controller are addressed by independent identity recovery capability and break-glass access (IA-02, AC-02, CP-02). Insider threats that sabotage backup infrastructure are mitigated by separation of duties, immutable storage, and multi-party authorisation for backup administration (AC-05, CP-09, AC-02). Cloud provider outages are addressed by multi-region architecture and provider-independent recovery capability (SC-36, CP-07). Coordinated attacks targeting both production and backup simultaneously are countered by air-gapped recovery environments with independent credentials (SC-07, AC-02). The fundamental architectural principle is that recovery infrastructure must exist in a separate trust domain that does not share credentials, network paths, or administrative access with the production environment."
+    "components": [
+      {
+        "id": "customer",
+        "name": "Customer",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "customer",
+        "description": "Needs the service to continue, and is moved between its versions in stages."
+      },
+      {
+        "id": "fallback",
+        "name": "Fallback service",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_cloud",
+        "description": "A small version of a critical service at a second provider, with its own accounts and code."
+      },
+      {
+        "id": "executive",
+        "name": "Executive",
+        "zone": "business",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Accountable to the board for the list of critical services and the longest outage each may have, and settles a disputed return.",
+        "answersFor": [
+          "PM-11"
+        ]
+      },
+      {
+        "id": "manager",
+        "name": "Continuity Manager",
+        "zone": "business",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Accountable for the recovery plan, the test schedule and the training, and for closing every gap a test finds.",
+        "answersFor": [
+          "AC-05",
+          "CA-05",
+          "CP-02",
+          "CP-03",
+          "CP-04"
+        ]
+      },
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "business",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for one critical service: its map, its targets, its reduced form and the decision to return to normal.",
+        "answersFor": [
+          "CM-03",
+          "CM-08",
+          "CP-12",
+          "CP-13",
+          "IA-08",
+          "RA-03",
+          "RA-09",
+          "SA-09",
+          "SC-24",
+          "SI-10",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "employee",
+        "name": "Employee",
+        "zone": "business",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Runs the service by hand, and accounts for every form used.",
+        "answersFor": [
+          "MP-04"
+        ]
+      },
+      {
+        "id": "plan",
+        "name": "Recovery plan",
+        "zone": "business",
+        "kind": "data-asset",
+        "icon": "osa_policy",
+        "description": "The critical services, their targets, what each needs, the order of recovery and who decides. Kept on paper and in the recovery environment."
+      },
+      {
+        "id": "records",
+        "name": "Manual records",
+        "zone": "business",
+        "kind": "data-asset",
+        "icon": "osa_document",
+        "description": "Numbered forms that hold the work done by hand until it is entered."
+      },
+      {
+        "id": "services",
+        "name": "Critical services",
+        "zone": "systems",
+        "kind": "system",
+        "icon": "osa_server_application",
+        "description": "The systems behind the services on the list. SP-056 reconnects them here once they are rebuilt."
+      },
+      {
+        "id": "company-signin",
+        "name": "Company sign-in",
+        "zone": "systems",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "The directory that almost every service needs.",
+        "partOf": "services"
+      },
+      {
+        "id": "data",
+        "name": "Applications and data",
+        "zone": "systems",
+        "kind": "system",
+        "icon": "osa_server_database",
+        "description": "The programs and records that do the work of each service.",
+        "partOf": "services"
+      },
+      {
+        "id": "store",
+        "name": "Vault storage",
+        "zone": "vault",
+        "kind": "database",
+        "icon": "osa_safe",
+        "description": "Holds what a rebuild needs, where production can't change it. SP-056 covers it."
+      },
+      {
+        "id": "copies",
+        "name": "Locked copies",
+        "zone": "vault",
+        "kind": "data-asset",
+        "icon": "osa_padlock",
+        "description": "Copies of the data, the directory, the keys and the settings.",
+        "partOf": "store"
+      },
+      {
+        "id": "images",
+        "name": "Trusted images",
+        "zone": "vault",
+        "kind": "data-asset",
+        "icon": "osa_virtual_machine",
+        "description": "System images and infrastructure code used to build the recovery environment.",
+        "partOf": "store"
+      },
+      {
+        "id": "engineer",
+        "name": "Platform Engineer",
+        "zone": "recovery",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds and runs the recovery environment and the fallback service, and restores in the planned order.",
+        "answersFor": [
+          "AC-02",
+          "AC-06",
+          "CM-02",
+          "CP-06",
+          "CP-07",
+          "CP-08",
+          "CP-09",
+          "CP-10",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "SA-08",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-17",
+          "SC-22",
+          "SC-29",
+          "SC-32",
+          "SC-36"
+        ]
+      },
+      {
+        "id": "operations",
+        "name": "Security Operations",
+        "zone": "recovery",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Checks each restored service for traces of the attacker, and signs the result.",
+        "answersFor": [
+          "IR-04",
+          "RA-05",
+          "SI-03",
+          "SI-04",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "platform",
+        "name": "Recovery platform",
+        "zone": "recovery",
+        "kind": "system",
+        "icon": "osa_cluster",
+        "description": "Servers, storage and network that share nothing with production, sized for the critical services."
+      },
+      {
+        "id": "own-signin",
+        "name": "Own sign-in",
+        "zone": "recovery",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Named accounts for the recovery team, used for nothing else.",
+        "partOf": "platform"
+      },
+      {
+        "id": "own-dns",
+        "name": "Own DNS and time",
+        "zone": "recovery",
+        "kind": "service",
+        "icon": "osa_dns",
+        "description": "Finds services and keeps clocks in step without production.",
+        "partOf": "platform"
+      },
+      {
+        "id": "own-ca",
+        "name": "Own certificate authority",
+        "zone": "recovery",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "Issues certificates for the restored services.",
+        "partOf": "platform"
+      },
+      {
+        "id": "segment",
+        "name": "Isolated area",
+        "zone": "recovery",
+        "kind": "network",
+        "icon": "osa_firewall",
+        "description": "A network segment where a restored service stays until it passes the check. Only its logs may leave.",
+        "partOf": "platform"
+      },
+      {
+        "id": "recovered",
+        "name": "Recovered services",
+        "zone": "recovery",
+        "kind": "system",
+        "icon": "osa_server",
+        "description": "Critical services rebuilt from the vault. Each is isolated until it passes the check, and waits here for the decision to return.",
+        "runsOn": "platform"
+      }
+    ],
+    "routes": [
+      {
+        "from": "systems",
+        "to": "recovery",
+        "through": "store"
+      }
+    ],
+    "map": [
+      "customer fallback services services store store",
+      "executive plan owner recovered recovered operations",
+      "manager records employee platform platform engineer"
+    ],
+    "phases": [
+      {
+        "id": "target",
+        "name": "Set the targets"
+      },
+      {
+        "id": "prepare",
+        "name": "Prepare and test"
+      },
+      {
+        "id": "continue",
+        "name": "Keep services running"
+      },
+      {
+        "id": "recover",
+        "name": "Recover"
+      },
+      {
+        "id": "return",
+        "name": "Return to normal"
+      }
+    ],
+    "flows": [
+      {
+        "id": "choose",
+        "phase": "target",
+        "from": "executive",
+        "to": "plan",
+        "does": "Choose the critical services",
+        "note": "Impact tolerance in hours and customers affected; board approval every year",
+        "test": "Ask two directors which services come first and how long each may be down. Expect the answers that are in the plan.",
+        "icon": "osa_checklist",
+        "controls": [
+          "PM-11",
+          "RA-09"
+        ]
+      },
+      {
+        "id": "map",
+        "phase": "target",
+        "from": "owner",
+        "to": "plan",
+        "does": "Map what each service needs",
+        "note": "Sign-in, DNS, keys, data, sites, suppliers and staff; start-up loops marked",
+        "test": "Cut one dependency of a critical service in a test. Expect every failure that follows to be on the map already.",
+        "icon": "osa_search",
+        "controls": [
+          "CM-08",
+          "RA-09",
+          "SA-09",
+          "RA-03"
+        ]
+      },
+      {
+        "id": "targets",
+        "phase": "target",
+        "from": "owner",
+        "to": "plan",
+        "does": "Set the recovery targets",
+        "note": "RPO, failover RTO and rebuild RTO; cover named if a rebuild exceeds tolerance",
+        "test": "Take a service whose rebuild outlasts its tolerance. Expect the plan to name a tested way to cover the difference.",
+        "icon": "osa_clock",
+        "controls": [
+          "CP-02",
+          "RA-03"
+        ]
+      },
+      {
+        "id": "copy",
+        "phase": "prepare",
+        "from": "services",
+        "to": "store",
+        "does": "Copy data as often as needed",
+        "note": "Interval within the RPO; the vault pulls, and production has no login to it",
+        "test": "Compare the newest vault copy of each critical service with its RPO. Expect no copy to be older.",
+        "see": "SP-056",
+        "icon": "osa_backup",
+        "controls": [
+          "CP-09",
+          "CP-06",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "build",
+        "phase": "prepare",
+        "from": "engineer",
+        "to": "platform",
+        "does": "Build a recovery environment",
+        "note": "Own DNS, time, sign-in and CA; built from code; default-deny to production",
+        "test": "Disconnect production and the company sign-in. Expect the environment to start, and two engineers to sign in.",
+        "icon": "osa_site-data-centre",
+        "controls": [
+          "CP-07",
+          "SC-07",
+          "SC-32",
+          "SA-08",
+          "CM-02",
+          "SC-17",
+          "SC-22",
+          "CP-08"
+        ]
+      },
+      {
+        "id": "feed",
+        "phase": "prepare",
+        "from": "services",
+        "to": "fallback",
+        "does": "Keep the fallback up to date",
+        "note": "One-way signed feed of minimum data; separate provider, accounts and code",
+        "test": "Turn production off in a test. Expect the fallback to keep serving, with data no older than its RPO.",
+        "see": "SP-011",
+        "icon": "osa_cloud",
+        "controls": [
+          "SC-36",
+          "SC-29",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "test",
+        "phase": "prepare",
+        "from": "manager",
+        "to": "plan",
+        "does": "Test the whole recovery",
+        "note": "Monthly data restore, quarterly rebuild and manual shift, yearly full test",
+        "test": "Read the last yearly result. Expect a measured time for each service, and an owner and retest date for each failure.",
+        "see": "SP-036",
+        "icon": "osa_training",
+        "controls": [
+          "CP-04",
+          "CP-03",
+          "CA-05"
+        ]
+      },
+      {
+        "id": "reduce",
+        "phase": "continue",
+        "from": "owner",
+        "to": "services",
+        "does": "Switch to a reduced service",
+        "note": "One preset mode: read-only, lower limits, non-essential functions off",
+        "test": "Turn the reduced mode on in a test. Expect the main task to work, and a change of address to be refused.",
+        "icon": "osa_switch",
+        "controls": [
+          "CP-12",
+          "SC-24",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "fallback-use",
+        "phase": "continue",
+        "from": "customer",
+        "to": "fallback",
+        "does": "Use the fallback service",
+        "note": "TLS 1.2+; own customer sign-in; lower limits; each action logged for later entry",
+        "test": "Move ten customers to the fallback for a day. Expect them to complete a payment, and the main ledger to show it later.",
+        "icon": "osa_load_balancer",
+        "controls": [
+          "IA-08",
+          "SC-08",
+          "SC-36"
+        ]
+      },
+      {
+        "id": "manual",
+        "phase": "continue",
+        "from": "employee",
+        "to": "records",
+        "does": "Work by hand",
+        "note": "Numbered forms, call-back to a number on file, second approver, set limits",
+        "test": "Run one service on paper for a shift at normal volume. Expect the backlog to stay within the limit in the plan.",
+        "icon": "osa_document",
+        "controls": [
+          "SI-17",
+          "CP-13",
+          "CP-03",
+          "MP-04"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "recover",
+        "from": "engineer",
+        "to": "platform",
+        "does": "Open the recovery environment",
+        "note": "Commander's order; named accounts with FIDO2 keys; 2 emergency accounts",
+        "test": "Call two engineers at night with the directory off. Expect both signed in within an hour, using only the printed plan.",
+        "see": "SP-037",
+        "icon": "osa_key",
+        "controls": [
+          "IA-02",
+          "IA-05",
+          "AC-02",
+          "AC-06"
+        ]
+      },
+      {
+        "id": "restore",
+        "phase": "recover",
+        "from": "store",
+        "to": "recovered",
+        "does": "Restore in the planned order",
+        "note": "Company sign-in first, with new credentials; data; then services by time left",
+        "test": "Restore two linked services using only the plan. Expect neither to wait for something that isn't up yet.",
+        "see": "SP-056",
+        "icon": "osa_database",
+        "controls": [
+          "CP-10",
+          "IR-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "prove",
+        "phase": "recover",
+        "from": "operations",
+        "to": "recovered",
+        "does": "Check that the restore is clean",
+        "note": "Scans; compared with trusted image; 48 hours isolated, connections recorded",
+        "test": "Hide a harmless test file and an extra account in a practice copy. Expect both to be found, and the service held back.",
+        "see": "SP-056",
+        "icon": "osa_scan",
+        "controls": [
+          "SI-03",
+          "SI-07",
+          "SI-04",
+          "RA-05"
+        ]
+      },
+      {
+        "id": "enter",
+        "phase": "recover",
+        "from": "employee",
+        "to": "recovered",
+        "does": "Enter the manual records",
+        "note": "Each batch keyed twice; serial numbers complete; totals match trusted balances",
+        "test": "Leave one form out and enter another twice. Expect both to be reported before the batch is accepted.",
+        "icon": "osa_ledger",
+        "controls": [
+          "SI-10",
+          "CP-10",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "decide",
+        "phase": "return",
+        "from": "owner",
+        "to": "recovered",
+        "does": "Decide to return to normal",
+        "note": "Written criteria met; commander's release attached; two people sign",
+        "test": "Ask for a return with one criterion unmet. Expect a refusal, or a written exception signed by the Executive.",
+        "see": "SP-036",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-03",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "stages",
+        "phase": "return",
+        "from": "customer",
+        "to": "services",
+        "does": "Return customers in stages",
+        "note": "TLS 1.2+; staff first, then 5%, 25% and all; one day between stages",
+        "test": "Send 5% of customers to the restored service, then back to the fallback. Expect no lost or repeated transaction.",
+        "see": "SP-056",
+        "icon": "osa_user_large_group",
+        "controls": [
+          "IA-08",
+          "SC-08",
+          "CM-03"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps choose the critical services, map what they need and set their targets. The next prepare the copies, the recovery environment and the fallback service, and test all of it. When an attack comes, services continue in a reduced form, on the fallback or by hand. The team restores in a set order, checks that each service is clean and enters the work done by hand. The service owner then decides to return, and customers follow in stages. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "An attacker who holds your administrator accounts can stop every system on the same day. Even with good backups, the rebuild takes time. The UK's NCSC says that organisations commonly work with little or no IT for weeks, and that a full recovery takes many months. This pattern covers that period: which services have to continue, how they continue, and how the business returns to normal.\n\nStart with the service and the harm its loss would do. Senior management sets an impact tolerance for each critical service. That is the most disruption its users can bear before the harm becomes intolerable. The recovery targets follow from it. A clean rebuild often takes longer than the tolerance allows, so prepare something to cover the difference.\n\nA service can continue in several ways. It can run in a reduced form while its systems can still be trusted. A fallback service, at another provider with its own accounts, can take over the few functions that customers need most. Staff can work by hand, with printed forms and checks that need no computer.\n\nMeanwhile the team rebuilds in a recovery environment. It has its own sign-in, DNS, time and certificate authority, and production has no account or route into it. A restored service stays isolated until it passes a written check and the incident commander releases it. Staff then enter the work done by hand, and the service owner decides when customers return.\n\nThis pattern works with two others. SP-056 keeps the locked copies and restores from them. SP-036 handles the incident, says when recovery starts and releases each system as safe. This pattern sets the targets, keeps services running, provides the recovery environment and decides on the return to normal. SP-056 calls that environment the clean room.\n\nThe intervals and percentages here are OSA's recommendations, unless the text names a source.",
+    "keyControlAreas": [
+      "Choose the critical services (PM-11, RA-09, RA-03): List the services you provide to people outside, such as paying a pension or admitting a patient. Ask who is harmed by an outage, how badly and after how long. Set the impact tolerance from the answer, in hours and in customers affected.",
+      "Map what each service needs (CM-08, RA-09, SA-09): Follow each service down to everything it needs: sign-in, DNS, certificates, keys, data feeds, sites, suppliers and staff. Look for loops, such as a password vault that needs the directory while the directory's password is in the vault. Write down which part starts first on its own. Ask each supplier for its tested recovery time.",
+      "Set the recovery targets (CP-02, RA-03): The recovery time objective (RTO) is how soon the service has to be back. The recovery point objective (RPO) is how much work it can lose. If staff can recreate four hours of orders, the RPO is four hours at most. Set one RTO for failover, when the data can be trusted, and one for a rebuild after an attack. Where the rebuild takes longer than the tolerance, name what covers the difference and for how many days.",
+      "Copy data as often as needed (CP-09, CP-06, SC-12): Set the copy interval from the RPO, and copy everything on the map. Include the keys that open each service's own data, because a restored database can't be read without them. The vault starts each transfer with its own credentials, and production holds none for the vault.",
+      "Build a recovery environment (CP-07, SC-07, SC-32, SA-08, CM-02, AC-02, AC-05, SC-17, SC-22, CP-08): Use a separate site or cloud tenant that shares no account, trust, management tool or network with production. The vault is the only way in for data from production. Engineers use dedicated laptops on a separate internet line, and two people approve each change. SP-037's emergency accounts for production have no rights here. Give this environment two of its own by the same rule, with their keys in two safes. Build from code and images in the vault.",
+      "Keep the fallback up to date (SC-36, SC-29, IA-09, IA-08, SC-08): Run the few functions customers need most as a small separate service, with another provider, its own accounts and its own code. Production sends it the minimum data on a one-way signed feed. An attacker in production could sign false records, so be able to stop the feed and go back to an earlier state. A second region in the same cloud account doesn't replace this, because an attacker with that account reaches both.",
+      "Test the whole recovery (CP-04, CP-03, CA-05): OSA recommends this schedule, and SP-056's restore tests follow it. Every month, restore one critical service's data. It passes when the data opens, is complete and is within the RPO. Every quarter, rebuild one with production and the company sign-in unreachable, and run it by hand for a shift. It passes when a user completes a real task within the rebuild RTO, and the backlog stays within its limit. Every year, test all of them from the order to recover to the return of customers, as part of SP-036's full exercise. It passes when each stays within its tolerance. A small organisation can rebuild once a year.",
+      "Switch to a reduced service (CP-12, SC-24): A bank's app, for example, can show balances and refuse new payees. Build this reduced form as one setting, which the service also enters by itself when a dependency fails. Use it while SP-036's commander says the systems can be trusted. After that, use the fallback or work by hand.",
+      "Work by hand (SI-17, CP-13, CP-03, MP-04): Print a short procedure for each critical service, and store enough forms for the days it has to last. Replace the checks a computer made: call people back on a number already on file, ask for a second approver and limit each transaction. State how many cases a team can handle in a shift, and whom it serves first. Plan shifts and rest for several weeks. Lock completed forms away.",
+      "Restore in the planned order (IA-02, IA-05, AC-06, CP-10, IR-04): Open the environment when SP-036's commander finds that production can't be trusted and orders recovery. Its own network, DNS, time, sign-in and certificate authority start first, and serve the recovery team. SP-056's keepers open the vault, and the company sign-in is rebuilt with new credentials. Data and services follow, those with the least time left first. Use a copy from before the intrusion, which SP-036 dates.",
+      "Check that the restore is clean (SI-03, SI-07, SI-04, RA-05): A matching hash shows only that a copy hasn't changed since it was made. The attacker may have been in it by then. SP-056 scans for malware and SP-036's indicators, and patches. Security Operations then looks for open flaws, and compares accounts, administrator groups, scheduled tasks and start-up programs with the trusted image, and program code with its repository. OSA recommends a last run of 48 hours in the isolated area, recording every connection attempted. Linked services can share it. Anything unexplained sends you to an older copy. The person who signs took no part in the restore. If the tolerance can't wait, the commander and the service owner may shorten the run, and record the risk. A pass can't rule out altered records, or code that waits longer.",
+      "Enter the manual records (SI-10, CP-10): Once the commander has released the service, staff enter the paper and fallback records before customers use it. Two people key each batch. Serial numbers show a form that is missing or repeated. Match the totals with the last balance you trust, and with what your partners hold. Set the hour at which paper stops.",
+      "Decide to return to normal (CM-03, AC-05, CP-02): SP-036's commander releases a system as safe. The service owner then decides whether the business goes back to it, and the Continuity Manager signs too. Any of them can refuse. Write the criteria beforehand: the check is signed, the records match, a load test has passed and enough staff are on duty. Name deputies, and take releases and returns together on a daily call, or sooner if a tolerance is running out. If people disagree, the Executive hears each side, decides within an hour (OSA's figure) and records why. An ordinary repair needs only the commander's release. Send the signed check to partners who ask for evidence.",
+      "Return customers in stages (IA-08, SC-08): SP-056 reconnects the services one by one. OSA recommends staff first, then 5% of customers, 25% and all, a day apart. Where a percentage doesn't fit, go by ward, branch or production line. Compare totals after each stage, and go back to the fallback if they differ. Keep the fallback, the forms and the recovery environment ready for 30 days after the last stage, which OSA also recommends, in case a way in was missed.",
+      "Rules in the EU and the UK (CP-02, CP-04, CP-10): DORA has applied to EU financial entities since 17 January 2025. Article 11 asks for continuity and recovery plans, tested at least yearly and after substantive changes to critical systems. Article 12 asks for an RTO and an RPO for each function, restores on systems separate from the source, and reconciliation. Delegated Regulation 2024/1774 gives central counterparties and securities depositories 2 hours for critical functions. NIS2, Article 21, asks essential and important entities for business continuity, disaster recovery and crisis management, under national laws due from 18 October 2024. In the UK, the FCA's rules (PS21/3) and the PRA's (PS6/21, explained in SS1/21) took effect on 31 March 2022, and the transition ended on 31 March 2025. Firms in scope must now be able to stay within an impact tolerance for each important business service, in severe but plausible scenarios."
+    ],
+    "assumptions": "An attacker may hold every administrator account in production, and you may lose all of it at once. Senior management is willing to say which services come first, and to pay for keeping them. SP-056's vault holds copies that the attacker can't change. SP-036's team can isolate systems and tell you what is still safe. Some staff know, or can learn, how each critical service works without its systems.",
+    "typicalChallenges": "Every department says that its service is critical, so the list grows until it protects nothing. Targets are written for a failed server and then applied to an attack, where a rebuild takes far longer. Nobody has time to test, because the same people run the daily systems. The staff who remember the paper process have retired. Old systems return last: the British Library says its complex legacy infrastructure slowed recovery from the attack of October 2023. During an incident, pressure to reopen grows each day, while the evidence that a service is clean arrives slowly. Teams tire, and mistakes follow. Work done by hand piles up and has to be entered later.",
+    "indications": "Use this pattern when a long outage would harm people outside your organisation, or end the business. It suits banks, insurers, hospitals, utilities, councils, manufacturers and the digital providers they depend on. The law asks for much of it from EU financial entities, from essential and important entities under NIS2, and from UK financial firms. Use it too when nobody can say in which order your systems would have to be restarted.",
+    "contraIndications": "A business that can close for two weeks needs locked backups (SP-056), a printed list of contacts and little else. One that uses only software services has fewer systems to rebuild. It still needs a way to work by hand and its own copy of its data. A service that holds no data and is built from code can be rebuilt elsewhere in hours, so a fallback may be unnecessary. For industrial plant, safety decides what stops and what starts: see SP-023.",
+    "threatResistance": "The pattern assumes that prevention has failed. A destructive attack finds a fallback it can't reach with stolen production accounts, staff who can work without systems, and a place to rebuild that shares nothing with production. The check before release makes it less likely that hidden access returns with the data. Some risk remains. Data already stolen stays stolen. Manual work handles fewer cases and allows more mistakes. A patient intruder may be in every copy you hold, and a check finds only what it looks for. An attack on a supplier you can't replace may outlast your tolerance.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "Senior management has agreed to set impact tolerances and to pay for meeting them."
+      },
+      {
+        "kind": "building-block",
+        "statement": "A vault holds locked copies of data, keys, settings and images.",
+        "pattern": "SP-056"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone has the authority to isolate systems, to order recovery and to release each system as safe.",
+        "pattern": "SP-036"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security monitoring can watch the recovery environment without the company sign-in.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Critical suppliers have said how soon they can recover.",
+        "pattern": "SP-042"
+      }
+    ]
   },
   "examples": {
-    "Immutable Backup Architecture": [
-      "Deploy immutable object storage (S3 Object Lock, Azure Immutable Blob) for all Tier 1 system backups with 30-day retention lock",
-      "Store backup encryption keys in offline HSM separate from production KMS; split knowledge across two administrators",
-      "Implement 3-2-1-1-0: three copies, two media types, one offsite, one immutable, zero untested restores",
-      "Automate daily backup integrity verification: hash comparison, test restore of random sample, alert on any failure"
+    "Retail Bank": [
+      "Card payments: impact tolerance 24 hours, failover RTO 2 hours, rebuild RTO 10 days, RPO 15 minutes",
+      "A fallback at a second provider covers card payments and balances for those 10 days",
+      "New loans have a tolerance of 10 days, so they stop and nothing covers them",
+      "The board sees one page a year: each service, its tolerance and the time measured in the full test"
     ],
-    "Isolated Recovery Environment": [
-      "Build air-gapped recovery network with independent DNS, DHCP, and identity provider (standalone AD forest)",
-      "Pre-stage recovery tools: forensic imaging, malware scanning, system rebuild automation, communication tools",
-      "Store sealed break-glass credentials in physical safe: recovery admin accounts, backup decryption keys, ILO/IPMI access",
-      "Test quarterly: disconnect from production, boot recovery environment, restore Tier 1 services, validate functionality"
+    "Hospital": [
+      "Medicines and test results have a tolerance of one hour, so wards switch to paper at once",
+      "Each ward has a laptop outside the company sign-in, with an hourly summary of its patients that opens without a network",
+      "Each quarter one ward works a shift on paper, and the service is rebuilt in the recovery environment",
+      "Wards return one at a time, once two people have entered each paper record and a clinician has checked allergies and doses"
     ],
-    "Graceful Degradation Design": [
-      "Design payment processing with circuit breakers: if fraud detection is unavailable, process with enhanced limits and manual review queue",
-      "Implement read-only mode for customer portal: if write path is compromised, customers can view accounts but not transact",
-      "Pre-configure static content fallback: if CMS is down, critical information pages served from CDN cache",
-      "Document manual fallback procedures: paper-based payment authorisation, phone-based customer verification, manual trade confirmation"
+    "Online Shop": [
+      "Orders have a tolerance of two days and refunds of two weeks",
+      "In reduced form the shop shows its catalogue and takes orders, with refunds and new accounts turned off",
+      "The recovery environment is an empty cloud tenant under separate accounts, built from code in the vault",
+      "The payment provider asks for the signed check before it reconnects the shop"
     ],
-    "Resilience Testing Programme": [
-      "Monthly: automated backup restoration test for random Tier 1 system with recovery time measurement",
-      "Quarterly: tabletop exercise with business and IT leadership simulating ransomware scenario with decision points",
-      "Bi-annually: technical recovery exercise rebuilding Tier 1 services from scratch in isolated environment",
-      "Annually: full-scale simulation combining red team attack, SOC detection, incident response, and recovery execution"
+    "Small Firm": [
+      "The critical services are taking bookings and paying staff, and the plan is two printed pages",
+      "A spare laptop, a mobile connection and a second cloud account are the recovery environment",
+      "Monthly restore of one set of files, a morning of paper bookings each quarter, and both services rebuilt once a year",
+      "The owner decides to return, and the accountant signs as well"
     ],
     "Developing Areas": [
-      "Immutable backup testing automation is improving but most organisations still rely on manual quarterly restoration exercises. The gap between backup completion (automated, measured) and backup recoverability (rarely tested, poorly measured) means that many organisations discover corruption or incompatibility only during real incidents. Emerging solutions like automated daily restore-and-validate pipelines are available from major vendors but adoption remains below 20% even in financial services.",
-      "Cross-border disaster recovery coordination is increasingly complex as data residency requirements multiply. GDPR, DORA, and equivalent regulations create conflicting requirements where backup data must be geographically distributed for resilience but confined to specific jurisdictions for compliance. Organisations with operations spanning EU, UK, US, and APAC face recovery architectures constrained by legal geography rather than optimal network topology.",
-      "DORA compliance measurement lacks standardised metrics. The regulation mandates operational resilience testing but does not define pass/fail criteria for recovery time objectives, backup integrity verification, or third-party resilience assessment. Regulatory supervisors are developing expectations through supervisory dialogue rather than published benchmarks, creating uncertainty for organisations attempting to demonstrate compliance.",
-      "Chaos engineering applied to security resilience -- intentionally injecting security failures to test detection and recovery -- is gaining traction but remains controversial. Netflix-style failure injection for availability is well-understood, but deliberately simulating credential compromise, backup corruption, or identity infrastructure failure in production carries risks that most organisations are not willing to accept without mature safety mechanisms.",
-      "Ransomware recovery time objectives are being tested against increasingly sophisticated adversary tactics. Modern ransomware groups target backup infrastructure specifically, with average dwell times of 10-14 days before encryption allows thorough reconnaissance of recovery capabilities. The emerging response -- isolated recovery environments with independent identity and network infrastructure -- is architecturally sound but operationally expensive and rarely tested at the frequency needed to maintain confidence."
+      "The NCSC published guidance on recovering from highly disruptive attacks in July 2026, and on preparing for them in October. It asks for recovery first to minimum viable operations: the lowest level at which you can work safely and within the law.",
+      "The FCA's review of November 2026 asks firms for better evidence. Stronger firms measure tolerance in customers and transaction values as well as time. Weaker ones rely on manual work without showing that it would work at scale or for weeks.",
+      "The UK's Cyber Security and Resilience Bill has passed both Houses and awaited Royal Assent on 24 December 2026. Regulations and guidance will then say what continuity measures the new sectors need.",
+      "Sheltered Harbor, the US financial sector's scheme for vaulting account data, is winding down. Its specification passes to its parent, FS-ISAC, for that body's members. If you built a vault to it, check that you will still receive changes.",
+      "A fallback at a second cloud provider can be small. Monzo reports that its own costs about 1% of its main platform, always has a few customers on it as a test, and served all customers during an outage in August 2024."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-160 Vol 2: Developing Cyber-Resilient Systems",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-160/vol-2-rev-1/final",
-      "note": "The primary NIST reference for cyber resilience engineering. Defines resilience goals, objectives, and techniques that can be applied throughout the system lifecycle."
+      "title": "NCSC: Recovering from a highly disruptive cyber attack",
+      "url": "https://www.ncsc.gov.uk/collection/disruptive-cyber-attacks/recovering",
+      "note": "What to do in the first hours, weeks and months: minimum viable operations, workarounds, order of restart and the evidence partners ask for."
     },
     {
-      "title": "EU Digital Operational Resilience Act (DORA)",
-      "url": "https://www.digital-operational-resilience-act.com/",
-      "note": "The EU regulation mandating ICT risk management and operational resilience for financial entities. Effective January 2025, it sets specific requirements for ICT incident management, digital operational resilience testing, and third-party risk management."
+      "title": "NCSC: Preparing for highly disruptive cyber incidents",
+      "url": "https://www.ncsc.gov.uk/collection/disruptive-cyber-attacks/preparing",
+      "note": "What to have ready beforehand: critical services, people, technical recovery and decisions agreed in advance."
     },
     {
-      "title": "Bank of England / PRA: Operational Resilience",
+      "title": "NIST SP 800-160 Vol. 2 Rev. 1: Developing Cyber-Resilient Systems",
+      "url": "https://csrc.nist.gov/pubs/sp/800/160/v2/r1/final",
+      "note": "Design goals and techniques for systems that have to keep working under attack, for use together with SP 800-53."
+    },
+    {
+      "title": "FCA: Operational resilience",
+      "url": "https://www.fca.org.uk/firms/operational-resilience",
+      "note": "Which UK firms the rules apply to, the dates, and what each firm should have done by 31 March 2025."
+    },
+    {
+      "title": "PRA SS1/21: Operational resilience, impact tolerances for important business services",
       "url": "https://www.bankofengland.co.uk/prudential-regulation/publication/2021/march/operational-resilience-impact-tolerances-for-important-business-services-ss",
-      "note": "The UK regulatory framework for operational resilience in financial services. Introduces the concept of impact tolerances for important business services."
+      "note": "What the PRA expects of banks, building societies, large investment firms and insurers."
     },
     {
-      "title": "NIST SP 800-34 Rev 1: Contingency Planning Guide",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-34/rev-1/final",
-      "note": "Comprehensive guidance on IT contingency planning including business impact analysis, recovery strategies, and plan testing."
+      "title": "FCA: Operational resilience, demonstrating resilience in practice",
+      "url": "https://www.fca.org.uk/publications/good-and-poor-practice/operational-resilience-demonstrating-resilience-practice",
+      "note": "Good and poor practice from November 2026, including untested manual work and untested claims by suppliers."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. Contingency Planning (CP) and System and Information Integrity (SI) families are particularly relevant."
+      "title": "Bank of England, PRA and FCA: Effective practices, cyber response and recovery capabilities",
+      "url": "https://www.bankofengland.co.uk/prudential-regulation/publication/2025/october/effective-practices-cyber-response-and-recovery-capabilities",
+      "note": "Practices the UK authorities saw at the most important financial firms, published in October 2025. It adds no new rules."
     },
     {
-      "title": "CISA: Ransomware Guide",
-      "url": "https://www.cisa.gov/stopransomware/ransomware-guide",
-      "note": "Practical guidance on ransomware prevention and recovery. Includes specific recommendations for backup architecture and recovery planning that align with this pattern."
+      "title": "Regulation (EU) 2022/2554 (DORA), Articles 11 and 12",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/0caf473a-85bd-11ed-9887-01aa75ed71a1/language-en",
+      "note": "Continuity plans, yearly tests, recovery objectives, separate restore systems and reconciliation."
     },
     {
-      "title": "Sheltered Harbor",
-      "url": "https://shelteredharbor.org/",
-      "note": "Financial services industry initiative for data vaulting and resiliency. Provides standards for immutable data vaulting and coordinated restoration that protect critical financial data."
+      "title": "Delegated Regulation (EU) 2024/1774, Articles 24 to 26",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/dc25b21e-328d-11ef-a61b-01aa75ed71a1/language-en",
+      "note": "What continuity and recovery plans must contain, the scenarios to test, and the 2-hour limits for market infrastructure."
+    },
+    {
+      "title": "Directive (EU) 2022/2555 (NIS2), Article 21",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/9b84d482-85bd-11ed-9887-01aa75ed71a1/language-en",
+      "note": "Business continuity as a required measure. Check your country's own law, which puts the directive into effect."
+    },
+    {
+      "title": "Implementing Regulation (EU) 2024/2690, Annex, point 4",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/28f15de8-8ce9-11ef-a130-01aa75ed71a1/language-en",
+      "note": "The continuity plan in detail for digital providers, including order of recovery and the return from temporary measures."
+    },
+    {
+      "title": "UK government: Cyber Security and Resilience Bill, summary",
+      "url": "https://www.gov.uk/government/publications/cyber-security-and-resilience-network-and-information-systems-bill-factsheets/summary-of-the-bill",
+      "note": "Who the Bill brings into scope, and which regulator each will answer to."
+    },
+    {
+      "title": "British Library: Learning lessons from the cyber-attack",
+      "url": "https://www.bl.uk/stories/blogs/posts/learning-lessons-from-the-cyber-attack",
+      "note": "The library's own account of the attack of October 2023, with its full review to download."
+    },
+    {
+      "title": "Monzo: Tolerating full cloud outages with Monzo Stand-in",
+      "url": "https://monzo.com/blog/tolerating-full-cloud-outages-with-monzo-stand-in",
+      "note": "How one bank built a small fallback at a second cloud provider, tests it continuously with real customers and reconciles it afterwards."
     }
   ],
   "relatedPatterns": [
+    "SP-010",
     "SP-011",
-    "SP-013",
-    "SP-025",
-    "SP-028",
-    "SP-029",
-    "SP-031"
+    "SP-023",
+    "SP-031",
+    "SP-035",
+    "SP-036",
+    "SP-037",
+    "SP-042",
+    "SP-043",
+    "SP-056",
+    "SP-057"
   ],
   "relatedPatternNames": [
+    "Identity Management Pattern",
     "Cloud Computing Pattern",
-    "Data Security Pattern",
-    "Advanced Monitoring and Detection",
-    "Secure DevOps Pipeline",
-    "Zero Trust Architecture",
-    "Security Monitoring and Response"
+    "Industrial Control Systems",
+    "Security Monitoring and Response",
+    "Offensive Security Testing",
+    "Incident Response",
+    "Privileged User Management",
+    "Third Party Risk Management",
+    "Security Metrics and Measurement",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates"
   ],
-  "threats": [
-    {
-      "id": "T-CR-001",
-      "name": "Ransomware encrypting production data and systems",
-      "mitigatedBy": [
-        "CP-09",
-        "CP-06",
-        "SC-28",
-        "CP-10"
-      ]
-    },
-    {
-      "id": "T-CR-002",
-      "name": "Destructive wiper malware destroying systems beyond repair",
-      "mitigatedBy": [
-        "CP-07",
-        "CP-10",
-        "SI-07",
-        "CP-09"
-      ]
-    },
-    {
-      "id": "T-CR-003",
-      "name": "Backup infrastructure compromise rendering recovery impossible",
-      "mitigatedBy": [
-        "SC-07",
-        "AC-02",
-        "CP-06",
-        "SC-32"
-      ]
-    },
-    {
-      "id": "T-CR-004",
-      "name": "Domain controller compromise destroying identity infrastructure",
-      "mitigatedBy": [
-        "IA-02",
-        "AC-02",
-        "CP-02",
-        "CP-09"
-      ]
-    },
-    {
-      "id": "T-CR-005",
-      "name": "Supply chain attack corrupting trusted software repositories",
-      "mitigatedBy": [
-        "SI-07",
-        "SR-10",
-        "SA-08",
-        "CP-09"
-      ]
-    },
-    {
-      "id": "T-CR-006",
-      "name": "Insider sabotage of recovery infrastructure",
-      "mitigatedBy": [
-        "AC-05",
-        "AC-02",
-        "AU-02",
-        "CP-09"
-      ]
-    },
-    {
-      "id": "T-CR-007",
-      "name": "Coordinated attack on production and backup simultaneously",
-      "mitigatedBy": [
-        "SC-07",
-        "SC-32",
-        "CP-06",
-        "CP-07"
-      ]
-    },
-    {
-      "id": "T-CR-008",
-      "name": "Cloud provider outage affecting all hosted services",
-      "mitigatedBy": [
-        "SC-36",
-        "CP-07",
-        "CP-08",
-        "PM-30"
-      ]
-    },
-    {
-      "id": "T-CR-009",
-      "name": "Encryption key loss preventing access to encrypted backups",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-13",
-        "CP-09",
-        "CP-06"
-      ]
-    },
-    {
-      "id": "T-CR-010",
-      "name": "Recovery failure due to untested or outdated procedures",
-      "mitigatedBy": [
-        "CP-04",
-        "IR-03",
-        "PM-14",
-        "CA-02"
-      ]
-    },
-    {
-      "id": "T-CR-011",
-      "name": "Circular dependency preventing system recovery sequence",
-      "mitigatedBy": [
-        "CP-02",
-        "CP-07",
-        "SA-08",
-        "PL-02"
-      ]
-    },
-    {
-      "id": "T-CR-012",
-      "name": "Third-party service failure cascading to critical operations",
-      "mitigatedBy": [
-        "PM-30",
-        "SA-09",
-        "CP-08",
-        "SC-36"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 runs identity every day. This pattern gives the recovery environment a small sign-in of its own, for when that one is lost.",
+    "SP-011": "SP-011 lays out cloud accounts and regions, and moves workloads to a second region. This pattern sets the target for that move, and covers the loss of the whole cloud account.",
+    "SP-023": "SP-023 covers industrial control systems, where safety decides what stops and starts. This pattern covers the business services around them.",
+    "SP-031": "SP-031 watches production and raises the alerts. This pattern asks it to watch the recovery environment too, and uses its records to check a restore.",
+    "SP-035": "SP-035 tests how far an attacker gets. This pattern tests whether services continue and return.",
+    "SP-036": "SP-036 handles the incident: it isolates systems, finds when the intrusion began, orders recovery and releases each system as safe. This pattern keeps services running meanwhile, and decides when the business returns to them. Keep its recovery environment apart from SP-036's response environment, which holds the evidence.",
+    "SP-037": "SP-037 controls administrators and holds the emergency accounts. Those have no rights in the recovery environment, which has named accounts and two emergency accounts of its own, kept by SP-037's rule.",
+    "SP-042": "SP-042 chooses suppliers and writes their contracts and exit plans. This pattern says how soon each critical one has to recover, and what you do until then.",
+    "SP-043": "SP-043 chooses and reports the measures. This pattern supplies one that boards ask for: the tested recovery time against the impact tolerance.",
+    "SP-056": "SP-056 keeps the locked copies, opens the vault, and restores, scans and reconnects. This pattern sets its targets and its test schedule, provides the environment it restores into, and accepts the result.",
+    "SP-057": "SP-057 issues and renews certificates and secrets every day. This pattern needs copies of the keys that open each service's data, and a certificate authority of its own for recovery."
+  },
   "controls": [
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-05",
       "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
-      "id": "AU-02",
-      "name": "Event Logging",
-      "family": "AU",
-      "emphasis": "important"
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CA-02",
-      "name": "Control Assessments",
+      "id": "CA-05",
+      "name": "Plan of Action and Milestones",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
-      "family": "CA",
-      "emphasis": "important"
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CP-02",
       "name": "Contingency Plan",
       "family": "CP",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-03",
+      "name": "Contingency Training",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CP-04",
       "name": "Contingency Plan Testing",
       "family": "CP",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
       "id": "CP-06",
       "name": "Alternate Storage Site",
       "family": "CP",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CP-07",
       "name": "Alternate Processing Site",
       "family": "CP",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "CP-08",
       "name": "Telecommunications Services",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CP-09",
       "name": "System Backup",
       "family": "CP",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CP-10",
       "name": "System Recovery and Reconstitution",
       "family": "CP",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "CP-12",
+      "name": "Safe Mode",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-13",
+      "name": "Alternative Security Mechanisms",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IR-03",
-      "name": "Incident Response Testing",
-      "family": "IR",
-      "emphasis": "critical"
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IR-08",
-      "name": "Incident Response Plan",
-      "family": "IR",
-      "emphasis": "important"
-    },
-    {
-      "id": "PL-02",
-      "name": "System Security and Privacy Plans",
-      "family": "PL",
-      "emphasis": "important"
-    },
-    {
-      "id": "PM-08",
-      "name": "Critical Infrastructure Plan",
-      "family": "PM",
-      "emphasis": "critical"
-    },
-    {
-      "id": "PM-09",
-      "name": "Risk Management Strategy",
-      "family": "PM",
-      "emphasis": "important"
+      "id": "MP-04",
+      "name": "Media Storage",
+      "family": "MP",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PM-11",
       "name": "Mission and Business Process Definition",
       "family": "PM",
-      "emphasis": "important"
-    },
-    {
-      "id": "PM-14",
-      "name": "Testing, Training, and Monitoring",
-      "family": "PM",
-      "emphasis": "important"
-    },
-    {
-      "id": "PM-30",
-      "name": "Supply Chain Risk Management Strategy",
-      "family": "PM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "RA-09",
       "name": "Criticality Analysis",
       "family": "RA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-08",
       "name": "Security and Privacy Engineering Principles",
       "family": "SA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SA-09",
       "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SC-13",
-      "name": "Cryptographic Protection",
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
     },
     {
-      "id": "SC-28",
-      "name": "Protection of Information at Rest",
+      "id": "SC-22",
+      "name": "Architecture and Provisioning for Name/Address Resolution Service",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-24",
+      "name": "Fail in Known State",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-29",
+      "name": "Heterogeneity",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
     },
     {
       "id": "SC-32",
       "name": "System Partitioning",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-36",
       "name": "Distributed Processing and Storage",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SI-13",
-      "name": "Predictable Failure Prevention",
+      "id": "SI-10",
+      "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-17",
       "name": "Fail-safe Procedures",
       "family": "SI",
-      "emphasis": "important"
-    },
-    {
-      "id": "SR-10",
-      "name": "Inspection of Systems or Components",
-      "family": "SR",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 2,
-    "AU": 1,
-    "CA": 2,
-    "CP": 6,
-    "IA": 2,
-    "IR": 3,
-    "PL": 1,
-    "PM": 5,
-    "RA": 2,
+    "AC": 3,
+    "CA": 1,
+    "CM": 3,
+    "CP": 10,
+    "IA": 4,
+    "IR": 1,
+    "MP": 1,
+    "PM": 1,
+    "RA": 3,
     "SA": 2,
-    "SC": 6,
-    "SI": 3,
-    "SR": 1
-  }
+    "SC": 9,
+    "SI": 5
+  },
+  "threats": [
+    {
+      "id": "T-CR-001",
+      "name": "Ransomware stops every service on one day",
+      "description": "The attacker encrypts servers, the directory and the backup server together, so services that seemed independent all fail. Critical ones move to the fallback or to paper within their tolerance, and the team rebuilds them from the vault in the planned order.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-09",
+        "CP-06",
+        "CP-10",
+        "CP-07",
+        "CP-12",
+        "SC-24",
+        "SC-36",
+        "SI-17"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The fallback and paper carry only the critical services. Everything else waits, and work since the last copy may be lost. The attacker may send false records to the fallback before you stop its feed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1486"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1490"
+        }
+      ]
+    },
+    {
+      "id": "T-CR-002",
+      "name": "Nothing is left to restore onto",
+      "description": "A wiper destroys disks and firmware, or investigators need the machines as evidence. The copies are safe, and there is no trusted equipment to put them on. The recovery environment has its own servers, network and images, sized for the critical services and started in every quarterly test.",
+      "mitigatedBy": [
+        "CP-07",
+        "CP-10",
+        "CM-02",
+        "CP-08",
+        "CP-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Capacity for the other services takes weeks to arrive.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1561"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1495"
+        }
+      ]
+    },
+    {
+      "id": "T-CR-004",
+      "name": "The company sign-in is lost with everything else",
+      "description": "The attacker takes over the directory, or destroys it. Engineers can't reach the tools they need for the rebuild, and staff can't prove who they are. The recovery environment has its own sign-in with named accounts and hardware keys, and two sealed emergency accounts if that fails. The printed plan needs no sign-in at all.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "AC-02",
+        "CP-02",
+        "CP-07",
+        "CP-13"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Ordinary staff wait for accounts until the directory is rebuilt.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1531"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556"
+        }
+      ]
+    },
+    {
+      "id": "T-CR-006",
+      "name": "An insider sabotages the recovery environment",
+      "description": "An engineer with full rights weakens it months ahead, by adding an account or a hidden connection to production. Rights are narrow, each change needs two people, and each quarterly test starts the environment from trusted code. Monitoring reports new accounts and connections.",
+      "mitigatedBy": [
+        "AC-02",
+        "AC-05",
+        "AC-06",
+        "CM-02",
+        "CP-04",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people acting together could still do harm. The vault's own rules in SP-056 limit it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098"
+        }
+      ]
+    },
+    {
+      "id": "T-CR-007",
+      "name": "The attacker reaches the recovery environment",
+      "description": "The attacker looks for the place where you'll rebuild, and tries the stolen administrator accounts and the management network. Neither works there, because the environment shares no account, trust or route with production, and accepts data only from the vault.",
+      "mitigatedBy": [
+        "SC-07",
+        "SC-32",
+        "SA-08",
+        "IA-02",
+        "AC-02",
+        "AC-06",
+        "IA-09",
+        "SC-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An engineer's laptop used for other work could carry the attacker in. Convenience links added later do the same.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        }
+      ]
+    },
+    {
+      "id": "T-CR-008",
+      "name": "The cloud provider fails or closes your account",
+      "description": "A region goes down, a shared control service stops every region, or the provider suspends the account. The critical functions run at a second provider with separate accounts and code, on another internet line. The vault holds what you need to rebuild elsewhere.",
+      "mitigatedBy": [
+        "SC-36",
+        "SC-29",
+        "CP-08",
+        "CP-07",
+        "CP-02",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two providers may depend on the same network or software company without your knowing."
+    },
+    {
+      "id": "T-CR-009",
+      "name": "Restored data can't be decrypted",
+      "description": "The database comes back intact, and the key that opens it was in a key store that the attacker destroyed. The map lists the keys of every critical service, they are copied with the data, and the monthly restore has to open the data to pass.",
+      "mitigatedBy": [
+        "SC-12",
+        "CP-09",
+        "CM-08",
+        "CP-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Data encrypted with a key made after the last copy is lost.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        }
+      ]
+    },
+    {
+      "id": "T-CR-010",
+      "name": "Recovery takes longer than the plan says",
+      "description": "The plan promises two days, and nobody has ever measured it. Copying the data back alone takes five. Yearly and quarterly tests time every stage, failures get an owner and a retest, and the fallback is planned for the measured time.",
+      "mitigatedBy": [
+        "CP-04",
+        "CA-05",
+        "CP-03",
+        "CP-02",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A real attack brings tired people, missing staff and faults that no test showed."
+    },
+    {
+      "id": "T-CR-011",
+      "name": "Two systems each need the other to start",
+      "description": "The backup tool needs the directory, and the directory is in the backup. The team finds the loop in the middle of the night. The map marks loops in advance, the plan says which part starts alone, and the recovery environment supplies its own sign-in, DNS and certificates.",
+      "mitigatedBy": [
+        "CM-08",
+        "CP-02",
+        "SA-08",
+        "SC-22",
+        "SC-17",
+        "CP-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A new system can add a loop between two tests."
+    },
+    {
+      "id": "T-CR-012",
+      "name": "A supplier's failure stops a critical service",
+      "description": "The attack hits a supplier, and your own systems are untouched. Its service is gone for weeks, and you have no say in its recovery. The map shows which services depend on it, the contract gives its recovery time, and the fallback or manual work covers the period.",
+      "mitigatedBy": [
+        "SA-09",
+        "CM-08",
+        "RA-09",
+        "SC-36",
+        "SI-17",
+        "CP-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some suppliers can't be replaced. When many customers call at once, a supplier chooses whom to serve first."
+    },
+    {
+      "id": "T-CR-013",
+      "name": "The restored copy brings the attacker back",
+      "description": "The attacker was inside for weeks before the encryption, so recent copies hold their accounts, tasks and tools. A hash check passes, because nothing changed after the copy was made. The team restores a copy from before the intrusion, scans it, compares it with the trusted image and runs it alone for 48 hours.",
+      "mitigatedBy": [
+        "SI-03",
+        "SI-07",
+        "SI-04",
+        "RA-05",
+        "IR-04",
+        "CP-10",
+        "SC-07",
+        "IA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Code that waits longer than 48 hours, or a changed record, may pass every check. The fallback stays ready for 30 days for that reason.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1053"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1136"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1505.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-CR-014",
+      "name": "A service returns before it is safe",
+      "description": "Customers are angry, the losses grow each day, and someone senior orders the service back. The records don't match, or the check isn't finished. The criteria were written beforehand, two people sign, and customers return in stages so that a mistake affects few of them.",
+      "mitigatedBy": [
+        "CM-03",
+        "AC-05",
+        "CP-02",
+        "SI-07",
+        "CP-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The Executive can accept a risk and be wrong. The record shows who decided, and why."
+    },
+    {
+      "id": "T-CR-015",
+      "name": "Work done by hand is lost or entered twice",
+      "description": "Three weeks of forms are typed in by tired people. Some payments are made twice, and some are never made. Forms have serial numbers and are locked away, each batch is keyed twice, and totals have to match the last trusted balance before the service returns.",
+      "mitigatedBy": [
+        "SI-10",
+        "CP-10",
+        "MP-04",
+        "CP-13",
+        "CP-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A form that was never filled in leaves no gap in the numbers. Customers will report some of these."
+    },
+    {
+      "id": "T-CR-016",
+      "name": "Fraudsters use the manual process",
+      "description": "Criminals read about the outage and call as customers or suppliers, knowing that the usual checks are off. Staff call back on a number on file, a second person approves, and limits are lower on paper and on the fallback.",
+      "mitigatedBy": [
+        "CP-13",
+        "SI-17",
+        "CP-03",
+        "IA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Call-back takes time, and staff will skip it for someone who sounds desperate.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1657"
+        }
+      ]
+    },
+    {
+      "id": "T-CR-017",
+      "name": "Partners refuse to reconnect",
+      "description": "Banks, suppliers and customers closed their links to you on the first day, and they want proof before they open them. Your service is ready, and they can't use it. The plan lists those partners and what each asks for, and the signed check gives them the evidence.",
+      "mitigatedBy": [
+        "SA-09",
+        "CP-02",
+        "RA-05",
+        "SI-07",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Each partner decides for itself, and some will ask for an outside assessor."
+    },
+    {
+      "id": "T-CR-018",
+      "name": "The plan protects the wrong services",
+      "description": "The list was made by the IT department, by system. In the attack it turns out that all the others depend on a small unlisted service, or that customers are harmed by something nobody ranked. The board sets the list by harm to people outside, the map follows each service to its last dependency, and tests look for what is missing.",
+      "mitigatedBy": [
+        "PM-11",
+        "RA-09",
+        "RA-03",
+        "CM-08",
+        "CP-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "What matters most can change with the season, such as payroll in the last week of a month."
+    }
+  ]
 }

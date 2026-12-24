@@ -3,485 +3,1734 @@
   "id": "SP-031",
   "slug": "security-monitoring-and-response",
   "title": "Security Monitoring and Response",
-  "description": "End-to-end security operations pattern covering the full detection and response lifecycle: telemetry collection from endpoints, networks, and cloud; centralised correlation and analytics; orchestrated response and containment. Maps 36 NIST 800-53 controls across the collection, correlation, orchestration, and response pipeline.",
+  "description": "Security monitoring from the event on a system to a person's decision. It covers which events to record, how logs travel and are kept where an attacker can't delete them, how detection rules are tested, and which actions a machine may take alone. It treats the monitoring platform and its automation as a target that needs its own sign-in. Maps 45 NIST 800-53 controls to the steps, for any organisation that runs its own monitoring or buys it as a service.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-031",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Security Operations",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-07",
-    "dateModified": "2026-02-07",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from building and operating security operations centres in financial services, including standing up 24/7 SOCs, deploying SIEM at scale, and integrating EDR with SOAR platforms. Informed by years of incident response across ransomware, APT, and insider threat scenarios where detection speed and response coordination determined outcome."
+    "provenance": "Derived from building and operating security operations centres in financial services, including standing up 24/7 SOCs, deploying SIEM at scale, and integrating EDR with SOAR platforms. Informed by years of incident response across ransomware, APT, and insider threat scenarios where detection speed and response coordination determined outcome. Rebuilt as a model in December 2026 against the NCSC's guidance on security operations centres and its Cyber Assessment Framework 4.0, Implementing Regulation (EU) 2024/2690, MITRE ATT&CK 20, RFC 9662, and CISA's summaries of the joint event logging and SIEM guidance. SP-025 Advanced Monitoring and Detection was merged into it at the same time."
   },
   "diagram": {
-    "svg": "/images/sp-031-security-monitoring-and-response.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-031-security-monitoring-and-response.svg"
   },
-  "content": {
-    "description": "Security Monitoring and Response is the operational backbone of any security programme. Without the ability to detect threats and respond effectively, preventive controls are a single point of failure. This pattern defines the architecture for a complete detection and response pipeline: from raw telemetry at the edge through centralised correlation and analytics to orchestrated containment and recovery.\n\nThe pipeline has four stages. Collection gathers telemetry from every source that matters: endpoint detection and response (EDR) agents on workstations and servers, network sensors and flow data, cloud audit trails, application logs, identity provider events, and email/web gateway logs. Correlation brings these streams together in a Security Information and Event Management (SIEM) platform or data lake, normalising formats, enriching with context (asset inventory, threat intelligence, identity data), and applying detection logic -- rules, statistical baselines, and machine learning models. Orchestration coordinates the response through a Security Orchestration, Automation, and Response (SOAR) platform that executes playbooks: enriching alerts with additional context, deduplicating and prioritising, and routing to the right analyst or automated workflow. Response executes containment, eradication, and recovery actions -- isolating compromised hosts, revoking credentials, blocking indicators, preserving forensic evidence, and restoring services.\n\nThe pattern addresses the fundamental challenge of modern security operations: the volume of telemetry vastly exceeds human capacity to review it. A mid-size enterprise generates millions of log events per day. Without automation at every stage -- collection, normalisation, correlation, enrichment, triage, and response -- security teams drown in alerts while missing the signals that matter. This pattern provides the architectural framework to build detection and response capability that scales with the threat landscape.",
-    "keyControlAreas": [
-      "Telemetry Collection and Log Management (AU-02, AU-03, AU-04, AU-05, AU-08, AU-12, SI-04): The foundation of detection is comprehensive telemetry. AU-02 defines which events must be logged: authentication events, privilege escalation, data access, configuration changes, process execution, network connections, and failed actions. AU-03 specifies the content of each record: who, what, when, where, outcome, and contextual metadata. AU-04 ensures sufficient storage capacity for log retention -- under-provisioned log storage is a common failure that creates blind spots exactly when forensic data is needed. AU-05 defines responses when logging fails: alerts, failover to backup collectors, and in critical systems, halting operations rather than operating blind. AU-08 mandates time synchronisation across all sources using NTP with authenticated time sources -- without accurate timestamps, cross-source correlation is unreliable. AU-12 ensures audit record generation at the point of event occurrence. SI-04 provides real-time system monitoring including network intrusion detection, file integrity monitoring, and host-based anomaly detection. Implementation requires deploying collection agents (EDR, syslog forwarders, cloud log connectors), centralising to a log management platform, and ensuring retention meets both operational and compliance requirements.",
-      "Correlation, Analytics, and Detection Engineering (AU-06, AU-07, SI-04, CA-07, RA-05, PM-16): Raw telemetry becomes intelligence through correlation and analysis. AU-06 mandates review, analysis, and reporting of audit records -- the core SIEM function. This includes rule-based correlation (known attack patterns, sigma rules), statistical baselining (anomaly detection for user behaviour, network traffic, process execution), and threat hunting (hypothesis-driven investigation of telemetry). AU-07 provides audit record reduction and report generation: transforming millions of raw events into prioritised, actionable alerts. SI-04 at the analytics layer applies network behaviour analysis, protocol anomaly detection, and integration with threat intelligence feeds. CA-07 provides continuous monitoring that goes beyond point-in-time assessments to real-time security posture awareness. RA-05 integrates vulnerability scanning data into the correlation engine, enriching alerts with vulnerability context -- an exploit attempt against a known-vulnerable system is higher priority than one targeting a patched system. PM-16 maintains threat awareness: tracking adversary TTPs via MITRE ATT&CK, consuming threat intelligence, and updating detection logic as the threat landscape evolves. Detection engineering must be treated as a continuous discipline, not a one-time configuration.",
-      "Alert Triage, Enrichment, and Orchestration (IR-04, IR-05, IR-07, SI-05, PM-14): Orchestration bridges detection and response. IR-04 handles incident management including automated initial triage: when an alert fires, the SOAR platform enriches it with asset context (is this a crown jewel system?), identity context (is this a privileged account?), vulnerability context (is the target vulnerable?), and threat intelligence (is the indicator known malicious?). This enrichment transforms a raw alert into a decision-ready case. IR-05 provides continuous incident monitoring, correlating related alerts into coherent incidents rather than treating each alert in isolation. IR-07 delivers incident response assistance through automated playbooks and analyst decision support. SI-05 distributes security alerts and advisories from vendors and intelligence sources, integrating them into the triage workflow. PM-14 ensures testing and monitoring programmes validate that the detection and response pipeline works end-to-end -- regular purple team exercises, detection coverage assessments, and mean-time-to-detect/respond metrics.",
-      "Automated and Manual Response (IR-04, IR-06, IR-08, SC-07, AC-02, SI-04): Response must be fast enough to limit blast radius. IR-04 at the response layer executes containment actions: network isolation of compromised hosts via EDR or SDN policy, credential revocation through identity provider integration, blocking of malicious IPs/domains at firewall and proxy, and quarantine of malicious files. IR-06 automates incident reporting to stakeholders, regulators, and law enforcement where required. IR-08 defines incident response plans with specific playbooks for common scenarios: ransomware, business email compromise, data exfiltration, insider threat, and supply chain compromise. SC-07 enables dynamic boundary reconfiguration for containment -- automatically tightening network segmentation to isolate affected zones. AC-02 supports response through emergency account disablement and forced credential rotation. SI-04 provides ongoing monitoring during response to confirm containment effectiveness and detect attacker pivoting. The balance between automated and manual response depends on confidence: high-confidence, low-risk actions (blocking a known-malicious hash) should be fully automated; high-impact actions (isolating a production server) should require analyst approval.",
-      "Forensics, Evidence Preservation, and Recovery (AU-09, IR-04, CP-09, CP-10, SI-07): Post-incident activities ensure lessons are learned and evidence supports legal proceedings. AU-09 protects audit information from tampering -- immutable log stores, write-once-read-many archives, and cryptographic integrity verification ensure that forensic evidence is admissible and trustworthy. IR-04 includes post-incident analysis: root cause identification, timeline reconstruction, and identification of detection gaps. CP-09 provides system backup that enables recovery to a known-good state after containment. CP-10 covers system recovery and reconstitution: bringing affected systems back online safely, verifying they are clean, and monitoring them closely post-recovery. SI-07 verifies software and firmware integrity during recovery, ensuring that restored systems have not been tampered with. Every incident should produce updated detection rules, improved playbooks, and refined response procedures.",
-      "SOC Operations and Workforce (AT-02, AT-03, IR-02, PS-04, PS-07): People are the irreducible core of security operations. AT-02 provides security awareness across the organisation -- users are sensors too, and trained users report phishing, anomalous behaviour, and policy violations. AT-03 delivers role-based training for SOC analysts: tier 1 triage, tier 2 investigation, tier 3 threat hunting, and incident commander roles. IR-02 provides incident response training including tabletop exercises, simulation drills, and post-incident reviews. PS-04 governs personnel termination procedures, ensuring access revocation is immediate and monitored -- a disgruntled leaver with active credentials is a high-risk insider threat. PS-07 manages third-party personnel security for outsourced SOC functions including managed detection and response (MDR) providers.",
-      "Threat Intelligence Integration (PM-16, RA-03, RA-05, SI-05, SR-10): Threat intelligence transforms reactive detection into proactive defence. PM-16 establishes a threat awareness programme that consumes strategic, tactical, and operational intelligence. RA-03 uses threat intelligence to inform risk assessments: which adversary groups target your sector, what TTPs they use, and which of your assets are most likely targets. RA-05 integrates vulnerability intelligence into monitoring: correlating CVE data with asset inventory to prioritise detection for exploitable vulnerabilities. SI-05 distributes security alerts from vendors, ISACs, and government agencies. SR-10 extends monitoring into the supply chain, detecting compromised components and malicious updates before they reach production systems. Intelligence should feed directly into detection engineering: every new intelligence report should be evaluated for detection opportunities."
+  "architecture": {
+    "zones": [
+      {
+        "id": "estate",
+        "name": "Monitored systems",
+        "trust": "May be compromised at any time",
+        "icon": "osa_server"
+      },
+      {
+        "id": "intake",
+        "name": "Log collection",
+        "trust": "Own account; sources can only add",
+        "icon": "osa_log"
+      },
+      {
+        "id": "platform",
+        "name": "Monitoring platform",
+        "trust": "Own sign-in, outside company SSO",
+        "icon": "osa_server_monitor",
+        "protected": true
+      },
+      {
+        "id": "response",
+        "name": "Incident response",
+        "trust": "Own tenant and sign-in (SP-036)",
+        "icon": "osa_shield_check"
+      },
+      {
+        "id": "team",
+        "name": "Security operations",
+        "trust": "Named accounts, FIDO2 keys, duty rota",
+        "icon": "osa_users_blue_green"
+      }
     ],
-    "assumptions": "The organisation has committed to building or procuring security operations capability (in-house SOC, managed SOC, or hybrid). Network architecture supports centralised log collection (agents can reach collectors, bandwidth is sufficient). A log management or SIEM platform is deployed or planned. Endpoints support EDR agent deployment across the estate. Identity providers can emit authentication and authorisation events. Cloud environments expose audit trails via APIs. The organisation has or will develop incident response procedures and playbooks.",
-    "typicalChallenges": "Log volume is the first challenge: a single busy web server generates gigabytes of logs daily, and storage costs for multi-year retention are significant. Alert fatigue is endemic -- poorly tuned SIEM rules generate thousands of false positives that desensitise analysts and bury genuine threats. SIEM deployment often stalls at log collection without progressing to meaningful detection engineering. Correlating events across disparate sources requires normalisation that is never as clean as vendors promise. SOC analyst retention is an industry-wide problem: burnout from shift work, alert fatigue, and repetitive triage drives turnover above 30% annually in many organisations. Measuring SOC effectiveness is difficult -- mean-time-to-detect and mean-time-to-respond are useful but can be gamed. Cloud environments generate novel telemetry formats that traditional on-premises SIEM tools handle poorly. Encrypted traffic (TLS 1.3) limits network-based detection, shifting reliance to endpoint and identity telemetry. SOAR playbook maintenance requires ongoing engineering effort that is often underestimated. Executive expectations of 'real-time detection' clash with the reality that sophisticated adversaries operate within normal user behaviour patterns.",
-    "indications": "This pattern applies to any organisation that needs to detect and respond to security threats -- which in practice means every organisation. It is particularly critical for organisations in regulated industries (financial services, healthcare, critical infrastructure) where detection and response capabilities are mandated. Organisations with significant cloud workloads need cloud-native detection alongside traditional on-premises monitoring. Those experiencing rapid growth need scalable detection architecture before the estate outgrows ad-hoc monitoring. Any organisation that has suffered a breach where dwell time exceeded days should treat this pattern as urgent.",
-    "contraIndications": "Very small organisations (under 20 users) with simple IT environments may find a full SIEM/SOAR deployment disproportionate and should consider managed detection and response (MDR) services as an alternative. Organisations without basic preventive controls (patch management, endpoint protection, access control) should establish foundations before investing in advanced detection -- you need to reduce the noise floor before detection becomes effective. Air-gapped environments with no internet connectivity have a fundamentally different threat model and monitoring approach.",
-    "threatResistance": "Security Monitoring and Response directly addresses the detection and containment phases of the kill chain. Advanced persistent threats with long dwell times are detected through behavioural analytics and anomaly detection (AU-06, SI-04, CA-07). Ransomware is detected at multiple stages: initial access via phishing detection, lateral movement via network anomaly detection, and pre-encryption staging via endpoint behavioural monitoring (SI-04, IR-04). Insider threats are identified through user behaviour analytics that detect anomalous data access, privilege use, and working patterns (AU-06, AC-02, PS-04). Supply chain compromise is detected through software integrity monitoring and update verification (SI-07, SR-10). Credential theft and abuse is detected through impossible travel, anomalous authentication patterns, and failed logon monitoring (AU-02, AC-07, IA-05). Data exfiltration is detected through DLP integration, network flow analysis, and cloud access monitoring (AC-04, SI-04, AU-06). The key architectural principle is defence in depth for detection: no single detection mechanism catches everything, but layered collection, correlation, and analytics create overlapping detection zones that are extremely difficult for adversaries to evade simultaneously."
+    "components": [
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "estate",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Switches on the agreed logs, keeps the agents running and has a ticket for every change.",
+        "answersFor": [
+          "AU-03",
+          "AU-08",
+          "AU-12",
+          "CM-02",
+          "CM-05",
+          "CM-06",
+          "CM-08",
+          "RA-05",
+          "SI-03",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "sources",
+        "name": "Log sources",
+        "zone": "estate",
+        "kind": "system",
+        "icon": "osa_server_application",
+        "description": "Everything whose events are recorded."
+      },
+      {
+        "id": "servers",
+        "name": "Servers and devices",
+        "zone": "estate",
+        "kind": "system",
+        "icon": "osa_server",
+        "description": "Servers, laptops and the applications on them.",
+        "partOf": "sources"
+      },
+      {
+        "id": "company-signin",
+        "name": "Company sign-in",
+        "zone": "estate",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "The directory and single sign-on that staff use every day.",
+        "partOf": "sources"
+      },
+      {
+        "id": "cloud",
+        "name": "Cloud accounts",
+        "zone": "estate",
+        "kind": "service",
+        "icon": "osa_cloud",
+        "description": "The provider's record of every change made in your accounts.",
+        "partOf": "sources"
+      },
+      {
+        "id": "network",
+        "name": "Network and DNS",
+        "zone": "estate",
+        "kind": "network",
+        "icon": "osa_dns",
+        "description": "Firewalls, proxies, name servers and network sensors, which see where traffic goes.",
+        "partOf": "sources"
+      },
+      {
+        "id": "isolation",
+        "name": "Isolation controls",
+        "zone": "estate",
+        "kind": "service",
+        "icon": "osa_server_terminal",
+        "description": "The consoles that limit a device or an account. SP-036 covers their use by people."
+      },
+      {
+        "id": "agent",
+        "name": "Endpoint agent",
+        "zone": "estate",
+        "kind": "service",
+        "icon": "osa_laptop",
+        "description": "Records what a device does, and can limit it to one connection, back to its own console.",
+        "partOf": "isolation"
+      },
+      {
+        "id": "accounts",
+        "name": "Account control",
+        "zone": "estate",
+        "kind": "service",
+        "icon": "osa_user_identity",
+        "description": "Ends the sessions of one account and disables it.",
+        "partOf": "isolation"
+      },
+      {
+        "id": "collector",
+        "name": "Log collector",
+        "zone": "intake",
+        "kind": "service",
+        "icon": "osa_queue",
+        "description": "Receives every record, adds the arrival time, masks secrets and sends one copy to the archive and one to the platform."
+      },
+      {
+        "id": "watcher",
+        "name": "Platform watcher",
+        "zone": "intake",
+        "kind": "service",
+        "icon": "osa_alert",
+        "description": "Sends a test event every five minutes, and pages the engineer when no alert comes back."
+      },
+      {
+        "id": "archive",
+        "name": "Log archive",
+        "zone": "intake",
+        "kind": "data-asset",
+        "icon": "osa_log",
+        "description": "Write-once storage in a separate account, with an administrator account of its own."
+      },
+      {
+        "id": "signin",
+        "name": "Monitoring sign-in",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "The identity provider for the monitoring team. Company accounts don't work here."
+      },
+      {
+        "id": "siem",
+        "name": "Detection engine",
+        "zone": "platform",
+        "kind": "system",
+        "icon": "osa_radar",
+        "description": "The SIEM. It compares records with the rules and searches the archive."
+      },
+      {
+        "id": "rules",
+        "name": "Rule repository",
+        "zone": "platform",
+        "kind": "data-asset",
+        "icon": "osa_repository",
+        "description": "Every detection rule and playbook as code, with its history, tests and approvals.",
+        "partOf": "siem"
+      },
+      {
+        "id": "automation",
+        "name": "Response automation",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_function",
+        "description": "Collects facts about each alert and gives the few orders a machine may give alone."
+      },
+      {
+        "id": "queue",
+        "name": "Alert queue",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_dashboard",
+        "description": "One list of alerts, joined into cases with one owner each."
+      },
+      {
+        "id": "case",
+        "name": "Case system",
+        "zone": "response",
+        "kind": "service",
+        "icon": "osa_incident",
+        "description": "Holds the facts, decisions and tasks of each incident. SP-036 covers it."
+      },
+      {
+        "id": "manager",
+        "name": "Security Manager",
+        "zone": "team",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Decides what to detect, what a machine may do alone and which log sources the budget leaves out.",
+        "answersFor": [
+          "AC-05",
+          "AT-03",
+          "AU-02",
+          "AU-11",
+          "CA-07",
+          "IR-08",
+          "PM-14",
+          "PM-16",
+          "PS-07",
+          "RA-03",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "detection",
+        "name": "Detection Engineer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Writes, tests and corrects the detection rules, and searches for attacks that no rule found.",
+        "answersFor": [
+          "AU-07",
+          "CM-03",
+          "RA-10",
+          "SC-26",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "engineer",
+        "name": "Platform Engineer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the collector, the archive and the monitoring platform with separate accounts, and restores them after a failure.",
+        "answersFor": [
+          "AC-04",
+          "AC-06",
+          "AU-04",
+          "AU-05",
+          "AU-09",
+          "CP-09",
+          "CP-10",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "SC-07",
+          "SC-08",
+          "SC-28",
+          "SI-02",
+          "SI-06"
+        ]
+      },
+      {
+        "id": "analyst",
+        "name": "Security Analyst",
+        "zone": "team",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Decides on each alert, writes down the reason and hands confirmed attacks to incident response.",
+        "answersFor": [
+          "AC-02",
+          "AU-06",
+          "IR-04",
+          "IR-05"
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "from": "team",
+        "to": "estate",
+        "through": "automation"
+      }
+    ],
+    "map": [
+      "administrator sources sources isolation isolation .",
+      "watcher collector archive . . case",
+      ". signin siem siem automation queue",
+      "engineer detection manager . . analyst"
+    ],
+    "phases": [
+      {
+        "id": "prepare",
+        "name": "Set up"
+      },
+      {
+        "id": "collect",
+        "name": "Collect the logs"
+      },
+      {
+        "id": "detect",
+        "name": "Detect and isolate"
+      },
+      {
+        "id": "decide",
+        "name": "Decide and hand over"
+      },
+      {
+        "id": "improve",
+        "name": "Search and restore"
+      }
+    ],
+    "flows": [
+      {
+        "id": "choose",
+        "phase": "prepare",
+        "from": "manager",
+        "to": "manager",
+        "does": "Choose what to record and detect",
+        "note": "Attacks by MITRE technique; events, owner, retention and cost of each source",
+        "test": "Pick one attack from the list. Expect the log source, the rule, its owner and the date of its last test.",
+        "icon": "osa_risk",
+        "controls": [
+          "AU-02",
+          "AU-11",
+          "RA-03",
+          "CA-07",
+          "PM-16"
+        ]
+      },
+      {
+        "id": "limit",
+        "phase": "prepare",
+        "from": "manager",
+        "to": "manager",
+        "does": "Limit the automatic actions",
+        "note": "Allow-list of single devices and accounts; no vital service or plant; 5 an hour",
+        "test": "Ask the night shift what a machine may isolate alone. Expect the signed list, and the person to call for anything else.",
+        "see": "SP-036",
+        "icon": "osa_policy",
+        "controls": [
+          "IR-08",
+          "IR-04",
+          "CM-08"
+        ]
+      },
+      {
+        "id": "separate",
+        "phase": "prepare",
+        "from": "detection",
+        "to": "signin",
+        "does": "Use a separate sign-in",
+        "note": "Own identity provider, FIDO2 key, managed laptop; no federation to SSO",
+        "test": "Try to sign in with a company domain administrator's account. Expect a refusal and an alert.",
+        "see": "SP-037",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "AC-05",
+          "AC-06",
+          "PS-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "rule",
+        "phase": "prepare",
+        "from": "signin",
+        "to": "siem",
+        "does": "Test and approve each rule",
+        "note": "Fires on a recorded attack; second person approves; only the pipeline deploys",
+        "test": "Edit a rule in the console, then approve a change of your own. Expect both to be refused and an alert.",
+        "see": "SP-028",
+        "icon": "osa_test",
+        "controls": [
+          "CM-03",
+          "CM-05",
+          "SI-04",
+          "AC-05"
+        ]
+      },
+      {
+        "id": "enable",
+        "phase": "collect",
+        "from": "administrator",
+        "to": "sources",
+        "does": "Switch on the agreed logs",
+        "note": "Sign-in, admin, process, DNS and cloud control events; NTP clock, UTC time",
+        "test": "Create an account on a new server. Expect a record within minutes: who, from where, the result and the time in UTC.",
+        "icon": "osa_checklist",
+        "controls": [
+          "AU-12",
+          "AU-03",
+          "AU-08",
+          "CM-06",
+          "SI-03"
+        ]
+      },
+      {
+        "id": "send",
+        "phase": "collect",
+        "from": "sources",
+        "to": "collector",
+        "does": "Send logs off the system",
+        "note": "Within a minute; TLS 1.2+, client certificate; 24-hour buffer on disk",
+        "test": "Cut the link for an hour, then restore it. Expect every record to arrive with its original time.",
+        "see": "SP-057",
+        "icon": "osa_log",
+        "controls": [
+          "IA-09",
+          "SC-08",
+          "AU-12",
+          "AU-04",
+          "AC-04"
+        ]
+      },
+      {
+        "id": "keep",
+        "phase": "collect",
+        "from": "collector",
+        "to": "archive",
+        "does": "Keep a copy nobody can delete",
+        "note": "Write-once lock for 12 months; separate account; SHA-256 digest checked daily",
+        "test": "As the archive's administrator, delete a test record and shorten its lock. Expect two refusals and an alert.",
+        "see": "SP-056",
+        "icon": "osa_padlock",
+        "controls": [
+          "AU-09",
+          "AU-11",
+          "AC-06",
+          "SC-28"
+        ]
+      },
+      {
+        "id": "silent",
+        "phase": "collect",
+        "from": "collector",
+        "to": "siem",
+        "does": "Report silent log sources",
+        "note": "Arrivals checked against inventory; alert at 1 h silence or half usual volume",
+        "test": "Stop the agent on a server. Expect an alert an hour later that names the server and its owner.",
+        "icon": "osa_warning",
+        "controls": [
+          "AU-05",
+          "CM-08",
+          "CA-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "detect",
+        "phase": "detect",
+        "from": "siem",
+        "to": "automation",
+        "does": "Detect attacks and changes",
+        "note": "Rules by MITRE technique; baseline per role; change without a ticket",
+        "test": "Add a test administrator without a ticket. Expect one alert within minutes that names the account and who made it.",
+        "icon": "osa_search",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "SI-07",
+          "CM-02",
+          "SC-26"
+        ]
+      },
+      {
+        "id": "enrich",
+        "phase": "detect",
+        "from": "automation",
+        "to": "queue",
+        "does": "Add facts to each alert",
+        "note": "Asset owner, vital or plant flag, account rights, open flaws, linked alerts",
+        "test": "Open any alert from last week. Expect the owner, the importance and the account's rights without a search.",
+        "icon": "osa_label",
+        "controls": [
+          "AU-07",
+          "CM-08",
+          "RA-05"
+        ]
+      },
+      {
+        "id": "order",
+        "phase": "detect",
+        "from": "automation",
+        "to": "isolation",
+        "does": "Order a limited isolation",
+        "note": "API token can only save state, isolate or end sessions; console checks the list",
+        "test": "With that token, run a script on a laptop, then isolate a test server marked as vital. Expect two refusals, both logged.",
+        "see": "SP-036",
+        "icon": "osa_user_privileged",
+        "controls": [
+          "AC-06",
+          "IR-04",
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "detect",
+        "from": "isolation",
+        "to": "sources",
+        "does": "Save the state, then isolate",
+        "note": "Processes, connections, users saved in 60 s; no wait if encrypting; power on",
+        "test": "Run a harmless attack test on a laptop. Expect the saved lists, then a laptop that reaches only its console.",
+        "see": "SP-036",
+        "icon": "osa_firewall",
+        "controls": [
+          "IR-04",
+          "SC-07",
+          "AC-02",
+          "AU-12"
+        ]
+      },
+      {
+        "id": "decide",
+        "phase": "decide",
+        "from": "queue",
+        "to": "analyst",
+        "does": "Decide on each alert",
+        "note": "High: a person within 15 minutes, day and night; all others the same day",
+        "test": "Raise a high alert at 03:00 on a Sunday. Expect a named analyst within 15 minutes, and a written decision.",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "IR-05",
+          "AT-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "handover",
+        "phase": "decide",
+        "from": "queue",
+        "to": "case",
+        "does": "Hand over to incident response",
+        "note": "Signed API call: alert ID, assets, severity, times in UTC, actions taken",
+        "test": "Raise a high test alert. Expect a case within a minute with the alert, the asset, the times and each action taken.",
+        "see": "SP-036",
+        "icon": "osa_incident",
+        "controls": [
+          "IR-05",
+          "IR-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "hunt",
+        "phase": "improve",
+        "from": "archive",
+        "to": "siem",
+        "does": "Search for missed attacks",
+        "note": "Monthly; one question per search; read-only queries over 12 months of logs",
+        "test": "Hide a recorded attack in a test copy of the logs. Expect the search to find it and to end in a new rule.",
+        "icon": "osa_search",
+        "controls": [
+          "RA-10",
+          "AU-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "failure",
+        "phase": "improve",
+        "from": "watcher",
+        "to": "engineer",
+        "does": "Report a platform failure",
+        "note": "Test event every 5 min; 3 missed: page by a route outside the platform",
+        "test": "In a planned test, stop the detection engine at night. Expect the engineer's phone to ring within 20 minutes, and no record lost.",
+        "icon": "osa_phone",
+        "controls": [
+          "AU-05",
+          "SI-06",
+          "CP-10",
+          "CP-09",
+          "IA-09",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps choose what to detect, limit what a machine may do and protect the platform. The next record events, send them off each system and keep a copy that nobody can delete. Detection follows, with one narrow automatic action. A person then decides, and a confirmed attack goes to incident response. The last steps search for what the rules missed and report a failure of the platform itself. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Every other protection fails sometimes. Monitoring finds out when, and brings the facts to a person who can decide. This pattern follows one record from the system where it was made to that decision. It ends when the analyst confirms an attack, and SP-036 takes over there.\n\nStart with the attacks that would hurt you most, and record the events that show them. Send each record off the system within a minute. An attacker who becomes administrator can clear the local log, and what has already left is out of their reach. A collector passes one copy to a write-once archive in a separate account, and one to the monitoring platform.\n\nOn the platform, tested rules compare the records with known attacks, with normal behaviour and with approved changes. Automation adds the facts a person needs: whose system it is, how important it is and what the account can do. A machine may isolate one device or one account, and only one on an agreed list. It never isolates a vital service or plant equipment.\n\nThe platform sees every system, and its automation can isolate many of them. That makes it a target. It has its own sign-in, its own administrators and narrow rights. Monitored systems can only send to the collector. The team has no direct route back to them: an isolation passes through the automation, which refuses anything outside the list, whoever asks. SP-036 orders everything larger.\n\nPlan for the monitoring itself to fail. A log source that goes silent raises an alert. A test event runs through the platform every five minutes, and the archive keeps filling when the platform is down. When cost forces a choice, a named person decides what to leave out and sees which attacks can no longer be found.\n\nOther OSA patterns say which of their events to send here. The periods and limits in this pattern are OSA's recommendations, unless the text names another source.",
+    "keyControlAreas": [
+      "Choose what to record and detect (AU-02, RA-03, CA-07, PM-16): For each attack that worries you, write down the log source and the rule that would show it. Record at least sign-ins, administrator actions, account and permission changes, process starts, DNS requests, email delivery, cloud control events, changes to backups and the stopping of any log. Renew the list yearly, and after each incident or test. Agree with your privacy officer what is recorded about staff, and tell them. Where the law asks, assess the effect on privacy and consult staff representatives.",
+      "Choose what to leave out when cost forces it (AU-04, AU-07, AU-11): Rank sources by the attacks they show. Bulky ones, such as firewall and DNS records, can go to the archive alone. Keep sign-in, administrator, endpoint and cloud control events in the detection engine. Set a quota for each source, with an alert at 80%. Above the quota, records go to the archive alone. One daily limit for everything would let an attacker's flood stop all collection. The security manager signs for each source left out, with the rules that stop working. Keep three months ready to search and 12 months in all, or longer where a law says so.",
+      "Limit the automatic actions (IR-08, IR-04, CM-08): A machine may isolate one listed device or account, whose owner has agreed. Anything else waits for a person. One container counts as a device, and one service identity as an account. A network segment needs the duty lead, and a vital service the incident commander, as in SP-036. Domain controllers, the company sign-in, backups, emergency accounts and this platform are vital. So is whatever a vital service depends on, such as its service identity. No tool isolates plant equipment, blocks its traffic or cuts off an account that a plant depends on. The analyst calls the control room, and the shift supervisor decides (SP-023). After five automatic isolations in an hour, or a number that fits your size, a person approves each further one and the duty lead decides on the segment. The limit never delays a listed device that is encrypting files. The person on duty can stop the automation, and undo a false alarm with their own account. Other actions for that person, such as pausing a service or blocking a component, go on the same list.",
+      "Use a separate sign-in (IA-02, AC-05, PS-07, SA-09): Company administrators have no account here. Small teams can share the response sign-in of SP-036. Nobody can both write and approve a rule. The accounts that run the platform have no rights in the archive. The team's own actions go to the archive too, and someone outside the team reviews them monthly. A managed service uses named accounts, the same sign-in and the same limits. The logs and rules stay yours.",
+      "Protect the automation (AC-06, IA-05, IA-09, SI-02, SC-07): Give the automation one token for each console, kept as SP-057 says and able only to save a device's state, isolate it or end sessions. The console checks the list too, so a stolen token can't go further. If it can't, a small service of your own holds the token and checks the list. Remote commands and file transfer through the agent are off. SP-036 can turn them on, with a second person's approval. Playbooks treat text from a log as data and never run it. Patch the platform within SP-038's times.",
+      "Test and approve each rule (CM-03, CM-05, PM-14): Keep rules as code, each with its attack, source and owner. A new rule must fire on a recorded attack and stay within an agreed number of false alarms on 30 days of real records. No rule is muted for a test, and one muted for another reason returns after 30 days. Retest every rule each quarter, and when a log format changes. Each month, correct or withdraw rules that are nearly always wrong.",
+      "Send logs off the system (AU-12, AU-03, AU-08, IA-09, SC-08, AC-04, CM-06): Switch logging on in the standard build. In the cloud, do it for all accounts at once, where one account's administrator can't stop it. Each record says who, what, where, when and with what result. Leave passwords, tokens and card numbers out, and mask any that slip through. The sender proves itself with a certificate and can only add. A device that knows only plain syslog sends to a relay beside it. The collector adds its own time, which exposes a changed clock. Cloud providers deliver some records minutes later, so measure the delay.",
+      "Keep a copy nobody can delete (AU-09, AU-11, SC-28): Lock the archive in the mode that no administrator can shorten. Closing the whole account still removes it, so two people outside the team hold that right. Encrypt the archive, check its digests daily, and record who reads it. Delete records when their time ends. A password that got past the masking stays until then, so replace it.",
+      "Report silent log sources (AU-05, CM-08): Compare arrivals with the inventory, and volumes with the same hour in past weeks. Someone looks into each silent server. A laptop may just be off: alert when it signs in and its agent sends nothing. On a vital system, or together with another alert on the same machine, treat silence as high. Until the source returns, mark the rules that depend on it as not working.",
+      "Detect attacks and changes (SI-04, AU-06, SI-03, SC-26): Use rules for known methods, and a baseline per role for unusual ones. Alert on a session that moves to a new device, a new administrator, or a built-in tool started by an office document. Create a few decoy accounts. Firewalls, VPN gateways and printers seldom run an agent, so watch their logs and traffic. Where traffic is encrypted, use the endpoint agent, DNS, destination and volume. On company devices a proxy can decrypt web traffic, apart from health and banking sites.",
+      "Detect changes nobody approved (CM-02, CM-05, CM-06, SI-07): Record the approved state of each kind of system: software, services, open ports, administrators and settings. Check for differences daily, and for critical files at once. Match each one with a change ticket or a pipeline release. A change with no match is a strong sign of an attacker. If few changes are recorded, start with domain controllers, firewalls and cloud settings.",
+      "Save the state, then isolate (IR-04, SC-07, AC-02): Isolation ends connections you'll want to see later, so the agent first saves processes, connections and signed-in users to the archive. If that takes over 60 seconds, isolate anyway, and if files are being encrypted, isolate at once. Leave the power on. Keep an isolated container running, because deleting it deletes its files. SP-036 then copies memory and disk before any rebuild.",
+      "Decide on each alert (AU-06, IR-05, AT-03, RA-05): Join related alerts into one case with one owner. The analyst decides: attack, harmless or unclear, with the reason. Unclear goes to a senior colleague within the hour. A high alert or an automatic isolation opens a case in SP-036 at once, and the response starts when the analyst confirms. Alerts about a colleague's behaviour go to the small team in SP-062.",
+      "Search for missed attacks (RA-10): Each month, take one question, such as which service accounts signed in to a laptop. Each search ends in a new rule, a missing log source or a note of no result.",
+      "Report a platform failure (SI-06, CP-09, CP-10): The watcher runs outside the platform, and the paging service calls if the watcher goes quiet. While the platform is down, the consoles for endpoints, sign-in and cloud alert the duty phone directly. Keep the platform's settings as code and copy them to the vault. After a failure, run the rules over the missed hours. Rehearse a rebuild yearly."
+    ],
+    "assumptions": "You have an inventory of your systems, with owners. Vital services and plant equipment are marked in it. Changes are recorded in tickets or in a release pipeline. Your systems can send their logs to a central place. Someone can answer a page at any hour, on your staff or at a provider. The owners of systems have agreed in writing which devices and accounts a machine may isolate.",
+    "typicalChallenges": "Many projects connect every log source and never write the rules. The bill grows with the volume, and the first source to be cut is often the one that mattered. Analysts see so many false alarms that they close a real one. Log formats change without notice, and a rule that no longer works looks the same as a quiet week. An agent stops on one server and nobody asks why. Night cover is expensive, and people leave shift work. One intrusion shows up as an endpoint alert, a sign-in alert and a network alert, in three teams. Automation breaks when a product changes its interface.",
+    "indications": "Use this pattern when an attack would do serious harm before somebody noticed it by chance. It suits a team that builds its own monitoring, and one that buys it and needs to know what to ask for. EU rules under NIS2 require monitoring and protected logs of cloud, data centre, managed service and other digital providers. PCI DSS requires it for card systems (SP-026).",
+    "contraIndications": "A firm with a few dozen people seldom needs its own platform. Buy managed detection and response for the devices and the sign-in, keep the logs in your own archive, and agree the list of automatic actions. If you have no inventory, no patching and shared administrator accounts, fix those first: the alerts would be too many to read. An isolated site with no outside connection needs a smaller collection of its own, read on site.",
+    "threatResistance": "The pattern shortens the time between an attacker's first visible step and a person's decision. Records survive an attacker with administrator rights, and a silent source or a failed platform is noticed the same day. One infected laptop can be isolated in minutes at any hour. Some risk remains. A rule finds what somebody thought of, and an attacker who behaves like a member of staff can pass for one. Records made in the last seconds before an attacker stops the agent may be lost. A source you left out for its cost shows nothing. An analyst can still misjudge an alert.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "The inventory names an owner for each system and marks vital services and plant equipment."
+      },
+      {
+        "kind": "building-block",
+        "statement": "A response team takes over confirmed attacks at any hour.",
+        "pattern": "SP-036"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Accounts belong to one person or one service, so that a record names who acted.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Services have identities of their own for sending logs.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Changes are recorded in tickets or in the release pipeline.",
+        "pattern": "SP-028"
+      }
+    ]
   },
   "examples": {
-    "Collection Layer": [
-      "Deploy EDR agents across all endpoints reporting to centralised console with telemetry forwarding to SIEM",
-      "Configure cloud audit trails (AWS CloudTrail, Azure Activity Log, GCP Audit Logs) streaming to log management platform",
-      "Implement network detection sensors at key choke points: internet egress, inter-zone boundaries, data centre core",
-      "Forward identity provider logs (Azure AD, Okta, on-premises AD) including authentication, MFA, conditional access events"
+    "Mid-Sized Company": [
+      "Sign-in, endpoint, cloud control and administrator events go to the detection engine, and firewall and DNS records to the archive alone",
+      "22:40: one session appears in two countries, and the automation ends the sessions of that one account and opens a case",
+      "22:52: the analyst sees a new mailbox forwarding rule, confirms the attack and hands over to incident response",
+      "The review adds a rule for a forwarding rule made within an hour of a new device"
     ],
-    "Correlation Layer": [
-      "Develop sigma-rule-based detection for MITRE ATT&CK techniques relevant to organisation's threat profile",
-      "Implement user behaviour analytics baseline: normal working hours, typical data volumes, usual application access patterns",
-      "Enrich alerts with asset criticality from CMDB: Crown Jewel systems trigger escalated alert priority",
-      "Correlate vulnerability scan data with IDS alerts: exploit attempts against confirmed-vulnerable systems auto-escalate"
+    "Small Firm with a Managed Service": [
+      "Forty people, one cloud tenant, and a provider that watches the laptops and the sign-in day and night",
+      "The provider may isolate any laptop alone, and calls the owner before touching the accounting server",
+      "The logs also go to a locked archive in the firm's own account, so a change of provider loses nothing",
+      "Twice a year the firm runs a harmless attack test and times the call"
     ],
-    "Orchestration Layer": [
-      "Build SOAR playbook for phishing triage: extract IOCs, check reputation, search mailboxes for related messages, auto-quarantine",
-      "Implement alert deduplication: group related alerts into incidents using attack chain correlation across 30-minute windows",
-      "Auto-enrich every alert with: asset owner, business context, open vulnerabilities, recent changes, active tickets",
-      "Route alerts by type: malware to endpoint team, network anomalies to NOC/SOC, identity alerts to IAM team"
+    "Manufacturer with a Plant": [
+      "Sensors in the plant listen only, and their records leave through the plant's DMZ",
+      "Every plant system carries a flag, and the isolation controls refuse every order from the monitoring platform for any of them",
+      "An unknown program on a controller leads to a call to the control room, where the shift supervisor decides",
+      "Office laptops stay on the automatic list"
     ],
-    "Response Layer": [
-      "Automated containment: EDR network isolation of host within 60 seconds of confirmed malware detection",
-      "Credential response: force password reset and revoke all active sessions for compromised accounts via IdP API",
-      "Network containment: automated firewall rule to block C2 IP across all egress points within 5 minutes of confirmation",
-      "Forensic preservation: automated memory dump and disk snapshot of compromised host before containment actions"
+    "Cloud Software Company": [
+      "The audit log is switched on for the whole organisation, and no single account can turn it off",
+      "Every release has a pipeline record, so a change made by hand in production raises an alert within minutes",
+      "A noisy new service reaches its quota in an hour: its owner is paged, and no other source is affected",
+      "The detection engine fails on a Saturday, the watcher pages the engineer, and the rules later run over the four missed hours"
     ],
     "Developing Areas": [
-      "AI-driven triage accuracy versus analyst trust is the defining tension in modern SOC operations. AI copilots can summarise alerts, suggest investigation steps, and recommend containment actions with impressive speed, but SOC analysts report low confidence in AI recommendations they cannot independently verify. The fundamental challenge is that AI triage operates as a black box -- analysts cannot trace the reasoning chain from raw telemetry to recommendation -- and in a domain where false negatives have severe consequences, trust must be earned through demonstrated accuracy over extended operational periods.",
-      "Detection engineering as a formalised discipline is still being defined. While the concept of treating detection logic with the same engineering rigour as software development (version control, testing, peer review, CI/CD deployment) is gaining acceptance, the profession lacks standardised job descriptions, career paths, training curricula, and certification. The Sigma rules project provides a community-maintained detection corpus, but most organisations still write detections in vendor-specific query languages without systematic coverage analysis or quality assurance processes.",
-      "Security data lake economics are disrupting the traditional SIEM market but creating architectural complexity. The cost per GB of storing security telemetry in cloud object storage (S3, GCS, ADLS) is 10-50x lower than in traditional SIEM platforms, enabling retention of data sources that were previously excluded for cost reasons. However, the trade-off is query latency, real-time alerting capability, and the need to build or buy an analytics layer on top of the raw storage. Most organisations are converging on a hybrid architecture -- hot SIEM for real-time detection and warm data lake for hunting and historical analysis -- but the optimal split between tiers is still being established.",
-      "OCSF and OpenTelemetry convergence for security observability is a developing standards effort that could fundamentally improve cross-platform detection. The Open Cybersecurity Schema Framework (OCSF) provides a vendor-neutral data model for security events, while OpenTelemetry standardises telemetry collection for distributed systems. The convergence of these standards could eliminate the normalisation burden that consumes 30-40% of SIEM engineering effort, but adoption requires vendor commitment that is progressing unevenly, and organisations with existing SIEM investments face migration costs.",
-      "SOAR playbook maintenance burden is generating significant operational debt in organisations that invested heavily in automation. Playbooks that worked at deployment break as integrated APIs change, vendor products update, and the threat landscape evolves. Industry surveys report that the average SOAR deployment has 30-40% of playbooks in a degraded or broken state at any given time, and the engineering resources required for ongoing maintenance were systematically underestimated during procurement. The emerging pattern is fewer, more robust playbooks focused on high-frequency use cases rather than comprehensive automation of the entire incident lifecycle."
+      "The Open Cybersecurity Schema Framework, a common set of field names for security records, reached version 1.10 in November 2026. In August 2026 members of the ITU were still discussing a draft recommendation based on it. Common names make it easier to move rules to another product.",
+      "MITRE ATT&CK 18, of October 2025, replaced its short detection notes with detection strategies and analytics. Version 19 put attacks on logs and security tools under a tactic of their own. Version 20 is current, so check that your rules use its technique numbers.",
+      "NIST's guide to log management dates from 2006. A draft of its successor, SP 800-92 Rev. 1, went out for comment in October 2023, and no final version had appeared by 24 December 2026.",
+      "Mandiant reports that in 2025 one criminal group sometimes passed its access to another in under 30 seconds. An alert rated as minor can turn serious before anybody opens it. Automatic isolation of a single device shortens that gap.",
+      "AI agents act in company systems under identities of their own or a person's. Record the agent, the person it works for and each tool it calls (SP-047). SP-049 covers AI that sorts alerts or proposes an action."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-61 Rev 3: Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
-      "url": "https://csrc.nist.gov/pubs/sp/800/61/r3/final",
-      "note": "NIST's incident response guide. Rev 3 (April 2025) replaced the Computer Security Incident Handling Guide. It sets incident response recommendations against the six CSF 2.0 Functions and maps the earlier phases (preparation, detection and analysis, containment, eradication and recovery, post-incident activity) to them. Essential reading for SOC design."
+      "title": "CISA, ASD and partners: Best Practices for Event Logging and Threat Detection",
+      "url": "https://www.cisa.gov/resources-tools/resources/best-practices-event-logging-and-threat-detection",
+      "note": "A baseline for event logging from August 2024, led by the Australian Signals Directorate. CISA points to the growing use of built-in tools by attackers as a reason to follow it."
     },
     {
-      "title": "MITRE ATT&CK Framework",
-      "url": "https://attack.mitre.org/",
-      "note": "The industry-standard knowledge base of adversary tactics, techniques, and procedures. Use ATT&CK to map detection coverage, identify gaps, and prioritise detection engineering."
+      "title": "CISA, ASD and partners: Guidance for SIEM and SOAR Implementation",
+      "url": "https://www.cisa.gov/resources-tools/resources/guidance-siem-and-soar-implementation",
+      "note": "Three guides from May 2025: one for executives, one for practitioners, and one on which logs to send to a SIEM first."
+    },
+    {
+      "title": "NCSC: Building a Security Operations Centre",
+      "url": "https://www.ncsc.gov.uk/collection/building-a-security-operations-centre",
+      "note": "How to choose log sources from the attacks you expect, and how to write, test and retire detection rules."
+    },
+    {
+      "title": "NCSC: Cyber Assessment Framework 4.0, Objective C",
+      "url": "https://www.ncsc.gov.uk/collection/cyber-assessment-framework/caf-objective-c-detecting-cyber-security-events",
+      "note": "What a UK assessor looks for in security monitoring (C1) and threat hunting (C2)."
+    },
+    {
+      "title": "Implementing Regulation (EU) 2024/2690, Annex, point 3.2",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/28f15de8-8ce9-11ef-a130-01aa75ed71a1/language-en",
+      "note": "The EU's list of events to log for digital providers under NIS2. It also asks for protected logs, redundant monitoring and an independent check that monitoring works."
     },
     {
       "title": "NIST SP 800-92: Guide to Computer Security Log Management",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-92/final",
-      "note": "Comprehensive guidance on log management infrastructure, log sources, and log analysis. Covers practical challenges of log collection at enterprise scale."
+      "url": "https://csrc.nist.gov/pubs/sp/800/92/final",
+      "note": "The final version dates from 2006. Use it for how to organise log management, and newer sources for the technology. A draft revision has been open since October 2023."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. Audit and accountability (AU) and incident response (IR) families are particularly relevant."
+      "title": "MITRE ATT&CK: Detection Strategies",
+      "url": "https://attack.mitre.org/detectionstrategies/",
+      "note": "For each technique, what to look for and in which records. Use it to write rules and to see which attacks have none."
     },
     {
-      "title": "Sigma Rules Project",
+      "title": "Sigma: main rule repository",
       "url": "https://github.com/SigmaHQ/sigma",
-      "note": "Open-source detection rules in a generic format convertible to any SIEM. Community-maintained with thousands of rules mapped to MITRE ATT&CK techniques."
+      "note": "Public detection rules in a format that converts to many products. A starting point that needs testing on your own logs."
     },
     {
-      "title": "FIRST CSIRT Services Framework v2.1",
-      "url": "https://www.first.org/standards/frameworks/csirts/csirt_services_framework_v2.1",
-      "note": "Framework for defining and maturing computer security incident response team services. Useful for structuring SOC service catalogue and measuring maturity."
+      "title": "Open Cybersecurity Schema Framework: releases",
+      "url": "https://github.com/ocsf/ocsf-schema/releases",
+      "note": "Common names for the fields of a security record, with the changes in each version."
     },
     {
-      "title": "UK NCSC: Building a Security Operations Centre",
-      "url": "https://www.ncsc.gov.uk/collection/building-a-security-operations-centre",
-      "note": "Practical UK government guidance on SOC design, covering people, process, and technology considerations with a pragmatic approach to scaling."
+      "title": "RFC 9662: Updates to the Cipher Suites in Secure Syslog",
+      "url": "https://www.rfc-editor.org/info/rfc9662/",
+      "note": "Updates RFC 5425, which carries syslog over TLS with certificates, and replaces its old cipher suite."
+    },
+    {
+      "title": "AWS: Locking objects with Object Lock",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "note": "An example of a write-once archive. In compliance mode nobody can delete a record early or shorten the lock, short of closing the account."
+    },
+    {
+      "title": "Microsoft: Set daily cap on Log Analytics workspace",
+      "url": "https://learn.microsoft.com/en-us/azure/azure-monitor/logs/daily-cap",
+      "note": "An example of what a daily limit does: collection stops for the rest of the day, security records included."
+    },
+    {
+      "title": "CISA: Endpoint Management System Hardening After Cyberattack Against US Organization",
+      "url": "https://www.cisa.gov/news-events/alerts/2026/03/18/cisa-urges-endpoint-management-system-hardening-after-cyberattack-against-us-organization",
+      "note": "The alert of March 2026. It asks for least privilege, phishing-resistant sign-in and a second administrator's approval for actions such as wiping a device."
+    },
+    {
+      "title": "Mandiant: M-Trends 2026 executive edition",
+      "url": "https://cloud.google.com/security/resources/m-trends-executive-edition",
+      "note": "Figures from Mandiant's cases in 2025: a median of 14 days before discovery, and 52% of intrusions first found by the organisation itself."
     }
   ],
   "relatedPatterns": [
-    "SP-001",
-    "SP-002",
-    "SP-011",
-    "SP-025",
-    "SP-028",
-    "SP-029",
-    "SP-034"
+    "SP-036",
+    "SP-023",
+    "SP-062",
+    "SP-049",
+    "SP-043",
+    "SP-035",
+    "SP-038",
+    "SP-037",
+    "SP-010",
+    "SP-057",
+    "SP-056",
+    "SP-028"
   ],
   "relatedPatternNames": [
-    "Client Module",
-    "Server Module",
-    "Cloud Computing Pattern",
-    "Advanced Monitoring and Detection",
-    "Secure DevOps Pipeline",
-    "Zero Trust Architecture",
-    "Cyber Resilience"
+    "Incident Response",
+    "Industrial Control Systems",
+    "Data Loss and Insider Risk",
+    "AI in Security Operations",
+    "Security Metrics and Measurement",
+    "Offensive Security Testing",
+    "Vulnerability Management and Patching",
+    "Privileged User Management",
+    "Identity Management Pattern",
+    "Workload Identity, Secrets and Certificates",
+    "Backup and Recovery Vault",
+    "Secure DevOps Pipeline"
   ],
-  "threats": [
-    {
-      "id": "T-SMR-001",
-      "name": "Advanced persistent threat with extended dwell time",
-      "mitigatedBy": [
-        "AU-06",
-        "SI-04",
-        "CA-07",
-        "PM-16"
-      ]
-    },
-    {
-      "id": "T-SMR-002",
-      "name": "Ransomware deployment and encryption",
-      "mitigatedBy": [
-        "SI-04",
-        "IR-04",
-        "CP-09",
-        "CP-10"
-      ]
-    },
-    {
-      "id": "T-SMR-003",
-      "name": "Insider threat and data theft",
-      "mitigatedBy": [
-        "AU-06",
-        "AC-02",
-        "PS-04",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-SMR-004",
-      "name": "Supply chain compromise via malicious update",
-      "mitigatedBy": [
-        "SI-07",
-        "SR-10",
-        "RA-05",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-SMR-005",
-      "name": "Credential compromise and account takeover",
-      "mitigatedBy": [
-        "AU-02",
-        "AC-07",
-        "IA-05",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-SMR-006",
-      "name": "Data exfiltration through authorised channels",
-      "mitigatedBy": [
-        "SI-04",
-        "AU-06",
-        "AC-04",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-SMR-007",
-      "name": "Log tampering and evidence destruction",
-      "mitigatedBy": [
-        "AU-09",
-        "AU-05",
-        "SI-07",
-        "AU-04"
-      ]
-    },
-    {
-      "id": "T-SMR-008",
-      "name": "Alert fatigue causing missed critical detections",
-      "mitigatedBy": [
-        "AU-07",
-        "IR-05",
-        "PM-14",
-        "AT-03"
-      ]
-    },
-    {
-      "id": "T-SMR-009",
-      "name": "Living-off-the-land attacks evading signature detection",
-      "mitigatedBy": [
-        "AU-06",
-        "SI-04",
-        "CA-07",
-        "PM-16"
-      ]
-    },
-    {
-      "id": "T-SMR-010",
-      "name": "Cloud-native attacks bypassing on-premises monitoring",
-      "mitigatedBy": [
-        "AU-02",
-        "AU-12",
-        "SI-04",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-SMR-011",
-      "name": "Lateral movement within trusted network zones",
-      "mitigatedBy": [
-        "SI-04",
-        "SC-07",
-        "AU-06",
-        "IR-04"
-      ]
-    },
-    {
-      "id": "T-SMR-012",
-      "name": "Detection evasion through encrypted channels",
-      "mitigatedBy": [
-        "SI-04",
-        "SC-07",
-        "AU-02",
-        "RA-05"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-036": "SP-036 handles the incident, orders any larger isolation and collects memory and disks. This pattern ends when an analyst confirms the attack and hands over the case.",
+    "SP-023": "SP-023 says what to watch in a plant, and that the shift is called before anyone acts. This pattern keeps plant equipment off the list of automatic isolations.",
+    "SP-062": "SP-062 looks into the behaviour of colleagues, with HR and legal. This pattern collects the events and sends such alerts to that small team.",
+    "SP-049": "SP-049 covers AI that sorts alerts and proposes actions. This pattern sets the limits that any machine keeps to.",
+    "SP-043": "SP-043 decides which figures to report, such as the time to detect. This pattern produces the records behind them.",
+    "SP-035": "SP-035 attacks your systems for real, and shows which attacks the rules miss. This pattern writes and corrects the rules.",
+    "SP-038": "SP-038 finds and fixes flaws and sets the fix times. This pattern pages the person on duty about a flaw under attack, and uses the list of open flaws to judge an alert.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern gives the monitoring platform administrators of its own.",
+    "SP-010": "SP-010 says which identity events matter, and runs accounts. This pattern watches those events, and can end the sessions of one account.",
+    "SP-057": "SP-057 issues the certificates that log sources use, and stores the automation's tokens. This pattern limits what those tokens can do.",
+    "SP-056": "SP-056 keeps copies of data and systems, and of this platform's settings. This pattern keeps the logs.",
+    "SP-028": "SP-028 protects the pipeline that releases software. This pattern uses such a pipeline for rules, and its release records to recognise approved changes."
+  },
   "controls": [
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "AC-07",
-      "name": "Unsuccessful Logon Attempts",
+      "id": "AC-05",
+      "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "AT-02",
-      "name": "Literacy Training and Awareness",
-      "family": "AT",
-      "emphasis": "standard"
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AT-03",
       "name": "Role-based Training",
       "family": "AT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-04",
       "name": "Audit Log Storage Capacity",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-05",
       "name": "Response to Audit Logging Process Failures",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
       "id": "AU-07",
       "name": "Audit Record Reduction and Report Generation",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-08",
       "name": "Time Stamps",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-09",
       "name": "Protection of Audit Information",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-12",
       "name": "Audit Record Generation",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CP-09",
       "name": "System Backup",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "CP-10",
       "name": "System Recovery and Reconstitution",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "IR-02",
-      "name": "Incident Response Training",
-      "family": "IR",
-      "emphasis": "important"
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IR-05",
       "name": "Incident Monitoring",
       "family": "IR",
-      "emphasis": "critical"
-    },
-    {
-      "id": "IR-06",
-      "name": "Incident Reporting",
-      "family": "IR",
-      "emphasis": "important"
-    },
-    {
-      "id": "IR-07",
-      "name": "Incident Response Assistance",
-      "family": "IR",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IR-08",
       "name": "Incident Response Plan",
       "family": "IR",
-      "emphasis": "important"
-    },
-    {
-      "id": "PL-02",
-      "name": "System Security and Privacy Plans",
-      "family": "PL",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PM-14",
       "name": "Testing, Training, and Monitoring",
       "family": "PM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "PM-16",
       "name": "Threat Awareness Program",
       "family": "PM",
-      "emphasis": "important"
-    },
-    {
-      "id": "PS-04",
-      "name": "Personnel Termination",
-      "family": "PS",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "PS-07",
       "name": "External Personnel Security",
       "family": "PS",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-10",
+      "name": "Threat Hunting",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-26",
+      "name": "Decoys",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
-      "id": "SI-05",
-      "name": "Security Alerts, Advisories, and Directives",
+      "id": "SI-06",
+      "name": "Security and Privacy Function Verification",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "important"
-    },
-    {
-      "id": "SR-10",
-      "name": "Inspection of Systems or Components",
-      "family": "SR",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 3,
-    "AT": 2,
-    "AU": 9,
+    "AC": 4,
+    "AT": 1,
+    "AU": 10,
     "CA": 1,
+    "CM": 5,
     "CP": 2,
-    "IA": 1,
-    "IR": 6,
-    "PL": 1,
+    "IA": 3,
+    "IR": 3,
     "PM": 2,
-    "PS": 2,
-    "RA": 2,
-    "SC": 1,
-    "SI": 3,
-    "SR": 1
-  }
+    "PS": 1,
+    "RA": 3,
+    "SA": 1,
+    "SC": 4,
+    "SI": 5
+  },
+  "threats": [
+    {
+      "id": "T-SMR-001",
+      "name": "An intruder stays unnoticed for months",
+      "description": "A patient attacker signs in with real accounts, moves little and copies data slowly, sometimes after using a flaw that nobody knows yet. Baselines and decoy accounts show behaviour that no known sign would. A monthly search goes through 12 months of records, and news of current attacks turns into new rules.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-06",
+        "RA-10",
+        "SC-26",
+        "AU-02",
+        "AU-11",
+        "PM-16",
+        "AU-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker who copies the habits of the account's owner can pass for them. Records older than 12 months are gone.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-002",
+      "name": "Ransomware starts before anyone reacts",
+      "description": "The attacker disables protection and starts encryption at night, minutes after gaining administrator rights. The agent stops known tools, a rule on deleted backup copies fires, and each listed machine is isolated at once while a person is paged. Alerts from the hours before are the best chance, so they get the same answer at night.",
+      "mitigatedBy": [
+        "SI-03",
+        "SI-04",
+        "IR-04",
+        "SC-07",
+        "AC-02",
+        "AU-06",
+        "PM-14"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Vital servers wait for a person. Files encrypted before the isolation have to be restored. Encryption that the agent doesn't recognise as such meets the hourly limit.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1486"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1490"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-005",
+      "name": "A stolen session or password is used",
+      "description": "The attacker replays a session cookie that has already passed the second factor, or cracks the password of a service account, and moves on to other systems. A rule flags the session on a new device and the service account on a laptop. The automation ends that account's sessions, and the analyst looks for others. SP-010 makes the theft harder.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-06",
+        "AU-12",
+        "AU-03",
+        "AC-02",
+        "IR-04",
+        "SC-26",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Use from the owner's own compromised computer looks normal. Some applications accept a session until it expires, whatever the sign-in service says.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1558.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-007",
+      "name": "An administrator's account deletes the logs",
+      "description": "An attacker with administrator rights clears the event log and stops the agent to hide what they did. The records left the machine within a minute, and the archive refuses changes even from its own administrator. The clearing of a log is an event that raises an alert.",
+      "mitigatedBy": [
+        "AU-09",
+        "AU-12",
+        "AU-11",
+        "AC-05",
+        "AC-06",
+        "SI-04",
+        "SC-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The last seconds before the agent stopped may be lost. Someone who can close the archive's whole account can remove it, which is why two people hold that right.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-008",
+      "name": "A real alert is lost among false ones",
+      "description": "The team closes hundreds of false alarms a week, and one real one with them. Rules that are nearly always wrong are corrected or withdrawn, related alerts become one case, and each arrives with the facts for a decision. A second opinion is a call away.",
+      "mitigatedBy": [
+        "AU-06",
+        "AU-07",
+        "CM-03",
+        "IR-05",
+        "AT-03",
+        "PM-14",
+        "CM-08",
+        "RA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "People tire, and a busy night is harder than a test. A corrected rule can also miss a variant of the attack."
+    },
+    {
+      "id": "T-SMR-009",
+      "name": "Built-in tools hide the attack",
+      "description": "The attacker brings no malware and works with PowerShell, remote management and other tools that administrators use. Process records with full command lines show what was started, by whom and from where. The baseline for each kind of system and role shows a tool in the wrong hands.",
+      "mitigatedBy": [
+        "AU-12",
+        "SI-04",
+        "CM-02",
+        "CM-06",
+        "RA-10",
+        "SI-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "On an administrator's own machine the same commands are ordinary.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1047"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1218"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-010",
+      "name": "A cloud account is attacked and nothing is recorded",
+      "description": "A team opens a new cloud account or region without logging, or the attacker switches logging off first. Logging is set for the whole organisation, outside the reach of one account's administrator. A stopped log raises an alert, and new accounts are compared with the list of sources.",
+      "mitigatedBy": [
+        "AU-02",
+        "AU-12",
+        "CM-06",
+        "CA-07",
+        "AU-05",
+        "CM-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An account opened on a private payment card appears in no list. Some services record less than you'd like, or charge extra for detail.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1535"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-012",
+      "name": "Encryption hides the attacker's traffic",
+      "description": "Commands and stolen data travel over HTTPS or DNS to an ordinary-looking address, and the network sensor sees only that something passed. The endpoint agent sees which program opened the connection. DNS records, destination, timing and volume show the rest, and outgoing traffic is allowed only through a proxy that records it.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-12",
+        "AU-06",
+        "AC-04",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Small amounts sent to a service that staff also use are hard to tell apart. SP-062 looks at the data itself.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1573"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1071.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1048"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-013",
+      "name": "The monitoring platform is taken over",
+      "description": "Its consoles reach every system, so an attacker or a dishonest colleague uses them to disable accounts, send files or mute the rule that would show them. The platform has a separate sign-in with hardware keys and roles that nobody combines. The automation's token can't run commands, the console refuses anything outside the list, and rules change only with a second person's approval.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "IA-09",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "CM-03",
+        "CM-05",
+        "SC-07",
+        "SI-02",
+        "PS-07",
+        "SA-09",
+        "AU-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in the product, or an attack on its supplier, gets past your roles. Two colleagues acting together do as well.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-014",
+      "name": "A log source goes silent and nobody notices",
+      "description": "An agent crashes, a certificate expires or an attacker stops the service, and the dashboard shows a calm week. The collector compares arrivals with the inventory and reports silence and sudden drops. The rules that depend on the source are marked as not working.",
+      "mitigatedBy": [
+        "AU-05",
+        "CM-08",
+        "CA-07",
+        "SI-06",
+        "AU-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A system missing from the inventory is missing here too. A source can keep sending while one kind of event has stopped.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.004"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-015",
+      "name": "An unapproved change goes unnoticed",
+      "description": "Someone opens a firewall port, adds an administrator or replaces a program file, by mistake or to come back later. The approved state is recorded, differences are found daily, and each is matched with a ticket or a release. What has no match becomes an alert.",
+      "mitigatedBy": [
+        "CM-02",
+        "CM-03",
+        "CM-05",
+        "CM-06",
+        "SI-07",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker can use an open ticket or the pipeline itself. SP-028 protects the pipeline.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1543"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1554"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-016",
+      "name": "An automatic action stops a vital service",
+      "description": "A false alarm, or an attacker who imitates one, makes the machine isolate a payment server, lock out every administrator or cut the link to a running plant. The list leaves out vital services, what they depend on and plant equipment, and the console refuses the rest. After five isolations in an hour a person approves each one, unless files are being encrypted. The person on duty can stop the automation.",
+      "mitigatedBy": [
+        "IR-08",
+        "IR-04",
+        "CM-08",
+        "AC-06",
+        "CM-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A listed device or identity may have become vital since the last review. A wrong alarm about encryption can isolate many laptops before a person stops it."
+    },
+    {
+      "id": "T-SMR-017",
+      "name": "The reaction destroys the evidence",
+      "description": "Isolation ends the attacker's connections, and an eager colleague restarts or reinstalls the machine. The way in can no longer be found. The agent saves the running state first, the power stays on, the clocks agree and the records are already in the archive. SP-036 then copies memory and disk.",
+      "mitigatedBy": [
+        "IR-04",
+        "IR-08",
+        "AU-08",
+        "AU-09",
+        "AU-11",
+        "AU-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "When encryption is spreading, isolation comes first and part of the state may be lost."
+    },
+    {
+      "id": "T-SMR-018",
+      "name": "The platform fails during an attack",
+      "description": "The detection engine is overloaded by a flood of records, loses its storage or is switched off by the attacker. A watcher outside the platform notices within 15 minutes. The archive goes on recording, the endpoint, sign-in and cloud consoles page the duty phone directly, and the rules run over the gap afterwards.",
+      "mitigatedBy": [
+        "AU-05",
+        "AU-04",
+        "SI-06",
+        "CP-09",
+        "CP-10",
+        "AU-09",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until the platform returns, nothing joins the separate alerts into one picture, and people see less.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1489"
+        }
+      ]
+    },
+    {
+      "id": "T-SMR-019",
+      "name": "Cost removes the records you need",
+      "description": "The bill doubles, and someone quietly switches off the largest source or shortens the retention. Months later it turns out to be the one that recorded the attack. Sources are ranked by the attacks they show, bulky ones go to the cheaper archive, and the security manager signs for each one left out.",
+      "mitigatedBy": [
+        "RA-03",
+        "AU-02",
+        "AU-04",
+        "AU-07",
+        "AU-11",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The choice is a judgement, and the next attack may need what you left out."
+    },
+    {
+      "id": "T-SMR-020",
+      "name": "Logs reveal passwords and personal data",
+      "description": "An application writes a token or a customer's details into its log, and the central store collects them from everywhere. An attacker or a curious colleague only has to search. The sources leave secrets out, the collector masks known forms, the archive is encrypted, and each search is recorded.",
+      "mitigatedBy": [
+        "AU-03",
+        "AU-11",
+        "AC-06",
+        "SC-08",
+        "SC-28",
+        "AU-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Masking finds the forms it knows. A name in free text gets through.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1654"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
+      ]
+    }
+  ]
 }

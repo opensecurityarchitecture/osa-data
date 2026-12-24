@@ -1,241 +1,1581 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-020",
   "slug": "email-tls",
   "joomla_id": 275,
   "title": "Email Transport Layer Security (TLS) Pattern",
-  "description": "Security architecture for protecting email communication at the infrastructure level using gateway-to-gateway TLS encryption. Addresses opportunistic and enforced TLS modes, MTA authentication, certificate management, and monitoring for organisations with many business partner connections.",
+  "description": "Security architecture for protecting email while it travels between organisations. Covers encryption that an attacker can't remove, a check on the receiving server, published policies (MTA-STS, DANE and TLS reporting), enforced TLS with named partners and sender authentication (SPF, DKIM and DMARC). It includes outsourced filtering and the response when delivery fails. Maps 40 NIST 800-53 controls to the mail gateway, the DNS records and the people who run them. Use it if your organisation exchanges business mail over the internet, with its own gateway or a supplier's.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-020",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Network & Communications",
     "status": "published",
     "type": "pattern",
     "datePublished": "2010-04-27",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 against RFC 8461 (MTA-STS), RFC 7672 (DANE), RFC 8460 (TLS reporting), RFC 9989 (DMARC), RFC 5321 (SMTP), NIST SP 800-177 Rev. 1, the NCSC's email security guidance, the CA/Browser Forum's Baseline Requirements and the current Microsoft and Google documentation."
   },
   "diagram": {
-    "svg": "/images/patterns/08_02_Pattern_020_001_Email_TLS.svg",
-    "png": "/images/OSA_images/patterns/08_02_Pattern_020_001_Email_TLS.png"
+    "svg": "/images/drawn/08_02_Pattern_020_001_Email_TLS.svg"
   },
-  "content": {
-    "description": "Email remains one of the most widely used communication channels in business, and one of the most vulnerable. Messages traverse the internet in clear text by default, passing through multiple mail transfer agents (MTAs) before reaching their destination. Any network observer along that path can read, modify, or inject messages. The Email TLS pattern addresses this by securing the transport layer between mail gateways, providing confidentiality and integrity protection for email in transit without requiring any action from end users.\n\nThe pattern operates at the SMTP level, using STARTTLS to upgrade plain-text MTA-to-MTA connections to TLS-encrypted sessions. It supports two modes: opportunistic TLS, where encryption is attempted but falls back to clear text if the receiving MTA does not support it, and enforced TLS, where the connection is refused if encryption cannot be established. Opportunistic TLS provides broad coverage with no delivery impact but cannot guarantee confidentiality. Enforced TLS guarantees encryption but risks blocking email delivery if the partner's MTA has a certificate issue, a misconfiguration, or a temporary failure. Most organisations use opportunistic TLS as the baseline and enforced TLS selectively for high-sensitivity business partners.\n\nThis is an infrastructure-level pattern -- it protects email between gateways, not end-to-end. Once a message arrives at the receiving MTA, it is decrypted and handled in clear text within the recipient's internal infrastructure. If a third-party email outsourcer operates the MTA, they have access to the decrypted message content. For organisations that require end-to-end confidentiality (sender to recipient), S/MIME or PGP-based encryption is needed in addition to or instead of this pattern. The Email TLS pattern is best understood as a baseline transport protection that covers the most exposed segment of the email delivery path.\n\nOrganisations with many business partners face particular challenges. Each enforced TLS connection is a point-to-point relationship that must be configured, tested, and monitored individually. Certificate changes, MTA upgrades, or network issues at the partner side can break enforced TLS connections without warning, causing email to queue or bounce. Continuous monitoring of TLS connection status is essential, along with operational procedures to temporarily relax enforcement when technical issues arise and re-enable it once resolved.\n\nModern email security has moved beyond basic TLS to include complementary standards: MTA-STS (RFC 8461) provides a mechanism for receiving domains to advertise their TLS policy and prevent downgrade attacks, DANE (RFC 7672) uses DNSSEC to bind certificates to domain names, and SMTP TLS Reporting (RFC 8460) enables receiving domains to report TLS connection failures back to senders. Together with SPF, DKIM, and DMARC for sender authentication, these standards form a layered email security architecture of which transport TLS is the foundation.",
-    "keyControlAreas": [
-      "Transport Encryption and Cryptographic Standards (SC-09, SC-13): Transmission confidentiality (SC-09) is the core control -- all email leaving the organisation should be encrypted in transit wherever possible. Use of cryptography (SC-13) governs which TLS versions and cipher suites are acceptable. Disable TLS 1.0 and 1.1; mandate TLS 1.2 as minimum with TLS 1.3 preferred. Configure strong cipher suites that provide forward secrecy (ECDHE). Ensure that the MTA's TLS implementation uses validated cryptographic libraries. For enforced TLS connections, require certificates from trusted CAs and verify the partner's certificate against their domain. For opportunistic TLS, accept self-signed certificates to maximise coverage but log and monitor the actual encryption state of all connections.",
-      "MTA Authentication and Boundary Protection (IA-03, SC-07): Device identification and authentication (IA-03) applies to the MTAs themselves -- in enforced TLS mode, both the sending and receiving MTA must present valid certificates to establish the encrypted channel. Certificate validation ensures you are communicating with the intended partner MTA, not a man-in-the-middle. Boundary protection (SC-07) governs the placement and configuration of mail gateways at the network perimeter. The mail gateway is a critical boundary device that mediates all inbound and outbound email; its TLS configuration directly determines the organisation's email transport security posture. Restrict SMTP relay access, implement connection-level controls, and ensure the mail gateway is hardened and regularly patched.",
-      "Information Flow and Access Control (AC-03, AC-04): Access enforcement (AC-03) controls who can configure TLS policies on the mail gateway -- this is a privileged operation that should be restricted to a small group of administrators with change control oversight. Information flow enforcement (AC-04) determines which email flows require enforced TLS versus opportunistic TLS. Policy should be risk-based: email to financial regulators, legal counsel, or partners exchanging sensitive data should use enforced TLS, while general business correspondence may use opportunistic TLS. Implement policy rules on the mail gateway that match destination domains to TLS enforcement levels.",
-      "Monitoring and Reporting (AU-06): Audit monitoring, analysis, and reporting (AU-06) is essential for operational effectiveness. Monitor all outbound email connections for TLS status: was TLS negotiated, which version and cipher suite was used, did certificate validation succeed. Alert on enforced TLS connection failures immediately -- these represent blocked email to business partners. For opportunistic TLS, track the percentage of connections that successfully negotiate encryption versus falling back to clear text. Generate periodic reports showing encryption coverage by partner domain. Use SMTP TLS Reporting (RFC 8460) where supported to receive failure reports from receiving domains. Feed monitoring data back into policy decisions about where to enable or mandate enforced TLS.",
-      "Documentation and Operational Procedures (SA-05): Information system documentation (SA-05) covers the operational procedures that make email TLS sustainable. Document all enforced TLS connections including partner domain, certificate details, renewal dates, and escalation contacts. Maintain runbooks for common failure scenarios: certificate expiry at partner, TLS negotiation failure, temporary enforcement relaxation and re-enablement. Document the decision criteria for when to enable enforced TLS for a new partner. Keep an inventory of all partner MTA certificates and their expiry dates, with automated alerting before expiry. For organisations using email outsourcers, document the TLS configuration between the outsourcer and the internal mail infrastructure."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Your teams",
+        "trust": "Named accounts, MFA, separate duties",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "names",
+        "name": "DNS and certificates",
+        "trust": "Public records, signed with DNSSEC",
+        "icon": "osa_dns"
+      },
+      {
+        "id": "mail",
+        "name": "Your mail system",
+        "trust": "Holds mailboxes; no direct internet mail",
+        "icon": "osa_server_mail",
+        "protected": true
+      },
+      {
+        "id": "edge",
+        "name": "Filtering supplier",
+        "trust": "Ends TLS; reads mail in clear text",
+        "icon": "osa_supplier"
+      },
+      {
+        "id": "outside",
+        "name": "Other organisations",
+        "trust": "Any server; TLS and identity unproven",
+        "icon": "osa_globe"
+      }
     ],
-    "assumptions": "Protection of email communication at the infrastructure level (gateway-to-gateway) provides sufficient protection for most business email. No end-to-end encryption is required for the general case, though it may be required for specific high-sensitivity communications. The organisation operates or contracts mail gateway (MTA) infrastructure that supports STARTTLS. Business partners' MTAs support TLS to a sufficient degree for opportunistic encryption to provide meaningful coverage. Certificate infrastructure (internal CA or public CA) is available for MTA certificate management. The organisation has operational capacity to monitor TLS connection status and respond to failures.",
-    "typicalChallenges": "Not every business partner's mail gateway supports TLS, and among those that do, many are misconfigured -- expired certificates, self-signed certificates, wrong hostnames, or outdated TLS versions. Enforced TLS connections require bilateral agreement and testing with each partner, which does not scale well when an organisation has hundreds of business partner domains. Email outsourcers add complexity: the TLS connection terminates at the outsourcer's MTA, meaning the outsourcer can read decrypted email content. Establishing enforced TLS through an outsourcer requires that the outsourcer's infrastructure meets the same requirements, which may not be configurable on a per-tenant basis. Not all MTAs support the additional requirements that outsourcers impose for enforced TLS establishment. Certificate lifecycle management across many partner connections is operationally demanding. Downgrade attacks against opportunistic TLS (stripping the STARTTLS advertisement) remain a risk without MTA-STS or DANE deployment.",
-    "indications": "Apply this pattern as a baseline for all organisations that send and receive email over the internet. It is a transparent solution that requires no end-user interaction and provides immediate confidentiality improvement for email in transit. It is particularly important for organisations with many business partners exchanging sensitive information (financial services, healthcare, legal, government), where regulatory requirements may mandate encryption of data in transit. Use enforced TLS selectively for high-sensitivity partner connections where both parties can commit to maintaining TLS capability. Combine with SPF, DKIM, and DMARC for a comprehensive email security posture.",
-    "contraIndications": "This pattern is insufficient when email communication must be protected end-to-end from the sender's workstation to the recipient's workstation -- for example, when email content must remain confidential even from the organisation's own mail administrators or email outsourcer. In such cases, use S/MIME or PGP-based message-level encryption. This pattern also does not protect email stored at rest on mail servers or in mailboxes. It is not a substitute for email content filtering, anti-malware scanning, or sender authentication (SPF/DKIM/DMARC), which address different threat categories.",
-    "threatResistance": "This pattern protects against eavesdropping on email in transit over the internet, preventing passive network observers from reading confidential business communications. Enforced TLS additionally resists active man-in-the-middle attacks by requiring certificate validation. A number of residual risks remain: confidentiality is not guaranteed within the company's intranet after the message arrives at the gateway. If a third-party outsourcer provides MTA functionality, they can read decrypted email unless a separate TLS connection protects the outsourcer-to-internal-server hop. Availability risk exists for enforced TLS connections -- email is blocked if encryption fails, requiring continuous monitoring and rapid response. Opportunistic TLS does not guarantee encryption and is vulnerable to downgrade attacks where an attacker strips the STARTTLS advertisement. TLS stack vulnerabilities could allow eavesdropping on otherwise encrypted connections. In opportunistic TLS mode, self-signed certificates are accepted, meaning MTA identity is not verified."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for which mail needs enforced TLS, the partner agreements and the supplier's contract.",
+        "answersFor": [
+          "AC-04",
+          "CA-03",
+          "CP-02",
+          "IA-08",
+          "RA-03",
+          "SA-09",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Approves each timed exception, and decides who may change the mail policy.",
+        "answersFor": [
+          "AC-02",
+          "AC-05",
+          "AC-06",
+          "CM-03",
+          "CM-05",
+          "IA-02"
+        ]
+      },
+      {
+        "id": "administrators",
+        "name": "Mail Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Accountable for the gateway's settings, resolver, certificates, keys, filters and updates.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "CM-06",
+          "IA-09",
+          "SA-05",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-13",
+          "SC-17",
+          "SC-21",
+          "SC-24",
+          "SC-28",
+          "SI-02",
+          "SI-03",
+          "SI-07",
+          "SI-08"
+        ]
+      },
+      {
+        "id": "dns-admin",
+        "name": "DNS Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Accountable for the mail records in DNS, their signatures and their inventory.",
+        "answersFor": [
+          "CM-08",
+          "SC-20",
+          "SC-22"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Accountable for the logs and reports, for each alert and for the response to an interception.",
+        "answersFor": [
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "CA-07",
+          "IR-04",
+          "RA-05",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "log-store",
+        "name": "Logs and reports",
+        "zone": "people",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Keeps the gateway's records and the reports from other mail systems, out of reach of the gateway's administrators."
+      },
+      {
+        "id": "dns",
+        "name": "DNS service",
+        "zone": "names",
+        "kind": "service",
+        "icon": "osa_dns",
+        "description": "Publishes the records that steer your mail and prove where it comes from."
+      },
+      {
+        "id": "policy-host",
+        "name": "Policy web host",
+        "zone": "names",
+        "kind": "service",
+        "icon": "osa_server_web",
+        "description": "Serves your MTA-STS policy file over HTTPS."
+      },
+      {
+        "id": "authority",
+        "name": "Certificate authority",
+        "zone": "names",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "Issues the certificates for your mail servers and the policy web host."
+      },
+      {
+        "id": "mail-system",
+        "name": "Mail system",
+        "zone": "mail",
+        "kind": "system",
+        "icon": "osa_server_mail",
+        "description": "Holds the mailboxes, on your own servers or in a cloud service."
+      },
+      {
+        "id": "supplier",
+        "name": "Filtering Supplier",
+        "zone": "edge",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Runs the gateway under contract, and answers to the Service Owner for who opens your mail."
+      },
+      {
+        "id": "gateway",
+        "name": "Mail gateway",
+        "zone": "edge",
+        "kind": "system",
+        "icon": "osa_server_gateway",
+        "description": "The only route for mail in and out. It ends each TLS connection and opens a new one."
+      },
+      {
+        "id": "inbound",
+        "name": "Inbound filter",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_filter",
+        "description": "Checks the sending domain, and scans for spam and malware.",
+        "partOf": "gateway"
+      },
+      {
+        "id": "outbound",
+        "name": "Outbound relay",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_server_proxy",
+        "description": "Checks each receiving server and delivers the mail.",
+        "partOf": "gateway"
+      },
+      {
+        "id": "resolver",
+        "name": "Validating resolver",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_search",
+        "description": "Looks up other domains' records and refuses an answer with a bad signature.",
+        "partOf": "gateway"
+      },
+      {
+        "id": "partner",
+        "name": "Partner Mail Administrator",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "partner",
+        "description": "Runs a partner's mail server, and agrees the TLS settings with you."
+      },
+      {
+        "id": "recipient-records",
+        "name": "Recipient's mail records",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_dns",
+        "description": "The recipient's MX and TLSA records and MTA-STS policy."
+      },
+      {
+        "id": "partner-server",
+        "name": "Partner's mail server",
+        "zone": "outside",
+        "kind": "system",
+        "icon": "osa_server_mail",
+        "description": "A server with an agreed name, certificate issuer and contact."
+      },
+      {
+        "id": "other-servers",
+        "name": "Other mail servers",
+        "zone": "outside",
+        "kind": "system",
+        "icon": "osa_server_mail",
+        "description": "Every other server that sends mail to you or receives it."
+      }
+    ],
+    "routes": [
+      {
+        "from": "mail",
+        "to": "outside",
+        "through": "gateway"
+      },
+      {
+        "from": "outside",
+        "to": "mail",
+        "through": "gateway"
+      }
+    ],
+    "map": [
+      ". . partner-server recipient-records other-servers partner",
+      "mail-system gateway gateway gateway gateway supplier",
+      "dns policy-host authority . . .",
+      "dns-admin administrators security-manager security-operations log-store owner"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "send",
+        "name": "Send"
+      },
+      {
+        "id": "receive",
+        "name": "Receive"
+      },
+      {
+        "id": "run",
+        "name": "Monitor"
+      },
+      {
+        "id": "fail",
+        "name": "Respond to a failure"
+      }
+    ],
+    "flows": [
+      {
+        "id": "agree",
+        "phase": "set",
+        "from": "owner",
+        "to": "partner",
+        "does": "Agree enforced TLS with partners",
+        "note": "Register: server names, issuer, TLS 1.2+, contacts, yearly review",
+        "test": "Pick three partners from the register. Expect a current agreement, and a contact who answers a call.",
+        "icon": "osa_contract",
+        "controls": [
+          "CA-03",
+          "AC-04",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "limit",
+        "phase": "set",
+        "from": "owner",
+        "to": "supplier",
+        "does": "Limit the supplier's access",
+        "note": "Contract: named staff, access log, retention in days, TLS set per partner",
+        "test": "Ask who at the supplier opened your mail last month. Expect named people, each with a ticket you recognise.",
+        "see": "SP-042",
+        "icon": "osa_contract",
+        "controls": [
+          "SA-09",
+          "AC-02",
+          "AC-06",
+          "SI-12",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "records",
+        "phase": "set",
+        "from": "dns-admin",
+        "to": "dns",
+        "does": "Publish signed mail records",
+        "note": "MX, SPF, DKIM, DMARC, MTA-STS, TLSRPT, TLSA records from Git; DNSSEC-signed",
+        "test": "Query each record through a validating resolver. Expect the AD flag, and the values held in Git.",
+        "see": "SP-061",
+        "icon": "osa_repository",
+        "controls": [
+          "SC-20",
+          "SC-22",
+          "CM-03",
+          "CM-08",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "policy",
+        "phase": "set",
+        "from": "administrators",
+        "to": "policy-host",
+        "does": "Publish the TLS policy",
+        "note": "MTA-STS over HTTPS: a month in testing, then enforce; max_age 2+ weeks",
+        "test": "Fetch mta-sts.txt and compare it with your MX records. Expect mode enforce and every server listed.",
+        "icon": "osa_policy",
+        "controls": [
+          "CM-06",
+          "CM-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "renew",
+        "phase": "set",
+        "from": "gateway",
+        "to": "authority",
+        "does": "Renew the certificates",
+        "note": "ACME renewal; TLSA for a new key live two TTLs before the key is used",
+        "test": "Force a renewal on one server. Expect a new certificate, passing DANE and MTA-STS checks, and no held mail.",
+        "see": "SP-057",
+        "icon": "osa_certificate",
+        "controls": [
+          "SC-17",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sign",
+        "phase": "send",
+        "from": "mail-system",
+        "to": "gateway",
+        "does": "Sign and send the message",
+        "note": "DKIM signature, RSA 2048-bit or more; TLS 1.2+, both certificates checked",
+        "test": "Send to a test mailbox elsewhere. Expect dkim=pass for your domain. Try port 25 directly. Expect a block.",
+        "icon": "osa_mail",
+        "controls": [
+          "IA-09",
+          "SC-08",
+          "SI-07",
+          "SC-07"
+        ]
+      },
+      {
+        "id": "lookup",
+        "phase": "send",
+        "from": "gateway",
+        "to": "recipient-records",
+        "does": "Look up the recipient's policy",
+        "note": "DNSSEC-validated MX and TLSA lookup; MTA-STS policy fetched over HTTPS",
+        "test": "Send to a test domain with a broken DNSSEC signature. Expect the mail held and the reason in the log.",
+        "icon": "osa_search",
+        "controls": [
+          "SC-21",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "named",
+        "phase": "send",
+        "from": "gateway",
+        "to": "partner-server",
+        "does": "Require TLS for named partners",
+        "note": "TLS 1.2+, trusted issuer and agreed server name, or the mail isn't sent",
+        "test": "Give a test partner server a certificate with the wrong name. Expect the mail held or returned, and never delivered.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-04",
+          "SC-08",
+          "SC-13",
+          "IA-09"
+        ]
+      },
+      {
+        "id": "others",
+        "phase": "send",
+        "from": "gateway",
+        "to": "other-servers",
+        "does": "Encrypt mail to everyone else",
+        "note": "TLS always tried; the recipient's DANE or MTA-STS policy enforced",
+        "test": "Strip STARTTLS on the route to a test domain in enforce mode. Expect the mail held, never sent in clear text.",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-08",
+          "SC-13",
+          "AC-04",
+          "IA-09"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "receive",
+        "from": "other-servers",
+        "to": "gateway",
+        "does": "Check the sending domain",
+        "note": "SPF, DKIM and DMARC checked over TLS; spam and malware scanned",
+        "test": "Send a message from outside in your own domain's name, unsigned. Expect dmarc=fail, and the message refused or quarantined.",
+        "see": "SP-048",
+        "icon": "osa_filter",
+        "controls": [
+          "IA-09",
+          "SI-08",
+          "SI-03",
+          "SI-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "pass",
+        "phase": "receive",
+        "from": "gateway",
+        "to": "mail-system",
+        "does": "Accept only the gateway's mail",
+        "note": "Connector requires the gateway's certificate; other sources refused",
+        "test": "Send a message straight to the mail system's own address, past the MX record. Expect a refusal.",
+        "see": "SP-016",
+        "icon": "osa_link",
+        "controls": [
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "record",
+        "phase": "run",
+        "from": "gateway",
+        "to": "log-store",
+        "does": "Record how each message was sent",
+        "note": "TLS version, cipher, certificate result and policy, for each delivery",
+        "test": "Pick a delivery from last week. Expect its TLS version, certificate result and the policy applied.",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-03",
+          "AU-09",
+          "AU-11",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "reports",
+        "phase": "run",
+        "from": "other-servers",
+        "to": "log-store",
+        "does": "Receive reports from senders",
+        "note": "Daily TLSRPT and DMARC reports, DKIM-signed or sent over HTTPS",
+        "test": "Put a wrong server name in a test domain's policy, in testing mode. Mail it from Gmail. Expect a failure report in two days.",
+        "icon": "osa_document",
+        "controls": [
+          "CA-07",
+          "AU-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "run",
+        "from": "log-store",
+        "to": "security-operations",
+        "does": "Investigate failed TLS checks",
+        "note": "Alert on held mail, clear text to a partner, expiry and changed records",
+        "test": "Break one test partner's certificate. Expect a named person looking at the alert within the hour.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "IR-04",
+          "CA-07"
+        ]
+      },
+      {
+        "id": "hold",
+        "phase": "fail",
+        "from": "gateway",
+        "to": "gateway",
+        "does": "Hold mail when a check fails",
+        "note": "Encrypted queue; retries for 5 days; OSA recommends a warning within 4 hours",
+        "test": "Turn off TLS on a test partner server. Expect mail held, a warning to the sender, and delivery once TLS is back.",
+        "see": "SP-019",
+        "icon": "osa_queue",
+        "controls": [
+          "SC-24",
+          "SC-28",
+          "CP-02",
+          "AC-04"
+        ]
+      },
+      {
+        "id": "exception",
+        "phase": "fail",
+        "from": "security-manager",
+        "to": "gateway",
+        "does": "Approve a timed exception",
+        "note": "Two people, one partner; OSA recommends an automatic end within 24 hours",
+        "test": "Request an exception and approve it yourself. Expect a refusal. Have another person approve. Expect it to end.",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-03",
+          "CM-05",
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps agree the rules and publish them. The next follow a message out through the gateway, and another one in. Monitoring and the response to a failed check come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Most mail between organisations is now encrypted on the way. The encryption is still optional in the mail protocol, SMTP, and many servers accept any certificate or none at all. An attacker on the route can remove the offer of encryption, or answer in place of the real server, and the mail still goes. This pattern makes the encryption compulsory where it matters and checks who is at the other end.\n\nThe receiving domain says what to expect. It publishes a policy that senders must use TLS and check the server's certificate, through MTA-STS, DANE or both. Your gateway enforces the policies that others publish, and you publish your own for the mail that comes to you. For a few named partners you also agree the settings directly, and your gateway holds the mail if any of them fails.\n\nAll of this rests on DNS. An MX record says which server receives a domain's mail, and other records hold the policies and keys. So the pattern signs your records, controls who may change them and checks the answers your gateway receives.\n\nTLS protects a message from one server to the next. Each gateway on the way decrypts it, and a supplier that filters your mail can read it. The pattern says what to put in that supplier's contract, and when to encrypt the message itself. If you run the gateway yourself, you take the supplier's place.\n\nIf Microsoft 365 or Google Workspace is your whole mail service, that provider is the mail system and the supplier in one. Turn on DKIM signing for your domain. The provider looks after its own servers' certificates, resolver and queue, and step 11 needs no connector. You still publish the records and the policy, set TLS for named partners, read the reports and control exceptions.\n\nThe pattern also covers SPF, DKIM and DMARC, which show the domain a message came from. They use the same DNS records, the same gateway and the same reports, and no other OSA pattern sets them up. SP-048 begins where a message passes these checks and is still false.",
+    "keyControlAreas": [
+      "Set a TLS level for each destination (AC-04, RA-03): \"Enforced TLS\" has three meanings. Level one requires encryption and checks no identity. Level two also checks the receiving server's certificate, for a trusted issuer and an expected name. Level three adds a certificate from the sending server, so that both sides are checked. In this pattern, enforced means level two. Use it for each partner who receives your confidential mail. For everyone else, encrypt whenever TLS is offered, and apply the full check when they publish a policy.",
+      "Agree enforced TLS with partners (CA-03, IA-08): Record the server names, the certificate issuer, the lowest TLS version and a contact on each side, whom you have called on a number you already held. Match on the name and the issuer, because the certificate itself changes often. For level three, agree on a private issuer, because public authorities are leaving client certificates. Let's Encrypt stopped on 8 July 2026. Ask each partner to publish MTA-STS or DANE as well.",
+      "Limit the supplier's access (SA-09, AC-02, AC-06, SI-12): The supplier's gateway reads every message, so the contract has to say who may open one and how you see each access. It sets how many days mail and quarantine are kept, and how fast flaws are fixed. Check that you can set TLS for each partner on the supplier's side. Microsoft 365 and Google Workspace come with standard terms, and only some editions let you approve or log staff access. For mail that the supplier must never read, encrypt the message with S/MIME or OpenPGP, or send a link through SP-019.",
+      "Publish signed mail records (SC-20, SC-22, CM-08): Keep the MX, SPF, DKIM, DMARC, MTA-STS, TLSRPT and TLSA records in a repository, each with an owner. A TLSA record belongs in the zone of the server's name, so a supplier publishes the ones for its own servers. Sign your zone with DNSSEC, so that a forged MX answer fails validation. Since 15 March 2026 public certificate authorities validate DNSSEC too, which makes a false certificate harder to get. For a domain that neither sends nor receives mail, publish the SPF record \"v=spf1 -all\", a DMARC policy of reject and a null MX. SP-061 locks the names at the registrar.",
+      "Publish the TLS policy (CM-06, CM-05): Publish the TLSRPT record first, to get the reports. Run MTA-STS in testing mode for at least a month, with a max_age of one day. Then switch to enforce, with two weeks or more. From then on, a wrong name or an expired certificate on your mail server stops mail from every sender who checks. Before you move an MX record, change the policy file, then its id in DNS, and wait for the old record to expire. DANE has no testing mode, so compare each TLSA record with the running server first. It needs DNSSEC on your zone and on the zone of the server's name. DANE also protects the first message from a new sender, and its failure overrides an MTA-STS pass. Exchange Online publishes the TLSA record for you, and leaves the MTA-STS file to you.",
+      "Renew the certificates (SC-17, SC-12): Automate renewal on every mail server and on the policy web host. SP-057 has the dates when public certificates get shorter lives. For DANE, keep the same key at renewal, or publish the record for the new key at least two TTLs before the server uses it. The form \"3 1 1\" names the key alone, so it survives a renewal with the same key.",
+      "Sign and send the message (SI-07, IA-09): DKIM signs a message with your domain's key. Sign at the last system that alters the message. Give each service that sends for you its own key for your domain, and withdraw the key when the contract ends. SPF fails when a message is forwarded, so never rely on SPF alone. Keep DMARC at none for at least a month, and until the reports show every real sender passing. Keep quarantine as long again before reject. RFC 9989 advises against reject where your staff post to mailing lists, which often alter a message. Leave that domain at quarantine. Put automatic mail on a subdomain, and take that one to reject first.",
+      "Enforce the recipient's policy (SC-21, SC-08, SC-13): Give the gateway a resolver that validates DNSSEC, on the same host or the same protected network. Require TLS 1.2 and prefer 1.3 wherever a policy or an agreement applies. Test the word \"required\" in your product, since some settings encrypt and skip the name check. To everyone else, an old TLS version still beats clear text, so check your log for who needs one before you refuse it.",
+      "Check the sending domain (SI-08, SI-03): Check SPF, DKIM and DMARC on all mail from outside. A mailing list may have altered a message that fails, so RFC 9989 asks for more evidence before you refuse it. Until then, quarantine it. Remove any result header that arrived with it. Scan for spam and malware there too. A stolen mailbox passes every check, and SP-048 covers that case.",
+      "Accept only the gateway's mail (SC-07): A cloud mail service has an address of its own, and mail sent there misses a separate filter. Set its connector to accept mail with the gateway's certificate and refuse the rest. In Exchange Online, also turn on Reject Direct Send, with or without a separate gateway. It refuses anonymous mail with your own domain as the envelope sender, and lets other mail through. Block outbound port 25 from everything except the route to the gateway.",
+      "Record and watch each connection (AU-02, AU-03, AU-06, AU-09, AU-11, CA-07, SI-04): Your gateway's log shows how your outbound mail travelled. TLSRPT covers the other direction: the systems that send to you report each day on the connections they made. Alert on held mail, clear text to a named partner, a certificate overdue for renewal and a record that, seen from outside, differs from your repository. OSA recommends keeping the logs for a year, where the gateway's administrators can't change them.",
+      "Hold mail when a check fails (SC-24, SC-28, CP-02, SA-05): Keep the mail in an encrypted queue. RFC 5321 says to keep trying for at least four to five days. OSA recommends a warning to the sender within four hours, so that they can use SP-019 for an urgent file. Exchange Online returns the mail after 24 hours at most, and Gmail returns it at once when its TLS setting for a partner fails. Write a runbook for an expired certificate, a wrong name, missing TLS, a DNSSEC error and an outage at the supplier. Give a backup mail server the same policy and filter.",
+      "Approve a timed exception (CM-03, AC-05, IA-02, IR-04): An attacker can break the TLS handshake and wait for you to turn the check off, so treat each request as a possible attack. Call the partner's contact, and test from another network. If only your own route fails, open an incident (SP-036). If the partner has a new server, enter the name or key that the contact reads to you, and keep the check on. Failing that, one person asks for an exception and another approves. It covers one partner and skips the name check alone. Mail stays held if the partner offers no TLS. OSA recommends an end within 24 hours: schedule the change back if your product can't. Follow the same rule before you set your own MTA-STS policy back to testing.",
+      "Patch and test the gateway (SI-02, RA-05): The gateway faces the internet and handles all your mail in clear text. SP-038 sets the fix times and how often to scan. Scan every mail server from outside, including the backup, for its TLS versions, certificate and software."
+    ],
+    "assumptions": "You exchange business mail with many organisations, and only a few will agree special settings. A supplier or your own team runs a gateway in front of your mailboxes. You control the DNS records of your domains, and can host a small file on a web server. Some recipients will publish no policy for years. An attacker may control a network between two mail servers.",
+    "typicalChallenges": "Nobody has a full list of the services that send mail in your name, so DMARC stays at none. A partner changes its mail provider, and the agreed server name is wrong the next morning. The supplier's product can require TLS and has no setting for the name check. The policy file sits on a web server that nobody maintains, and a new MX record never reaches it. In a 2025 study by Virginia Tech and others, nearly 30% of the domains with an MTA-STS record had it configured wrongly. A held contract is urgent, and the business asks for the check to be switched off. DNSSEC isn't offered by the DNS provider you have.",
+    "indications": "Use this pattern when you exchange mail with other organisations over the internet. It matters most where partners receive confidential mail from you: law, finance, health care and government. Use it when a customer or a regulator asks for enforced TLS, when you hand filtering to a supplier or change that supplier, and when others send mail in your domain's name.",
+    "contraIndications": "Transport encryption is too little when the administrators, the filtering supplier or the recipient's provider must be kept from reading the message. Encrypt the message itself with S/MIME or OpenPGP, or share a file through SP-019. The pattern leaves out mail at rest in mailboxes, and the way people's mail apps connect. It can't tell you whether a sender is truthful: SP-048 covers fraud by impostors, and SP-014 the training of staff. SP-021 covers chat and meetings.",
+    "threatResistance": "Someone who listens to the network between two servers learns little, and someone who interferes with a protected delivery causes a delay and an alert. Receivers that apply DMARC refuse or quarantine mail that falsely uses your exact domain. Some risk remains. A recipient with no policy still gets mail that an attacker can divert or read. The first MTA-STS lookup can be blocked. The supplier and the recipient's systems hold your mail in clear text. A lookalike domain passes every check here.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Your domain names are locked at the registrar, and the DNS service supports DNSSEC.",
+        "pattern": "SP-061"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Certificates renew by machine on each mail server.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators sign in with a second factor that resists phishing.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff have an approved way to send a file when mail is held.",
+        "pattern": "SP-019"
+      }
+    ]
   },
   "examples": {
-    "Mail gateway platforms with TLS support": [
-      "Microsoft Exchange Online with mandatory TLS 1.2 for Office 365 connectors and partner enforced TLS",
-      "Proofpoint Email Protection with per-domain TLS policy enforcement and monitoring",
-      "Cisco Email Security Appliance (ESA) with TLS policy tables and certificate management",
-      "Postfix MTA with tls_policy_maps for per-destination enforced TLS configuration"
+    "Law Firm on Exchange Online": [
+      "Connectors for fourteen clients and three courts require a trusted issuer and an agreed name",
+      "Inbound DANE is on, with the MX record under mx.microsoft",
+      "A static website serves the MTA-STS file in enforce mode",
+      "Exchange Online returns held mail after 24 hours, so staff send urgent files through the file exchange"
     ],
-    "Modern email security standards": [
-      "MTA-STS (RFC 8461) policy publication via DNS and HTTPS to prevent TLS downgrade attacks",
-      "DANE (RFC 7672) with TLSA DNS records for certificate pinning via DNSSEC",
-      "SMTP TLS Reporting (RFC 8460) for receiving TLS connection failure reports from partner domains",
-      "STARTTLS Everywhere (EFF) initiative promoting universal email transport encryption"
+    "Manufacturer with a Supplier": [
+      "The MX record points to the filtering supplier, and its console enforces TLS for twenty partners",
+      "The mail service refuses anything without the supplier's certificate",
+      "The supplier sends a monthly list of its staff who opened a message",
+      "Each of nine services that send for the company has its own DKIM key"
     ],
-    "Monitoring and reporting tools": [
-      "Google Postmaster Tools showing TLS encryption rates for email sent to Gmail",
-      "Hardenize platform for monitoring MTA TLS configuration and certificate status",
-      "CheckTLS.com for testing and verifying TLS support on partner mail gateways"
+    "Government Agency": [
+      "Two Postfix servers use the level dane by default and secure for named partners",
+      "Each server has its own validating resolver",
+      "Changes to mail records need two people, and a check from outside runs every five minutes",
+      "Reports go to a reader hosted by the agency"
+    ],
+    "Charity on Google Workspace": [
+      "The TLS setting requires a signed certificate and a matching host name for the bank and the auditor, and staff know that Gmail returns the mail if either fails",
+      "MTA-STS went to enforce after six weeks of clean reports",
+      "Newsletters use a subdomain with DMARC at reject",
+      "Two unused domains have a null MX and the SPF record \"v=spf1 -all\""
     ],
     "Developing Areas": [
-      "MTA-STS adoption remains stubbornly low despite being standardised since 2018 (RFC 8461). As of 2025, fewer than 5% of domains publish MTA-STS policies, meaning the vast majority of email remains vulnerable to STARTTLS downgrade attacks by active network adversaries. The chicken-and-egg problem persists: senders have little incentive to check for MTA-STS policies when so few receivers publish them, and receivers see limited value in publishing when few senders enforce. Google and Microsoft's adoption has helped, but the long tail of smaller mail operators remains exposed.",
-      "DANE/TLSA deployment is technically superior to MTA-STS for preventing man-in-the-middle attacks on SMTP connections, but it requires DNSSEC, which itself has limited deployment. Fewer than 10% of domains are DNSSEC-signed, and many DNS hosting providers and registrars still do not support it natively. The operational complexity of managing DNSSEC key rollovers alongside TLSA certificate records creates a maintenance burden that deters adoption, leaving DANE as a theoretically excellent but practically niche solution.",
-      "DMARC enforcement at p=reject is progressing but unevenly. While major email providers now require DMARC for bulk senders, many organisations still run DMARC in monitor-only mode (p=none) for years due to fear of blocking legitimate email from misconfigured third-party senders. The gap between DMARC deployment (growing rapidly) and DMARC enforcement (growing slowly) means that email spoofing protection is weaker in practice than aggregate statistics suggest.",
-      "Email authentication for AI-generated content is an emerging concern with no established standards. As AI systems increasingly send email on behalf of organisations -- automated responses, AI-drafted communications, agent-to-agent messaging -- the question of how to authenticate and attribute machine-generated email within existing SPF/DKIM/DMARC frameworks is unresolved. The potential for AI to generate highly convincing phishing emails at scale makes sender authentication more critical than ever, yet the protocols were designed for human-originated messaging patterns."
+      "Exchange Online checks DANE on outbound mail by default. It has offered inbound DANE since October 2024, and you still turn that on for each domain. In April 2026 Microsoft announced a setup wizard, and signed server names for new domains by the end of the year. Check whether your tenant has either. Since March 2026 an outbound connector can make DANE mandatory.",
+      "Google's guidance for Gmail covers MTA-STS and TLS reporting. On 24 December 2026 OSA found no TLSA record and no DNSSEC signature for the server names in gmail.com's MX records, so DANE did not protect mail to Gmail that day. OSA found no statement from Google about its plans. Publish both policies for your own domain, because senders differ in which one they read.",
+      "DMARC became an IETF standard in May 2026 as RFC 9989, which replaces RFC 7489. The reports have their own standards, RFC 9990 and RFC 9991. The new text drops the pct tag, adds a t tag for testing and changes how a receiver finds the policy for a subdomain, so review your records.",
+      "Regulation (EU) 2024/2690 asks cloud, DNS, managed service and other digital providers under NIS2 to plan their move to modern email standards. The NCSC closed Mail Check on 31 March 2026, so its users need another reader for their reports. Microsoft made Reject Direct Send generally available on 16 November 2026, and is turning it on by default for new tenants.",
+      "The EFF stopped taking entries for its STARTTLS Everywhere list in April 2020. Remove the list from a gateway that still uses it, and rely on MTA-STS and DANE."
     ]
   },
   "references": [
     {
-      "title": "RFC 8314: Cleartext Considered Obsolete (Use of TLS for Email)",
-      "url": "https://datatracker.ietf.org/doc/html/rfc8314",
-      "note": "IETF standard declaring cleartext email protocols obsolete and mandating TLS for email submission and access protocols."
-    },
-    {
       "title": "RFC 8461: SMTP MTA Strict Transport Security (MTA-STS)",
-      "url": "https://datatracker.ietf.org/doc/html/rfc8461",
-      "note": "Standard for MTA-STS, allowing receiving domains to declare their TLS policy and prevent STARTTLS downgrade attacks."
+      "url": "https://www.rfc-editor.org/rfc/rfc8461.html",
+      "note": "How a domain tells senders to use TLS and check the server, with the testing and enforce modes. Section 10 lists what it can't stop."
     },
     {
       "title": "RFC 7672: SMTP Security via Opportunistic DANE TLS",
-      "url": "https://datatracker.ietf.org/doc/html/rfc7672",
-      "note": "Defines DANE for SMTP, using DNSSEC-authenticated TLSA records to verify MTA certificates and prevent man-in-the-middle attacks."
+      "url": "https://www.rfc-editor.org/rfc/rfc7672.html",
+      "note": "How a signed DNS record names the key of a mail server, and what a sender does when the check fails."
     },
     {
-      "title": "NIST SP 800-177 Rev 1: Trustworthy Email",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-177/rev-1/final",
-      "note": "Comprehensive NIST guidance on email security including transport security (STARTTLS), sender authentication (SPF/DKIM/DMARC), and end-to-end encryption (S/MIME)."
+      "title": "RFC 8460: SMTP TLS Reporting",
+      "url": "https://www.rfc-editor.org/rfc/rfc8460.html",
+      "note": "The daily report from a sending system to the domain that receives the mail."
     },
     {
-      "title": "M3AAWG TLS Best Practices",
-      "url": "https://www.m3aawg.org/sites/default/files/doc_files/tls-for-mail-m3aawg-baseline-recommendations-april-2026_0.pdf",
-      "note": "Industry best practices from the Messaging, Malware and Mobile Anti-Abuse Working Group for SMTP TLS deployment and configuration."
+      "title": "Microsoft: Set-TransportConfig",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/set-transportconfig",
+      "note": "How long Exchange Online keeps trying to deliver a message: 24 hours by default, and 12 at the least."
     },
     {
-      "title": "NCSC Email Security and Anti-Spoofing Guidance",
-      "url": "https://www.ncsc.gov.uk/collection/email-security-and-anti-spoofing",
-      "note": "UK National Cyber Security Centre guidance on email security including TLS configuration, MTA-STS, and DMARC deployment."
+      "title": "RFC 9989: Domain-Based Message Authentication, Reporting, and Conformance (DMARC)",
+      "url": "https://www.rfc-editor.org/rfc/rfc9989.html",
+      "note": "The current DMARC standard, from May 2026. Section 7.4 explains what reject does to forwarded mail and mailing lists."
+    },
+    {
+      "title": "NIST SP 800-177 Rev. 1: Trustworthy Email",
+      "url": "https://csrc.nist.gov/pubs/sp/800/177/r1/final",
+      "note": "NIST's guide to SPF, DKIM, DMARC, TLS between servers and S/MIME. February 2019, and still current."
+    },
+    {
+      "title": "NCSC: Using MTA-STS to protect the privacy of your emails",
+      "url": "https://www.ncsc.gov.uk/collection/email-security-and-anti-spoofing/using-mta-sts-to-protect-the-privacy-of-your-emails",
+      "note": "The steps from testing to enforce, with example records. Part of the NCSC's collection on email security and anti-spoofing."
+    },
+    {
+      "title": "Microsoft: How SMTP DANE works",
+      "url": "https://learn.microsoft.com/en-us/exchange/security-and-compliance/how-dane-secures-email",
+      "note": "How Exchange Online checks DANE on outbound mail, and how to turn it on for a domain that receives mail there."
+    },
+    {
+      "title": "Microsoft: Enhance mail flow with MTA-STS",
+      "url": "https://learn.microsoft.com/en-us/exchange/security-and-compliance/enhance-mail-flow-using-strict-transport-security",
+      "note": "What Exchange Online checks by default, and how to host the policy file yourself."
+    },
+    {
+      "title": "Microsoft: Reject Direct Send now Generally Available in Exchange Online",
+      "url": "https://techcommunity.microsoft.com/blog/exchange/reject-direct-send-now-generally-available-in-exchange-online/4573787",
+      "note": "What the setting blocks and what it leaves open, and how to find senders that depend on it. 16 November 2026."
+    },
+    {
+      "title": "Google Workspace: Send email over a secure TLS connection",
+      "url": "https://knowledge.workspace.google.com/admin/gmail/advanced/send-email-over-a-secure-tls-connection",
+      "note": "How to require TLS, a signed certificate and a matching host name for listed domains."
+    },
+    {
+      "title": "CA/Browser Forum: TLS Baseline Requirements",
+      "url": "https://cabforum.org/working-groups/server/baseline-requirements/requirements/",
+      "note": "The duty of authorities to validate DNSSEC and read CAA records before they issue, and the limits on certificate life."
+    },
+    {
+      "title": "Let's Encrypt: Ending TLS Client Authentication Certificate Support in 2026",
+      "url": "https://letsencrypt.org/2025/05/14/ending-tls-client-authentication",
+      "note": "Why public certificates no longer serve for mutual TLS, with the dates."
+    },
+    {
+      "title": "Virginia Tech: Unraveling the Complexities of MTA-STS Deployment and Management",
+      "url": "https://vtechworks.lib.vt.edu/items/e5db6a39-105f-44fc-b207-daada9578280",
+      "note": "A study of 87 million domains, with the mistakes that administrators make most."
     }
   ],
   "relatedPatterns": [
-    "SP-005",
-    "SP-006",
-    "SP-007",
-    "SP-013",
     "SP-016",
-    "SP-019"
+    "SP-019",
+    "SP-021",
+    "SP-031",
+    "SP-036",
+    "SP-038",
+    "SP-040",
+    "SP-042",
+    "SP-046",
+    "SP-048",
+    "SP-057",
+    "SP-061"
   ],
   "relatedPatternNames": [
-    "SOA Internal Service Usage Pattern",
-    "Wireless Private Network Pattern",
-    "Wireless Public Hotspot Pattern",
-    "Data Security Pattern",
     "DMZ Module",
-    "Secure Ad-Hoc File Exchange Pattern"
+    "Secure Ad-Hoc File Exchange Pattern",
+    "Realtime Collaboration Pattern",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "Third Party Risk Management",
+    "External Attack Surface Management",
+    "Offensive AI and Deepfake Defence",
+    "Workload Identity, Secrets and Certificates",
+    "Internet Edge"
   ],
-  "threats": [
-    {
-      "id": "T-ET-001",
-      "name": "Email Eavesdropping in Transit",
-      "mitigatedBy": [
-        "SC-09",
-        "SC-13"
-      ]
-    },
-    {
-      "id": "T-ET-002",
-      "name": "Man-in-the-Middle Attack on SMTP Connection",
-      "mitigatedBy": [
-        "IA-03",
-        "SC-13",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-ET-003",
-      "name": "STARTTLS Downgrade Attack",
-      "mitigatedBy": [
-        "SC-09",
-        "AU-06",
-        "AC-04"
-      ]
-    },
-    {
-      "id": "T-ET-004",
-      "name": "MTA Impersonation via Forged Certificate",
-      "mitigatedBy": [
-        "IA-03",
-        "SC-13"
-      ]
-    },
-    {
-      "id": "T-ET-005",
-      "name": "Email Delivery Failure Due to Enforced TLS Misconfiguration",
-      "mitigatedBy": [
-        "AU-06",
-        "SA-05"
-      ]
-    },
-    {
-      "id": "T-ET-006",
-      "name": "Third-Party Outsourcer Access to Decrypted Email",
-      "mitigatedBy": [
-        "AC-04",
-        "SC-09",
-        "SA-05"
-      ]
-    },
-    {
-      "id": "T-ET-007",
-      "name": "TLS Stack Vulnerability Exploitation",
-      "mitigatedBy": [
-        "SC-13",
-        "SC-07",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-ET-008",
-      "name": "Unauthorised Modification of TLS Policy Configuration",
-      "mitigatedBy": [
-        "AC-03",
-        "AU-06"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-016": "SP-016 gives inbound and outbound mail relays separate places in the DMZ when you host them. This pattern says what those relays check, encrypt and record.",
+    "SP-019": "SP-019 delivers a confidential file to a named person. This pattern sends people there when mail is held, or when nobody between sender and recipient may read the content.",
+    "SP-021": "SP-021 screens outside chats, calls and guests. This pattern does the same for email.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which mail events and reports to send there.",
+    "SP-036": "SP-036 handles any incident. This pattern supplies the signs that someone is interfering with your mail.",
+    "SP-038": "SP-038 finds flaws and sets the fix times. This pattern treats every mail server as an internet-facing system.",
+    "SP-040": "SP-040 chooses algorithms and certificate chains, including the move to quantum-safe ones. This pattern applies its choices to mail servers.",
+    "SP-042": "SP-042 assesses suppliers and their contracts. This pattern adds the terms for one that reads your mail.",
+    "SP-046": "SP-046 checks your domains and mail records from outside. This pattern says what the mail records contain and publishes them, including those of a domain that sends no mail.",
+    "SP-048": "SP-048 deals with a message that passes every check and is still false. This pattern proves which domain a message came from.",
+    "SP-057": "SP-057 issues certificates, renews them and keeps private keys. This pattern adds the order that DANE needs when a key changes.",
+    "SP-061": "SP-061 locks your domain names and runs the DNS service. This pattern says which mail records go in it."
+  },
   "controls": [
     {
-      "id": "AC-03",
-      "name": "Access Enforcement",
+      "id": "AC-02",
+      "name": "Account Management",
       "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "IA-03",
-      "name": "Device Identification and Authentication",
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CA-03",
+      "name": "Information Exchange",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SA-05",
       "name": "System Documentation",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SC-09",
-      "name": "Transmission Confidentiality",
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-20",
+      "name": "Secure Name/Address Resolution Service (Authoritative Source)",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-21",
+      "name": "Secure Name/Address Resolution Service (Recursive or Caching Resolver)",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-22",
+      "name": "Architecture and Provisioning for Name/Address Resolution Service",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-24",
+      "name": "Fail in Known State",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-08",
+      "name": "Spam Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "AC": 2,
-    "AU": 1,
-    "IA": 1,
-    "SA": 1,
-    "SC": 3
+    "AC": 4,
+    "AU": 5,
+    "CA": 2,
+    "CM": 4,
+    "CP": 1,
+    "IA": 3,
+    "IR": 1,
+    "RA": 2,
+    "SA": 2,
+    "SC": 10,
+    "SI": 6
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-ET-001",
+      "name": "Mail is read on the network between two servers",
+      "description": "Someone with access to a network on the route copies the traffic. TLS makes a copy useless wherever both servers offer it, and named partners and domains with a policy get no mail without it. The log shows which destinations still receive clear text.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "AC-04",
+        "AU-02",
+        "AU-03",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A recipient whose server offers no TLS and publishes no policy still gets the mail in clear text.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-003",
+      "name": "An attacker removes the encryption",
+      "description": "SMTP offers TLS in clear text, so an attacker on the route can delete the offer, and the sending server carries on without it. A partner setting, a DANE record or an MTA-STS policy in enforce mode tells the gateway to hold the mail. Your own policy protects the mail that others send to you.",
+      "mitigatedBy": [
+        "AC-04",
+        "SC-08",
+        "IA-09",
+        "SC-21",
+        "CM-06",
+        "SC-24",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "MTA-STS can't protect the first message to a new domain if the attacker blocks the lookup. A sender that ignores your policy can still be downgraded.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1689"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-002",
+      "name": "Someone poses as the receiving server",
+      "description": "The attacker answers in place of the real mail server, with a certificate of any kind, and encryption hides nothing from them. The gateway checks the certificate against the agreed name, the MTA-STS policy or the signed DANE record before it sends the message.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-08",
+        "SC-13",
+        "AC-04",
+        "SC-21",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Mail to a domain with no policy and no agreement goes to any server that answers.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-009",
+      "name": "A forged DNS answer redirects mail",
+      "description": "A false MX answer sends mail to the attacker's server, which holds a valid certificate for its own name. Signed records let the gateway refuse the false answer. An MTA-STS policy lists the real servers, so another name fails.",
+      "mitigatedBy": [
+        "SC-20",
+        "SC-21",
+        "IA-09",
+        "SC-08",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Many recipient domains have neither DNSSEC nor a policy.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-004",
+      "name": "An attacker gets a certificate for your mail server",
+      "description": "A certificate authority is deceived into issuing one, and the attacker's server passes the MTA-STS check. Authorities now validate DNSSEC and read your CAA record before they issue. DANE names your own key, so another valid certificate fails there.",
+      "mitigatedBy": [
+        "SC-17",
+        "SC-20",
+        "SC-12",
+        "CA-07",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Senders that support only MTA-STS accept the false certificate until it is revoked or expires.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1588.004"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-010",
+      "name": "Someone changes your mail records",
+      "description": "With a stolen password for the DNS service, an attacker points your MX record at a server of their own and changes the policy to match. A long max_age in the false policy keeps senders away from your real server after you recover, until you publish the right policy with a new id. Administrators use a second factor, a second person approves each change, and a check from outside compares the live records with the repository.",
+      "mitigatedBy": [
+        "IA-02",
+        "CM-03",
+        "AC-05",
+        "AC-06",
+        "CA-07",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Mail that arrives before the change is found goes to the attacker. A theft at the registrar passes round these controls, and SP-061 covers it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.002"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-011",
+      "name": "The policy file is lost or taken over",
+      "description": "The web host closes, or its certificate expires, and senders that hold no copy treat your domain as one without a policy. If the name still points to a service you gave up, a stranger can claim it and serve a policy that stops your incoming mail. The host is in the inventory, its certificate renews by machine, and the file is checked from outside.",
+      "mitigatedBy": [
+        "CM-08",
+        "CM-06",
+        "SC-17",
+        "CA-07",
+        "SC-20"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Senders with an old copy keep using it until max_age runs out.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.001"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-008",
+      "name": "Someone weakens the TLS settings without approval",
+      "description": "An administrator, or an intruder with an administrator's account, sets a partner back to optional TLS, and nothing visible changes. Few people hold the right, each change needs another person, and an alert follows any clear-text delivery to a named partner.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-05",
+        "CM-06",
+        "AC-05",
+        "AC-06",
+        "IA-02",
+        "AU-02",
+        "AU-06",
+        "AU-09",
+        "AU-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people who work together, or an administrator at the supplier, can still do it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1689"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-012",
+      "name": "An attacker causes a fault so that you relax the check",
+      "description": "The attacker breaks the TLS handshake with one partner, and the mail waits. Under pressure to deliver, someone switches the check off, and the attacker reads what follows. You call the partner and test from another network first. You enter a partner's new name or key after a call, and the check stays on. An exception keeps the encryption, needs a second person and ends by itself.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-05",
+        "AC-05",
+        "SC-24",
+        "IR-04",
+        "SA-05",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "For the hours of an exception, a server with a false certificate can receive that partner's mail.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1689"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-005",
+      "name": "A failed check stops wanted mail",
+      "description": "A certificate expires, a server name changes, or a new key goes live before its TLSA record. On a partner's server the fault holds your outgoing mail, and you see it in the queue. On your own server it stops mail from every sender who enforces your policy, and only the daily reports or a check from outside show it. Renewal runs by machine, and each partner's contact is in the register.",
+      "mitigatedBy": [
+        "SC-24",
+        "CP-02",
+        "SC-17",
+        "SC-12",
+        "CA-03",
+        "CA-07",
+        "SI-04",
+        "SA-05",
+        "SC-22"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The partner has to mend its own server. Some mail will be late, and mail that outlasts the queue is returned."
+    },
+    {
+      "id": "T-ET-006",
+      "name": "The filtering supplier's staff or an intruder there reads your mail",
+      "description": "TLS ends at the supplier's gateway, so its staff, or whoever breaks in, can open the messages it handles. The contract limits who may do so, gives you the access log and sets a short retention. Queues and quarantine are encrypted at rest.",
+      "mitigatedBy": [
+        "SA-09",
+        "AC-02",
+        "AC-06",
+        "SI-12",
+        "SC-28",
+        "IA-08",
+        "RA-03",
+        "AU-02",
+        "AU-06",
+        "AU-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The supplier can still read what it filters. Keep the most sensitive content out of ordinary mail.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1114.002"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-013",
+      "name": "A message is delivered past the filter",
+      "description": "The attacker ignores your MX record and sends straight to the address of your cloud mail service. The message lands without a scan, sometimes in a colleague's name. The mail system accepts only connections with the gateway's certificate, and refuses the rest.",
+      "mitigatedBy": [
+        "SC-07",
+        "IA-09",
+        "AC-04",
+        "SI-04",
+        "CM-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.002"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-014",
+      "name": "A stranger sends mail in your domain's name",
+      "description": "The mail protocol lets anyone write your address in the From line. SPF lists your servers, DKIM signs your messages, and a DMARC policy asks receivers to quarantine or refuse the rest. Your own gateway applies the same check to mail that comes in, and scans what passes.",
+      "mitigatedBy": [
+        "IA-09",
+        "SI-07",
+        "SI-08",
+        "SI-03",
+        "SC-20",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Lookalike domains and stolen mailboxes pass, and some receivers ignore the policy. SP-048 covers the fraud that follows.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-015",
+      "name": "A service that may send for you is misused",
+      "description": "A newsletter or billing service is on your SPF list, and an attacker sends through its account, so the message passes as yours. Each service has its own DKIM key, the inventory names its owner, and the DMARC reports show a sudden rise. You withdraw one key and leave the others in place.",
+      "mitigatedBy": [
+        "CM-08",
+        "SC-12",
+        "SA-09",
+        "AU-06",
+        "CA-07",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Messages sent before you withdraw the key pass every check.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.002"
+        }
+      ]
+    },
+    {
+      "id": "T-ET-007",
+      "name": "A flaw in the gateway software is exploited",
+      "description": "The gateway parses mail from anyone on the internet, and a flaw in the mail software or its TLS library gives an attacker every message that passes. Scans from outside find old versions, fixes go in at the speed SP-038 sets, and the gateway can reach only what it needs.",
+      "mitigatedBy": [
+        "SI-02",
+        "RA-05",
+        "SC-07",
+        "SI-04",
+        "AU-09",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw that nobody knows of can be used first. A supplier's gateway is fixed at the supplier's pace.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    }
+  ]
 }

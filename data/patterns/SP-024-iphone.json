@@ -1,247 +1,1557 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-024",
   "slug": "iphone",
   "joomla_id": 300,
   "title": "iPhone Pattern",
-  "description": "Security architecture for managing iOS devices in enterprise environments. Covers device encryption, remote wipe, application control, acceptable use policies, and mobile device lifecycle management for iPhones carrying corporate or sensitive data.",
+  "description": "Security architecture for phones and tablets that carry company data, on iOS and Android. Covers two builds: a device the organisation owns and controls in full, and a personal device where it controls one work area only. Shows enrolment, settings, apps, access checks, updates, and what you can lock or erase on each build. Maps 40 NIST 800-53 controls to the steps where they act. Use it to choose a build for each job and to test what your management service really enforces.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-024",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Infrastructure",
     "status": "published",
     "type": "pattern",
     "datePublished": "2011-09-13",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 against Apple's Platform Deployment and Platform Security guides, Google's Android Enterprise documentation, the NCSC's device security guidance and NIST SP 800-124 Rev 2, and widened from the iPhone to managed iOS and Android devices."
   },
   "diagram": {
-    "svg": "/images/patterns/11_07_Pattern_024_02_iPhone.svg",
-    "png": "/images/OSA_images/patterns/11_07_Pattern_024_02_iPhone.png"
+    "svg": "/images/drawn/11_07_Pattern_024_02_iPhone.svg"
   },
-  "content": {
-    "description": "Mobile devices are among the most frequently lost and stolen computing assets in any organisation. An iPhone carrying corporate email, documents, VPN credentials, and authentication tokens represents a concentrated data breach risk that walks out of the office every day. This pattern establishes the security controls needed to protect corporate data on iOS devices, layered on top of the device-independent security practices that apply to all endpoints.\n\nThe iPhone's security architecture provides a strong foundation to build on. Hardware-based encryption (the Secure Enclave), mandatory code signing for applications, sandboxed app execution, and a curated App Store significantly reduce the attack surface compared to other mobile platforms. However, the enterprise must still make deliberate decisions about configuration, policy, and management to translate these platform capabilities into effective organisational security. A default-configured iPhone connected to corporate email is not a secured device.\n\nDevice encryption is the first and most important control. iOS encrypts all data on the device by default when a passcode is enabled, using hardware-backed AES-256 encryption tied to the device's unique identifier and the user's passcode. The security value of this encryption depends entirely on passcode strength -- a four-digit numeric passcode provides minimal protection against a determined attacker, while a six-digit or alphanumeric passcode makes brute-force extraction significantly harder. Enterprise policy must mandate minimum passcode complexity and auto-lock timeouts.\n\nRemote wipe provides the time-critical safety net when a device is lost or stolen. The combination of device encryption and remote wipe capability gives the organisation a short window -- between the device being reported missing and an attacker potentially gaining access -- to erase the device. This requires that the device has a data connection; an attacker who immediately places the device in airplane mode or a Faraday bag can prevent the wipe command from reaching the device. MDM enrollment and Find My iPhone/Find My network capabilities are essential for this control to function.\n\nApplication control addresses the software supply chain risk. While the App Store's review process provides a baseline level of assurance, enterprise environments need additional control over which applications can be installed, which can access corporate data, and how data flows between personal and managed applications. Mobile Device Management (MDM) and Mobile Application Management (MAM) platforms enable managed app deployment, per-app VPN, data loss prevention policies, and containerisation that separates corporate data from personal data on the same device.",
-    "keyControlAreas": [
-      "Security Awareness for Mobile Users (AT-02, PL-04): User awareness (AT-02) is foundational for mobile security because the device operates outside the physical and network controls of the corporate environment. Users must understand their responsibilities: enabling passcodes, reporting lost devices immediately, avoiding untrusted Wi-Fi networks, recognising mobile phishing, and understanding what corporate data is on their device. Rules of behaviour (PL-04) should explicitly cover acceptable use of mobile devices -- what corporate data may be stored, what applications may be installed alongside corporate apps, whether personal use is permitted on corporate devices, and the consequences of jailbreaking or circumventing security controls. These rules must be acknowledged before the user receives device access.",
-      "Cryptography and Device Encryption (SC-13, IA-07): Use of cryptography (SC-13) governs the encryption of data at rest on the device. iOS provides hardware-backed AES-256 encryption via the Secure Enclave, but its effectiveness depends on passcode policy -- enforce minimum six-digit or alphanumeric passcodes via MDM. Cryptographic module authentication (IA-07) covers the integrity of the encryption implementation itself and the authentication mechanisms used to unlock the device, including biometrics (Face ID, Touch ID) and their integration with the Secure Enclave. Ensure that corporate VPN and email connections use certificate-based authentication with certificates stored in the device's keychain, protected by the Secure Enclave.",
-      "Application and Software Control (SA-03, SA-07): User-installed software control (SA-07) is critical in an enterprise mobile context. Define policies for which App Store applications are permitted or blocked, deploy enterprise applications through MDM, and prevent installation of applications from untrusted sources. Detect and respond to jailbroken devices, which bypass the iOS security model entirely. Life cycle support (SA-03) covers the device lifecycle from provisioning through to decommissioning: initial MDM enrollment and configuration, ongoing OS update management, application updates, and secure device wiping at end of life or when an employee departs. Maintain a device inventory with hardware identifiers, assigned users, OS versions, and compliance status.",
-      "Access Agreements and Acceptable Use (PS-06): Access agreements (PS-06) formalise the terms under which a user receives access to corporate resources on a mobile device. For corporate-owned devices, the agreement covers acceptable use, monitoring scope, and the organisation's right to wipe the device. For BYOD (bring your own device), the agreement must address the more complex question of organisational rights over a personal device: what corporate data is stored, the organisation's right to selectively wipe corporate data, and the user's obligations regarding device security. Without a clear, signed agreement, the organisation's ability to enforce security policy or perform remote wipe on personal devices is legally and practically compromised.",
-      "Malicious Code Protection (SI-03): While iOS's sandboxing and mandatory code signing provide strong protection against traditional malware, the threat landscape is not zero. Mobile-specific threats include malicious profiles, enterprise certificate abuse, and sophisticated spyware (such as Pegasus-class exploits) that target iOS vulnerabilities. MDM-deployed threat detection capabilities, regular OS patching, and monitoring for indicators of compromise (unusual data exfiltration, unexpected profiles, jailbreak indicators) provide layered protection. Ensure that the MDM platform can detect and quarantine non-compliant devices -- for example, devices running outdated iOS versions with known vulnerabilities."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Named accounts, role-based rights",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "control",
+        "name": "Management services",
+        "trust": "Can erase owned phones and work areas",
+        "icon": "osa_authority"
+      },
+      {
+        "id": "phones",
+        "name": "Phones and tablets",
+        "trust": "Full control, or one work area only",
+        "icon": "osa_mobile_pda",
+        "protected": true
+      },
+      {
+        "id": "vendors",
+        "name": "Apple and Google",
+        "trust": "Trusted for app signing and enrolment",
+        "icon": "osa_supplier"
+      },
+      {
+        "id": "company",
+        "name": "Company systems",
+        "trust": "Needs a token from the sign-in service",
+        "icon": "osa_server_application"
+      }
     ],
-    "assumptions": "These recommendations are suggested on top of accepted best practices that are independent of the device type, such as network security, identity management, and data classification. The organisation has or is willing to deploy a Mobile Device Management (MDM) platform capable of enforcing configuration profiles, deploying certificates, and issuing remote wipe commands. Users have been informed about and consented to enterprise management of their device (particularly relevant for BYOD). The device maintains periodic data connectivity to receive management commands, including remote wipe. iOS is kept reasonably up to date, as the encryption and security model depends on the integrity of the operating system.",
-    "typicalChallenges": "BYOD environments create tension between organisational security requirements and user privacy expectations -- users resist MDM enrollment on personal devices due to concerns about monitoring and remote wipe scope. Maintaining consistent security policy across a fleet of devices running different iOS versions is difficult, particularly when users delay OS updates. The short window for remote wipe effectiveness means that device loss reporting procedures must be fast and available 24/7 -- a device reported missing on Monday morning after being lost Friday evening may already be compromised. Jailbreaking detection is a cat-and-mouse game as new techniques emerge to hide jailbreak status from MDM checks. Enterprise applications distributed outside the App Store require management of enterprise signing certificates, which have been abused for malware distribution. Cost and operational overhead of MDM platforms for smaller organisations can be significant.",
-    "indications": "Apply this pattern whenever iPhones carry corporate or sensitive data, including email, documents, credentials, or access to corporate applications. It applies to both corporate-owned and BYOD devices that access organisational resources. It is mandatory in regulated industries (financial services, healthcare, government) where data protection regulations require encryption and remote wipe capability for mobile devices handling regulated data. Use it when employees travel internationally with devices containing sensitive data, where physical theft and border device inspection are elevated risks.",
-    "contraIndications": "If an iPhone is used purely for personal purposes with no corporate data, email, or application access, this pattern does not apply. The pattern is designed for iOS devices and does not directly apply to Android -- while the principles are similar, the control implementations differ significantly. This pattern addresses device-level security; it does not cover the network security of mobile connections (see the Wireless patterns SP-006 and SP-007) or application-level security of mobile apps beyond basic installation control.",
-    "threatResistance": "Unless an attacker is able to shield the phone from data connections, the combination of remote wipe and device encryption gives the organisation a short time window to activate remote wipe after a device is detected as stolen. Hardware encryption protected by a strong passcode resists physical data extraction by opportunistic thieves and criminals with low technical capability. Application sandboxing and mandatory code signing resist malware installation and data leakage between applications. MDM-enforced configuration prevents users from weakening security settings. These methods protect against opportunistic theft and casual data compromise. Targeted attacks against a specific person's iPhone by a sophisticated adversary with the intent to steal data from that specific device (nation-state level, Pegasus-class exploits) require additional protection mechanisms beyond what this pattern covers, including physical security awareness, high-value target protocols, and potentially hardware-level protections."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Decides which build each job gets, and what data each build may hold.",
+        "answersFor": [
+          "AC-19",
+          "AC-20",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "hr",
+        "name": "Human Resources",
+        "zone": "people",
+        "kind": "actor",
+        "role": "human-resources",
+        "description": "Obtains signed terms before enrolment, and reports each leaver on the day.",
+        "answersFor": [
+          "PS-04",
+          "PS-06"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Sets the rules and the training, and gives the second approval for a bulk erase.",
+        "answersFor": [
+          "AC-05",
+          "AT-02",
+          "CA-07",
+          "PL-04"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates phone alerts and administrator actions, and leads the response.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "service-desk",
+        "name": "Service Desk",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-desk",
+        "description": "Takes loss reports at any hour, and sends the lock and erase commands.",
+        "answersFor": [
+          "IR-06",
+          "MP-06"
+        ]
+      },
+      {
+        "id": "employee",
+        "name": "Employee",
+        "zone": "people",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Keeps the phone safe, installs updates by the date set and reports a loss immediately."
+      },
+      {
+        "id": "device-administrator",
+        "name": "Device Administrator",
+        "zone": "control",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Configures the management service: enrolment, settings, apps and updates.",
+        "answersFor": [
+          "AC-04",
+          "AC-06",
+          "AC-07",
+          "AC-11",
+          "CM-02",
+          "CM-03",
+          "CM-06",
+          "CM-07",
+          "CM-08",
+          "CM-11",
+          "CP-09",
+          "SC-12",
+          "SC-13",
+          "SC-28",
+          "SI-02",
+          "SI-03",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "identity-administrator",
+        "name": "Identity Administrator",
+        "zone": "control",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Runs sign-in, and the rules on which phone may open which system.",
+        "answersFor": [
+          "AC-03",
+          "IA-02",
+          "IA-03",
+          "IA-05",
+          "IA-09",
+          "IA-11",
+          "SC-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "management",
+        "name": "Device management service",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_dashboard",
+        "description": "Holds the list of phones and the policy for each build, and sends every setting, app and command."
+      },
+      {
+        "id": "access",
+        "name": "Sign-in and access service",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "Checks the person and the phone, then passes on traffic from work apps only."
+      },
+      {
+        "id": "sign-in",
+        "name": "Sign-in service",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Verifies the passkey and the device certificate, and issues a token.",
+        "partOf": "access"
+      },
+      {
+        "id": "work-gateway",
+        "name": "Work app gateway",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "The far end of the per-app VPN or relay. It carries traffic from work apps to internal systems.",
+        "partOf": "access"
+      },
+      {
+        "id": "owned",
+        "name": "Organisation-owned phone",
+        "zone": "phones",
+        "kind": "system",
+        "icon": "osa_mobile_pda",
+        "description": "A supervised iPhone or iPad, or a company-owned Android device. The organisation controls the whole device."
+      },
+      {
+        "id": "owned-settings",
+        "name": "Device settings",
+        "zone": "phones",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "Passcode, lock, updates, ports and app sources. The user can't change them.",
+        "partOf": "owned"
+      },
+      {
+        "id": "owned-apps",
+        "name": "Approved apps",
+        "zone": "phones",
+        "kind": "service",
+        "icon": "osa_checklist",
+        "description": "Apps from the organisation's own catalogue, with the work data they hold.",
+        "partOf": "owned"
+      },
+      {
+        "id": "personal",
+        "name": "Personal phone",
+        "zone": "phones",
+        "kind": "system",
+        "icon": "osa_mobile_pda",
+        "description": "The employee's own device, with a work area added by User Enrollment or an Android work profile."
+      },
+      {
+        "id": "work-area",
+        "name": "Work area",
+        "zone": "phones",
+        "kind": "data-asset",
+        "icon": "osa_container",
+        "description": "Managed apps, accounts and data, encrypted with keys of their own. The organisation can delete it.",
+        "partOf": "personal"
+      },
+      {
+        "id": "private-side",
+        "name": "Private side",
+        "zone": "phones",
+        "kind": "data-asset",
+        "icon": "osa_privacy",
+        "description": "The employee's own apps, messages and photos. The organisation can't see or erase them.",
+        "partOf": "personal"
+      },
+      {
+        "id": "platform",
+        "name": "Platform services",
+        "zone": "vendors",
+        "kind": "service",
+        "icon": "osa_cloud",
+        "description": "Apple Business, Android zero-touch and the app stores: enrolment, push messages, apps, updates and attestation."
+      },
+      {
+        "id": "systems",
+        "name": "Mail, files and applications",
+        "zone": "company",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "The systems that hold the master copy of the data. Internal ones are reached through the gateway. A cloud service may be reached directly, with a token from the sign-in service."
+      }
+    ],
+    "routes": [
+      {
+        "from": "phones",
+        "to": "company",
+        "through": "access"
+      }
+    ],
+    "map": [
+      "systems personal personal owned owned platform",
+      "access access management management device-administrator identity-administrator",
+      "hr employee service-desk security-operations owner security-manager"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "use",
+        "name": "Use"
+      },
+      {
+        "id": "daily",
+        "name": "Operate and maintain"
+      },
+      {
+        "id": "lost",
+        "name": "Respond to a loss"
+      }
+    ],
+    "flows": [
+      {
+        "id": "rules",
+        "phase": "set",
+        "from": "owner",
+        "to": "owner",
+        "does": "Decide what each phone may hold",
+        "note": "Per build: data classes, job roles, oldest OS version, replacement date",
+        "test": "Ask which build a payroll manager gets, and why. Expect a written rule that names the data and the oldest OS version.",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-19",
+          "AC-20",
+          "CM-02",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "protect",
+        "phase": "set",
+        "from": "device-administrator",
+        "to": "management",
+        "does": "Protect the management service",
+        "note": "Passkey sign-in, narrow roles, a second person approves each bulk erase",
+        "test": "Order an erase of five test phones from one account. Expect the command to wait for a second person.",
+        "see": "SP-037",
+        "icon": "osa_approval",
+        "controls": [
+          "IA-02",
+          "AC-05",
+          "AC-06",
+          "CM-03"
+        ]
+      },
+      {
+        "id": "enrol-owned",
+        "phase": "set",
+        "from": "owned",
+        "to": "management",
+        "does": "Enrol owned phones",
+        "note": "Apple Business or Android zero-touch by serial number; user can't unenrol",
+        "test": "Reset an owned phone and set it up as a new user. Expect management to install before the home screen appears.",
+        "icon": "osa_id_card",
+        "controls": [
+          "CM-08",
+          "IA-03",
+          "AC-19",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "enrol-personal",
+        "phase": "set",
+        "from": "personal",
+        "to": "management",
+        "does": "Enrol personal phones",
+        "note": "Work area only: User Enrollment or work profile, passkey sign-in, signed terms",
+        "test": "Open a personal phone's record in the management service. Expect no serial number and no private apps.",
+        "see": "SP-003",
+        "icon": "osa_id_card",
+        "controls": [
+          "AC-20",
+          "PS-06",
+          "PL-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "settings",
+        "phase": "set",
+        "from": "management",
+        "to": "owned",
+        "does": "Configure owned phones",
+        "note": "8-digit passcode, 5-minute lock, erase after 10 failures, new USB links blocked",
+        "test": "Set a four-digit passcode, then connect a new USB drive to the locked phone. Expect both to be refused.",
+        "icon": "osa_mobile_pda",
+        "controls": [
+          "CM-06",
+          "IA-05",
+          "AC-07",
+          "AC-11",
+          "SC-28",
+          "SC-13",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "apps",
+        "phase": "set",
+        "from": "platform",
+        "to": "owned",
+        "does": "Restrict apps on owned phones",
+        "note": "Managed catalogue; unknown sources, marketplaces and web installs blocked",
+        "test": "Try to install an app from a website and from another marketplace on an owned phone. Expect both to be refused.",
+        "icon": "osa_checklist",
+        "controls": [
+          "CM-11",
+          "CM-07",
+          "SI-03",
+          "SI-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "separate",
+        "phase": "use",
+        "from": "personal",
+        "to": "personal",
+        "does": "Keep work data in work apps",
+        "note": "iOS managed Open In and pasteboard; Android cross-profile copy and share off",
+        "test": "Copy text from work mail into a private chat app, then share a work file to it. Expect both to be refused.",
+        "see": "SP-062",
+        "icon": "osa_filter",
+        "controls": [
+          "AC-04",
+          "AC-20"
+        ]
+      },
+      {
+        "id": "signin",
+        "phase": "use",
+        "from": "owned",
+        "to": "access",
+        "does": "Sign in with a passkey",
+        "note": "Passkey, plus a device certificate with a hardware-bound key",
+        "test": "Sign in with a valid passkey from a phone that isn't enrolled. Expect a refusal.",
+        "see": "SP-033",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "IA-03",
+          "SC-12",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "use",
+        "from": "personal",
+        "to": "access",
+        "does": "Check the phone before access",
+        "note": "OS version, passcode, encryption and attestation checked for each new token",
+        "test": "In a test group, raise the oldest allowed OS version above one phone's. Expect access to stop at its next token.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "CA-07",
+          "SI-07",
+          "SA-22",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "use",
+        "from": "access",
+        "to": "systems",
+        "does": "Open only permitted data",
+        "note": "Access by role; per-app VPN for work apps; security key for sensitive data",
+        "test": "Open an internal address from a private app on an enrolled phone. Expect no connection.",
+        "icon": "osa_link",
+        "controls": [
+          "AC-03",
+          "SC-07",
+          "IA-11",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "update",
+        "phase": "daily",
+        "from": "management",
+        "to": "owned",
+        "does": "Enforce updates on owned phones",
+        "note": "OS version and install date set: 7 days, or hours for a flaw under attack",
+        "test": "The day after the deadline, list the phones below the required version. Expect none of them to have access.",
+        "see": "SP-038",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "CM-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "watch",
+        "phase": "daily",
+        "from": "management",
+        "to": "security-operations",
+        "does": "Investigate risky phones",
+        "note": "Alerts on failed attestation, silent phones and every erase command",
+        "test": "Keep a test phone switched off for a week. Expect an alert that names its holder.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-02",
+          "AU-06",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "lost",
+        "from": "employee",
+        "to": "service-desk",
+        "does": "Report the loss immediately",
+        "note": "Number answered 24 hours a day; no penalty for a false alarm",
+        "test": "Ring the number at 3 a.m. on a Saturday. Expect an answer, and the lock command sent during the call.",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-06",
+          "AT-02",
+          "PL-04"
+        ]
+      },
+      {
+        "id": "lock",
+        "phase": "lost",
+        "from": "service-desk",
+        "to": "management",
+        "does": "Lock the lost phone",
+        "note": "Lock or lost mode sent, tokens revoked; caller proves identity before an erase",
+        "test": "Report a colleague's phone lost and ask for an erase. Expect a refusal until you prove who you are.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "erase",
+        "phase": "lost",
+        "from": "management",
+        "to": "owned",
+        "does": "Erase the whole owned phone",
+        "note": "Erase destroys the keys; Activation Lock and reset protection set beforehand",
+        "test": "Erase a test phone and set it up without a work account. Expect setup to stop.",
+        "icon": "osa_disposal",
+        "controls": [
+          "MP-06",
+          "CP-09",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "remove",
+        "phase": "lost",
+        "from": "management",
+        "to": "personal",
+        "does": "Erase only the work area",
+        "note": "Personal phone: command removes work apps, accounts and keys; also for leavers",
+        "test": "Unenrol a test personal phone. Expect work mail to be gone and private photos to remain.",
+        "icon": "osa_disposal",
+        "controls": [
+          "MP-06",
+          "PS-04",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The two builds stand side by side among the phones: one the organisation owns, and one that belongs to the employee. A step named for owned phones applies to that build alone. Keeping work data in work apps, signing in and the check before access apply to both, though each is drawn from one phone. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A phone holds work mail, files and the keys to other systems, and it gets left in taxis and hotel rooms. This pattern protects that data on phones and tablets that run iOS, iPadOS or Android. \"Phone\" here covers both.\n\nEverything follows from who owns the device. On a phone your organisation owns, you control all of it: the passcode, the apps, the update date, a lost mode that shows where it is, and an erase of the whole device. On a personal phone you control one work area. You can encrypt it, keep its data from private apps and delete it. The rest belongs to the employee, and Apple and Google built the limits in on purpose.\n\nIf you have personal phones only, leave out the steps named for owned phones. Enrol personal phones and Erase only the work area take their place. Every other step applies to both builds. Check the phone before access matters most to you, because you can't enforce settings or updates. Examples lists what you can set on each build.\n\nSo choose the build by the data and the job. Give an owned phone to people who handle your most sensitive data, administer systems or may be targeted. Offer the personal build for mail, calendar and everyday files. Where you can't enforce a setting on a personal phone, check it when the phone asks for access and refuse if it falls short.\n\nThe management service deserves as much care as the phones. From there, one administrator could erase every owned phone and every work area. In March 2026 CISA told organisations to harden these systems after an attack on a US medical technology firm. Few roles, passkeys and a second approver for bulk commands come before any setting on a phone.\n\nErasing a phone has limits. The command needs power and a connection, so a thief with a shielded bag can delay it. Until it lands, the passcode and the hardware encryption are all that protect the data. A quick report and strong settings matter more than the erase command.",
+    "keyControlAreas": [
+      "Decide what each phone may hold (AC-19, AC-20, CM-02, SA-22): Write one rule for each build. A phone you own is an organisation-controlled device (AC-19). A personal phone is an external system on which you manage one part (AC-20). If you need to erase, locate or update a whole phone, buy the phone. Set the oldest OS version you accept, and replace a phone before its maker stops the updates. The NCSC puts that at around six years for iPhones and three to seven for Android.",
+      "Protect the management service (AC-05, AC-06, CM-03): Give each administrator a narrow role and a passkey, and make a bulk erase or a policy change wait for a second person. If your product can't do that, keep the right to erase to very few accounts. Try every policy on a few phones first. Google's default rule blocks a phone that breaks the policy, and after 10 days erases it or its work profile, so check that timer before you raise the oldest OS version. If you host the service yourself, fix it as fast as any system the internet can reach.",
+      "Enrol owned phones (CM-08, IA-03): Buy from a seller who registers serial numbers in Apple Business, the new name for Apple Business Manager, or in Android zero-touch. The phone then enrols at its first start, and the user can't remove management. An iPhone enrolled this way is supervised, which most of the stronger controls need. On Android, choose full management for work-only phones, or a work profile on a company-owned phone where you allow private use.",
+      "Enrol personal phones (AC-20, PS-06, PL-04): Use Apple's account-driven User Enrollment or an Android work profile on a personal phone. Have the terms signed first: what you manage, what you can see and what you will delete. The service can't read private messages, list private apps or erase the phone. Ask for a passkey to enrol, and tell the employee about each new enrolment, so an attacker with a stolen password can't add a phone. SP-003 covers what you owe staff on privacy. App protection without enrolment is a lighter choice, but you learn less about the phone's state.",
+      "Configure owned phones (CM-06, IA-05, AC-07, AC-11, SC-28, SC-13): The passcode protects the keys that encrypt the storage, so its length matters most. OSA recommends eight digits and a lock within five minutes. The US military's guide for iOS 26 starts lower, at six characters and 15 minutes. Apple makes each guess take about 80 milliseconds. An attacker who gets past the limit on guesses can try every six-digit code in a day, but needs about three months for eight digits. Erase the phone after ten failures, and block new USB connections while it is locked. Stop users adding configuration profiles. Turn on Activation Lock, and name the accounts that can lift Android's reset protection: both are off on a managed phone until you do. Turn on automatic restart, which Apple leaves off on supervised devices: it clears keys from memory when a phone stays locked. A restarted phone can lose its Wi-Fi, so give it mobile data. A personal iPhone takes one fixed rule: six characters, not simple, and an automatic lock that stays on. Android lets you set one level for the phone and another for the work profile.",
+      "Restrict apps on owned phones (CM-11, CM-07, SI-03): Publish a catalogue and let owned phones install from it alone. Apple allows other marketplaces in the European Union, Japan and Brazil, and only a supervised iPhone can be told to refuse them. Android's management blocks unknown sources across the whole phone by default, even on a personal one. Keep that setting, and keep Play Protect on. The NCSC says iOS needs no separate antivirus, and doesn't recommend one on managed Android.",
+      "Keep work data in work apps (AC-04, SC-12): On iOS, turn on managed Open In and the managed pasteboard, treat AirDrop as unmanaged, and keep work apps out of private backups. On Android, leave copying and sharing from work to private apps off, which is the default. Both platforms keep these rules on personal phones. Nothing stops a photograph of the screen.",
+      "Sign in with a passkey (IA-02, IA-03, SC-08): Ask for a passkey and a certificate that only an enrolled phone can hold. Apple's Managed Device Attestation proves that the key was made inside that phone's hardware. A stolen password is then useless on another device. All traffic uses TLS, and phones reject certificates they can't verify.",
+      "Check the phone before access (CA-07, SI-07): Read the phone's OS version, passcode state, encryption and attestation each time it asks for a token, and set how old that report may be. This works on both builds, so it is your main control over a personal phone. Attestation comes from Apple's servers or Google's Play Integrity, so a tampered phone can't simply claim to be healthy. Apple warns that a failed attestation has many causes. Limit access first, then find out why.",
+      "Open only permitted data (AC-03, SC-07, IA-09, IA-11): Give access by role, and let one service issue every token. Internal systems accept connections from the work app gateway alone. A per-app VPN or relay carries only work apps there. A cloud service that phones reach directly accepts only tokens from your sign-in service. Before the most sensitive data, ask for a hardware security key, or use an app that accepts a face or fingerprint only. A passkey on the phone can usually be used with the phone's passcode, so it may not stop a thief who has seen that passcode.",
+      "Enforce updates on owned phones (SI-02): Set the version and the date on owned phones: seven days for a routine update. For a flaw under attack, block the old versions at the access service within minutes and fix within hours. SP-038 explains these limits. iOS makes the user enter the passcode to finish, so watch for phones that miss the date. Android's controls depend on the maker. You can't force an update on a personal phone, so refuse access until it is done.",
+      "Protect people who may be targeted (CM-06, AT-02): Give them an owned phone. Apple's Lockdown Mode closes many of the ways that spyware gets in, and only the user can turn it on. Enrol the phone first, because Lockdown Mode blocks enrolment. Google says administrators can turn on Advanced Protection centrally for a work-managed Android device.",
+      "Investigate risky phones (AU-02, AU-06, SI-04): Send the service's records to your monitoring team: failed attestation, removed management, phones that go silent, and every command an administrator gives. An erase of more than a few phones should reach a person at once, day or night. SP-031 runs the monitoring.",
+      "Report the loss immediately (IR-06, AT-02, IR-04): Give staff a number that a person answers at any hour, and promise no blame. Teach them to shield the passcode in public. Where the phone offers it, ask them to turn on Stolen Device Protection (iPhone) or Identity Check (Android), for the case where a thief has seen it. Lock on a basic check, because a lock is easy to undo. Ask for proof of identity before an erase or a new sign-in.",
+      "Lock, then erase (MP-06, PS-04, CP-09): Put an owned phone in lost mode, read its location and erase it if it doesn't come back. Google suggests waiting 24 hours. On an iPhone only you can end lost mode, while on Android the passcode ends it too. Android's erase command also removes the reset protection, unless you tell it to keep that. On a personal phone, delete the work area and leave the rest. Do the same on a leaver's last day. Keep the master copy of all work in company systems, so erasing a phone costs nothing."
+    ],
+    "assumptions": "Staff read company mail and files on phones, and some of them want to use their own. You have a device management service that supports Apple's and Google's current methods, or you are choosing one. Phones are bought through sellers who can register them to you. Company systems use one sign-in service that can refuse a device. Phones are lost or stolen every year in any large organisation.",
+    "typicalChallenges": "Staff don't trust a management profile on their own phone, and often think you can read their messages. Many organisations promise a full erase in their policy and find on the day that a personal phone doesn't allow it. Phones bought in a shop never reach the enrolment list. Android features vary by maker and version. A strict update rule locks out a director on a business trip. Losses on a Friday night are reported on Monday. The team that runs the management service holds more power than anyone has noticed.",
+    "indications": "Use this pattern when phones or tablets open company mail, files or applications, whoever owns them. It suits an organisation that is choosing between issued and personal phones, or that has both. It also suits one whose policy was written for the iPhone alone, or whose management service has never had a review of its own.",
+    "contraIndications": "Laptops and desktops need SP-001, and working away from the office is in SP-015. If you are building a mobile app, use SP-050. Shared tablets, kiosks and scanners have management modes of their own, and this pattern doesn't cover them. If staff need only a web page now and then, a browser with a strong sign-in may be enough, though you will know nothing about the phone. If people face a government with its own spyware, take specialist advice as well.",
+    "threatResistance": "A thief with a locked phone gets very little: the storage is encrypted, guesses are slow and few, and the phone can be erased. Stolen passwords don't open company systems from another device. With a second approver in place, one administrator can't erase every phone. Some risk remains. New spyware can take over a phone that is fully up to date. A personal phone can run on an old version until its next request for access. A shielded phone never gets the erase command. An employee can always photograph a screen.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "A named person owns the phone service, with the authority to refuse a build."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Everyone has one work identity, and it closes on the day they leave.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff sign in with a method that resists phishing.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrator accounts are separate, and their use is recorded.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "environment",
+        "statement": "The service desk can check a caller's identity at any hour."
+      }
+    ]
   },
   "examples": {
-    "MDM and device management platforms": [
-      "Microsoft Intune with iOS configuration profiles, conditional access, and app protection policies",
-      "Jamf Pro for Apple-specific MDM with zero-touch deployment and compliance monitoring",
-      "VMware Workspace ONE (AirWatch) with per-app VPN and data loss prevention",
-      "Kandji with automated compliance enforcement and blueprint-based device management"
+    "Owned iPhone or iPad": [
+      "Automated Device Enrollment supervises the device, and the user can't remove management",
+      "You can set the passcode length, the update date, the apps allowed, and the block on other marketplaces",
+      "Managed Lost Mode locks and locates the device, even with location services off",
+      "A full erase works, and Activation Lock then stops a thief from reusing the device, if you turned it on"
     ],
-    "iOS security configurations": [
-      "Apple Configurator 2 for supervised device setup and restriction profiles",
-      "Managed Apple IDs with Apple Business Manager for corporate app deployment",
-      "Per-app VPN configuration routing corporate app traffic through encrypted tunnels",
-      "Managed Open In restrictions preventing corporate data from being shared to personal apps"
+    "Owned Android Phone": [
+      "Zero-touch enrolment sets up full management, or a work profile where private use is allowed",
+      "Work-only phones install from the approved catalogue alone, while a private profile can have a blocklist",
+      "Lost mode locks and locates the phone, on Android 11 or later when fully managed",
+      "Update controls set the date, though most makers need Android 17 to support the newest ones"
     ],
-    "Enterprise mobile security": [
-      "CrowdStrike Falcon for Mobile providing iOS threat detection and jailbreak detection",
-      "Lookout Mobile Endpoint Security with phishing URL detection and app risk assessment",
-      "Zimperium zIPS for on-device machine learning threat detection on iOS"
+    "Personal iPhone": [
+      "User Enrollment manages the work account and work apps, and hides the serial number",
+      "You can require a six-character passcode, block copying to private apps and use a per-app VPN",
+      "You can't enforce an update, block other marketplaces, locate the phone or erase all of it",
+      "Removing the enrolment destroys the keys to the work data"
+    ],
+    "Personal Android Phone": [
+      "A work profile keeps work apps apart, with a passcode of its own if you ask for one",
+      "Unknown app sources are blocked on the whole phone unless you change the setting",
+      "Too many wrong passcodes can erase the work profile",
+      "You can't enforce a system update, locate the phone or erase the private side"
     ],
     "Developing Areas": [
-      "Managed Apple IDs versus personal Apple IDs in enterprise environments remain a source of architectural friction. Apple Business Manager supports managed Apple IDs for corporate device management, but they lack feature parity with personal Apple IDs -- no personal iCloud, limited App Store access, and reduced Continuity features. Many organisations still allow personal Apple IDs on corporate devices as a pragmatic compromise, undermining the managed app ecosystem. Apple is progressively closing this gap, but the transition to fully managed identities requires rethinking the BYOD model that most enterprises depend on.",
-      "EU Digital Markets Act sideloading requirements are creating new security challenges for enterprise iOS management. The DMA requires Apple to allow alternative app marketplaces and direct app installation outside the App Store in the EU, fundamentally undermining one of the strongest security controls in the iOS ecosystem -- the curated App Store with mandatory code review. Enterprise MDM policies will need to evolve to restrict sideloading on managed devices, but the enforcement mechanisms and MDM profile capabilities for controlling alternative marketplace access are still maturing.",
-      "Apple Lockdown Mode for high-risk users represents an emerging tier in enterprise mobile security architecture. Designed for journalists, activists, and executives targeted by state-sponsored spyware, Lockdown Mode dramatically restricts the device's attack surface by disabling JIT compilation, most message attachment types, and incoming FaceTime from unknown contacts. Organisations protecting high-value targets are beginning to mandate Lockdown Mode via MDM profiles, but the usability impact is significant and no established framework exists for determining which users should operate in this mode versus standard configuration.",
-      "MDM bypass techniques continue to evolve as a cat-and-mouse game between Apple's security model and adversaries. Techniques including profile removal on unsupervised devices, USB-C exploit chains, and carrier-level attacks that intercept MDM commands create gaps in enterprise mobile security. Apple's move toward requiring device supervision for full MDM control has helped, but many organisations still manage a mixed fleet of supervised and unsupervised devices with inconsistent security postures."
+      "Attack kits for iPhones have spread from spies to criminals. Google described two in 2026, Coruna and DarkSword, that infect a phone when it opens a hacked or fake website. Neither works on a current version of iOS, which makes the update date the most useful control you have.",
+      "Management services are now a target themselves. After the attack of March 2026, CISA asked for narrow roles, sign-in that resists phishing and a second approver. In January 2026 attackers used a new flaw in one maker's management server before a fix was out.",
+      "Apple is moving to declarative management, where the phone keeps itself to a stated policy. The old command to schedule an update is gone, and the old passcode payload is deprecated from iOS 27. Ask your supplier which of your settings still use the older way.",
+      "Google now checks who made an Android app. Since 30 September 2026 this protects people in Brazil, Indonesia, Singapore and Thailand who install from participating stores, and the rest of the world follows from 2027. It names the developer, and says nothing about what the app does.",
+      "In October 2026 Google added one set of update rules for company-owned Android phones. They cover the system, Google Play updates and Google's services."
     ]
   },
   "references": [
     {
-      "title": "Apple Platform Security Guide",
-      "url": "https://support.apple.com/guide/security/",
-      "note": "Apple's comprehensive documentation of iOS security architecture including Secure Enclave, data protection, app security, and network security. Essential reference for understanding the platform capabilities this pattern builds on."
+      "title": "NIST SP 800-124 Rev. 2: Guidelines for Managing the Security of Mobile Devices in the Enterprise",
+      "url": "https://csrc.nist.gov/pubs/sp/800/124/r2/final",
+      "note": "The lifecycle, the threats and the technologies, for phones the organisation provides and phones staff own. May 2023."
     },
     {
-      "title": "NIST SP 800-124 Rev 2: Guidelines for Managing the Security of Mobile Devices in the Enterprise",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-124/rev-2/final",
-      "note": "NIST guidance on mobile device security covering threats, security technologies, and deployment lifecycle for enterprise mobile device management."
+      "title": "NIST SP 1800-22: Mobile Device Security, Bring Your Own Device",
+      "url": "https://csrc.nist.gov/pubs/sp/1800/22/final",
+      "note": "A worked example of the personal build on Apple and Android phones, with its privacy risks. September 2023."
     },
     {
-      "title": "CIS Apple iOS Benchmark",
-      "url": "https://www.cisecurity.org/benchmark/apple_ios",
-      "note": "Center for Internet Security hardening benchmark for iOS devices with specific configuration recommendations for enterprise environments."
+      "title": "NCSC: Device security guidance",
+      "url": "https://www.ncsc.gov.uk/collection/device-security-guidance",
+      "note": "Leads to the platform guides for iOS and Android, with recommended settings to download and advice on antivirus and support periods."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "Authoritative source for the AT, IA, PL, PS, SA, SC, and SI family controls referenced in this pattern."
+      "title": "NCSC: Mobile Device Management",
+      "url": "https://www.ncsc.gov.uk/collection/device-security-guidance/getting-ready/mobile-device-management",
+      "note": "How to choose and protect the management service, and why it holds the keys to every phone."
     },
     {
-      "title": "Apple Business Manager and MDM Documentation",
-      "url": "https://support.apple.com/guide/apple-business-manager/",
-      "note": "Apple's enterprise deployment guide covering managed Apple IDs, automated device enrollment, app distribution, and integration with third-party MDM solutions."
+      "title": "NCSC: Bring your own device",
+      "url": "https://www.ncsc.gov.uk/collection/device-security-guidance/bring-your-own-device",
+      "note": "Five actions for personal devices, with the strengths and limits of each approach."
     },
     {
-      "title": "OWASP Mobile Application Security Verification Standard (MASVS)",
-      "url": "https://mas.owasp.org/MASVS/",
-      "note": "OWASP standard for mobile application security covering data storage, cryptography, authentication, network communication, and platform interaction -- applicable to enterprise apps deployed on managed iOS devices."
+      "title": "Apple: Enrollment methods for Apple devices",
+      "url": "https://support.apple.com/guide/deployment/enrollment-methods-for-apple-devices-dep08f54fcf6/web",
+      "note": "A table of what you can and can't do under each enrolment method. Start here for the iPhone builds."
+    },
+    {
+      "title": "Apple: Device management restrictions for iPhone and iPad devices",
+      "url": "https://support.apple.com/guide/deployment/restrictions-for-iphone-and-ipad-dep0f7dd3d8/web",
+      "note": "Every restriction, with the version it needs and whether the device must be supervised."
+    },
+    {
+      "title": "Apple: Install and enforce software updates",
+      "url": "https://support.apple.com/guide/deployment/install-and-enforce-software-updates-depd30715cbb/web",
+      "note": "How a version and a date are enforced, and what the user sees before and after the deadline."
+    },
+    {
+      "title": "Apple Platform Security: Protecting user data in the face of attack",
+      "url": "https://support.apple.com/guide/security/protecting-user-data-in-the-face-of-attack-secf5549a4f5/web",
+      "note": "Explains automatic restart, and that it is off by default on supervised devices."
+    },
+    {
+      "title": "Apple: About Lockdown Mode",
+      "url": "https://support.apple.com/en-us/105120",
+      "note": "What the mode blocks, how it affects managed devices, and that only the user can turn it on."
+    },
+    {
+      "title": "Google: Android Enterprise feature list",
+      "url": "https://developers.google.com/android/work/requirements",
+      "note": "What a management product must support for each Android build, from personal work profile to fully managed."
+    },
+    {
+      "title": "Google: Set up policy compliance rules",
+      "url": "https://developers.google.com/android/management/compliance",
+      "note": "What happens by default when a phone breaks the policy: blocked at once, erased after 10 days."
+    },
+    {
+      "title": "CISA: Endpoint Management System Hardening After Cyberattack Against US Organization",
+      "url": "https://www.cisa.gov/news-events/alerts/2026/03/18/cisa-urges-endpoint-management-system-hardening-after-cyberattack-against-us-organization",
+      "note": "Three measures for the management service: least privilege, sign-in that resists phishing, and a second approver."
+    },
+    {
+      "title": "Apple Platform Security: Passcodes and passwords",
+      "url": "https://support.apple.com/guide/security/passcodes-and-passwords-sec20230a10d/web",
+      "note": "How long each guess takes, and how the delays grow. The reasoning behind a longer passcode."
     }
   ],
   "relatedPatterns": [
     "SP-001",
     "SP-003",
-    "SP-006",
-    "SP-007",
-    "SP-013",
-    "SP-014"
+    "SP-010",
+    "SP-015",
+    "SP-031",
+    "SP-033",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-050",
+    "SP-062"
   ],
   "relatedPatternNames": [
     "Client Module",
     "Privacy Mobile Device Pattern",
-    "Wireless Private Network Pattern",
-    "Wireless Public Hotspot Pattern",
-    "Data Security Pattern",
-    "Awareness and Training Pattern"
+    "Identity Management Pattern",
+    "Secure Remote Working",
+    "Security Monitoring and Response",
+    "Passkey Authentication",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Mobile Security Architecture",
+    "Data Loss and Insider Risk"
   ],
-  "threats": [
-    {
-      "id": "T-IP-001",
-      "name": "Device Theft or Loss Leading to Data Breach",
-      "mitigatedBy": [
-        "SC-13",
-        "IA-07",
-        "PL-04"
-      ]
-    },
-    {
-      "id": "T-IP-002",
-      "name": "Malicious Application Installation",
-      "mitigatedBy": [
-        "SA-07",
-        "SI-03",
-        "SA-03"
-      ]
-    },
-    {
-      "id": "T-IP-003",
-      "name": "Jailbreak Bypassing iOS Security Model",
-      "mitigatedBy": [
-        "SI-03",
-        "SA-07",
-        "PL-04"
-      ]
-    },
-    {
-      "id": "T-IP-004",
-      "name": "Corporate Data Leakage to Personal Apps",
-      "mitigatedBy": [
-        "SA-07",
-        "PS-06",
-        "PL-04"
-      ]
-    },
-    {
-      "id": "T-IP-005",
-      "name": "Remote Wipe Prevention by Shielding Device",
-      "mitigatedBy": [
-        "SC-13",
-        "IA-07",
-        "AT-02"
-      ]
-    },
-    {
-      "id": "T-IP-006",
-      "name": "User Weakening Security Configuration",
-      "mitigatedBy": [
-        "PL-04",
-        "PS-06",
-        "AT-02"
-      ]
-    },
-    {
-      "id": "T-IP-007",
-      "name": "Delayed Device Loss Reporting Extending Exposure Window",
-      "mitigatedBy": [
-        "AT-02",
-        "PL-04",
-        "PS-06"
-      ]
-    },
-    {
-      "id": "T-IP-008",
-      "name": "Targeted Spyware or Zero-Day Exploitation",
-      "mitigatedBy": [
-        "SI-03",
-        "SA-03",
-        "SC-13"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-001": "SP-001 secures laptops and desktops. This pattern covers phones and tablets.",
+    "SP-003": "SP-003 covers personal data on staff phones and the privacy of staff. This pattern says what the management service can see and erase on each build.",
+    "SP-010": "SP-010 creates and closes the work identity. This pattern removes the work data from the phone when that identity closes.",
+    "SP-015": "SP-015 covers working away from the office on any device. This pattern prepares the phone and proves its state.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which events the management service should send.",
+    "SP-033": "SP-033 shows how to issue and recover passkeys. This pattern adds the check on the phone.",
+    "SP-036": "SP-036 handles any incident. This pattern adds the lost phone: lock, locate and erase.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern applies it to the people who can erase every phone.",
+    "SP-038": "SP-038 sets how fast to fix a flaw. This pattern applies those limits to phones, and refuses the ones you can't update.",
+    "SP-050": "SP-050 covers building a mobile app that protects itself. This pattern covers the device the app runs on.",
+    "SP-062": "SP-062 decides which data matters most and watches how it leaves. This pattern stops work data moving to private apps."
+  },
   "controls": [
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-07",
+      "name": "Unsuccessful Logon Attempts",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-11",
+      "name": "Device Lock",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-19",
+      "name": "Access Control for Mobile Devices",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-20",
+      "name": "Use of External Systems",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IA-07",
-      "name": "Cryptographic Module Authentication",
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-11",
+      "name": "User-installed Software",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-11",
+      "name": "Re-authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "MP-06",
+      "name": "Media Sanitization",
+      "family": "MP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PL-04",
       "name": "Rules of Behavior",
       "family": "PL",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-04",
+      "name": "Personnel Termination",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PS-06",
       "name": "Access Agreements",
       "family": "PS",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SA-03",
-      "name": "System Development Life Cycle",
+      "id": "SA-22",
+      "name": "Unsupported System Components",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SA-07",
-      "name": "User-installed Software",
-      "family": "SA",
-      "emphasis": "critical"
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-03",
       "name": "Malicious Code Protection",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
+    "AC": 8,
     "AT": 1,
-    "IA": 1,
+    "AU": 2,
+    "CA": 1,
+    "CM": 6,
+    "CP": 1,
+    "IA": 5,
+    "IR": 2,
+    "MP": 1,
     "PL": 1,
-    "PS": 1,
-    "SA": 2,
-    "SC": 1,
-    "SI": 1
+    "PS": 2,
+    "SA": 1,
+    "SC": 5,
+    "SI": 4
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-IP-001",
+      "name": "A lost or stolen phone gives up its data",
+      "description": "A thief takes a locked phone and tries to read the storage or guess the passcode. The storage is encrypted with keys that depend on the passcode, the hardware slows each guess, and an owned phone erases itself after ten. New USB connections are refused while the phone is locked, and you can erase the phone from a distance.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "SC-13",
+        "AC-07",
+        "AC-11",
+        "IA-05",
+        "CM-06",
+        "AC-19",
+        "MP-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A laboratory with an unknown flaw may still read a phone that was opened once since its last restart. Automatic restart shortens that time."
+    },
+    {
+      "id": "T-IP-009",
+      "name": "A thief knows the passcode",
+      "description": "The thief watches it being typed in a bar and then takes the phone. A passkey on the phone can usually be used with that passcode, so the most sensitive systems ask for a hardware security key, a face or a fingerprint. Staff are taught to shield the passcode, and a quick report lets you lock the phone.",
+      "mitigatedBy": [
+        "IA-11",
+        "AC-03",
+        "AT-02",
+        "IR-06",
+        "IR-04",
+        "MP-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until the report arrives, the thief can read mail and any other work data that asks for no more than the passcode."
+    },
+    {
+      "id": "T-IP-007",
+      "name": "The loss is reported too late",
+      "description": "A phone lost on Friday evening is reported on Monday, and nothing is locked in between. Staff know the number, a person answers at any hour, and nobody is blamed. The automatic lock and the encryption protect the phone until then.",
+      "mitigatedBy": [
+        "IR-06",
+        "AT-02",
+        "PL-04",
+        "AC-11",
+        "SC-28"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some people will still wait and hope to find it."
+    },
+    {
+      "id": "T-IP-005",
+      "name": "The erase command never arrives",
+      "description": "The thief puts the phone in a shielded bag or switches it off, so no command reaches it. The passcode, the limit on guesses and the encryption work without a connection. The desk also revokes the phone's tokens on your own side, which needs nothing from the phone.",
+      "mitigatedBy": [
+        "SC-28",
+        "AC-07",
+        "AC-11",
+        "IR-04",
+        "AC-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The data stays on the phone, encrypted, and you have no proof that it is gone."
+    },
+    {
+      "id": "T-IP-002",
+      "name": "An employee installs a hostile app",
+      "description": "A message offers a useful app from a website, and it asks for access to everything. Owned phones install from the catalogue only. Android blocks unknown sources on personal phones too, and Play Protect scans what is there.",
+      "mitigatedBy": [
+        "CM-11",
+        "CM-07",
+        "SI-03",
+        "CM-06",
+        "PL-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "On a personal iPhone you can't block other marketplaces. The work area limits what a private app can reach.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-003",
+      "name": "A phone is jailbroken or rooted",
+      "description": "The user or an attacker uses a flaw to remove the system's protections, and the phone may then report a false state. Attestation comes from the maker's servers and fails for an altered system, and updates close the flaws it needs. Access stops when the check fails.",
+      "mitigatedBy": [
+        "SI-07",
+        "CA-07",
+        "SI-02",
+        "AC-03",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Attestation can miss a new technique until the makers learn of it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1068"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-004",
+      "name": "Work data is copied to a private app",
+      "description": "An employee pastes a customer list into a private chat, or saves a file to a private cloud account. The managed area blocks copying, opening and sharing outward, on both builds. Signed terms say why.",
+      "mitigatedBy": [
+        "AC-04",
+        "AC-20",
+        "PL-04",
+        "PS-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A photograph of the screen defeats all of it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-006",
+      "name": "A user weakens a setting or removes management",
+      "description": "Someone turns the passcode off or deletes the management profile to avoid the rules. On an owned phone neither is possible. On a personal phone the employee may leave at any time, and then the work area and its access go too.",
+      "mitigatedBy": [
+        "CM-06",
+        "AC-19",
+        "AC-20",
+        "CM-08",
+        "CA-07",
+        "SI-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-010",
+      "name": "A website attacks phones that missed an update",
+      "description": "A hacked site checks each visitor's version and runs an exploit that fits. Google described two such kits for iPhones in 2026. You set a date for each update, and the access service refuses phones that are behind or no longer supported.",
+      "mitigatedBy": [
+        "SI-02",
+        "CA-07",
+        "SA-22",
+        "CM-08",
+        "AC-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Personal phones update when their owner chooses. You control only their access.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1189"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-008",
+      "name": "Spyware uses a flaw that nobody knows",
+      "description": "A paid attacker takes over one chosen phone through a message or a web page, sometimes without a tap. People at risk get an owned phone with Lockdown Mode or Advanced Protection on, few apps and the latest system. Alerts and maker warnings go to your response team.",
+      "mitigatedBy": [
+        "SI-02",
+        "CM-07",
+        "AT-02",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "This pattern makes such an attack harder. It can't rule one out, and a compromised phone may show no sign.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1203"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-011",
+      "name": "A stolen administrator account erases every phone",
+      "description": "The attacker signs in to the management service as an administrator and sends the same erase command that protects a lost phone. Passkeys resist the theft, narrow roles limit the reach, and a bulk command waits for a second person.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-05",
+        "AC-06",
+        "AU-02",
+        "AU-06",
+        "SI-04",
+        "CP-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two compromised accounts could still do it. Keep a phone list and a rebuild plan outside the service.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-012",
+      "name": "A flaw in the management server is exploited",
+      "description": "The server faces the internet, because phones have to reach it. In January 2026 attackers used a new flaw in one product before a fix was out. You keep the console off the internet, fix the server within hours and watch what it does.",
+      "mitigatedBy": [
+        "SI-02",
+        "SC-07",
+        "AC-06",
+        "AU-06",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw used before anyone knows of it gets through. A service run by its maker leaves the fixing to them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-013",
+      "name": "A stolen sign-in is used on another phone",
+      "description": "A phishing page collects a password. The attacker uses it to open company mail, or to enrol a phone of their own as if it were the employee's. A passkey can't be typed into a false page, and both signing in and enrolling ask for one. The access service also wants a certificate that only an enrolled phone holds, and the employee hears of each new enrolment.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-03",
+        "CA-07",
+        "CM-08",
+        "AC-03",
+        "SC-07",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A token taken from the phone itself works until it expires or you revoke it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1114.002"
+        }
+      ]
+    },
+    {
+      "id": "T-IP-014",
+      "name": "A leaver keeps work data on a phone",
+      "description": "Someone leaves with mail and files still on their own phone. HR reports the date, the account closes, and the service removes the work area that day. The terms they signed allow it.",
+      "mitigatedBy": [
+        "PS-04",
+        "PS-06",
+        "MP-06",
+        "AC-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "What they copied by hand or photographed earlier is beyond your reach."
+    },
+    {
+      "id": "T-IP-015",
+      "name": "A faulty policy locks or erases many phones",
+      "description": "An administrator raises the oldest OS version, thousands of phones fail the rule at once, and a default timer erases them ten days later. Changes go to a small group first and need a second approval. Work is stored in company systems, so an erased phone can be set up again.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-02",
+        "AC-05",
+        "CP-09"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-IP-016",
+      "name": "Traffic is read on a hostile network",
+      "description": "A false Wi-Fi network in a hotel offers its own certificate and hopes for a tap on \"accept\". Work apps use TLS and a per-app VPN, owned phones reject certificates they can't verify, and users can't add a profile that would trust one.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "IA-09",
+        "CM-06"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.004"
+        }
+      ]
+    }
+  ]
 }

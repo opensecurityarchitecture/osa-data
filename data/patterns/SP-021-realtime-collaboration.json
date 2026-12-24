@@ -1,347 +1,1629 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-021",
   "slug": "realtime-collaboration",
   "joomla_id": 281,
   "title": "Realtime Collaboration Pattern",
-  "description": "Security architecture for real-time collaboration platforms including video conferencing, screen sharing, instant messaging, and shared document editing. Addresses authentication, data protection, audit trails, and the unique risks of allowing external participants into collaborative sessions.",
+  "description": "Security architecture for a whole collaboration tenant: chat, calls, meetings, shared files, recordings and connected apps. Covers guests with a sponsor and an end date, contact from strangers, meeting lobbies, AI note takers, the choice of encryption, retention, and a separate channel for emergencies. Maps 43 NIST 800-53 controls to the steps where they act. Use it if your organisation runs a platform such as Microsoft Teams, Google Workspace, Slack, Zoom or Webex.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-021",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Operations",
     "status": "published",
     "type": "pattern",
     "datePublished": "2010-05-31",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 against CISA's SCuBA baselines, the NCSC's advice on online meetings, NIST SP 800-63B-4, the platforms' own documentation and published attacks on collaboration tenants."
   },
   "diagram": {
-    "svg": "/images/patterns/08_02_Pattern_021_01_Realtime_Collaboration.svg",
-    "png": "/images/OSA_images/patterns/08_02_Pattern_021_01_Realtime_Collaboration.png"
+    "svg": "/images/drawn/08_02_Pattern_021_01_Realtime_Collaboration.svg"
   },
-  "content": {
-    "description": "Real-time collaboration has become a foundational capability for modern organisations. Platforms such as Microsoft Teams, Zoom, Cisco Webex, Slack, and Google Workspace enable video conferencing, voice calls, screen sharing, instant messaging, and simultaneous document editing across organisational boundaries. The security challenge is substantial: these tools create persistent, high-bandwidth channels between internal systems and external participants, often carrying the organisation's most sensitive working documents and strategic discussions.\n\nThis pattern addresses the security architecture for real-time collaboration environments where internal and external users share documents, co-author content, and communicate synchronously. Unlike email, which is store-and-forward with well-understood security models, real-time collaboration introduces live data streams, shared persistent storage, presence information, and session recordings -- each with distinct security requirements. The attack surface is wide: from the collaboration platform itself, through the network transport, to the unmanaged endpoints of external participants.\n\nA central concern is the tension between usability and security. Collaboration tools succeed only when they are frictionless enough for adoption. Overly restrictive controls drive users to shadow IT alternatives -- personal messaging apps, consumer file-sharing services, unapproved video tools -- which are far harder to secure and audit. The architecture must therefore provide security that is largely invisible to legitimate users while maintaining strong authentication, encrypted transport, content protection, and comprehensive audit trails.\n\nUser lifecycle management is critical. Collaboration spaces accumulate participants over time, and stale accounts with access to sensitive shared folders are a persistent risk. The pattern requires automated provisioning tied to identity governance, with regular access reviews and prompt de-provisioning when engagements end. External guest accounts require particular attention: they should be time-bounded, limited in scope, and subject to stronger authentication requirements than internal users.\n\nThe pattern also addresses the data residency and retention dimensions of collaboration. Shared documents, chat histories, meeting recordings, and whiteboard content all constitute business records that may be subject to regulatory retention requirements, e-discovery obligations, or data sovereignty constraints. Organisations must define clear policies for what is recorded, where it is stored, how long it is retained, and who can access historical collaboration data.",
-    "keyControlAreas": [
-      "Account Management and Access Governance (AC-02, IA-04): Every collaboration participant -- internal employee, external partner, or guest -- must have a uniquely identifiable account tied to a verified identity. Account provisioning should be linked to business justification such as a project, contract, or partnership agreement. External accounts must be time-bounded with automatic expiry unless explicitly renewed. Regular access reviews should verify that all active accounts still have a legitimate business need. Orphaned accounts from completed projects or departed partners are a common source of unauthorised access to sensitive shared content. Automated lifecycle management through identity governance platforms reduces the risk of stale accounts accumulating in collaboration spaces.",
-      "Remote Access and External System Controls (AC-17, AC-20, CA-03): Real-time collaboration inherently involves remote access from diverse endpoints, many of which the organisation does not manage. The architecture must define acceptable connection methods, enforce encrypted transport (TLS 1.2+ minimum), and establish policies for external information system usage. System interconnection agreements (CA-03) should govern how collaboration platforms integrate with partner organisations' infrastructure. Where external participants connect from unmanaged devices, the architecture should consider browser-based access modes that limit data download, copy/paste restrictions for sensitive content, and watermarking of displayed documents to deter screen capture.",
-      "Authentication and Identity Verification (IA-02, IA-04): Strong authentication is essential given the sensitivity of real-time collaboration content. Internal users should authenticate via the organisation's identity provider with multi-factor authentication enforced. External participants present a harder challenge -- the organisation cannot mandate their authentication infrastructure. Options include federated identity (SAML/OIDC with trusted partner IdPs), one-time passcodes via email or SMS, or hardware tokens for high-security engagements such as M&A due diligence or board communications. Meeting and session access should use unique join codes with waiting rooms or lobby controls that require host approval before participants can enter. Anonymous or dial-in-only access should be restricted to the minimum necessary.",
-      "Audit Trail and Monitoring (AU-02, AU-06, AU-09): Comprehensive audit logging must capture who accessed which collaboration spaces, when, what content was viewed or modified, and what was downloaded or shared externally. Audit events should include session join/leave times, screen sharing initiation, file upload/download, permission changes, and recording start/stop. Logs must be protected from tampering (AU-09) -- collaboration platform administrators should not be able to modify or delete audit records. Regular monitoring and analysis (AU-06) should identify anomalous patterns: unusual access times, bulk downloads, external sharing to unexpected domains, or repeated failed authentication attempts. These logs also serve compliance and e-discovery requirements.",
-      "Configuration and Change Management (CM-03, CP-09): Collaboration platform configurations -- tenant settings, sharing policies, guest access policies, retention rules, and integration permissions -- must be managed through formal change control. Uncontrolled configuration changes can silently weaken security: enabling anonymous access, extending external sharing permissions, or disabling audit logging. Backup procedures (CP-09) must cover collaboration content including shared documents, chat histories, and meeting recordings. Many organisations discover too late that their backup strategy does not cover cloud collaboration data, leaving them exposed to accidental deletion, ransomware affecting sync clients, or vendor service disruptions.",
-      "Vulnerability and Risk Management (RA-03, RA-05, CA-02): Collaboration platforms represent a significant attack surface that requires ongoing vulnerability management. Regular vulnerability scanning (RA-05) should cover the platform infrastructure, integration points, and custom extensions or bots. Security assessments (CA-02) should evaluate the platform's security configuration against vendor best practices and industry benchmarks. Risk assessments (RA-03) should specifically address the data flows in collaboration scenarios: what is the impact if an external participant's compromised endpoint exfiltrates meeting recordings or shared documents? What is the risk of a supply chain attack through a collaboration platform plugin or integration?",
-      "Incident Handling and Security Awareness (IR-04, IR-07, AT-02, AT-03, SI-11): Users must understand the security risks specific to real-time collaboration: sharing screens that expose sensitive applications, joining calls from public locations where conversations can be overheard, accepting meeting invitations that are actually phishing attacks, or uploading malicious files to shared workspaces. Security awareness training (AT-02, AT-03) should include collaboration-specific scenarios. Incident handling procedures (IR-04) must cover collaboration-specific incidents: unauthorised recording of meetings, data leakage through external sharing, compromised guest accounts, and platform-level security incidents. Error handling (SI-11) should ensure that collaboration platforms do not expose sensitive system information in error messages."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Managed devices, passkey sign-in",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "outside",
+        "name": "Outside organisations",
+        "trust": "Own accounts, unmanaged devices",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "control",
+        "name": "Sign-in and monitoring",
+        "trust": "Administered apart from the tenant",
+        "icon": "osa_server_identity"
+      },
+      {
+        "id": "tenant",
+        "name": "Collaboration tenant",
+        "trust": "SaaS, encrypted with the provider's keys",
+        "icon": "osa_chat",
+        "protected": true
+      },
+      {
+        "id": "apps",
+        "name": "Connected apps",
+        "trust": "Third-party clouds, access by token",
+        "icon": "osa_cloud"
+      }
     ],
-    "assumptions": "The organisation has selected or will select a collaboration platform that supports enterprise security controls including SSO, MFA, audit logging, and granular sharing policies. Shared information will include confidential business documents, and therefore both the communication channel and storage must be encrypted at rest and in transit. External participants will connect from endpoints that the organisation does not manage, and the architecture must account for this. Identity governance processes exist or will be established to manage the lifecycle of both internal and external collaboration accounts. Network bandwidth and reliability are sufficient to support real-time audio, video, and document collaboration without degradation that drives users to unmanaged alternatives.",
-    "typicalChallenges": "The primary challenge is balancing security with the frictionless experience that drives adoption. Overly restrictive controls -- requiring hardware tokens for every external guest, blocking all file sharing, or disabling screen sharing -- push users to consumer alternatives (WhatsApp, personal Dropbox, unapproved Zoom accounts) that offer zero security visibility. Guest account lifecycle management is persistently difficult: collaboration spaces accumulate external participants over months or years, and without automated review and expiry, stale accounts with access to sensitive content proliferate. Data loss prevention is complicated by the real-time nature of the tools -- once a screen is shared or a document displayed in a meeting, the content has effectively been transmitted to all participants' endpoints regardless of download restrictions. Platform sprawl is another challenge: organisations often run multiple overlapping collaboration tools (Teams for internal, Zoom for external, Slack for development teams) creating inconsistent security policies and audit gaps. Regulatory compliance adds complexity when collaboration involves participants across jurisdictions with different data sovereignty requirements, and meeting recordings or chat logs become subject to retention and e-discovery obligations.",
-    "indications": "Use this pattern when internal and external partners must collaborate synchronously on shared documents, conduct video or voice conferences, share screens for presentations or demonstrations, or communicate via persistent chat channels. Applicable when the collaboration involves confidential or commercially sensitive information that requires encryption, access control, and audit trails. Appropriate for organisations adopting cloud-based collaboration suites (Microsoft 365, Google Workspace, Slack, Zoom) and needing a security architecture to govern their use. Also applicable when regulatory or contractual obligations require demonstrable controls over collaborative data sharing with external parties.",
-    "contraIndications": "This pattern is not appropriate for ad-hoc, one-time file transfers where the Secure Ad-Hoc File Exchange pattern (SP-019) is more suitable. Not applicable where all collaboration is purely internal with no external participant requirement and the organisation already has adequate internal communication controls. The pattern assumes the ability to distribute authentication credentials or tokens to external participants; where this is not feasible (very large public audiences, anonymous participants), a different model such as webinar or broadcast architecture is more appropriate. Not suitable for air-gapped or highly classified environments where real-time collaboration with external parties is prohibited by policy.",
-    "threatResistance": "This pattern addresses data leakage through unmanaged external participant endpoints, which remains a residual risk that can be mitigated but not eliminated. It defends against unauthorised access to collaboration spaces through strong authentication, account lifecycle management, and session controls. The pattern mitigates man-in-the-middle attacks on collaboration streams through mandatory end-to-end or transport encryption. It addresses malicious file upload through content scanning of files shared in collaboration spaces. Unauthorised recording or screen capture is partially mitigated through platform controls and watermarking, though it cannot be fully prevented on unmanaged endpoints. The pattern defends against account takeover through MFA and anomalous access detection. It addresses the risk of shadow IT collaboration tools by providing a secure, usable sanctioned alternative. Compliance risks from uncontrolled data retention or missing audit trails are mitigated through logging, retention policies, and regular security assessments."
+    "components": [
+      {
+        "id": "employee",
+        "name": "Employee",
+        "zone": "people",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Hosts meetings, admits the participants and shares files with named people."
+      },
+      {
+        "id": "team-owner",
+        "name": "Team Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "data-owner",
+        "description": "Sponsors each guest, approves the members of a space and decides what is shared there.",
+        "answersFor": [
+          "AC-02",
+          "AC-21",
+          "PS-07"
+        ]
+      },
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for the platform: the provider, the approved apps and the rules of use.",
+        "answersFor": [
+          "AT-02",
+          "CA-03",
+          "CM-07",
+          "CM-11",
+          "CM-12",
+          "PL-04",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Configures the tenant, its sign-in rules and its backup.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "AC-06",
+          "AC-12",
+          "AC-14",
+          "AC-20",
+          "CM-03",
+          "CM-06",
+          "CP-09",
+          "IA-02",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "SC-08",
+          "SC-12",
+          "SC-13",
+          "SC-15",
+          "SC-23",
+          "SC-28",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "privacy-officer",
+        "name": "Privacy Officer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Decides when a meeting may be recorded, what people are told and how long content is kept.",
+        "answersFor": [
+          "PT-05",
+          "RA-08",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors the tenant, investigates alerts and leads the response to an attack.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "IR-04",
+          "IR-06",
+          "SC-47",
+          "SI-03",
+          "SI-04",
+          "SI-08"
+        ]
+      },
+      {
+        "id": "guest",
+        "name": "Guest",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "partner",
+        "description": "Works with your team in the spaces a sponsor has opened to them."
+      },
+      {
+        "id": "unknown-contact",
+        "name": "Unknown Contact",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "visitors",
+        "description": "Calls or messages your staff from an account you haven't invited."
+      },
+      {
+        "id": "signin",
+        "name": "Sign-in service",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Checks every sign-in by staff and guests, and issues each app its token."
+      },
+      {
+        "id": "log-archive",
+        "name": "Log archive",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Keeps the tenant's activity records where its administrators can't change them."
+      },
+      {
+        "id": "emergency",
+        "name": "Emergency channel",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_phone",
+        "description": "Chat and calls with another provider, for the day the tenant is attacked or down."
+      },
+      {
+        "id": "settings",
+        "name": "Tenant settings",
+        "zone": "tenant",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "The rules for the whole tenant: outside contact, lobby, recording, sharing and apps."
+      },
+      {
+        "id": "meetings",
+        "name": "Chat, calls and meetings",
+        "zone": "tenant",
+        "kind": "service",
+        "icon": "osa_video",
+        "description": "Carries messages, sound, pictures and shared screens between participants."
+      },
+      {
+        "id": "spaces",
+        "name": "Team spaces and files",
+        "zone": "tenant",
+        "kind": "service",
+        "icon": "osa_server_file",
+        "description": "Channels with their members, their message history and their shared files."
+      },
+      {
+        "id": "recordings",
+        "name": "Recordings and transcripts",
+        "zone": "tenant",
+        "kind": "data-asset",
+        "icon": "osa_server_media",
+        "description": "What was said in a meeting, as video, text or an AI summary."
+      },
+      {
+        "id": "note-taker",
+        "name": "AI note taker",
+        "zone": "apps",
+        "kind": "service",
+        "icon": "osa_ai_agent",
+        "description": "Joins a meeting, transcribes it and writes a summary in its maker's cloud."
+      },
+      {
+        "id": "connected-app",
+        "name": "Connected app",
+        "zone": "apps",
+        "kind": "service",
+        "icon": "osa_saas",
+        "description": "A bot, a calendar tool or a workflow that reads and writes in the tenant."
+      }
+    ],
+    "map": [
+      ". . . connected-app note-taker .",
+      "settings spaces spaces spaces meetings recordings",
+      "emergency log-archive signin guest unknown-contact .",
+      "administrator security-operations team-owner service-owner employee privacy-officer"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "guest",
+        "name": "Admit a guest"
+      },
+      {
+        "id": "meet",
+        "name": "Meet and share"
+      },
+      {
+        "id": "daily",
+        "name": "Operate and maintain"
+      },
+      {
+        "id": "bad",
+        "name": "Respond to an attack"
+      }
+    ],
+    "flows": [
+      {
+        "id": "rules",
+        "phase": "set",
+        "from": "administrator",
+        "to": "settings",
+        "does": "Set the tenant's default rules",
+        "note": "CISA SCuBA or CIS baseline; change ticket; daily check for altered settings",
+        "test": "Let anonymous users start meetings in a test policy. Expect an alert within a day and the setting restored.",
+        "see": "SP-037",
+        "icon": "osa_policy",
+        "controls": [
+          "CM-06",
+          "CM-03",
+          "CM-07",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "app",
+        "phase": "set",
+        "from": "connected-app",
+        "to": "spaces",
+        "does": "Limit app access to named spaces",
+        "note": "Administrator consent; OAuth scopes for named spaces; unused grants removed",
+        "test": "As a normal user, accept an app that wants to read all chats. Expect a request to an administrator and no token.",
+        "see": "SP-057",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-11",
+          "AC-06",
+          "CA-03",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "invite",
+        "phase": "guest",
+        "from": "team-owner",
+        "to": "signin",
+        "does": "Invite a guest with an end date",
+        "note": "Sponsor and purpose recorded; approved domains; end date within 90 days",
+        "test": "Invite a guest with no end date, then one from an unapproved domain. Expect both to be refused.",
+        "see": "SP-010",
+        "icon": "osa_user",
+        "controls": [
+          "AC-02",
+          "PS-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "verify",
+        "phase": "guest",
+        "from": "guest",
+        "to": "signin",
+        "does": "Verify the guest's sign-in",
+        "note": "Partner's MFA accepted by agreement, or an authenticator app registered here",
+        "test": "Sign in as a guest with only a code sent by email. Expect a request for a second factor.",
+        "see": "SP-032",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-08",
+          "IA-05",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "guest",
+        "from": "guest",
+        "to": "spaces",
+        "does": "Open only the shared space",
+        "note": "Guest role, named channels; browser only and no download on unmanaged devices",
+        "test": "As a guest, search for another team and download a confidential file. Expect no result and a refusal.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-03",
+          "AC-20",
+          "AC-12",
+          "SC-23",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "contact",
+        "phase": "meet",
+        "from": "unknown-contact",
+        "to": "meetings",
+        "does": "Screen contact from outside",
+        "note": "Allow-listed domains only; links and files scanned; outside senders labelled",
+        "test": "Message an employee from a new trial account on the same platform. Expect no delivery.",
+        "see": "SP-048",
+        "icon": "osa_filter",
+        "controls": [
+          "AC-04",
+          "SI-08",
+          "SI-03",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "lobby",
+        "phase": "meet",
+        "from": "employee",
+        "to": "meetings",
+        "does": "Hold outsiders in the lobby",
+        "note": "Anonymous and dial-in callers wait for the host; E2EE for listed meetings",
+        "test": "Join a meeting without signing in. Expect the lobby, with no sound, picture or chat until the host admits you.",
+        "icon": "osa_video",
+        "controls": [
+          "AC-14",
+          "SC-15",
+          "IA-02",
+          "SC-08",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "notes",
+        "phase": "meet",
+        "from": "note-taker",
+        "to": "meetings",
+        "does": "Admit approved note takers only",
+        "note": "Detected bots held or blocked; one tool under contract, no training on content",
+        "test": "Send a note taker you haven't approved to a test meeting. Expect a refusal, or a wait in the lobby.",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-11",
+          "CM-07",
+          "RA-08",
+          "SA-09",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "record",
+        "phase": "meet",
+        "from": "meetings",
+        "to": "recordings",
+        "does": "Record only with notice",
+        "note": "Off by default; only the host starts; notice throughout; open to invitees only",
+        "test": "Try to record as a guest, then as the host. Expect a refusal, then a notice on every screen and a file that only invitees can open.",
+        "icon": "osa_camera-web",
+        "controls": [
+          "PT-05",
+          "SC-15",
+          "AC-03",
+          "CM-12"
+        ]
+      },
+      {
+        "id": "share",
+        "phase": "meet",
+        "from": "employee",
+        "to": "spaces",
+        "does": "Share with named people",
+        "note": "Links for anyone disabled; sensitivity label sets readers and expiry date",
+        "test": "Make a public link to a file labelled confidential. Expect a refusal that names the right way to share.",
+        "see": "SP-062",
+        "icon": "osa_link",
+        "controls": [
+          "AC-21",
+          "AC-03",
+          "SC-28",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "review",
+        "phase": "daily",
+        "from": "team-owner",
+        "to": "spaces",
+        "does": "Review guests and apps",
+        "note": "Quarterly: owner confirms guests, shared channels, apps; no answer ends access",
+        "test": "Leave one guest unanswered in a review. Expect the account to lose access when the review closes.",
+        "see": "SP-044",
+        "icon": "osa_checklist",
+        "controls": [
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "delete",
+        "phase": "daily",
+        "from": "recordings",
+        "to": "recordings",
+        "does": "Delete content on schedule",
+        "note": "Retention period per type; records archived first; legal hold stops deletion",
+        "test": "Look for a recording past its date, and for a copy moved to another folder. Expect neither, unless under legal hold.",
+        "icon": "osa_disposal",
+        "controls": [
+          "SI-12"
+        ]
+      },
+      {
+        "id": "log",
+        "phase": "daily",
+        "from": "spaces",
+        "to": "log-archive",
+        "does": "Send events to a separate log",
+        "note": "Sign-ins, sharing, downloads, app consent and settings; read-only for admins",
+        "test": "Share a file with an outside address, then search the archive. Expect who, what, when and with whom.",
+        "see": "SP-031",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-09",
+          "AU-11",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "daily",
+        "from": "log-archive",
+        "to": "security-operations",
+        "does": "Investigate unusual activity",
+        "note": "Alerts: bulk download, new app consent, outside chat then remote control",
+        "test": "Download 500 files with a test account. Expect an analyst to ask about them the same day.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "remove",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "signin",
+        "does": "Remove the attacker's access",
+        "note": "Account disabled; sessions and app tokens revoked; new guests and grants removed",
+        "test": "Revoke a test user's sessions. Expect every device, phone included, to ask for a new sign-in within the hour.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "AC-02",
+          "SC-23",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "move",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "emergency",
+        "does": "Move to the emergency channel",
+        "note": "Other provider, separate accounts, printed contacts; exercise twice a year",
+        "test": "Run an exercise with the tenant off limits. Expect the whole response team on the channel within 15 minutes.",
+        "see": "SP-036",
+        "icon": "osa_phone",
+        "controls": [
+          "SC-47",
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set the tenant's rules and limit its apps. The next admit a guest, screen strangers and follow a meeting to its recording. Daily work and the response to an attack come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Chat, calls, meetings and shared files now sit in one rented service, the collaboration tenant. It also keeps what they leave behind: years of messages, recordings and transcripts. This pattern covers the whole tenant, for work between colleagues as well as with people outside.\n\nPeople outside are the higher risk. A guest works on a computer you don't manage, with an account that another organisation controls. So each guest has a sponsor and an end date, signs in with two factors, and sees the spaces they were invited to. Strangers are a separate case. Attackers message staff from an outside account, pose as the help desk and ask for control of the screen. Contact is therefore limited to organisations you have approved. Someone from anywhere else can still open a meeting link, so they wait until the host admits them.\n\nApps need the same care as people. A note taker, a bot or a calendar tool reads your content with a token, and the token keeps working after the person who agreed to it has forgotten it. An administrator approves each app, for the spaces it needs.\n\nChoose the encryption by meeting type. Standard encryption protects a call from anyone on the network, and the provider can still read it. End-to-end encryption hides the sound, picture and shared screen from the provider too. Cloud recording, captions and AI notes then stop working, because each needs the provider to read the meeting. The provider still knows who met and when, and a participant can still record. Use standard encryption by default, and end-to-end encryption for a short list of sensitive meetings whose hosts accept the loss.\n\nContent stays after the work has ended. Decide how long to keep chat, files, recordings and transcripts. Send the activity records to a place where the tenant's administrators can't change them. Keep a second channel with another provider, for the day the tenant is attacked or down. A board meeting held on the platform follows this pattern, with the extra rules of SP-022.",
+    "keyControlAreas": [
+      "Approve one platform (SA-09, PL-04, CM-07): Staff turn to a personal app when the approved one is slow or can't admit a customer. Make guests easy to invite, and block other tools on managed devices. A written ban alone fails: Ofgem fined Morgan Stanley £5.41m in 2023 over traders' WhatsApp messages, which its own policy prohibited. Agree with the provider where content is stored, who can read it and how soon it reports a breach (SP-042).",
+      "Set the tenant's default rules (CM-06, CM-03, AC-06): In December 2026 Teams accepts chats from other organisations by default, and Slack lets members install apps without approval. Start from CISA's SCuBA baselines or a CIS benchmark, change settings by ticket, and compare them daily. New features can arrive switched on, as Google's automatic AI notes did on two business plans in September 2026. Give administrators their rights for one task at a time (SP-037).",
+      "Limit app access to named spaces (CM-11, IA-09, CA-03): A user agrees once, and the app's token then reads chats and files with no second factor. Turn user consent off. On Teams, members can also approve an app for one team or chat, so restrict that too. An administrator checks the publisher and names the spaces. Some permissions cover every space: refuse one where a narrower permission will do. Block sign-in by device code, except for room devices that need it: attackers send users a code and receive their token. In August 2025 thieves used tokens stolen from one chat tool, Drift, to read its customers' Salesforce records.",
+      "Invite and review guests (AC-02, PS-07): A sponsor asks for the account, names the project and sets an end date. OSA recommends 90 days at most, renewed while the work goes on. Let guests use their own organisation's account where you can: when their employer closes it, they lose access to yours too. The partner tells you when a guest leaves. A channel shared between two organisations, as in Slack Connect or Teams, admits a partner's people without guest accounts. Approve each partner, and review those channels too. OSA recommends a quarterly review by the space's two owners, where no answer ends the access.",
+      "Verify the guest's sign-in (IA-08, IA-05): Guests need two factors. Accept the second factor from the partner's own sign-in, by agreement, or have the guest register an authenticator app with you. An emailed code proves only access to the mailbox, and NIST excludes email as a second channel. Platforms differ. Microsoft supports both ways, and Slack and Google let you require a second factor of guest accounts. Google's visitor sharing checks an emailed PIN alone, so keep confidential files out of it. Where you can't check an outsider's sign-in, get the partner's commitment in writing. A passkey from the guest's own organisation is stronger still.",
+      "Open only the shared space (AC-03, AC-20, AC-12, SC-23, IA-02): A guest sees named channels and can't browse the directory. Open a new space for each partner, because a guest can usually read what was posted before they joined. On an unmanaged computer everyone works in the browser, without download, and the session ends daily. Staff sign in with a passkey on a managed device, because thieves steal sessions too.",
+      "Screen contact from outside (AC-04, SI-08, SI-03, AT-02): Accept chats and calls from approved organisations only. Label outside senders, and scan links and files as you do in email. Limit the outside tenants your staff may join as guests, because the host's rules and scanning apply there. Teach staff that your help desk never calls from an outside account, and that anyone in doubt rings back on a known number.",
+      "Hold outsiders in the lobby (AC-14, SC-15, SI-02): Everyone except signed-in colleagues waits until the host or a named deputy admits them by name. That includes people from organisations you haven't approved, who can still join by link. A caller without an account may only listen, watch and speak. For a sensitive meeting, use a new link, turn dial-in off and lock it once all have arrived. Room devices refuse remote activation, show a light when a microphone or camera is live, and get updates as SP-038 asks.",
+      "Choose the encryption by meeting type (SC-08, SC-13, SC-12): Standard encryption covers everything by default. List the meetings that need end-to-end encryption, such as a takeover or a legal defence. That hides sound, picture and shared screen from the provider. On Teams, Webex and Google Meet (client-side encryption) cloud recording and AI notes stop, and callers can't dial in. On Teams, chat and files keep standard encryption, and a person whose calls are recorded for compliance can't use the feature. Check your platform's own list. For stored content, a key you hold lets you withdraw the provider's access.",
+      "Admit approved note takers only (RA-08, CM-11, SA-09): An AI note taker is an outside party that hears everything and keeps a copy. Assess its effect on privacy, then approve one. The contract rules out training on your meetings and says when the maker deletes them. Teams, for example, can hold or block the bots it detects. Nobody can admit a blocked bot, so choose the hold if your approved tool joins as one. Detection misses a recorder on someone's own phone, so the host also asks. The EU's AI Act bans tools that infer emotions at work from a voice or face, except for medical or safety reasons.",
+      "Record only with notice (PT-05, SC-15, CM-12): Recording and transcription start off, and only the host or a named deputy can turn them on. Teams needs a Premium or Copilot licence for that. Tell everyone beforehand and show a notice throughout, as Spain's data protection authority advised in April 2026. If you rely on consent, get each person's clear yes for each recording: that authority has ruled that joining after a warning isn't enough. List the meetings that are never recorded, such as grievances and legal advice. Know where each one is saved: on Teams most go to the organiser's own storage, so plan for that person leaving.",
+      "Share with named people (AC-21, SC-28): Make named people the default, and turn off links that work for anyone. A sensitivity label sets who may open a file and until when. Scan chat for passwords and keys, because intruders search for them there. An AI assistant answers from whatever its user may open, so close wide access before you switch one on (SP-060).",
+      "Delete content on schedule (SI-12, CP-09): Set a period for each type: chat, files, recordings and transcripts. Delete a recording and its transcript once the notes are agreed. Teams deletes a recording after 120 days by default, and moving the file cancels that date. Move business records to an archive first, and stop deletion under a legal hold. Copy the spaces you couldn't rebuild to a vault the tenant's administrators can't reach (SP-056).",
+      "Investigate unusual activity (AU-02, AU-06, AU-09, AU-11, SI-04): Record sign-ins, invitations, sharing, downloads, app consent and changed settings. Send them to a log archive that the tenant's administrators can't alter, and keep them longer than your plan does by default. Alert when an outside chat is followed by a remote-control tool, when one account downloads in bulk, and when an app gains access to all chats.",
+      "Respond on a separate channel (IR-04, IR-06, SC-47): Put a report button in chat and answer every report. Disable the account, then revoke its sessions and app tokens: a token already issued can work for up to an hour. Remove the guests and app grants that the attacker added. The attacker may be reading the response team's chat, so work on a channel with another provider, set up in advance (SP-036). OSA recommends two exercises a year. The EU's NIS2 names secured emergency communications, where appropriate."
+    ],
+    "assumptions": "Your organisation rents its platform as a service and can change the tenant's settings. Your plan includes single sign-on, activity records and retention rules, which cheaper plans often leave out. Staff work with customers and partners daily. Attackers can open an account on the same platform as easily as you did. Some meetings involve personal data, so privacy law applies to their recordings. The intervals in the steps and tests are OSA's recommendations, among them the 90 days and the quarterly review. Shorten them where your risk or regulator asks.",
+    "typicalChallenges": "Sales needs a new customer in a chat today, and approval takes a week. Nobody remembers who invited half of the guests. Teams, Slack and Zoom all run side by side with different rules, and a leaver keeps one of them. A director wants AI notes in the meeting that has to stay private. The host is embarrassed to ask who the extra participant is. Legal wants everything kept and privacy wants most of it deleted. The incident plan says to meet on the platform that has just been attacked.",
+    "indications": "Use this pattern when your organisation runs one or more platforms for chat, meetings and shared files, whether or not outsiders take part. Start here before you open the tenant to guests, connect an AI note taker, or merge the tenants of two companies. It also helps when a regulator asks how you keep business messages.",
+    "contraIndications": "To send files to someone you won't work with again, SP-019 is lighter than a guest account. Board papers belong to SP-022, and a board meeting on this platform uses both patterns. A public webinar needs a broadcast tool with no path to your team spaces. Work that law forbids you to discuss with outsiders needs a separate tenant or a closed network. If you build calls or chat into your own product, begin with SP-012 and SP-030.",
+    "threatResistance": "The pattern refuses contact from organisations you haven't approved, closes guest accounts on their end date, and keeps an app to the spaces it needs. It shortens the life of a stolen session and shows you when content is taken in bulk. Some risk remains. A participant can photograph a screen or record on a phone. An employee can still believe a good caller. The provider can read content under standard encryption, and a breach there reaches you too.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "A named person owns the tenant, with the authority to refuse an app or a guest."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff sign in with a passkey, on devices you manage.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Joiners and leavers reach the tenant from the HR record the same day.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Your data has labels that staff understand.",
+        "pattern": "SP-013"
+      }
+    ]
   },
   "examples": {
-    "Enterprise collaboration platforms": [
-      "Microsoft Teams with Azure AD Conditional Access, sensitivity labels, and DLP policies",
-      "Cisco Webex with end-to-end encryption, FedRAMP authorisation for government use",
-      "Zoom with waiting rooms, passcodes, authenticated-user-only meetings, and E2EE",
-      "Google Workspace with context-aware access, Drive sharing restrictions, and Vault for retention"
+    "Small Consultancy": [
+      "One tenant holds client work, with a space for each client and two owners in each",
+      "Clients join as guests for 90 days, renewed while the contract runs",
+      "User consent to apps is off, and one partner approves the few that are needed",
+      "The emergency channel is a group on a separate messaging app, tested in January and July"
     ],
-    "Document collaboration security": [
-      "Microsoft 365 co-authoring with sensitivity labels preventing external sharing of classified documents",
-      "Box with watermarking, download restrictions, and granular folder-level access for external collaborators",
-      "Confluence Cloud with space-level permissions, IP allowlisting, and audit logs for regulated content",
-      "SharePoint Online with conditional access policies limiting unmanaged device access to browser-only"
+    "Manufacturer with Suppliers": [
+      "Forty suppliers are on the list of approved domains, and calls from anywhere else don't arrive",
+      "The three largest have their second factor accepted by agreement",
+      "Drawings open in the browser, with the reader's name across the page",
+      "When a supplier's contract ends, its guests and its app grants end that night"
     ],
-    "Messaging and chat security": [
-      "Slack Enterprise Grid with Enterprise Key Management (EKM) for customer-managed encryption keys",
-      "Microsoft Teams with information barriers preventing communication between conflicted business units",
-      "Signal or Wire for high-security messaging where end-to-end encryption is a hard requirement",
-      "Mattermost self-hosted deployment for organisations requiring full data sovereignty"
+    "Bank": [
+      "Chat and calls by traders are recorded for the regulator, so those staff can't use end-to-end encryption",
+      "Personal messaging apps are blocked on work phones, and staff report any client who uses one",
+      "Takeover talks run in end-to-end encrypted meetings, with notes taken by hand",
+      "An information barrier keeps the advisers of rival bidders out of each other's spaces"
     ],
-    "Meeting and video security": [
-      "Zoom Meetings with end-to-end encryption enabled for sensitive board or M&A discussions",
-      "Microsoft Teams Live Events with attendee-only mode for large broadcast presentations",
-      "Cisco Webex with lobby controls, co-host permissions, and meeting lock after all participants join",
-      "Recording management with automatic transcription, retention policies, and access-controlled playback"
+    "Hospital": [
+      "Case meetings are never recorded, and detected note takers are blocked",
+      "Visiting specialists join as guests, with their own hospital's sign-in",
+      "Meeting-room cameras have covers, and the devices refuse remote activation",
+      "Wards keep a phone tree and a second messaging service for a day without the tenant"
     ],
     "Developing Areas": [
-      "End-to-end encryption in enterprise collaboration platforms is advancing but remains incomplete. Microsoft Teams enabled E2EE for 1:1 calls but not group calls or channels as of early 2026, and enabling E2EE disables features like recording, live captions, and compliance archiving that enterprises depend on. The fundamental tension between E2EE and enterprise requirements for DLP, eDiscovery, and compliance recording has no clean technical resolution, and platform vendors are navigating this trade-off differently with no industry consensus emerging.",
-      "AI meeting assistants and copilots that join calls to take notes, summarise discussions, and generate action items create a significant and largely unaddressed data exposure risk. These tools process real-time audio and video streams through cloud-based AI models, potentially exposing confidential discussions to third-party providers. Guest participants may not be aware that an AI assistant is processing the meeting, raising consent and regulatory questions under GDPR and similar frameworks. Enterprise governance policies for AI meeting assistants are still forming.",
-      "DLP for messaging platforms lags behind DLP for email and file sharing by several years. The real-time, informal nature of chat messages -- combined with rich media, reactions, threads, and integrations with bots and apps -- makes content classification and policy enforcement significantly harder than for structured email. Emerging approaches use ML-based content classification to detect sensitive data in chat streams, but false positive rates remain high enough to be disruptive in fast-moving collaborative conversations.",
-      "Ephemeral messaging compliance is creating regulatory tension. Features like disappearing messages and auto-delete timers in platforms like Signal, WhatsApp, and even Teams are popular with users but may violate records retention requirements in regulated industries. Financial services regulators including the SEC and FCA have imposed significant fines for off-channel communications on ephemeral messaging platforms, yet prohibiting these tools entirely pushes usage further into shadow IT where it is completely invisible.",
-      "Guest access governance across collaboration platforms is operationally immature at most organisations. The average enterprise accumulates thousands of external guest accounts across Teams, Slack, and other platforms, with no automated lifecycle management or cross-platform visibility. Emerging identity governance solutions are beginning to offer unified guest access reviews, but the lack of standardised federation protocols across competing platforms means that revoking a departing partner's access requires manual action on each platform separately."
+      "Platforms have begun to recognise AI note takers. Microsoft runs a register where makers can identify their bots, and Teams can hold or block those it detects. A recorder that runs on a participant's own device stays out of its sight.",
+      "The SEC proposed a safe harbour in December 2026 for firms whose staff use unapproved messaging apps, if the firm has reasonable policies to detect and prevent it and meets other conditions. The present record-keeping rules apply until a final rule.",
+      "End-to-end encryption for large groups now has a standard, Messaging Layer Security (RFC 9420), which Webex uses in its end-to-end encrypted meetings. An IETF working group is drafting ways for messaging services from different makers to work together.",
+      "AI agents are joining channels as members that read, answer and act. Give each one an identity, an owner and a list of spaces, as for any app. SP-047 covers the agent itself.",
+      "Cloned voices and faces make a familiar caller less certain. SP-048 describes how to check, starting with a call back on a known number."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-46 Rev 2: Guide to Enterprise Telework, Remote Access, and BYOD Security",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-46/rev-2/final",
-      "note": "NIST guidance on securing remote access technologies including collaboration tools, VPN, and remote desktop. Covers policy, architecture, and endpoint security for telework scenarios."
+      "title": "CISA: Secure Cloud Business Applications (SCuBA)",
+      "url": "https://www.cisa.gov/resources-tools/services/secure-cloud-business-applications-scuba",
+      "note": "Free baselines for Microsoft 365 and Google Workspace, Teams, Meet and Chat included, with tools that compare your tenant with them."
     },
     {
-      "title": "CISA Guidance on Securing Video Conferencing",
-      "url": "https://www.cisa.gov/news-events/alerts/2020/04/02/fbi-releases-guidance-defending-against-vtc-hijacking-and-zoom-bombing",
-      "note": "CISA and FBI guidance on securing video teleconferencing against hijacking (Zoom-bombing), unauthorised access, and eavesdropping. Includes practical configuration recommendations."
+      "title": "NCSC: How to secure your online meetings",
+      "url": "https://www.ncsc.gov.uk/guidance/how-to-secure-your-online-meetings",
+      "note": "Short advice from March 2026 on choosing a service, controlling who joins, AI attendees and stored recordings."
     },
     {
-      "title": "Microsoft: Security and Compliance in Microsoft Teams",
-      "url": "https://learn.microsoft.com/en-us/microsoftteams/security-compliance-overview",
-      "note": "Microsoft's overview of security and compliance in Teams: two-factor authentication and single sign-on, encryption, Conditional Access, sensitivity labels, data loss prevention and retention, and how Teams relies on SharePoint and Exchange."
+      "title": "Microsoft Threat Intelligence: Impersonating IT support",
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/09/02/impersonating-it-support-threat-actors-turn-remote-session-into-enterprise-wide-access/",
+      "note": "How an outside chat from a false help desk led to remote control and then to the domain controllers. September 2026."
     },
     {
-      "title": "CIS Benchmark for Microsoft Teams",
-      "url": "https://www.cisecurity.org/benchmark/microsoft_365",
-      "note": "Center for Internet Security benchmark providing prescriptive security configuration guidance for Microsoft 365 including Teams, SharePoint, and Exchange Online."
+      "title": "Microsoft: Manage external meetings and chat in Teams",
+      "url": "https://learn.microsoft.com/en-us/microsoftteams/trusted-organizations-external-meetings-chat",
+      "note": "The defaults for outside contact, and how to allow approved domains and block trial and personal accounts."
     },
     {
-      "title": "ENISA Secure Use of Online Collaboration Tools",
-      "url": "https://www.enisa.europa.eu/news/enisa-news/tips-for-selecting-and-using-online-communication-tools",
-      "note": "European guidance on selecting and securely configuring online collaboration tools, with emphasis on data protection, encryption, and privacy considerations under GDPR."
+      "title": "Microsoft: Manage end-to-end encryption for Teams meetings and calls",
+      "url": "https://learn.microsoft.com/en-us/microsoftteams/teams-end-to-end-encryption",
+      "note": "A table of what stops working when a call or a meeting is end-to-end encrypted, and which licence a meeting needs."
     },
     {
-      "title": "OWASP Testing Guide - Web Application Security",
-      "url": "https://owasp.org/www-project-web-security-testing-guide/",
-      "note": "Relevant for browser-based collaboration platforms. Covers authentication testing, session management, input validation, and other web application security concerns applicable to collaboration tools."
+      "title": "Cisco: End-to-end encryption for Webex Meetings and Webex Calling",
+      "url": "https://help.webex.com/en-us/article/5h5d8ab",
+      "note": "What Webex protects from its own cloud, how it uses the MLS standard, and which features are lost."
+    },
+    {
+      "title": "Microsoft: Manage external bots and their access to meetings",
+      "url": "https://learn.microsoft.com/en-us/microsoftteams/manage-external-bots",
+      "note": "How Teams detects outside note takers, and the choice between approval in the lobby and a block."
+    },
+    {
+      "title": "Slack: Manage app approval for your workspace",
+      "url": "https://slack.com/intl/en-gb/help/articles/222386767-Manage-app-approval-for-your-workspace",
+      "note": "Shows that members can install apps by default, and how to require approval."
+    },
+    {
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "What counts as a second factor and as phishing resistance, and why an emailed code is excluded."
+    },
+    {
+      "title": "Google Threat Intelligence: Widespread data theft via Salesloft Drift",
+      "url": "https://cloud.google.com/blog/topics/threat-intelligence/data-theft-salesforce-instances-via-salesloft-drift",
+      "note": "How the stolen tokens of one connected app opened the systems of its customers in August 2025."
+    },
+    {
+      "title": "Microsoft: Authentication and Conditional Access for B2B users",
+      "url": "https://learn.microsoft.com/en-us/entra/external-id/authentication-conditional-access",
+      "note": "Which second factors a guest can use in their own organisation and in yours, and how to accept the partner's."
+    },
+    {
+      "title": "AEPD: AI voice transcription, accountability, rights and transparency",
+      "url": "https://www.aepd.es/en/press-and-communication/blog/ai-voice-transcription-ii-accountability-rights-and-transparency",
+      "note": "Spain's data protection authority on notice, consent and errors in transcribed meetings, and what to say about retention. April 2026."
+    },
+    {
+      "title": "Ofgem: Fine for failing to record and retain electronic communications",
+      "url": "https://www.ofgem.gov.uk/press-release/ofgem-fines-morgan-stanley-co-international-plc-msip-over-ps54m-failure-record-and-retain-electronic-trading-communications",
+      "note": "What happened when traders used a private messaging app that the firm's policy prohibited."
+    },
+    {
+      "title": "Directive (EU) 2022/2555 (NIS2), Article 21",
+      "url": "https://eur-lex.europa.eu/eli/dir/2022/2555/oj",
+      "note": "Point (j) of paragraph 2 names secured voice, video and text communications and secured emergency communication systems."
     }
   ],
   "relatedPatterns": [
-    "SP-001",
-    "SP-002",
+    "SP-010",
     "SP-013",
     "SP-019",
-    "SP-020",
     "SP-022",
-    "SP-025"
+    "SP-031",
+    "SP-036",
+    "SP-037",
+    "SP-042",
+    "SP-044",
+    "SP-048",
+    "SP-056",
+    "SP-062"
   ],
   "relatedPatternNames": [
-    "Client Module",
-    "Server Module",
+    "Identity Management Pattern",
     "Data Security Pattern",
     "Secure Ad-Hoc File Exchange Pattern",
-    "Email Transport Layer Security (TLS) Pattern",
     "Board of Directors Room",
-    "Advanced Monitoring and Detection"
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Privileged User Management",
+    "Third Party Risk Management",
+    "SaaS Identity Lifecycle Management",
+    "Offensive AI and Deepfake Defence",
+    "Backup and Recovery Vault",
+    "Data Loss and Insider Risk"
   ],
-  "threats": [
-    {
-      "id": "T-RC-001",
-      "name": "Data Leakage via Unmanaged External Endpoints",
-      "mitigatedBy": [
-        "AC-20",
-        "AT-02",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-RC-002",
-      "name": "Unauthorised Access to Collaboration Spaces",
-      "mitigatedBy": [
-        "AC-02",
-        "IA-02",
-        "IA-04"
-      ]
-    },
-    {
-      "id": "T-RC-003",
-      "name": "Malicious File Upload to Shared Workspaces",
-      "mitigatedBy": [
-        "SI-11",
-        "RA-05",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-RC-004",
-      "name": "Session Hijacking or Meeting Bombing",
-      "mitigatedBy": [
-        "IA-02",
-        "AC-17",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-RC-005",
-      "name": "Stale Guest Accounts with Persistent Access",
-      "mitigatedBy": [
-        "AC-02",
-        "IA-04",
-        "CA-02"
-      ]
-    },
-    {
-      "id": "T-RC-006",
-      "name": "Man-in-the-Middle on Collaboration Streams",
-      "mitigatedBy": [
-        "AC-17",
-        "CA-03",
-        "IA-02"
-      ]
-    },
-    {
-      "id": "T-RC-007",
-      "name": "Shadow IT Collaboration Tool Usage",
-      "mitigatedBy": [
-        "AT-02",
-        "AT-03",
-        "CM-03"
-      ]
-    },
-    {
-      "id": "T-RC-008",
-      "name": "Uncontrolled Meeting Recording and Transcription",
-      "mitigatedBy": [
-        "AU-02",
-        "AU-09",
-        "CP-09"
-      ]
-    },
-    {
-      "id": "T-RC-009",
-      "name": "Privilege Escalation in Collaboration Platform",
-      "mitigatedBy": [
-        "AC-02",
-        "AU-06",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-RC-010",
-      "name": "Compliance Failure from Missing Audit Trails",
-      "mitigatedBy": [
-        "AU-02",
-        "AU-06",
-        "AU-09",
-        "IR-04"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 runs the lifecycle of every identity. This pattern adds the sponsor, the end date and the regular review of a guest.",
+    "SP-013": "SP-013 classifies data and sets its labels. This pattern applies the labels to shared files, recordings and transcripts.",
+    "SP-019": "SP-019 covers a single exchange of files with someone outside. This pattern covers people who work together over weeks or years.",
+    "SP-022": "SP-022 protects board papers. A board meeting held on the platform uses this pattern, with SP-022's extra rules.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which tenant events to collect and which should raise an alert.",
+    "SP-036": "SP-036 handles any incident. This pattern supplies the emergency channel and the way to remove an attacker from the tenant.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern applies it to the tenant's administrator roles.",
+    "SP-042": "SP-042 assesses suppliers. This pattern says what to agree with the platform's provider and with the makers of connected apps.",
+    "SP-044": "SP-044 manages accounts across all your cloud services. This pattern covers the one where outsiders have accounts too.",
+    "SP-048": "SP-048 deals with cloned voices and faces. This pattern limits who can call your staff in the first place.",
+    "SP-056": "SP-056 describes the backup vault. This pattern says which tenant content to copy to it.",
+    "SP-062": "SP-062 watches for data that leaves through your own people. This pattern sets the sharing rules inside the tenant."
+  },
   "controls": [
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-17",
-      "name": "Remote Access",
+      "id": "AC-03",
+      "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-12",
+      "name": "Session Termination",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-14",
+      "name": "Permitted Actions Without Identification or Authentication",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-20",
       "name": "Use of External Systems",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-21",
+      "name": "Information Sharing",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AT-03",
-      "name": "Role-based Training",
-      "family": "AT",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-09",
       "name": "Protection of Audit Information",
       "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CA-02",
-      "name": "Control Assessments",
-      "family": "CA",
-      "emphasis": "standard"
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "CA-03",
       "name": "Information Exchange",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-11",
+      "name": "User-installed Software",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-12",
+      "name": "Information Location",
+      "family": "CM",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "CP-09",
       "name": "System Backup",
       "family": "CP",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IA-04",
-      "name": "Identifier Management",
+      "id": "IA-05",
+      "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IR-07",
-      "name": "Incident Response Assistance",
+      "id": "IR-06",
+      "name": "Incident Reporting",
       "family": "IR",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "RA-03",
-      "name": "Risk Assessment",
+      "id": "PL-04",
+      "name": "Rules of Behavior",
+      "family": "PL",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-07",
+      "name": "External Personnel Security",
+      "family": "PS",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "PT-05",
+      "name": "Privacy Notice",
+      "family": "PT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "RA-05",
-      "name": "Vulnerability Monitoring and Scanning",
-      "family": "RA",
-      "emphasis": "standard"
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SI-11",
-      "name": "Error Handling",
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-15",
+      "name": "Collaborative Computing Devices and Applications",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-47",
+      "name": "Alternate Communications Paths",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
       "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-08",
+      "name": "Spam Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 3,
-    "AT": 2,
-    "AU": 3,
-    "CA": 2,
-    "CM": 1,
+    "AC": 8,
+    "AT": 1,
+    "AU": 4,
+    "CA": 1,
+    "CM": 5,
     "CP": 1,
-    "IA": 2,
+    "IA": 4,
     "IR": 2,
-    "RA": 2,
-    "SI": 1
+    "PL": 1,
+    "PS": 1,
+    "PT": 1,
+    "RA": 1,
+    "SA": 1,
+    "SC": 7,
+    "SI": 5
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-RC-001",
+      "name": "A guest's own computer leaks shared files",
+      "description": "A guest opens your files on a computer nobody has checked, and malware or another user copies them. Guests reach named spaces only, unmanaged devices get a browser without download, and the session ends daily. Bulk reading raises an alert.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-20",
+        "AC-12",
+        "AC-21",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "What appears on a screen can be photographed, and the guest's computer stays outside your control.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-002",
+      "name": "A stolen session opens an employee's chats",
+      "description": "Malware takes the session cookie or password from an employee's device, and the attacker reads years of messages, passwords among them. Sign-in needs a passkey and a managed device, sessions are tied to that device and end soon, and old content has been deleted. Unusual reading raises an alert.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "SC-23",
+        "AC-12",
+        "AC-20",
+        "SI-04",
+        "AU-06",
+        "SI-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A thief who works from the employee's own device looks like the employee until the behaviour changes.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.008"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-003",
+      "name": "A harmful file or link spreads in a chat",
+      "description": "People trust a file that a colleague or partner posts. An attacker with one account shares a link or a program with a whole channel, or invites your staff into a tenant where your scanning doesn't apply. Files and links are scanned when they are sent and when they are opened, staff join approved outside tenants only, and they can report a message with one click.",
+      "mitigatedBy": [
+        "AC-04",
+        "SI-03",
+        "SI-08",
+        "AT-02",
+        "IR-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "New malware and new addresses pass a scan until somebody recognises them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1080"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1534"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-004",
+      "name": "An uninvited person listens to a meeting",
+      "description": "A link is forwarded or guessed, an extra caller joins by phone, or someone turns on a room's microphone from afar. Outsiders wait in the lobby, the host admits them by name, sensitive meetings are locked, and room devices refuse remote activation.",
+      "mitigatedBy": [
+        "AC-14",
+        "SC-15",
+        "IA-08",
+        "CM-06",
+        "SI-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A host in a hurry can admit a stranger with a familiar name.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1123"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1125"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-005",
+      "name": "A former partner still has access",
+      "description": "The project ended last year, and its guests can still open the files. Each guest account has an end date, the owner confirms it at every review, and the partner tells you when a person leaves. The review also covers shared channels, whose outside members have no guest account. A guest who signs in with their employer's account loses access when that account closes.",
+      "mitigatedBy": [
+        "AC-02",
+        "IA-08",
+        "PS-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Files the guest downloaded while the project ran stay with them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-006",
+      "name": "A call or file is read on the network",
+      "description": "Someone on a hotel or partner network listens to traffic or puts a false server in its way. Every connection is encrypted and the app checks the server's certificate. In an end-to-end encrypted meeting the participants can also compare a code.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "SC-23"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The leg of a call that runs over the public telephone network is outside this protection.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-007",
+      "name": "Staff move work to unapproved apps",
+      "description": "A deal continues on a personal messaging app, where you can neither keep the record nor close the account. The approved platform makes guests easy to invite, other tools are blocked on managed devices, and the rules of use say which tool is for what.",
+      "mitigatedBy": [
+        "CM-07",
+        "PL-04",
+        "AT-02",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A person can always use their own phone. Regulated firms need checks as well as rules."
+    },
+    {
+      "id": "T-RC-008",
+      "name": "A recording or an AI summary reaches the wrong people",
+      "description": "A note taker joins with one participant and sends a transcript to its maker's cloud, or a recording is open to the whole company. Detected bots are held or blocked, only the host can record, and files are open to invited people until a set date.",
+      "mitigatedBy": [
+        "SC-15",
+        "PT-05",
+        "RA-08",
+        "CM-11",
+        "AC-03",
+        "CM-12",
+        "SI-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone can record on a device you don't see. The notice and the rules make it a breach, and proof is hard.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1123"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-009",
+      "name": "An administrator's account is taken over",
+      "description": "With one administrator role an attacker can open the tenant to any domain, read every mailbox and chat, and turn off the records. Rights last for a task, sign-in resists phishing, every change needs a ticket, and a daily check restores altered settings.",
+      "mitigatedBy": [
+        "AC-06",
+        "IA-02",
+        "CM-03",
+        "CM-06",
+        "AU-09",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Changes made between two checks take effect. An alert on the riskiest settings shortens the time.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-010",
+      "name": "An attack leaves no usable record",
+      "description": "The plan keeps activity records for a short time, or an attacker with administrator rights turns them off. Records leave the tenant within minutes for an archive its administrators can't change, and an alert follows when a feed stops.",
+      "mitigatedBy": [
+        "AU-02",
+        "AU-09",
+        "AU-11",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You can record only what the platform reports, and that differs by plan.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.002"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-011",
+      "name": "A false help desk leads staff to give remote control",
+      "description": "The attacker fills an inbox with junk, then calls on chat as the help desk and offers to fix it. The employee opens a remote-control tool, and the attacker spreads from there. Contact from unapproved organisations is refused, outside senders are labelled, staff know how the real help desk works, and an alert joins the chat to the tool.",
+      "mitigatedBy": [
+        "AC-04",
+        "SI-08",
+        "AT-02",
+        "CM-07",
+        "SI-04",
+        "IR-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A call from a hacked partner on your approved list still arrives, and so does an ordinary phone call.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1219"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-012",
+      "name": "A connected app is used to read your content",
+      "description": "A user accepts a harmful app or types a sign-in code that an attacker sent, or thieves steal the tokens of a good app from its maker. In each case the attacker reads chats and files with no sign-in. Only administrators approve apps, each reaches the spaces it needs, unused grants are removed, device codes are blocked, and you can revoke one app without stopping the others.",
+      "mitigatedBy": [
+        "CM-11",
+        "AC-06",
+        "CM-07",
+        "IA-09",
+        "CA-03",
+        "SA-09",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until its maker reports the theft, a stolen token looks like the app at work. What the app has already copied stays with its maker.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1671"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-013",
+      "name": "A file is shared more widely than intended",
+      "description": "Someone makes a link that works for anyone, or drops a salary list in a channel of 900 people. An AI assistant then quotes it to whoever asks. Named people are the default, labels block public links, and owners review who can open each space.",
+      "mitigatedBy": [
+        "AC-21",
+        "AC-03",
+        "CM-06",
+        "AC-02",
+        "SC-28"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A wrong choice among the allowed people is still possible.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.002"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-014",
+      "name": "The provider is breached or reads your content",
+      "description": "The provider holds the keys under standard encryption, so a breach there, a dishonest employee or a court order reaches your chats and files. The contract sets duties and reporting times, listed meetings use end-to-end encryption, stored content is under a key you control where your plan allows, and old content is gone.",
+      "mitigatedBy": [
+        "SA-09",
+        "SC-13",
+        "SC-12",
+        "SC-28",
+        "SI-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The provider has to read most content to run search, scanning and AI features. Under end-to-end encryption the provider still knows who met and when.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-015",
+      "name": "An attacker follows the response to the attack",
+      "description": "The response team meets in the tenant that has been broken into. The attacker reads the plan in chat and joins the call. The team moves to a channel with another provider and separate accounts, and removes the attacker's sessions and tokens first.",
+      "mitigatedBy": [
+        "SC-47",
+        "IR-04",
+        "SC-23"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The first hours pass before anyone knows that the tenant is affected.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.005"
+        }
+      ]
+    },
+    {
+      "id": "T-RC-016",
+      "name": "Team spaces are deleted or can't be opened",
+      "description": "An attacker with an owner's rights deletes spaces, a retention rule is set wrongly, or the platform is down for a day. A copy outside the tenant brings back what you couldn't rebuild, changes to retention need a ticket, and the emergency channel keeps people in touch.",
+      "mitigatedBy": [
+        "CP-09",
+        "CM-03",
+        "AC-06",
+        "SC-47"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Chat is harder to restore in its place than files. Test what your copy gives back.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        }
+      ]
+    }
+  ]
 }

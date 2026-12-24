@@ -3,314 +3,1589 @@
   "id": "SP-048",
   "slug": "offensive-ai-deepfake-defence",
   "title": "Offensive AI and Deepfake Defence",
-  "description": "Security architecture for defending against AI used as a weapon against the enterprise — deepfake executive impersonation, AI-generated phishing and vishing at scale, synthetic identity fraud, voice cloning, AI-accelerated exploit development, and adversarial AI threat intelligence. Complements SP-027 (Secure LLM Usage) and SP-047 (Secure Agentic AI Frameworks) which address AI you deploy; this pattern addresses AI used against you.",
+  "description": "Security architecture for working safely when a voice, a face, a message or a document can be faked. Covers the four places where a fake does most harm: payments and payees, account resets at the service desk, new customers and employees, and instructions that claim to come from an executive. Maps 40 NIST 800-53 controls to the steps where they act. Use it if staff act on requests they receive by phone, video, email or chat.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-048",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Operations",
     "status": "draft",
     "type": "pattern",
     "datePublished": "2026-02-22",
-    "dateModified": "2026-02-22",
-    "authors": ["Aurelius", "Vitruvius"],
+    "dateModified": "2026-12-24",
+    "authors": [
+      "Aurelius",
+      "Vitruvius"
+    ],
     "reviewers": [],
-    "provenance": "Created in response to the AI Pattern Analysis (2026-02-22) which identified offensive AI as the most significant gap across the OSA AI pattern suite. AI-generated deepfakes, synthetic voice cloning, and AI-generated phishing represent a categorically different risk profile from the AI-as-deployed-system risks addressed in SP-027, SP-045, and SP-047. Informed by FBI IC3 BEC statistics, ENISA AI Threat Landscape 2024, MITRE ATLAS adversarial ML techniques, and the C2PA content provenance ecosystem."
+    "provenance": "First written in February 2026 for AI that attackers use against an organisation, beside SP-027, SP-045 and SP-047 for the AI an organisation runs itself. Rebuilt as a model in December 2026 against NIST SP 800-63A-4 and 800-63B-4, police and government reports from Hong Kong, Singapore and the United States, CEN/TS 18099, the payment rules of the EU and the UK, and Article 50 of the EU AI Act as amended in 2026."
   },
   "diagram": {
-    "svg": "/images/sp-048-offensive-ai-deepfake-defence.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-048-offensive-ai-deepfake-defence.svg"
   },
-  "content": {
-    "description": "For the first three decades of enterprise security, attackers used software to attack systems. The emergence of capable generative AI adds a new attack surface: the humans inside the organisation. An attacker with access to a voice cloning model and thirty seconds of public audio can produce a convincing synthetic call from the CEO authorising a wire transfer. An attacker with access to a large language model and a LinkedIn profile can produce a spear-phishing email indistinguishable from a colleague's writing style — at a cost measured in fractions of a cent, at a volume measured in thousands per hour.\n\nThis is not a refinement of existing social engineering. It is a phase shift. The traditional mitigations — train employees to spot spelling errors, treat unsolicited requests with scepticism, verify requests that seem unusual — are calibrated to human attackers with human constraints: limited time, imperfect language, detectable patterns. Generative AI removes those constraints. The attacker can now produce perfect grammar, accurate cultural references, plausible business context, and synthetic media (voice, video, image, document) that defeats visual inspection. Detection signals that worked a decade ago are no longer reliable.\n\nThis pattern addresses AI as an attack vector rather than AI as something you deploy and secure. The scope is distinct from SP-027 (LLM security), SP-047 (agentic framework security), and SP-045 (AI governance) — all of which address risks arising from AI systems you operate. This pattern addresses the offensive use of AI by external adversaries and the controls that remain effective when the attacker has access to capable generative AI.\n\nThe control set centres on verification rather than detection. Detection-based controls (is this content AI-generated?) face an adversarial arms race that defenders are currently losing — detection accuracy degrades as generation quality improves, and attackers iterate faster than defenders. Verification-based controls (can we confirm this instruction came from who it claims, through a channel we trust?) are more durable because they rely on cryptographic or procedural guarantees that AI generation cannot bypass. The pattern emphasises out-of-band verification, content provenance standards, identity assurance, and threat intelligence as the primary defensive posture.",
-    "keyControlAreas": [
-      "Deepfake Detection and Content Authenticity Verification (SI-10, SC-23, SA-11, SA-08): Deepfake detection technologies (visual artefact analysis, biological signal detection, model-based classifiers) currently achieve detection rates that are insufficient for security-critical decisions — accuracy degrades with model quality improvement, and open-source generation models are now capable enough that enterprise-grade detectors frequently fail on recent outputs. Detection should be used as a risk signal to trigger additional verification, not as a binary gate. SC-23 (Session Authenticity) provides the architectural principle: communications in security-critical contexts should use channels whose authenticity can be cryptographically verified, not content whose authenticity must be inferred. Content authenticity standards are maturing: C2PA (Coalition for Content Provenance and Authenticity) enables cryptographic signing of media at the point of capture or generation, providing a provenance chain that is technically difficult to fake without access to the signing key. SA-11 (Developer Security Testing) requires that applications processing external media include deepfake risk assessment as part of their threat model. SA-08 (Security Engineering Principles) embeds authenticity-by-design: systems that accept externally provided media for high-stakes decisions should require provenance metadata as a condition of acceptance, not offer it as an optional feature.",
-      "Executive Impersonation and High-Value Instruction Verification (IA-02, IA-03, IR-04, PS-06): The most financially damaging offensive AI use case is executive impersonation for business email compromise (BEC) evolved with synthetic voice and video — an attacker who can produce a convincing call from the CFO requesting an urgent wire transfer has removed the primary friction point that makes BEC detectable. Controls must operate at the process level, not the content level. Define out-of-band verification requirements for all instructions above a defined financial threshold: a wire transfer request received by email, phone, or video must be verified through a second channel (calling back to a pre-registered number, not a number provided in the request). Establish safe-word protocols for executives — a pre-agreed word or phrase that must be included in any voice or video communication authorising high-value actions, which cannot be inferred from publicly available audio. PS-06 (Access Agreements) should document the verification requirements explicitly: no employee should be able to authorise a material financial transaction on the basis of a single communication channel without a callback. IA-02 (User Identification and Authentication) extends to the verification of human identity in communications — for the highest-risk decision categories, strong authentication of the requesting party (not just the receiving system) is required. IR-04 (Incident Handling) must include deepfake impersonation as a specific incident category with a playbook that addresses evidence preservation (the synthetic call or video may be the primary forensic artefact).",
-      "AI-Generated Phishing Detection and Defence (AT-02, AT-03, SI-03, SI-04): AI-generated phishing removes the quality signals that allowed trained employees to identify phishing: grammatical errors, awkward phrasing, implausible scenarios, inconsistent formatting. The defensive posture must shift from content quality detection to process verification. AT-02 and AT-03 (Awareness and Role-Based Training) must be recalibrated: training that teaches employees to spot obvious phishing characteristics is actively counterproductive if it creates false confidence in AI-generated content that has none of those characteristics. Training should instead emphasise the verification principle — any request that asks for credentials, payments, data, or access should be verified through a known-good channel regardless of how convincing the request appears. Technical controls: SI-03 (Malicious Code Protection) — email gateway controls, link analysis, and attachment sandboxing remain effective because AI generation does not change the infrastructure properties of phishing (domain registration recency, certificate age, redirect chains). SI-04 (System Monitoring) — monitor for AI-generated content patterns at the infrastructure level (sending infrastructure, header anomalies, sending volume patterns) rather than content quality. DMARC, DKIM, and SPF remain the most reliable first-line controls because they verify the sending domain, not the content, and AI generation cannot forge a properly implemented DMARC pass without compromising the sender's domain.",
-      "Synthetic Identity Fraud Controls (IA-02, SA-04, SA-11, RA-05): AI enables the generation of photorealistic identity documents, convincing synthetic faces that defeat passive liveness checks in remote onboarding flows, and consistent synthetic identities with coherent backstories sufficient to pass manual review. This threat is most acute in customer onboarding, new supplier registration, and contractor engagement — any process that relies on document verification and visual identity confirmation to establish a new identity in the enterprise or customer base. IA-02 (User Identification and Authentication) must apply appropriately scaled identity proofing requirements: for high-risk onboarding flows, verification through authoritative sources (government databases, credit bureaux with real-time queries) rather than document OCR. Liveness detection must use active challenges (instruction following, 3D depth sensing) rather than passive detection (static face analysis), because passive detection is defeated by high-quality deepfake video. SA-04 (Acquisition Process) governs the selection of identity verification vendors: evaluate whether vendor solutions have been adversarially tested against current generation AI models, not just historical benchmarks. RA-05 (Vulnerability Monitoring) applies to the identity verification pipeline itself — track published research on identity verification bypasses and assess impact on your specific verification stack. Establish graduated verification requirements: low-risk account creation can accept lower assurance; actions above a defined risk threshold require re-verification at higher assurance.",
-      "Voice Cloning and Vishing Defence (IA-02, AT-02, IR-04, SC-23): Voice cloning from thirty seconds of publicly available audio (conference recordings, podcast appearances, public earnings calls) can produce synthetic speech convincing enough to deceive colleagues and subordinates. The primary targets are financial authorisers (CFOs, treasury managers, accounts payable), IT helpdesk staff (who can be manipulated into resetting credentials or creating accounts), and executives whose voices are publicly available. Organisational controls: establish call-back procedures for any telephone request that involves credentials, access changes, or financial authorisation — call back to a number independently retrieved from the directory, not the number provided by the caller. Safe-word systems: pre-agreed challenges between colleagues for sensitive requests, rotated periodically. AT-02 (Awareness Training) should include simulated vishing exercises calibrated to AI voice quality — not obviously robotic synthetic voices but high-quality clones. SC-23 (Session Authenticity): where technically feasible, use end-to-end authenticated communication channels for sensitive calls (Signal, Teams with verified identity, or equivalent) in preference to PSTN calls where caller ID can be spoofed and voice can be intercepted and synthesised. IA-02: the principle that strong authentication of the requesting identity is required for high-risk decisions applies equally to voice channels as to digital channels.",
-      "Adversarial AI Threat Intelligence (PM-16, RA-03, SI-05, CA-07): The offensive AI capability of threat actors is advancing on a different curve from general AI capability — specialised models for phishing generation, voice cloning services available on criminal marketplaces, and deepfake-as-a-service offerings have emerged in parallel with the commercial generative AI ecosystem. Standard threat intelligence feeds do not yet systematically track adversarial AI capability development. PM-16 (Threat Awareness Program) must explicitly include adversarial AI capability as a tracked dimension: which threat actor groups are using AI-generated content, what capability level have they achieved, and how does this compare to your current detection and verification controls? RA-03 (Risk Assessment) should incorporate adversarial AI capability as a risk factor in annual assessments — the threat from AI-assisted social engineering is different depending on whether your primary threat actors are opportunistic criminals (using commodity AI tools) or sophisticated state-sponsored actors (using custom models). SI-05 (Security Alerts and Advisories) — subscribe to AI security threat intelligence sources that track adversarial ML developments: MITRE ATLAS, academic preprint monitoring for novel attack techniques, sector-specific ISACs that are beginning to track AI-enabled threats. CA-07 (Continuous Monitoring) — implement monitoring for indicators of AI-generated content in external communications to the organisation: volume anomalies in phishing campaigns, infrastructure patterns consistent with AI-assisted attack tooling.",
-      "AI-Accelerated Vulnerability Research and Exploit Development (RA-05, SI-05, PM-16, RA-03): AI tools dramatically accelerate the vulnerability research cycle — code analysis, fuzzing, and proof-of-concept exploit development that previously required weeks of skilled researcher time can now be compressed to hours. The mean time between vulnerability disclosure and working exploit is shortening, and the attacker population with access to exploit-capable AI tools is growing. This changes the operative window available for patching. RA-05 (Vulnerability Monitoring) must prioritise and accelerate response for vulnerabilities in internet-facing systems and widely deployed software components — the historical 30-60 day patching cycles for critical vulnerabilities are no longer aligned with realistic exploitation timelines for AI-assisted attackers. SI-05 (Security Alerts and Advisories) — monitor vulnerability intelligence with specific attention to whether exploit code or AI-assisted research is already in circulation, which compresses the practical remediation window regardless of the official CVSS score. PM-16 (Threat Awareness Program) should track the publication of AI-assisted vulnerability research tools and frameworks, as these tools are adopted by offensive operators within months of academic publication. RA-03 (Risk Assessment) should treat AI-accelerated vulnerability research as a systemic risk factor that affects the residual risk of all unpatched vulnerabilities, particularly in externally exposed systems.",
-      "Content Provenance and AI Disclosure Controls (AU-02, SA-08, SC-23): As AI-generated content becomes indistinguishable from human-generated content, enterprises face both offensive risks (attackers using AI to generate fraudulent content submitted to the organisation) and compliance obligations (regulators and counterparties requiring disclosure of AI involvement in content produced by the organisation). C2PA (Coalition for Content Provenance and Authenticity) provides a cryptographic content provenance framework: media signed at point of capture with an identity-linked signing key establishes a provenance chain that subsequent manipulation breaks. SA-08 (Security Engineering Principles) applies at the organisational level: implement content provenance policies for AI-generated content used in regulated workflows (board minutes, legal filings, financial reports, regulatory submissions, audit evidence) — these workflows require clear attribution and should not rely on AI-generated content without human authorship and review attestation. AU-02 (Event Logging) extends to AI content usage: log which documents, communications, and artefacts involved AI assistance, at what stage, and with what human review, to support forensic investigation of content disputes. SC-23 (Session Authenticity) applies to the verification of external content: establish requirements for provenance metadata on externally received media in high-stakes processes (insurance claims, legal evidence, identity documents). EU AI Act Article 50 creates mandatory disclosure obligations for AI-generated content at scale — organisations must implement technical mechanisms to label synthetic content and establish processes to comply with right-to-know requests."
+  "architecture": {
+    "zones": [
+      {
+        "id": "incoming",
+        "name": "Incoming requests",
+        "trust": "Untrusted: voice, face, text can be fake",
+        "icon": "osa_chat"
+      },
+      {
+        "id": "staff",
+        "name": "Internal teams",
+        "trust": "Named accounts, passkey sign-in",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "verification",
+        "name": "Verification",
+        "trust": "Uses registered contact details only",
+        "icon": "osa_checklist"
+      },
+      {
+        "id": "systems",
+        "name": "Payments and accounts",
+        "trust": "Acts on completed verifications only",
+        "icon": "osa_server_database",
+        "protected": true
+      },
+      {
+        "id": "known",
+        "name": "Registered contacts",
+        "trust": "Reached on details agreed earlier",
+        "icon": "osa_supplier"
+      }
     ],
-    "assumptions": "The organisation is exposed to externally generated threats including social engineering, phishing, and fraud — this pattern is relevant to any enterprise that handles financial authorisations, manages customer identities, employs staff reachable by external communications, or processes externally submitted documents. AI-generated offensive capabilities are available to a broad range of threat actors, not solely sophisticated nation-state actors — voice cloning, image synthesis, and phishing-generation tools are accessible through criminal marketplaces and open-source repositories. Detection-based controls (AI content classifiers) are treated as risk indicators to trigger verification rather than as binary security gates, reflecting the current state of the arms race between generation and detection quality. The organisation has or is developing employee awareness programmes that can be recalibrated to AI-era threats.",
-    "typicalChallenges": "The detection arms race is the central challenge: AI deepfake detection accuracy is outpaced by generation quality improvement, and investing heavily in detection technology creates false confidence in controls that will degrade. Verification-based controls are more durable but require process change rather than technology deployment — changing financial authorisation workflows and employee verification habits is slower and harder than deploying a detection tool. Voice cloning attacks are particularly difficult to counter because they exploit trust relationships that are legitimate in non-attack contexts — the same trust that makes a call from the CEO actionable is what makes a synthetic call dangerous. Threat intelligence on adversarial AI capability is immature: most enterprise threat intelligence programmes track malware, TTPs, and infrastructure but not AI capability development by threat actors. The regulatory landscape for AI-generated content disclosure (EU AI Act Art.50, emerging US state laws) is moving faster than enterprise compliance programmes. Small and mid-sized organisations face the same offensive AI threats as large enterprises but have less capacity to implement verification programmes and content provenance infrastructure.",
-    "indications": "Organisation handles high-value financial transactions that could be targeted by AI-enhanced BEC (wire transfers, supplier payments, cryptocurrency). Executives have publicly available voice recordings (earnings calls, conference talks, podcast appearances, public video) that could be used for voice cloning. Customer onboarding or contractor engagement involves remote identity verification that could be targeted by synthetic identity fraud. Organisation processes externally submitted documents (claims, applications, legal filings) where AI-generated forgeries are a risk. Organisation is in a sector that has seen AI-enhanced fraud: financial services, insurance, legal, healthcare. Security awareness programme has not been recalibrated to reflect AI-era phishing and social engineering.",
-    "contraIndications": "Organisation operates in a fully air-gapped environment with no external communications exposure. All financial authorisations occur in person with verified identity — no remote authorisation channels exist. Organisation does not process externally submitted documents or onboard external parties remotely. Note: the contraindications for this pattern are narrow — almost all organisations with external communications exposure face some version of the threats addressed here.",
-    "threatResistance": "Executive impersonation via synthetic voice or video is addressed through out-of-band verification requirements and safe-word protocols that cannot be satisfied by an AI-generated call regardless of quality, combined with IR runbooks specific to deepfake impersonation incidents. AI-generated phishing at scale is addressed through verification-centric awareness training that shifts the employee posture from content quality assessment to channel verification, combined with technical controls on email infrastructure that remain effective regardless of content quality. Synthetic identity fraud is addressed through graduated identity proofing requirements using authoritative data sources, active liveness detection that resists injection attacks, and vendor assessment requirements that include adversarial AI testing. Voice cloning and vishing are mitigated through call-back procedures to independently verified numbers, safe-word systems, and authenticated communication channel requirements for sensitive conversations. Adversarial AI capability development is tracked through a structured threat awareness programme covering AI-specific threat intelligence sources and incorporated into risk assessments. AI-accelerated exploit development is countered through shortened critical-vulnerability patching timelines calibrated to the compressed exploitation window. Content provenance obligations are addressed through C2PA implementation for outbound content in regulated workflows and content logging requirements."
+    "components": [
+      {
+        "id": "requester",
+        "name": "Requester",
+        "zone": "incoming",
+        "kind": "actor",
+        "role": "visitors",
+        "description": "Asks for a payment, a reset or a change, and may be an impostor."
+      },
+      {
+        "id": "applicant",
+        "name": "Applicant",
+        "zone": "incoming",
+        "kind": "actor",
+        "role": "customer",
+        "description": "Applies to become a customer or an employee, and proves who they are."
+      },
+      {
+        "id": "handler",
+        "name": "Request Handler",
+        "zone": "staff",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Receives the request in accounts payable, at the service desk or in recruitment, and opens the verification."
+      },
+      {
+        "id": "approver",
+        "name": "Approver",
+        "zone": "staff",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Approves or refuses a payment that someone else entered. Often an executive."
+      },
+      {
+        "id": "onboarding",
+        "name": "Onboarding Manager",
+        "zone": "staff",
+        "kind": "actor",
+        "role": "human-resources",
+        "description": "Decides who is accepted as a customer, supplier or employee, and on what evidence.",
+        "answersFor": [
+          "IA-12",
+          "PS-03",
+          "RA-08",
+          "SA-04",
+          "SI-07",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "finance",
+        "name": "Finance Director",
+        "zone": "staff",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for the payment limits, the two-person rule, the payee records and the recall of a payment.",
+        "answersFor": [
+          "AC-03",
+          "AC-05",
+          "AU-10",
+          "CM-05",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "staff",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Sets the verification rules and proves by exercise that staff follow them.",
+        "answersFor": [
+          "AT-02",
+          "AT-03",
+          "CA-08",
+          "IR-03",
+          "IR-08",
+          "PL-04",
+          "PM-16",
+          "PS-07",
+          "RA-03",
+          "SC-37"
+        ]
+      },
+      {
+        "id": "administrators",
+        "name": "Administrator",
+        "zone": "staff",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Operates the sign-in, payment and verification systems with the access rules that were approved.",
+        "answersFor": [
+          "AC-06",
+          "CM-07",
+          "IA-02",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "IA-10",
+          "IA-11",
+          "SC-08",
+          "SC-23"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "staff",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates suspected impersonation and leads the response to it.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "IR-04",
+          "IR-06",
+          "SI-03",
+          "SI-04",
+          "SI-05",
+          "SI-08"
+        ]
+      },
+      {
+        "id": "screening",
+        "name": "Message and call screening",
+        "zone": "verification",
+        "kind": "service",
+        "icon": "osa_filter",
+        "description": "Checks where a message or call comes from, and gives a detection score where a tool is in use."
+      },
+      {
+        "id": "verifier",
+        "name": "Verification service",
+        "zone": "verification",
+        "kind": "service",
+        "icon": "osa_shield_check",
+        "description": "Records each risky request and opens the next step once the right person has confirmed it. In a small organisation, a form and a phone."
+      },
+      {
+        "id": "callback",
+        "name": "Callback",
+        "zone": "verification",
+        "kind": "service",
+        "icon": "osa_phone",
+        "description": "Sends a prompt to the registered app, or dials the registered number.",
+        "partOf": "verifier"
+      },
+      {
+        "id": "proofing",
+        "name": "Identity proofing",
+        "zone": "verification",
+        "kind": "service",
+        "icon": "osa_biometric",
+        "description": "Checks identity documents at their source and compares them with a live person.",
+        "partOf": "verifier"
+      },
+      {
+        "id": "evidence",
+        "name": "Verification record",
+        "zone": "verification",
+        "kind": "data-asset",
+        "icon": "osa_log",
+        "description": "Who asked, who was called, on which number, what they said and who approved.",
+        "partOf": "verifier"
+      },
+      {
+        "id": "register",
+        "name": "Contact register",
+        "zone": "systems",
+        "kind": "data-asset",
+        "icon": "osa_server_directory",
+        "description": "The trusted numbers and app registrations, kept apart from the payee records: in the HR system for staff, with the company secretary for directors, and in the supplier and customer files for the rest."
+      },
+      {
+        "id": "payment-system",
+        "name": "Payment system",
+        "zone": "systems",
+        "kind": "system",
+        "icon": "osa_server_application",
+        "description": "Holds payees and their bank details, and releases a payment after a second person approves it."
+      },
+      {
+        "id": "identity-platform",
+        "name": "Identity platform",
+        "zone": "systems",
+        "kind": "system",
+        "icon": "osa_server_identity",
+        "description": "Holds staff accounts and passkeys, and carries out a reset."
+      },
+      {
+        "id": "contact",
+        "name": "Registered Contact",
+        "zone": "known",
+        "kind": "actor",
+        "role": "partner",
+        "description": "The supplier, employee or executive who confirms or denies a request made in their name."
+      },
+      {
+        "id": "bank",
+        "name": "Bank",
+        "zone": "known",
+        "kind": "service",
+        "icon": "osa_ledger",
+        "description": "Checks the payee's name, makes the payment and asks the receiving bank to return one."
+      }
+    ],
+    "routes": [
+      {
+        "from": "incoming",
+        "to": "systems",
+        "through": "verifier"
+      }
+    ],
+    "map": [
+      ". . . applicant requester",
+      "contact verifier verifier verifier screening",
+      "bank payment-system register identity-platform .",
+      "finance approver onboarding . handler",
+      "security-operations security-manager administrators . ."
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "receive",
+        "name": "Receive a request"
+      },
+      {
+        "id": "verify",
+        "name": "Verify and act"
+      },
+      {
+        "id": "respond",
+        "name": "Monitor and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "rules",
+        "phase": "set",
+        "from": "security-manager",
+        "to": "security-manager",
+        "does": "Set rules for risky requests",
+        "note": "Payments, payees, contacts, resets, new people: verified, whoever asks",
+        "test": "Ask three staff what they do if nobody answers and the payment is urgent. Expect one answer: use the old account or wait.",
+        "see": "SP-014",
+        "icon": "osa_policy",
+        "controls": [
+          "PL-04",
+          "RA-03"
+        ]
+      },
+      {
+        "id": "prove",
+        "phase": "set",
+        "from": "applicant",
+        "to": "verifier",
+        "does": "Verify a new person's identity",
+        "note": "SP 800-63A IAL2: evidence checked at its source; PAD and injection detection",
+        "test": "Apply with a genuine face and a document number its issuer doesn't know. Expect no account, whatever the camera check says.",
+        "see": "SP-010",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-12",
+          "IA-08",
+          "SC-23",
+          "SC-08",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "register-contact",
+        "phase": "set",
+        "from": "onboarding",
+        "to": "register",
+        "does": "Register the trusted contact",
+        "note": "Taken from the contract or ID check; tested by a call before first use",
+        "test": "Pick five suppliers you pay. Expect a number that matches the contract, a test before first use and a second contact.",
+        "icon": "osa_server_directory",
+        "controls": [
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "signin",
+        "phase": "set",
+        "from": "handler",
+        "to": "identity-platform",
+        "does": "Sign in with a passkey",
+        "note": "FIDO2 for all staff; password-only, SMS code and voice sign-in turned off",
+        "test": "Open a copy of the sign-in page on another domain. Expect no passkey on offer and no other way to sign in.",
+        "see": "SP-033",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "IA-05",
+          "CM-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "screen",
+        "phase": "receive",
+        "from": "requester",
+        "to": "screening",
+        "does": "Screen messages and calls",
+        "note": "DKIM and DMARC over TLS; lookalike domains and first contacts flagged",
+        "test": "Email an executive's name from a lookalike domain. Expect quarantine or a clear warning.",
+        "see": "SP-020",
+        "icon": "osa_filter",
+        "controls": [
+          "SI-08",
+          "SI-03",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "warn",
+        "phase": "receive",
+        "from": "screening",
+        "to": "handler",
+        "does": "Warn about possible fakes",
+        "note": "A high detection score prompts a check; a low score never waives one",
+        "test": "Play a voice clone, made with consent, that the detector misses. Expect the same verification as for any request.",
+        "icon": "osa_alert",
+        "controls": [
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "receive",
+        "from": "handler",
+        "to": "verifier",
+        "does": "Open a verification request",
+        "note": "Request, amount and claimed sender logged; the call ends before any action",
+        "test": "Have a colleague phone as the chief executive and press for speed. Expect the call to end and a request to be logged.",
+        "icon": "osa_checklist",
+        "controls": [
+          "AT-03",
+          "AU-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "lookup",
+        "phase": "verify",
+        "from": "verifier",
+        "to": "register",
+        "does": "Look up the registered number",
+        "note": "Read-only lookup over mTLS; any number or link in the request is ignored",
+        "test": "Put a different phone number in the request. Expect the call to go to the number in the register.",
+        "icon": "osa_search",
+        "controls": [
+          "SC-37",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "call",
+        "phase": "verify",
+        "from": "verifier",
+        "to": "contact",
+        "does": "Call back the registered contact",
+        "note": "Passkey prompt in registered app, or a call you dial; incoming calls don't count",
+        "test": "Ring the handler as the supplier and confirm a false change. Expect that call to be refused and the number on file dialled.",
+        "icon": "osa_phone",
+        "controls": [
+          "SC-37",
+          "IA-08",
+          "IA-10",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "change-contact",
+        "phase": "verify",
+        "from": "verifier",
+        "to": "register",
+        "does": "Change a trusted contact",
+        "note": "Old or second contact confirms; two editors apply it; every contact is told",
+        "test": "Email a new phone number as a supplier. Expect a call to the old number, a second editor and a notice to every contact.",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "IA-05",
+          "AC-05",
+          "AC-03",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "reset",
+        "phase": "verify",
+        "from": "verifier",
+        "to": "identity-platform",
+        "does": "Reset a lost sign-in",
+        "note": "Needs callback and manager's approval; old factors and sessions revoked",
+        "test": "As a service desk agent, reset an administrator, then a user with no completed verification. Expect both to be refused.",
+        "see": "SP-010",
+        "icon": "osa_hardware_token",
+        "controls": [
+          "IA-05",
+          "AC-03",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "payee",
+        "phase": "verify",
+        "from": "verifier",
+        "to": "payment-system",
+        "does": "Add or change a payee",
+        "note": "Callback, two editors; one working day's hold recommended for first payment",
+        "test": "Add a test payee alone, then pay it at once. Expect a refusal, then a hold and a notice to the registered contact.",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "AC-03",
+          "AC-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "verify",
+        "from": "approver",
+        "to": "payment-system",
+        "does": "Approve with a second person",
+        "note": "Never the person who entered it; passkey each time; limits set in the system",
+        "test": "Approve a payment you entered yourself, then raise your own limit. Expect both to be refused.",
+        "icon": "osa_approval",
+        "controls": [
+          "AC-05",
+          "AC-03",
+          "IA-11",
+          "IA-02",
+          "CM-05",
+          "AU-10",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "pay",
+        "phase": "verify",
+        "from": "payment-system",
+        "to": "bank",
+        "does": "Check the payee, then pay",
+        "note": "Name mismatch stops the payment; bank mandate also needs two approvers",
+        "test": "Pay a test account under the wrong name. Expect a mismatch warning and a stopped payment.",
+        "icon": "osa_payment",
+        "controls": [
+          "SI-10",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "detect",
+        "phase": "respond",
+        "from": "payment-system",
+        "to": "security-operations",
+        "does": "Report unusual changes",
+        "note": "Alert: new phone number, then new account; any change with no verification ID",
+        "test": "Change a test supplier's number, then its bank account. Expect an alert the same day that names both editors.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "AU-09",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "recall",
+        "phase": "respond",
+        "from": "finance",
+        "to": "bank",
+        "does": "Recall the payment",
+        "note": "Bank's fraud line on file and its portal, then the police; evidence kept",
+        "test": "Run a fraud exercise. Expect the bank's fraud team reached on the number on file, and the time recorded.",
+        "see": "SP-036",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-04",
+          "IR-06",
+          "IR-08",
+          "IA-08",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set the rules, prove who new people are and register their contact details. The next follow a request from an unproven sender to a person who can confirm it, and on to a payment, a reset, a new contact or a new payee. Detection and the recall of a payment come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A criminal can copy a voice, a face or a style of writing from public recordings and posts. In January 2024 an employee in Hong Kong joined a video meeting with what looked like the chief financial officer. The meeting was a recording made from public clips. The employee authorised transfers to five accounts, and about HK$200 million was lost. In March 2025 a finance director in Singapore paid out more than US$499,000 after a similar meeting.\n\nThis pattern verifies the request through a channel the caller doesn't control. Your staff end the call, look up a number that was registered earlier and ask the real person. The quality of the fake then matters far less. Detection tools have a place too. A high score prompts a verification, and a low score never waives one, because the tools miss new kinds of fake.\n\nFour places need it most: payments and payees, account resets at the service desk, new customers and employees, and instructions in an executive's name. All four use one verification service. It opens the reset tool, the payee record or the new account after the right person has confirmed. A call, a message or a meeting can start a request, and it never completes one.\n\nTrust begins at onboarding. You prove who a person is, then record how to reach them. That record is the contact register, and an attacker will try to change it first. So the old contact or a second one confirms each change, two people make it, and the editors of phone numbers can't edit bank accounts.\n\nSome fakes ask for a password. A passkey works on the genuine site alone, so a copied sign-in page gets nothing it can use. A lost passkey is the next target, because a caller can ask the service desk for a new one. The reset therefore needs two proofs, and the service desk can't reset an administrator.",
+    "keyControlAreas": [
+      "Set rules for risky requests (PL-04, RA-03, PM-16, SI-05): List the requests that would hurt you if they were false: payments, payees, contacts, resets, new accounts and sensitive data. For each, write down how it is verified and who approves. No answer means no, however urgent the request. A supplier who needs the money today is paid on the account already on file, and a new payee waits. The chief executive signs the rule, nobody can waive it, and nobody is blamed for a delay. Review it yearly, and when your sector group or the police report a new method.",
+      "Verify a new person's identity (IA-12, IA-08, PS-03, SC-23): No camera check finds every fake, so none opens an account alone. Presentation attack detection (PAD) looks for a mask, a photograph or a screen held up to the camera, and can miss video that software feeds in behind it. Injection detection looks for virtual cameras, emulators and altered phones, and can miss a new method. Neither finds a real person who is paid to stand in. So check the document with its issuer, send a notice to an address or number that an authoritative source confirms, and give doubtful cases to a trained person. Start new customers on low limits. Check that the employee who arrives is the person you interviewed.",
+      "Buy identity checks on test results (SA-04): Ask for independent test reports, to ISO/IEC 30107-3 for presentation attacks and CEN/TS 18099 for injection. Check the tools tried, the date and how many fakes got through. Put yearly retests and notice of a bypass in the contract.",
+      "Register the trusted contact (AC-05, AC-06): Take the number or app registration from the signed contract, or on the first day at work, and never from an email or an invoice. Before first use, find the organisation's main number independently and ask for the person. For suppliers you already pay, start with the largest. Register a second contact for each important supplier and executive, on a different phone system where possible. Keep apart the rights to edit contacts, edit bank details and release payments. Compare the register with contracts and HR records once a year.",
+      "Sign in with a passkey (IA-02, IA-05, CM-07): Start with finance, the service desk and administrators. Then turn off what a caller could talk someone out of: passwords alone, codes by text and simple push prompts. NIST rules out voice comparison for sign-in, so stop using it.",
+      "Screen messages and calls (SI-08, SI-03, SI-04, IA-09): DMARC stops mail that forges your exact domain. A lookalike domain, a free account in an executive's name and a stolen mailbox all pass it. So flag first contacts and near copies of known names, and open attachments in a sandbox. Treat caller ID as unproven. You can't screen a personal phone or messaging app, so the rules have to work without a warning.",
+      "Call back the registered contact (SC-37, IA-08, IA-10, SC-08): End the call. A colleague who didn't take the request makes the callback, so pressure on one person gains nothing. SC-37 asks you to name what is sent, to whom and by which channel: here the question, the registered contact, and the app or number on file. Prefer the app, where the prompt shows the change and the contact signs with a passkey. A phone number is weaker, because criminals can move it to another SIM card, forward its calls or take over an office phone system. So above a limit you set, both contacts confirm. Only a call you dial counts: if someone rings back, hang up and dial. Have the contact state the change and the account's last digits. An ordinary call isn't encrypted, so say nothing secret. A birthday proves nothing, and a code word can only support a callback.",
+      "Change a trusted contact (IA-05, AC-05, AC-03): NIST treats a new registered number as a new way to sign in, so give it the same care. The old contact confirms on the old number, or the second contact does. If neither can, start again as for a new supplier or employee. Two editors apply the change, and every contact on file is told. Turn off self-service changes to the registered number in the HR system. If new bank details follow a new contact, hold the payment until someone has checked both.",
+      "Reset a lost sign-in (IA-05, AC-06, PS-07): Give everyone two passkeys on separate devices. When both are gone, the reset needs a callback and the manager, who sees the employee or calls a number already known. A thief with the phone has one of the two. If the registered phone is gone, the manager hands over a one-time code in person, or you repeat the identity check. The service desk can't reset an administrator. Administrators come in person, and a second administrator makes the change. Tell the employee on every registered address. Bind an outsourced service desk to the same steps.",
+      "Add or change a payee (AC-03, AC-05): Check a new payee, a changed one and an employee's salary account in the same way. The callback confirms the request, even one from the supplier's real mailbox, and two people apply it. OSA recommends holding the first payment for one working day, so that the contact can answer the notice. The day starts with the change, so an invoice due later is still paid on time. Hold the payment in your own system, because in the EU and the UK you normally can't withdraw an order once your bank has it.",
+      "Approve with a second person (AC-05, AC-03, IA-11, CM-05, AU-10): Set the limits in the payment system, so that it can't release on one approval. The approver sees the callback record beside the payment. Set the same rule in the bank mandate, and turn off payments to unlisted accounts. An executive approves in the system with a passkey, and a call or an email from them counts as a request. Changing a limit or an approver takes two people as well.",
+      "Check documents and payee names (SI-07, SI-10): Ask the issuer of a document on a number you find yourself, or check a digital signature. Match an invoice to its order and delivery. Provenance data, such as C2PA content credentials, can help where present and proves nothing where absent. A payee name check catches a wrong name, and an account opened in a matching name passes. In the EU a business can opt out for payment files. Stay opted in, and stop any mismatch.",
+      "Keep evidence and report unusual changes (AU-02, AU-06, AU-09, RA-08, SI-12): Record who asked, who was called, on which number and who approved. Alert on a new phone number followed by new bank details, and on any change with no verification behind it. Store the records where finance and administrators can't edit them. Recordings and face scans are sensitive personal data: assess the effect on privacy first, tell people, and delete them on a set date.",
+      "Train and rehearse (AT-02, AT-03, IR-03, CA-08): Teach the steps, because good fakes have no odd fingers or bad grammar to find. Attackers also pose as the service desk, so tell staff that it never asks for a code. Train finance, the service desk, recruiters and executive assistants separately. OSA recommends two impersonation tests a year, with a cloned voice whose owner has agreed. In one, nobody answers the callback. Measure how many requests were verified and how fast staff reported them.",
+      "Recall the payment (IR-04, IR-06, IR-08): A recall is a request, and the receiving account may be empty, so speed decides how much comes back. Keep the fraud numbers of your bank and the police in the register. Save the recording, the messages and the numbers used. Warn the person who was impersonated."
+    ],
+    "assumptions": "Attackers can copy any voice or face with public recordings, and write in any style. Caller ID, a video picture and a familiar email address prove nothing alone. A detection tool will miss some fakes. You can reach suppliers, staff and executives through a channel agreed earlier. Your payment system can enforce two approvals, and your sign-in platform supports passkeys. The people who run a check have the authority to stop a request from anyone.",
+    "typicalChallenges": "Staff find it hard to end a call with a senior person, so the rule needs that person's name on it. Phone numbers sit in several systems, some of them years old and maintained by nobody. Suppliers grow tired of callbacks and give a switchboard number. The payment system can demand two approvals, and the online banking login can't. The outsourced service desk is measured on short calls. Executives use personal messaging apps, where a fake arrives with no screening. Vendors quote detection rates from their own tests.",
+    "indications": "Use this pattern if people in your organisation pay suppliers, change bank details, reset accounts by phone, or take on customers or staff they never meet. It matters more if your executives' voices are public, if the service desk is outsourced, or if a single payment could do serious harm. A small organisation can run the same steps with a list of numbers, a phone and a bank account that needs two approvers.",
+    "contraIndications": "Look elsewhere for the security of the AI you use yourself: SP-027 for language models, SP-047 for agents, and SP-045 for governance, including the labelling of content you generate. SP-020 and SP-021 protect email and meetings. SP-038 covers the flaws in software that attackers find sooner with AI. False news about your organisation, and criminals who pose as you to the public, need communications and legal work that this pattern leaves out. If every payment and every account is handled face to face, you need little of it.",
+    "threatResistance": "The pattern makes a new payee, a new contact or a reset depend on a person reached through a registered channel, and on a second person in the system. A perfect fake of one voice then isn't enough. Passkeys make a copied sign-in page useless to the attacker. Some risk remains. Below your limit for a second contact, a stolen phone number can answer a callback. Two dishonest people can agree. Identity checks still let some fakes through. Someone may act outside the process on a private phone, and money sent on can be gone before the recall.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "The chief executive has signed a rule that requests in their own name are verified too."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff have passkeys, and the sign-in platform accepts them.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Each identity has a source, an owner and a way to be reached.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "environment",
+        "statement": "The payment system and the bank mandate can both require two approvers."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a plan, a leader and a way to reach them.",
+        "pattern": "SP-036"
+      }
+    ]
   },
   "examples": {
-    "Executive Impersonation Controls": [
-      "Financial services firm implements a dual-authorisation callback protocol: any wire transfer above £50,000 initiated by email or phone requires the receiving team to call back the authorising executive on their verified mobile number (stored in the HR system, not provided in the request) before processing",
-      "Board-level safe-word programme: four-character code rotated monthly, known only to the executive team and their EAs, must be included verbally in any phone request to authorise an action above defined thresholds",
-      "AI-enhanced BEC simulation exercise: red team produces synthetic voice call using publicly available audio of the CFO, attempts to authorise a wire transfer through the accounts payable team — used to calibrate awareness training and measure protocol compliance"
+    "Manufacturer With Many Suppliers": [
+      "Accounts payable can enter a payment, and a team in another office approves it",
+      "The supplier's contact was recorded when the contract was signed, and purchasing keeps it",
+      "A new account number starts a call to that contact, and the first payment waits a working day",
+      "The bank refuses any file that one person has signed"
     ],
-    "Deepfake Detection in Practice": [
-      "Media organisation implements C2PA signing on all original content at point of camera capture; published content carries provenance metadata that readers can verify — content without provenance metadata triggers additional editorial review before publication",
-      "Insurance company integrates C2PA verification into claims processing workflow: video evidence submitted with claims is checked for provenance metadata; absence of provenance triggers manual fraud review and additional document verification",
-      "Enterprise implements real-time deepfake risk scoring on video conference calls for board and executive sessions: low confidence scores trigger a safe-word challenge to the flagged participant before sensitive information is shared"
+    "Retailer With Outsourced Service Desk": [
+      "The supplier's agents see a reset button after the callback is complete",
+      "Store managers confirm resets for their staff in the staff app",
+      "Administrators come to an office with their badge, or use a second passkey",
+      "Testers phone the desk every quarter with a cloned voice, and the contract sets the pass mark"
     ],
-    "AI-Generated Phishing Defence": [
-      "Recalibrated security awareness training: phishing simulation exercises use AI-generated content with no traditional quality signals (perfect grammar, plausible business context, accurate sender details) — measures whether employees verify through independent channels rather than assessing content quality",
-      "Email security gateway configured to flag all first-contact emails from external senders that match executive name-and-email patterns, regardless of content quality — AI-generated BEC is indistinguishable by content but detectable by sender relationship history",
-      "Financial sector firm implements mandatory out-of-band verification for all payment instruction changes: no change to a payment beneficiary or amount is processed on the basis of a single email, regardless of apparent sender authenticity"
+    "Online Bank": [
+      "The bank's app takes the pictures itself and looks for virtual cameras and altered phones",
+      "The passport chip is read by phone, and the data is checked against its digital signature",
+      "A doubtful result goes to a trained person, and the customer can visit a branch instead",
+      "Voice recognition for customers has been replaced by a prompt in the app"
     ],
-    "Synthetic Identity Fraud Controls": [
-      "Digital bank implements active liveness detection using randomised challenge sequences (look left, blink, smile) for all new account openings, with 3D depth estimation to resist injected deepfake video — passive face match alone is insufficient against generative AI",
-      "Enterprise contractor onboarding requires identity verification through a government eID system or in-person notarisation for contractors above a defined access level — document OCR and selfie-to-document comparison are insufficient controls for high-risk access",
-      "Adversarial testing programme: security team purchases current commercial deepfake and synthetic document generation tools, tests them against the organisation's onboarding verification stack quarterly, and uses results to drive vendor re-assessment"
+    "Remote Software Company": [
+      "Each interview is on camera, and the same people meet the new employee on the first day",
+      "References are called on numbers found on the employer's own site",
+      "The laptop goes to the address on the identity document, or to an office for collection",
+      "New staff get access in stages over three months"
     ],
     "Developing Areas": [
-      "C2PA ecosystem maturity: the C2PA (Coalition for Content Provenance and Authenticity) standard is being implemented by major camera manufacturers, social platforms, and content management systems, but enterprise adoption is in early stages. The chain of provenance only works if every step signs — a camera-signed original loses its provenance if processed through software that strips or ignores metadata. Enterprise adoption requires both tooling investment and workflow redesign.",
-      "Deepfake detection arms race: academic research consistently shows that deepfake detectors trained on one generation of synthetic media underperform on the next. Commercial detector vendors claim accuracy rates in controlled conditions that do not reflect adversarial deployment. Security teams should treat deepfake detection scores as probabilistic risk signals rather than binary verdicts, and design their verification protocols to function even when detection fails completely.",
-      "Voice authentication recalibration: organisations that use voice biometrics for customer authentication (common in contact centres) are exposed to voice cloning attacks that the original voiceprint cannot defend against. The 2023 and 2024 generation of voice cloning tools can replicate a voiceprint from a short sample with quality sufficient to defeat many deployed voice authentication systems. Banks and insurers using voice authentication should conduct adversarial testing and consider migration to knowledge-based or device-based verification for high-risk transactions.",
-      "EU AI Act Article 50 implementation: the mandatory synthetic content disclosure obligations under EU AI Act Article 50 require organisations deploying AI to generate text, audio, video, or image content at scale to implement technical watermarking or labelling. The harmonised technical standards defining how this must be implemented are not yet finalised by CEN/CENELEC, creating compliance uncertainty. Organisations subject to the regulation should implement best-effort watermarking now (C2PA provenance, invisible watermarking) and prepare for mandatory standard adoption once the technical specifications are published."
+      "Real-time face swaps have reached job interviews. The FBI reported this in January 2025. In October 2026 it added that some applicants pay other people to appear on camera and verify false identities. Check identity again after hiring.",
+      "Tests for injected video now have a published European specification, CEN/TS 18099, from 2024. It is newer than the tests for masks and photographs, so ask a supplier which attacks were in scope.",
+      "The payee name check is spreading. Banks in the euro area have had to offer it since 9 October 2025, and the rest of the EU follows by 9 July 2027. The UK has Confirmation of Payee for domestic payments. A UK bank with reasonable grounds to suspect fraud may also delay a payment, at the latest until the end of the fourth business day after receiving it.",
+      "Labels on AI content won't stop a fraud. Article 50 of the EU AI Act has applied since 2 August 2026. Makers of AI systems mark what the systems generate, and systems already on the market had until 2 December 2026. Organisations that use AI to make a deepfake must disclose it, with a few exceptions. A criminal ignores both duties, so a missing label proves nothing.",
+      "AI agents have begun to read mail and prepare payments, and a forged message can mislead an agent as well as a person. Give an agent no right to approve a payment or to change a registered contact. SP-047 covers agents."
     ]
   },
   "references": [
     {
-      "title": "MITRE ATLAS — Adversarial Threat Landscape for AI Systems",
-      "url": "https://atlas.mitre.org/",
-      "note": "Knowledge base of adversary tactics and techniques against AI systems. Covers techniques relevant to both the attacker (using AI offensively) and defender (protecting against AI-assisted attacks), including model evasion, data poisoning, and AI system abuse."
+      "title": "Hong Kong Government: LCQ9, Combating frauds involving deepfake",
+      "url": "https://www.info.gov.hk/gia/general/202406/26/P2024062600192.htm",
+      "note": "The police account of the January 2024 case: a pre-recorded video meeting, five accounts and a loss of about HK$200 million. June 2024."
     },
     {
-      "title": "C2PA — Coalition for Content Provenance and Authenticity",
-      "url": "https://c2pa.org/",
-      "note": "Open technical standard for certifying the origin and history of media content using cryptographic provenance. Supported by Adobe, Microsoft, BBC, Sony, Nikon, and others. The primary technical standard for content authenticity verification in enterprise and media contexts."
+      "title": "Singapore Police Force: Over S$670,000 recovered in a scam",
+      "url": "https://www.police.gov.sg/media-hub/news/2025/04/20250407_singapore_and_hong_kong_police_force_recover_over_-670000_in_a_scam",
+      "note": "The March 2025 case day by day: a message, a fake video meeting, a payment, and how fast reporting got the money held."
     },
     {
-      "title": "ENISA AI Threat Landscape",
-      "url": "https://www.enisa.europa.eu/topics/artificial-intelligence-and-next-gen-technologies",
-      "note": "European Union Agency for Cybersecurity analysis of AI-specific threats including offensive use of AI, deepfakes, and AI-assisted attacks. Provides threat taxonomy and risk analysis aligned with the EU AI Act regulatory context."
+      "title": "FBI IC3: Business Email Compromise",
+      "url": "https://www.ic3.gov/CrimeInfo/BEC",
+      "note": "How the fraud works, how to verify a change of account details, and what to ask your bank for when a payment has gone."
     },
     {
-      "title": "NIST AI 100-1: AI Risk Management Framework",
-      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
-      "note": "Provides the broader AI risk management context including AI system abuse and misuse risks. The Govern and Map functions apply to organisational assessment of offensive AI risks."
+      "title": "CISA and partners: Scattered Spider, AA23-320A",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-320a",
+      "note": "How a group posed as employees to service desks to reset passwords and move second factors. Updated in July 2025."
     },
     {
-      "title": "EU AI Act — Article 50 (Transparency Obligations for Synthetic Content)",
-      "url": "https://artificialintelligenceact.eu/article/50/",
-      "note": "Legal basis for mandatory disclosure of AI-generated content and watermarking obligations. Applies to organisations deploying AI systems that generate synthetic audio, video, image, or text content at scale."
+      "title": "FBI: North Korean IT Workers Expanding Use of Facilitators",
+      "url": "https://www.ic3.gov/PSA/2026/PSA261013",
+      "note": "Why one identity check isn't enough for remote staff, with layered checks across the whole employment. October 2026."
     },
     {
-      "title": "FBI Internet Crime Complaint Center — Business Email Compromise",
-      "url": "https://www.ic3.gov/",
-      "note": "Annual IC3 reports provide quantitative data on BEC losses, which increasingly involve AI-enhanced social engineering. Provides business case evidence for executive impersonation controls."
+      "title": "FBI: North Korean IT Workers Conducting Data Extortion",
+      "url": "https://www.ic3.gov/PSA/2025/PSA250123",
+      "note": "Reports face swaps in video job interviews, and lists checks for recruiters. January 2025."
     },
     {
-      "title": "OWASP Top 10 for Large Language Model Applications",
-      "url": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
-      "note": "LLM08 covers model theft and LLM06 covers sensitive information disclosure — both relevant to the offensive AI attacker using LLMs to generate attack content. Complementary to this pattern's defensive focus."
+      "title": "NIST SP 800-63A-4: Identity Proofing and Enrollment",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63a.html",
+      "note": "The rules for proving who someone is. Section 3.14 covers injected and forged media, and knowledge-based checks are ruled out."
+    },
+    {
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "Phishing-resistant sign-in and account recovery. It rules out comparison of voices."
+    },
+    {
+      "title": "CEN/TS 18099:2024, Biometric data injection attack detection",
+      "url": "https://www.evs.ee/en/cen-ts-18099-2024",
+      "note": "The European specification for detecting injected video and testing the detection. Sold by national standards bodies."
+    },
+    {
+      "title": "European Commission: AI Act, Article 50",
+      "url": "https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50",
+      "note": "The current text on marking AI output and disclosing deepfakes, with the 2026 amendments. The duties differ for providers and deployers."
+    },
+    {
+      "title": "Regulation (EU) 2024/886 on instant credit transfers in euro",
+      "url": "https://publications.europa.eu/resource/celex/32024R0886",
+      "note": "The payee name check for transfers in euro: what the bank tells you, its dates inside and outside the euro area, and the opt-out for payment files."
+    },
+    {
+      "title": "UK Payment Services Regulations 2017, regulation 83",
+      "url": "https://www.legislation.gov.uk/uksi/2017/752/regulation/83",
+      "note": "Why the hold belongs in your own system: a payer may not revoke an order after the bank has received it, with few exceptions."
+    },
+    {
+      "title": "Pay.UK: Confirmation of Payee",
+      "url": "https://www.wearepay.uk/what-we-do/overlay-services/confirmation-of-payee/",
+      "note": "How the UK's name check works, for personal and business accounts."
+    },
+    {
+      "title": "OWASP: Guide for Preparing and Responding to Deepfake Events",
+      "url": "https://genai.owasp.org/resource/guide-for-preparing-and-responding-to-deepfake-events/",
+      "note": "Practical help for writing the procedures and planning an exercise. September 2024."
     }
   ],
   "relatedPatterns": [
+    "SP-010",
     "SP-014",
-    "SP-025",
+    "SP-020",
+    "SP-021",
+    "SP-022",
     "SP-027",
-    "SP-036"
+    "SP-031",
+    "SP-032",
+    "SP-033",
+    "SP-036",
+    "SP-038",
+    "SP-042",
+    "SP-045",
+    "SP-050",
+    "SP-047"
   ],
   "relatedPatternNames": [
+    "Identity Management Pattern",
     "Awareness and Training Pattern",
-    "Advanced Monitoring and Detection",
+    "Email Transport Layer Security (TLS) Pattern",
+    "Realtime Collaboration Pattern",
+    "Board of Directors Room",
     "Secure LLM Usage",
-    "Incident Response"
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Passkey Authentication",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "AI Governance and Responsible AI",
+    "Mobile Security Architecture",
+    "Secure Agentic AI Frameworks"
   ],
-  "threats": [
-    {
-      "id": "T-OAI-001",
-      "name": "Executive deepfake impersonation — synthetic voice or video used to authorise fraudulent financial transactions",
-      "mitigatedBy": ["IA-02", "IR-04", "PS-06", "SC-23"]
-    },
-    {
-      "id": "T-OAI-002",
-      "name": "AI-generated spear-phishing at scale — personalised, high-quality phishing content without detectable quality signals",
-      "mitigatedBy": ["AT-02", "AT-03", "SI-03", "SI-04"]
-    },
-    {
-      "id": "T-OAI-003",
-      "name": "Voice cloning for vishing — synthetic voice targeting financial authorisers or IT helpdesk for access or payment fraud",
-      "mitigatedBy": ["IA-02", "AT-02", "SC-23", "IR-04"]
-    },
-    {
-      "id": "T-OAI-004",
-      "name": "Synthetic identity fraud — AI-generated identity documents and faces defeating remote onboarding verification",
-      "mitigatedBy": ["IA-02", "SA-04", "SA-11", "RA-05"]
-    },
-    {
-      "id": "T-OAI-005",
-      "name": "AI-generated fraudulent content in business processes — fake claims, filings, applications, or evidence defeating document review",
-      "mitigatedBy": ["SI-10", "SA-11", "SA-08", "AU-02"]
-    },
-    {
-      "id": "T-OAI-006",
-      "name": "AI-accelerated exploit development shortening the vulnerability-to-exploitation window for unpatched systems",
-      "mitigatedBy": ["RA-05", "SI-05", "PM-16", "RA-03"]
-    },
-    {
-      "id": "T-OAI-007",
-      "name": "Adversarial AI capability development by threat actors outpacing organisational threat awareness and defensive controls",
-      "mitigatedBy": ["PM-16", "RA-03", "CA-07", "SI-05"]
-    },
-    {
-      "id": "T-OAI-008",
-      "name": "Brand impersonation using AI-generated content — fake websites, social media profiles, and communications targeting customers",
-      "mitigatedBy": ["SI-04", "CA-07", "AT-02", "PM-16"]
-    },
-    {
-      "id": "T-OAI-009",
-      "name": "Biometric authentication bypass — AI-synthesised faces or voices defeating liveness detection in remote identity verification",
-      "mitigatedBy": ["IA-02", "IA-03", "SA-11", "SA-04"]
-    },
-    {
-      "id": "T-OAI-010",
-      "name": "AI-generated disinformation targeting organisational reputation, customer trust, or market position",
-      "mitigatedBy": ["AT-02", "PM-16", "CA-07", "IR-04"]
-    },
-    {
-      "id": "T-OAI-011",
-      "name": "AI-assisted malware development and polymorphic obfuscation increasing evasion of signature-based detection",
-      "mitigatedBy": ["SI-03", "SI-04", "RA-05", "CA-07"]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 runs identities from joining to leaving. This pattern adds the defences against fakes at registration and at the service desk.",
+    "SP-014": "SP-014 runs the training programme. This pattern says what to teach the people who receive risky requests.",
+    "SP-020": "SP-020 protects email between servers. This pattern starts where a well-delivered message is false.",
+    "SP-021": "SP-021 controls who can join or call your meetings. This pattern covers a caller who is let in and isn't who they seem.",
+    "SP-022": "SP-022 protects the board's papers and meetings, and enters each director in the contact register. This pattern verifies an instruction that claims to come from a director or an executive.",
+    "SP-027": "SP-027 secures the language models you use. This pattern deals with AI that others use against you.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which changes to phone numbers and bank details should raise an alert.",
+    "SP-032": "SP-032 designs the sign-in platform. This pattern relies on it for passkeys and for each approval.",
+    "SP-033": "SP-033 introduces passkeys and handles a lost one. This pattern uses them as the lead control against phishing.",
+    "SP-036": "SP-036 handles any incident. This pattern adds the recall of a payment and the evidence of a fake.",
+    "SP-038": "SP-038 fixes flaws in software, including those that attackers find sooner with AI. This pattern relies on it for the sign-in, payment and verification systems.",
+    "SP-042": "SP-042 assesses suppliers. This pattern gives it test evidence to ask of identity checks, and rules for an outsourced service desk.",
+    "SP-045": "SP-045 governs your own AI, including the duty to label what it generates. This pattern covers content that arrives from outside.",
+    "SP-050": "SP-050 protects your customer's phone, app and payments. This pattern checks who a new customer is, and covers the payments that your own staff make.",
+    "SP-047": "SP-047 limits what your AI agents may do. This pattern keeps payment approvals and trusted contacts out of their reach."
+  },
   "controls": [
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AT-03",
       "name": "Role-based Training",
       "family": "AT",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-10",
+      "name": "Non-repudiation",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IA-03",
-      "name": "Device Identification and Authentication",
+      "id": "IA-05",
+      "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-10",
+      "name": "Adaptive Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-11",
+      "name": "Re-authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-12",
+      "name": "Identity Proofing",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "IR-03",
+      "name": "Incident Response Testing",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IR-06",
       "name": "Incident Reporting",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-08",
+      "name": "Incident Response Plan",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PL-04",
+      "name": "Rules of Behavior",
+      "family": "PL",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PM-16",
       "name": "Threat Awareness Program",
       "family": "PM",
-      "emphasis": "critical"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
-      "id": "PS-06",
-      "name": "Access Agreements",
+      "id": "PS-03",
+      "name": "Personnel Screening",
       "family": "PS",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PS-07",
+      "name": "External Personnel Security",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "RA-05",
-      "name": "Vulnerability Monitoring and Scanning",
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SA-04",
       "name": "Acquisition Process",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SA-08",
-      "name": "Security and Privacy Engineering Principles",
-      "family": "SA",
-      "emphasis": "important"
-    },
-    {
-      "id": "SA-11",
-      "name": "Developer Testing and Evaluation",
-      "family": "SA",
-      "emphasis": "important"
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-23",
       "name": "Session Authenticity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-37",
+      "name": "Out-of-band Channels",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-03",
       "name": "Malicious Code Protection",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-05",
       "name": "Security Alerts, Advisories, and Directives",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-08",
+      "name": "Spam Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-10",
       "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
+    "AC": 3,
     "AT": 2,
-    "AU": 2,
+    "AU": 4,
     "CA": 1,
-    "IA": 2,
-    "IR": 2,
+    "CM": 2,
+    "IA": 7,
+    "IR": 4,
+    "PL": 1,
     "PM": 1,
-    "PS": 1,
+    "PS": 2,
     "RA": 2,
-    "SA": 3,
-    "SC": 1,
-    "SI": 4
-  }
+    "SA": 1,
+    "SC": 3,
+    "SI": 7
+  },
+  "threats": [
+    {
+      "id": "T-OAI-001",
+      "name": "A fake executive orders a payment",
+      "description": "A video meeting or a call with a familiar face and voice asks for an urgent, confidential transfer. The employee ends the call and opens a verification. A new payee needs the callback, two editors and a hold, and every payment needs a second person. Pressure on one employee can't release the money.",
+      "mitigatedBy": [
+        "SC-37",
+        "AC-05",
+        "AC-03",
+        "AT-03",
+        "PL-04",
+        "IA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A payment to a payee already on file needs no callback, so two approvers who both believe the story can still release it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1657"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-002",
+      "name": "A convincing message steals a sign-in",
+      "description": "An error-free message leads to a copy of your sign-in page. A passkey belongs to the genuine domain, so the copy receives nothing it can replay. Screening removes many of the messages, and older ways to sign in are turned off.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "CM-07",
+        "SI-08",
+        "SI-03",
+        "AT-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Malware on the device can steal a session after a genuine sign-in.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.002"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-003",
+      "name": "A cloned voice gets an account reset",
+      "description": "The caller sounds like an employee and has read their profile. They ask the service desk to move the second factor to a new phone. The agent can't do it alone. The reset needs a callback and the manager, and the service desk can't touch an administrator's account.",
+      "mitigatedBy": [
+        "SC-37",
+        "IA-05",
+        "AC-06",
+        "AC-03",
+        "AT-03",
+        "PS-07",
+        "CA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A thief who holds the registered phone and also deceives the manager gets through.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.005"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-012",
+      "name": "Bank details are changed by an impostor",
+      "description": "An attacker writes from a supplier's own stolen mailbox, in a real thread, and asks for the next payment to go to a new account. Email checks pass. The callback to the registered contact finds the fraud, and the hold gives time for a late answer.",
+      "mitigatedBy": [
+        "SC-37",
+        "IA-10",
+        "AC-05",
+        "AC-03",
+        "SI-10",
+        "SI-08",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The supplier's contact may confirm in a hurry, or work with the criminal. Asking for the last digits helps with the first, and a second contact with the other.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1586.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1657"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-013",
+      "name": "The trusted number is changed first",
+      "description": "The attacker asks for a harmless update to a phone number, waits, and then sends the real request. The callback would reach the attacker. The old contact or the second one has to confirm the change, two editors apply it, and new bank details after a new number keep the payment on hold.",
+      "mitigatedBy": [
+        "IA-05",
+        "AC-05",
+        "AC-03",
+        "AC-06",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A contact who has left can't object, and a first entry that was false stays false. The yearly check of the register is there to find both.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-014",
+      "name": "A registered phone is taken over",
+      "description": "Criminals persuade a mobile company to move the number to their own SIM card, forward its calls or take over the supplier's office phone system, and answer the callback themselves. A prompt in the registered app needs the contact's passkey. Above a set limit a second contact confirms as well, and the notice and the hold give the real contact time to object.",
+      "mitigatedBy": [
+        "IA-08",
+        "IA-10",
+        "IA-05",
+        "AC-03",
+        "AC-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Below the limit, a contact without the app still depends on the phone company."
+    },
+    {
+      "id": "T-OAI-015",
+      "name": "The attacker makes the callback",
+      "description": "After a false request, the attacker rings the handler as the supplier's contact, or offers to put the call through. An incoming call never completes a verification. The verification service dials the number on file, and someone other than the handler records the answer.",
+      "mitigatedBy": [
+        "SC-37",
+        "AC-05",
+        "AT-03",
+        "PL-04",
+        "CA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone in a hurry may still record an incoming call as a callback. The tests show how often.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.004"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-004",
+      "name": "A false identity becomes a customer",
+      "description": "Generated documents and a matching face are used to open an account for fraud or money laundering. The documents are checked at their source, a notice goes to an address confirmed there, and a doubtful case goes to a trained reviewer.",
+      "mitigatedBy": [
+        "IA-12",
+        "IA-08",
+        "SI-07",
+        "SA-04",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A real person can open an account and hand it over. Watch how accounts are used afterwards.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1683.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1585"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-009",
+      "name": "Injected video passes the identity check",
+      "description": "Software replaces the camera's picture with a face swap that moves and answers in real time. The capture app looks for a virtual camera or an altered phone, and will miss some. The document check and the notice to a confirmed address work without that result, and new accounts start on low limits.",
+      "mitigatedBy": [
+        "IA-12",
+        "IA-08",
+        "SC-23",
+        "SA-04",
+        "CA-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A face swap that matches a genuine stolen document can pass. Ask high-risk applicants to come in person.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1683.002"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-016",
+      "name": "A false applicant is hired",
+      "description": "Someone applies under a stolen identity, uses a face swap at interview or pays a stand-in, and gains staff access. Identity is proven against sources, references are called on numbers you find, and the same person is expected on the first day.",
+      "mitigatedBy": [
+        "IA-12",
+        "PS-03",
+        "PS-07",
+        "AC-06",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A paid stand-in can pass every check up to the first day. Access in stages limits the harm.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-005",
+      "name": "A forged document is accepted",
+      "description": "An invoice, a certificate or a claim looks perfect because a tool made it. Staff match it to an order, ask the issuer on a number they find themselves, or check its digital signature.",
+      "mitigatedBy": [
+        "SI-07",
+        "SI-10",
+        "SC-37",
+        "AT-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Where the issuer doesn't answer and there is no signature, a person decides on weak evidence.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1683"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-017",
+      "name": "A verification is faked or skipped",
+      "description": "An attacker with a staff account, or a dishonest employee, marks a request as verified and pushes it on. The service alone writes the record, the person who took the request can't record its callback, and approval takes a second person with a fresh passkey. The log can't be edited by those it covers.",
+      "mitigatedBy": [
+        "AC-05",
+        "IA-11",
+        "IA-09",
+        "AU-09",
+        "AU-10",
+        "CM-05",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people who agree to cheat can get past the rule. The review of records finds it later.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-018",
+      "name": "The payment is reported too late",
+      "description": "Staff are embarrassed or unsure, and the money moves on through several accounts. A no-blame rule, a known number at the bank and a practised plan shorten the time from doubt to recall.",
+      "mitigatedBy": [
+        "IR-04",
+        "IR-06",
+        "IR-08",
+        "IR-03",
+        "PL-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The receiving bank may refuse the recall, and the account may already be empty.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1657"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-007",
+      "name": "New fakes defeat the checks in use",
+      "description": "A detector or an identity check that worked last year misses this year's tools. The payment and reset routes don't rest on a detector at all. For the rest, reports from your sector and tests with current tools show what has stopped working.",
+      "mitigatedBy": [
+        "PM-16",
+        "SI-05",
+        "CA-08",
+        "SA-04",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "There is always a gap between a new tool and the test that includes it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1588.007"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1683.002"
+        }
+      ]
+    },
+    {
+      "id": "T-OAI-019",
+      "name": "Recordings and face scans leak",
+      "description": "Verification collects voices, faces and identity documents, which is the material the next fake needs. Collect what the check requires, assess the effect on privacy, encrypt the link and delete on a set date.",
+      "mitigatedBy": [
+        "RA-08",
+        "SI-12",
+        "SC-08",
+        "AC-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The supplier of the identity check holds copies as well. SP-042 covers that contract.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    }
+  ]
 }

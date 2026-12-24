@@ -1,629 +1,1658 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-028",
   "slug": "secure-devops-pipeline",
   "title": "Secure DevOps Pipeline",
-  "description": "Security architecture for CI/CD pipelines, DevSecOps practices, and software delivery automation. Covers pipeline infrastructure hardening, secrets management, software supply chain integrity, automated security testing, artifact signing, deployment gates, infrastructure as code governance, and compliance automation. Incorporates the developer-facing application security baseline (formerly SP-041) covering authentication and authorisation patterns, input validation, structured logging, and API security hardening with a Detect/Gap/Implement methodology.",
+  "description": "Security architecture for CI/CD pipelines, DevSecOps practices, and software delivery automation. Covers who may change the pipeline, separate runners for unreviewed and reviewed code, and short-lived credentials in place of stored keys. Covers scanning, signing with provenance, the deployment gate, infrastructure as code and the response to a compromised pipeline. Maps 41 NIST 800-53 controls to the steps where they act. Use it if you build and deploy your own software or infrastructure, on a hosted CI platform or on your own.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-028",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Operations",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-06",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from direct operational experience building and securing CI/CD pipelines for open source and commercial software products, including automated security gates, supply chain verification, artifact signing, and deployment automation across GitHub Actions, GitLab CI, and custom pipeline architectures."
+    "provenance": "Derived from direct operational experience building and securing CI/CD pipelines for open source and commercial software products, including automated security gates, supply chain verification, artifact signing, and deployment automation across GitHub Actions, GitLab CI, and custom pipeline architectures. Rebuilt as a model in December 2026 against SLSA v1.2, NIST SP 800-204D, the OWASP Top 10 CI/CD Security Risks, GitHub's and GitLab's current guidance on pipeline identity, and the published accounts of the 2026 attacks on Trivy, TanStack and HashiCorp. It takes in the pipeline guidance of SP-041."
   },
   "diagram": {
-    "svg": "/images/sp-028-secure-devops-pipeline.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-028-secure-devops-pipeline.svg"
   },
-  "content": {
-    "description": "<p>A secure DevOps pipeline builds security checks into each stage of CI/CD, from the commit to the deployment, so every release can show where its code came from. OSA's SP-028 pattern sets out 13 control areas with 49 NIST SP 800-53 controls, in line with NIST's SSDF and SLSA.</p>\n\n<p>Organisations are shipping software faster than ever. Continuous Integration and Continuous Delivery (CI/CD) pipelines have replaced manual build-test-deploy cycles with automated workflows that push code from commit to production in minutes. This velocity is a competitive advantage -- but without embedded security, it becomes a systemic risk multiplier. Every pipeline is an automated pathway to production, and every automated pathway to production is a potential attack vector.</p>\n\n<p>DevSecOps -- the integration of security practices into DevOps workflows -- addresses this by shifting security left into the development process and embedding it throughout the delivery pipeline. Rather than treating security as a gate at the end of development, DevSecOps makes security a continuous, automated, and developer-friendly property of the pipeline itself. Static analysis runs on every commit. Dependencies are verified against known vulnerability databases on every build. Container images are scanned before they enter registries. Infrastructure changes are validated against security policies before they are applied. Deployment to production requires both automated checks and human approval for high-impact changes.</p>\n\n<p>This pattern identifies a maturity spectrum with four levels of pipeline security: (1) Basic pipelines with manual or ad-hoc security checks, where the primary risk is that security is bypassed entirely under delivery pressure; (2) Integrated pipelines with automated SAST, SCA, and container scanning embedded as pipeline stages, providing consistent coverage but potentially creating false-positive fatigue; (3) Policy-enforced pipelines where security gates are mandatory and cannot be bypassed, artifact integrity is verified cryptographically, and infrastructure changes are governed by policy-as-code; (4) Zero-trust pipelines where every component -- source code, dependencies, build environments, artifacts, and deployment targets -- has verified provenance, cryptographic attestation, and continuous compliance monitoring.</p>\n\n<p>The pattern addresses the security architecture required to build, operate, and govern CI/CD pipelines at any point on this maturity spectrum. The threats, controls, and implementation guidance documented here are derived from direct operational experience building and securing software delivery pipelines. This pattern was developed alongside a production CI/CD system with automated security gates, supply chain verification, and deployment controls -- the principles described here were applied in practice before being codified.</p>\n\n<p>This pattern incorporates the developer-facing application security baseline previously published as SP-041. Where pipeline security addresses the delivery infrastructure, the application baseline addresses what the pipeline should verify about the applications it delivers: authentication and authorisation patterns, input validation, structured logging, and API security hardening. Together, these provide end-to-end coverage from secure pipeline infrastructure through to secure application deployment. The Detect/Gap/Implement methodology from SP-041 applies throughout: for each control area, detect what is already implemented, identify gaps against requirements, and implement what is missing.</p>",
-    "keyControlAreas": [
-      "Pipeline Infrastructure Security (CM-02, CM-06, CM-07, SC-07): The pipeline itself is a high-value target -- an attacker who compromises the build environment can inject malicious code into every artifact it produces. Build environments must be hardened, ephemeral, and isolated. Use ephemeral build runners that are created fresh for each pipeline execution and destroyed afterwards, eliminating persistence of compromised state. Apply baseline configurations (CM-02) to build environments with minimal tooling installed -- only what the build requires. Network-isolate build environments (SC-07) so that compromised builds cannot reach internal systems or exfiltrate data. Self-hosted runners require particular attention: they must be patched, monitored, and treated as production infrastructure. Apply least functionality (CM-07) to pipeline orchestration platforms -- disable unused features, integrations, and plugins that expand the attack surface.",
-      "Source Code & Repository Governance (AC-03, AC-05, CM-03, AC-06): The source code repository is the root of trust for the entire pipeline. Enforce branch protection rules requiring code review by at least one reviewer who is not the commit author (AC-05, separation of duties). Require signed commits to establish author authenticity and detect tampering. Enforce access controls (AC-03) that prevent direct pushes to protected branches -- all changes must flow through pull/merge requests. Apply least privilege (AC-06) to repository permissions: most contributors need write access only to feature branches, not to main or release branches. Implement configuration change control (CM-03) for pipeline definition files (.github/workflows, .gitlab-ci.yml, Jenkinsfile) -- changes to pipeline configuration should require the same review rigour as application code, because a malicious pipeline change is functionally equivalent to a backdoor.",
-      "Secrets & Credential Management (IA-05, SC-12, SC-28): Secrets -- API keys, database credentials, signing keys, deployment tokens -- are the most common source of pipeline security breaches. Never embed secrets in source code, pipeline configuration files, build scripts, or container images. Use dedicated secrets management services (HashiCorp Vault, AWS Secrets Manager, GitHub Encrypted Secrets, GitLab CI Variables) that inject secrets at runtime and prevent them from appearing in build logs. Rotate secrets automatically on a defined schedule and immediately upon suspected exposure. Scope secrets to the minimum required context: a deployment token for staging should not have access to production. Protect signing keys (SC-12) with hardware security modules or cloud KMS where possible. Encrypt secrets at rest (SC-28) in all pipeline-accessible stores. Audit secret access -- know which pipeline runs accessed which secrets, and detect anomalous access patterns.",
-      "Software Supply Chain Integrity (SR-03, SR-04, SI-07, SA-11): Modern software is composed more than it is written -- a typical application may include hundreds of transitive dependencies, each a potential vector for supply chain attack. Implement Software Composition Analysis (SCA) to identify known vulnerabilities in direct and transitive dependencies. Pin dependency versions to prevent silent updates and use lock files to ensure reproducible builds. Generate Software Bills of Materials (SBOMs) for every release to enable downstream consumers to assess their exposure when new vulnerabilities are disclosed. Verify dependency provenance (SR-04) -- confirm that packages originate from their claimed sources and have not been tampered with. Implement dependency update automation (Dependabot, Renovate) to keep dependencies current, but require review before merging updates. For critical dependencies, evaluate the project's security posture: maintenance activity, vulnerability response history, and contributor verification.",
-      "Automated Security Testing (SA-11, RA-05, SI-07): Embed security testing as mandatory, automated pipeline stages that execute on every commit and cannot be bypassed. Static Application Security Testing (SAST) analyses source code for vulnerabilities without executing it -- run it early in the pipeline for fast feedback. Dynamic Application Security Testing (DAST) tests running applications for vulnerabilities including injection flaws, authentication issues, and configuration errors -- run it against deployed staging environments. Container image scanning checks base images and layers for known vulnerabilities and misconfigurations before images enter registries. Infrastructure as Code scanning validates Terraform, CloudFormation, Kubernetes manifests, and Helm charts against security policies before infrastructure changes are applied. Secret scanning detects accidentally committed credentials in code and build artifacts. Define clear policies for vulnerability severity thresholds: critical findings must block deployment, high findings should require explicit approval, and medium/low findings should be tracked and remediated within defined SLAs.",
-      "Artifact Integrity & Provenance (SI-07, CM-14, SR-04): Every build artifact -- container image, package, binary, deployment bundle -- should be signed and its provenance attested. Artifact signing (CM-14) using tools like Sigstore/Cosign, GPG, or cloud KMS-backed signing enables consumers to verify that artifacts have not been tampered with between build and deployment. Provenance attestation following frameworks like SLSA (Supply Chain Levels for Software Artifacts) provides a verifiable record of how an artifact was built: what source code, what build environment, what build process, and what inputs were used. Store artifacts in registries with access controls and immutability -- once published, a version should not be overwritten. Implement transparency logs (Sigstore Rekor) to create tamper-evident records of all signing operations. Verify artifact signatures and provenance before deployment -- a pipeline that deploys unsigned artifacts undermines the entire integrity chain.",
-      "Deployment Security & Environment Promotion (CM-03, CM-04, AC-05, CA-02): Deployments to production must be controlled, auditable, and reversible. Implement environment promotion gates that require artifacts to pass security checks in lower environments before reaching production. Require human approval (AC-05) for production deployments -- automated security checks establish minimum assurance, but a human must own the deployment decision for high-impact changes. Conduct security impact analysis (CM-04) for changes that affect authentication, authorisation, data handling, or infrastructure configuration. Use immutable deployment patterns (blue-green, canary, rolling) that enable rapid rollback if issues are detected post-deployment. Separate the roles of code author, code reviewer, and deployment approver to prevent a single compromised or malicious actor from pushing code through to production. Maintain deployment audit trails that record exactly what version was deployed to which environment, by whom, and when.",
-      "Infrastructure as Code Governance (CM-02, CM-06, SA-08, SA-10): Infrastructure as Code (IaC) treats infrastructure definitions as software -- subject to version control, peer review, automated testing, and policy enforcement. Apply security engineering principles (SA-08) to IaC: default-deny network policies, encryption in transit and at rest, minimal permissions. Scan IaC templates (Terraform, CloudFormation, Kubernetes manifests) for security misconfigurations before applying them -- tools like Checkov, tfsec, and kube-bench catch common issues such as public S3 buckets, overly permissive security groups, and containers running as root. Implement policy-as-code (OPA/Rego, Sentinel, Kyverno) to codify organisational security policies and enforce them automatically. Detect and alert on infrastructure drift -- when running infrastructure diverges from its declared state, it may indicate manual changes that bypassed controls or active compromise. Treat IaC repositories with the same governance as application code (SA-10): version control, branch protection, mandatory review.",
-      "Audit, Evidence & Compliance Automation (AU-02, AU-03, AU-12, CA-07): The pipeline generates rich audit data that serves both security monitoring and compliance evidence collection. Log every pipeline execution with: who triggered it, what source commit was built, what tests ran and their results, what artifacts were produced, what approvals were obtained, and what was deployed where (AU-02, AU-03). Automate audit record generation (AU-12) so that compliance evidence is a byproduct of normal pipeline operation, not a separate manual effort. Implement continuous monitoring (CA-07) with alerting for: pipeline failures in security stages, bypassed or overridden security gates, unusual deployment patterns, access from unexpected locations, and changes to pipeline configuration. Retain pipeline audit logs independently of the CI/CD platform -- if the platform is compromised, audit logs stored only within it may be tampered with. Map pipeline controls to compliance framework requirements (SOC 2, ISO 27001, PCI DSS) so that audit evidence collection is continuous and automated.",
-      "Application Authentication and Authorisation Baseline (AC-03, AC-06, IA-02, IA-08): Pipelines should verify that deployed applications implement proper authentication and authorisation. Detect: map all authentication paths in the application (login, API keys, service-to-service, OAuth flows), check session configuration (timeout, rotation, secure flags), audit authorisation checks on every endpoint. Gap: any endpoint without authentication, any authorisation check done client-side only, any use of custom auth instead of standard protocols (OIDC/OAuth 2.0), any service-to-service communication without mutual authentication, any hardcoded roles or permissions. Implement: use OIDC for user authentication via an established IdP (Auth0, Okta, Keycloak, cloud-native). Implement RBAC or ABAC at the API gateway or middleware layer. Every API endpoint must declare its required permissions. Service-to-service uses mTLS or signed JWTs with short expiry. Session tokens: HttpOnly, Secure, SameSite=Strict, rotated on privilege change. MFA for all privileged operations. Pipeline enforcement: include auth configuration validation as a deployment gate, verify that no endpoint is deployed without declared authentication requirements.",
-      "Input Validation and Output Encoding (SI-10, SI-15, SA-15): Application-level input validation is a pipeline-verifiable security property. Detect: audit all user input entry points (API request bodies, query parameters, headers, file uploads, WebSocket messages), check for parameterised queries vs string concatenation in database access, check output encoding in HTML rendering. Gap: any user input used without validation, any SQL/NoSQL query built with string concatenation, any HTML output without encoding, any file upload without type/size validation, any API accepting unbounded input. Implement: validate all input at the API boundary using schema validation (JSON Schema, Zod, Joi, Pydantic) -- reject by default, allowlist by exception. Use parameterised queries exclusively for all database operations. Apply context-appropriate output encoding (HTML entity encoding, URL encoding, JavaScript escaping). Limit file upload types and sizes and scan for malware. Set Content-Security-Policy headers. Rate limit all endpoints. Pipeline enforcement: SAST rules targeting input validation weaknesses (SI-10), output filtering verification (SI-15), and development process standards (SA-15) that mandate schema validation for all API endpoints.",
-      "Structured Application Logging (AU-02, AU-03, AU-06, AU-12): Beyond pipeline audit trails, the applications deployed through the pipeline must implement structured logging that supports security monitoring and incident investigation. Detect: check log output format (structured JSON vs unstructured text), verify what events are logged (authentication success/failure, authorisation decisions, data access, configuration changes, errors), check for PII in logs. Gap: any security-relevant event not logged, any log in unstructured format, any PII or secrets appearing in logs, any log not forwarded to centralised collection, any gap in log retention below regulatory requirement. Implement: structured JSON logging with consistent schema (timestamp, correlation ID, user ID, action, resource, outcome, source IP). Log all authentication events, authorisation failures, data access to sensitive resources, configuration changes, and error conditions. Never log passwords, tokens, PII, or request/response bodies containing sensitive data. Forward to centralised logging (ELK, Datadog, CloudWatch Logs) with retention meeting regulatory requirements. Alert on anomalous patterns. Pipeline enforcement: validate log format compliance in CI, reject deployments where security-critical events lack logging coverage.",
-      "API Security Hardening (SC-08, AC-04, SC-13, SI-10): APIs are the primary attack surface for modern applications deployed through CI/CD pipelines. Detect: inventory all API endpoints (OpenAPI spec, route listing), check TLS configuration (SSL Labs scan), verify rate limiting, authentication, and input validation on each endpoint, check for information disclosure in error responses. Gap: any API endpoint without TLS, any endpoint without rate limiting, any endpoint returning stack traces or internal details in errors, any endpoint without authentication that should have it, any missing CORS configuration. Implement: TLS 1.2+ on all endpoints with strong cipher suites. Rate limiting per client and per endpoint (token bucket or sliding window). Schema validation on all request bodies (reject malformed early). Generic error responses in production (no stack traces, no internal paths). CORS allowlist (never wildcard in production). API versioning strategy. Request size limits. Timeout configuration to prevent slow-loris attacks. mTLS for service-to-service APIs. Pipeline enforcement: automated TLS configuration checks, API schema validation in CI, DAST scanning of API endpoints in staging."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Teams and monitoring",
+        "trust": "Named accounts, MFA; closed to CI jobs",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "source",
+        "name": "Source platform",
+        "trust": "Every change untrusted until reviewed",
+        "icon": "osa_code"
+      },
+      {
+        "id": "build",
+        "name": "Build runners",
+        "trust": "Run third-party code; no stored keys",
+        "icon": "osa_virtual_machine"
+      },
+      {
+        "id": "release",
+        "name": "Release systems",
+        "trust": "Hold the signing and deployment rights",
+        "icon": "osa_certificate",
+        "protected": true
+      },
+      {
+        "id": "production",
+        "name": "Production",
+        "trust": "Runs only what its policy can verify",
+        "icon": "osa_cluster"
+      }
     ],
-    "assumptions": "Organisations use automated CI/CD pipelines to build, test, and deploy software. Pipelines run on cloud-hosted or self-hosted infrastructure with access to source code repositories, artifact registries, secrets stores, and deployment targets. Development teams practice continuous integration with multiple daily commits merged to shared branches. Deployment targets range from cloud infrastructure (containers, serverless, VMs) to on-premises environments. Some organisations use managed CI/CD services (GitHub Actions, GitLab CI, Azure DevOps) while others operate self-hosted platforms (Jenkins, TeamCity, custom). The threat landscape for software supply chains is intensifying rapidly, with nation-state actors and criminal groups specifically targeting build systems and distribution channels. Pipeline security controls should be proportionate to the value and exposure of the software being delivered -- internal tools may accept lower assurance levels than customer-facing services or safety-critical systems.",
-    "typicalChallenges": "Balancing pipeline speed with security thoroughness is the central tension in DevSecOps: comprehensive security scanning adds latency that frustrates developers under delivery pressure, leading to pressure to weaken or bypass security gates. False positive management in automated security tools erodes developer trust -- when tools consistently flag non-issues, teams learn to ignore findings, including genuine vulnerabilities. Secrets sprawl across multiple systems (CI platform, cloud providers, container orchestrators, application configuration) makes comprehensive secrets management difficult. Dependency management at scale is operationally challenging: a single critical vulnerability in a widely-used library may affect hundreds of services simultaneously. Legacy pipeline migration is complex -- retrofitting security into existing pipelines risks breaking delivery flows and requires careful phasing. Pipeline-as-code introduces its own security risks: misconfigured workflows, excessive permissions in pipeline tokens, and insufficient isolation between pipeline stages. Developer experience must be prioritised: if security tools are difficult to use, produce noisy output, or lack clear remediation guidance, adoption will be superficial. Multi-cloud and hybrid environments create pipeline complexity with inconsistent tooling and security models across providers.",
-    "indications": "Organisation develops and deploys software through CI/CD pipelines. Multiple teams contribute to shared codebases with automated build and test processes. Software is deployed to cloud infrastructure, containers, or managed platforms. Organisation has compliance obligations requiring evidence of secure development and deployment practices (SOC 2, ISO 27001, PCI DSS, FedRAMP). Software supply chain security is a board-level concern or regulatory requirement. Organisation consumes significant open source dependencies. Infrastructure is managed as code (Terraform, CloudFormation, Kubernetes). Organisation is adopting or expanding DevOps practices and wants to integrate security without compromising delivery velocity.",
-    "contraIndications": "Organisation develops no software and operates no CI/CD pipelines. All software is procured as managed SaaS services with no custom development, build, or deployment activities. Note: this contra-indication is narrowing -- even organisations that primarily consume SaaS increasingly maintain custom integrations, scripts, and infrastructure-as-code that benefit from pipeline security practices.",
-    "threatResistance": "Supply chain attacks via compromised dependencies, malicious packages, and typosquatting targeting package registries. Pipeline poisoning through malicious modification of build configuration, injection of unauthorised build steps, or compromise of build infrastructure. Secret exposure through hardcoded credentials in source code, build logs, container images, or error messages. Artifact tampering between build and deployment, including man-in-the-middle attacks on artifact registries and unsigned deployment packages. Privilege escalation through overly permissive CI/CD service accounts and pipeline tokens with excessive scope. Unauthorised code injection via merge request manipulation, insufficient branch protection, or compromise of developer accounts. Infrastructure drift attacks where manual changes introduce vulnerabilities that bypass IaC governance. Container supply chain compromise through base image manipulation, malicious layers, or registry poisoning. Insider threats leveraging pipeline access to inject backdoors or exfiltrate sensitive data. Compliance evidence manipulation through falsified pipeline results or tampered audit logs. Dependency confusion and typosquatting attacks targeting private package namespaces. Deployment to production without security gate verification due to pipeline misconfiguration or deliberate bypass."
+    "components": [
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Writes and tests each change, and reviews the changes of colleagues.",
+        "answersFor": [
+          "CM-03",
+          "RA-05",
+          "SA-10",
+          "SA-11"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds and operates the pipeline: its rules, runners, signing, registry and deployment.",
+        "answersFor": [
+          "AC-03",
+          "AU-12",
+          "CM-02",
+          "CM-05",
+          "CM-06",
+          "CM-08",
+          "CM-14",
+          "CP-10",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-28",
+          "SC-39",
+          "SI-02",
+          "SI-07",
+          "SI-14",
+          "SR-04"
+        ]
+      },
+      {
+        "id": "security-architect",
+        "name": "Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Decides which actions, tools and platforms a pipeline may use, and trains its authors.",
+        "answersFor": [
+          "AT-03",
+          "CM-07",
+          "SA-09",
+          "SA-15",
+          "SR-03"
+        ]
+      },
+      {
+        "id": "identity-administrator",
+        "name": "Identity Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Sets the rights of every person, bot and job that uses the pipeline.",
+        "answersFor": [
+          "AC-02",
+          "AC-06",
+          "IA-02",
+          "IA-05",
+          "IA-09"
+        ]
+      },
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Decides which releases need approval, approves those, and answers for the effect of every release.",
+        "answersFor": [
+          "AC-05",
+          "CM-04",
+          "CP-02"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors the pipeline's records, investigates alerts and leads the response to a compromise.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "CA-07",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "log-store",
+        "name": "Log store",
+        "zone": "people",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Holds a copy of every pipeline record, where pipeline administrators can't change it."
+      },
+      {
+        "id": "repository",
+        "name": "Source repository",
+        "zone": "source",
+        "kind": "service",
+        "icon": "osa_code",
+        "description": "Holds the code and its history, enforces the rules for a change and starts each job."
+      },
+      {
+        "id": "application-code",
+        "name": "Application code",
+        "zone": "source",
+        "kind": "data-asset",
+        "icon": "osa_server_application",
+        "description": "The software you build.",
+        "partOf": "repository"
+      },
+      {
+        "id": "infrastructure-code",
+        "name": "Infrastructure code",
+        "zone": "source",
+        "kind": "data-asset",
+        "icon": "osa_server",
+        "description": "The templates that describe your cloud accounts, networks and servers.",
+        "partOf": "repository"
+      },
+      {
+        "id": "pipeline-definition",
+        "name": "Pipeline definition",
+        "zone": "source",
+        "kind": "data-asset",
+        "icon": "osa_pipeline",
+        "description": "The workflow files that say what each job runs and which rights it asks for.",
+        "partOf": "repository"
+      },
+      {
+        "id": "test-runner",
+        "name": "Test runner",
+        "zone": "build",
+        "kind": "service",
+        "icon": "osa_test",
+        "description": "Tests and scans unreviewed changes, with a read-only token and without secrets."
+      },
+      {
+        "id": "build-runner",
+        "name": "Build runner",
+        "zone": "build",
+        "kind": "service",
+        "icon": "osa_virtual_machine",
+        "description": "Builds reviewed code on a machine that exists for that one job."
+      },
+      {
+        "id": "signing",
+        "name": "Signing service",
+        "zone": "release",
+        "kind": "service",
+        "icon": "osa_certificate",
+        "description": "Records where a release came from and signs it, out of reach of the build steps."
+      },
+      {
+        "id": "registry",
+        "name": "Artifact registry",
+        "zone": "release",
+        "kind": "service",
+        "icon": "osa_artifact",
+        "description": "Keeps each release under its digest, with its signature and provenance."
+      },
+      {
+        "id": "deployment",
+        "name": "Deployment service",
+        "zone": "release",
+        "kind": "service",
+        "icon": "osa_pipeline",
+        "description": "The only part of the pipeline that may change production."
+      },
+      {
+        "id": "credentials",
+        "name": "Credential service",
+        "zone": "release",
+        "kind": "service",
+        "icon": "osa_key",
+        "description": "Gives a job a credential for its own task and refuses every other request."
+      },
+      {
+        "id": "token-service",
+        "name": "Token service",
+        "zone": "release",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "Checks the token that the CI platform signed for a job, and returns a cloud credential.",
+        "partOf": "credentials"
+      },
+      {
+        "id": "secrets-store",
+        "name": "Secrets store",
+        "zone": "release",
+        "kind": "service",
+        "icon": "osa_safe",
+        "description": "Holds the few passwords and keys that no short-lived credential can replace.",
+        "partOf": "credentials"
+      },
+      {
+        "id": "production-platform",
+        "name": "Production platform",
+        "zone": "production",
+        "kind": "system",
+        "icon": "osa_cluster",
+        "description": "The cloud accounts and clusters where releases run."
+      },
+      {
+        "id": "admission-policy",
+        "name": "Admission policy",
+        "zone": "production",
+        "kind": "service",
+        "icon": "osa_shield_check",
+        "description": "Refuses a release unless its signature and origin match rules that the deployment role can't change.",
+        "partOf": "production-platform"
+      },
+      {
+        "id": "running-services",
+        "name": "Running services",
+        "zone": "production",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "The applications in use.",
+        "partOf": "production-platform"
+      },
+      {
+        "id": "cloud-resources",
+        "name": "Cloud resources",
+        "zone": "production",
+        "kind": "service",
+        "icon": "osa_cloud",
+        "description": "The networks, storage, databases and roles that infrastructure code creates.",
+        "partOf": "production-platform"
+      }
+    ],
+    "routes": [
+      {
+        "from": "people",
+        "to": "production",
+        "through": "deployment"
+      },
+      {
+        "from": "build",
+        "to": "production",
+        "through": "deployment"
+      }
+    ],
+    "map": [
+      ". . . . production-platform production-platform",
+      ". test-runner build-runner signing registry .",
+      "repository repository repository credentials credentials deployment",
+      "platform-engineer developer . . identity-administrator service-owner",
+      "security-architect . log-store security-operations . ."
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "change",
+        "name": "Check the change"
+      },
+      {
+        "id": "build",
+        "name": "Build and sign"
+      },
+      {
+        "id": "release",
+        "name": "Release"
+      },
+      {
+        "id": "operate",
+        "name": "Operate and monitor"
+      },
+      {
+        "id": "bad",
+        "name": "Respond to a compromise"
+      }
+    ],
+    "flows": [
+      {
+        "id": "rules",
+        "phase": "set",
+        "from": "platform-engineer",
+        "to": "repository",
+        "does": "Restrict pipeline changes",
+        "note": "Code owner approval on workflow files; branch rules with an empty bypass list",
+        "test": "As an administrator, push a workflow change straight to the release branch. Expect a refusal.",
+        "icon": "osa_policy",
+        "controls": [
+          "CM-05",
+          "AC-03",
+          "CM-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "pin",
+        "phase": "set",
+        "from": "security-architect",
+        "to": "repository",
+        "does": "Approve and pin every action",
+        "note": "Allow-list; full commit SHA, with nested actions fixed in a lock file",
+        "test": "Call one action by its tag, and one that isn't on the list. Expect both runs to be blocked.",
+        "see": "SP-058",
+        "icon": "osa_checklist",
+        "controls": [
+          "SR-03",
+          "CM-07",
+          "SI-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "roles",
+        "phase": "set",
+        "from": "identity-administrator",
+        "to": "credentials",
+        "does": "Assign one role to each job",
+        "note": "Trust policy: repository ID, branch, environment and workflow; no wildcards",
+        "test": "Request the production role from a feature branch. Expect the credential service to refuse.",
+        "see": "SP-057",
+        "icon": "osa_id_card",
+        "controls": [
+          "AC-06",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "submit",
+        "phase": "change",
+        "from": "developer",
+        "to": "repository",
+        "does": "Submit the change for review",
+        "note": "Passkey sign-in; one independent approval, cancelled by a new commit",
+        "test": "Approve your own change, then add a commit after a colleague's approval. Expect both merges to be refused.",
+        "see": "SP-012",
+        "icon": "osa_code",
+        "controls": [
+          "CM-03",
+          "AC-05",
+          "SA-10",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "test",
+        "phase": "change",
+        "from": "repository",
+        "to": "test-runner",
+        "does": "Test changes without secrets",
+        "note": "One-job runner, read-only token, own cache, no internal network; code scans",
+        "test": "From a fork, print every variable, write to the release cache and call an internal host. Expect no secret and two refusals.",
+        "see": "SP-012",
+        "icon": "osa_test",
+        "controls": [
+          "SC-39",
+          "SC-07",
+          "SA-11",
+          "RA-05",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "clean-build",
+        "phase": "build",
+        "from": "repository",
+        "to": "build-runner",
+        "does": "Build on a clean machine",
+        "note": "One-job virtual machine, signed image, egress allow-list, no shared cache",
+        "test": "In a build, call an unlisted host and look for a file left by the last job. Expect a refusal and no file.",
+        "icon": "osa_virtual_machine",
+        "controls": [
+          "SI-14",
+          "SC-07",
+          "CM-02",
+          "SC-39",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sign",
+        "phase": "build",
+        "from": "build-runner",
+        "to": "signing",
+        "does": "Sign the release",
+        "note": "SLSA Build L3: provenance signed by the platform, key out of the build's reach",
+        "test": "From a build step, try to read the signing key and to alter the provenance. Expect both to fail.",
+        "see": "SP-058",
+        "icon": "osa_certificate",
+        "controls": [
+          "SR-04",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "store",
+        "phase": "build",
+        "from": "signing",
+        "to": "registry",
+        "does": "Store one unchangeable copy",
+        "note": "SHA-256 digest, immutable tag, one permitted writer; same digest in every stage",
+        "test": "Publish a version again with other content. Expect a refusal. Compare the digests in staging and production. Expect a match.",
+        "icon": "osa_artifact",
+        "controls": [
+          "SI-07",
+          "AC-03",
+          "SC-28"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "release",
+        "from": "service-owner",
+        "to": "deployment",
+        "does": "Approve major releases",
+        "note": "Routine ones pass on review and checks; no self-approval, no admin bypass",
+        "test": "Start a major release of your own change, mark it as routine, then approve it. Expect two refusals and a record of each.",
+        "icon": "osa_approval",
+        "controls": [
+          "AC-05",
+          "CM-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "credential",
+        "phase": "release",
+        "from": "deployment",
+        "to": "credentials",
+        "does": "Get a short-lived credential",
+        "note": "OIDC token checked on iss, aud and sub; cloud role valid for 1 hour at most",
+        "test": "Use the credential again two hours later. Expect a refusal. Search the CI settings for cloud keys. Expect none.",
+        "see": "SP-057",
+        "icon": "osa_hardware_token",
+        "controls": [
+          "IA-09",
+          "IA-05",
+          "AC-06"
+        ]
+      },
+      {
+        "id": "deploy",
+        "phase": "release",
+        "from": "deployment",
+        "to": "production-platform",
+        "does": "Verify, then deploy the release",
+        "note": "Policy checks signature, builder, workflow, repository and branch of each digest",
+        "test": "Deploy an unsigned release and one from another workflow, then edit the policy with the deployment role. Expect three refusals.",
+        "see": "SP-059",
+        "icon": "osa_shield_check",
+        "controls": [
+          "CM-14",
+          "SI-07",
+          "SR-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "drift",
+        "phase": "operate",
+        "from": "deployment",
+        "to": "production-platform",
+        "does": "Detect drift from the code",
+        "note": "Read-only plan at least daily; each difference reversed or merged",
+        "test": "Change a firewall rule by hand in a test account. Expect an alert within a day.",
+        "see": "SP-011",
+        "icon": "osa_scan",
+        "controls": [
+          "CM-06",
+          "CM-02",
+          "CA-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "log",
+        "phase": "operate",
+        "from": "repository",
+        "to": "log-store",
+        "does": "Send logs off the platform",
+        "note": "Audit events and release run logs copied to a write-once, separate account",
+        "test": "Delete a release run as a pipeline administrator. Expect the copy to remain and an alert to follow.",
+        "see": "SP-031",
+        "icon": "osa_log",
+        "controls": [
+          "AU-09",
+          "AU-02",
+          "AU-12",
+          "AU-11",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "operate",
+        "from": "log-store",
+        "to": "security-operations",
+        "does": "Investigate unusual activity",
+        "note": "Alerts: new workflow, runner or bot key; skipped gate; release by a failed run",
+        "test": "On a test branch, add a workflow that asks for a secret. Expect an alert and an analyst assigned to it.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "revoke",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "credentials",
+        "does": "Revoke all pipeline credentials",
+        "note": "Workflows stopped; every key, token and session revoked, then new ones issued",
+        "test": "Run the exercise. Expect every old credential to fail before the first new one is issued.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IA-05",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "replace",
+        "phase": "bad",
+        "from": "registry",
+        "to": "deployment",
+        "does": "Replace suspect releases",
+        "note": "Digests since the intrusion blocked; clean rebuilds of reviewed code deployed",
+        "test": "In an exercise, mark last week's releases as suspect. Expect production to refuse them and run rebuilt ones within your recovery time.",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "CP-10",
+          "SI-07"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set the rules, the approved actions and the rights of each job. The next follow a change from the developer through testing, building and signing to production. Drift checks, logs and the response to a compromise come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A secure DevOps pipeline builds security checks into each stage of CI/CD, from the commit to the deployment, so every release can show where its code came from. OSA's SP-028 pattern sets out 15 control areas with 41 NIST SP 800-53 controls, in line with NIST's SSDF and SLSA.\n\nWhoever controls the pipeline can change production. The pipeline runs code written by people outside your team, holds the right to deploy, and signs what it makes. One hostile line that runs in the wrong job can steal that right or release an attacker's code under your name. In 2026 attackers released hostile versions of Trivy, a security scanner, and of TanStack's web libraries in this way.\n\nSo the pattern separates three kinds of job. An unreviewed change is tested on a runner that holds no secrets. A reviewed change is built on a machine that exists for that one job, and the platform signs the result where the build steps can't reach the key. A third job deploys. It runs none of the project's code, and it alone can reach production.\n\nEach job proves what it is with a token that names its repository, workflow and environment. Your cloud exchanges the token for a credential that lasts an hour at most. This replaces the stored deployment key, which works for anyone who copies it.\n\nProduction checks each release again before it runs. The signature, the builder, the workflow, the repository and the branch must all match a policy that the pipeline can't change. This proves where a release was built. Hostile code that ran inside the approved build would still pass, so the build itself has to stay isolated. Infrastructure code takes the same route, and a daily comparison finds what somebody changed by hand.\n\nThis pattern starts at the commit and ends in production. SP-012 covers the application itself: requirements, threat models, secure coding, and what a review or a release approval has to look at. SP-058 covers the packages and suppliers that a build depends on.",
+    "keyControlAreas": [
+      "Restrict pipeline changes (CM-05, AC-03, CM-06, SA-15): Every change to a workflow file, build script, deployment template or the list of owners needs the approval of a second platform engineer. Set these rules for the whole organisation, administrators and bots included. The few people who can edit a rule can also switch it off, so alert on every change to one. Anyone who can push a branch can run a workflow from it before review, so keep secrets and roles behind a protected environment. Keep the pipeline's own settings as code.",
+      "Approve and pin every action (SR-03, CM-07, SI-07): Keep a short allow-list of third-party actions, plugins and scanners, because they run with your job's rights. Name each action by its full commit SHA, and lock the actions that it calls in turn. A tag can be moved to hostile code, as happened to 76 tags of Trivy's scanner action in March 2026. Review each update.",
+      "Assign one role to each job (AC-06, AC-02, IA-02): Make the default job token read-only, and add a right only to the job that needs it. Create one cloud role per repository and environment. Its trust policy names the repository's permanent ID, release branch, environment and workflow file. Someone else can register a repository name you gave up, so a name alone is weak. On GitHub the default subject of a job with an environment leaves out the branch. Check the ref claim too, or limit the environment to that branch.",
+      "Submit the change for review (CM-03, AC-05, SA-10): Every change to application code, infrastructure code or a pipeline definition needs approval by someone other than its author, and a new commit cancels that approval. Whoever asked an AI agent for a change counts as its author. In SLSA's Source track, Level 3 asks for technical controls that are always on. Aim for Level 4, which adds two trusted people per change.",
+      "Test changes without secrets (SC-39, SA-11, RA-05, AT-03): Run unreviewed changes on separate one-job runners, with a read-only token, no route to your internal network and a cache that release builds never read. Treat your own staff's changes the same way, because accounts get stolen. Let a maintainer start the first run for an outsider. Teach workflow authors to avoid triggers that run an outsider's change with your repository's rights, such as pull_request_target on GitHub. Scan for flaws and secrets in code, dependencies, templates and workflow files. Block the merge on a critical or high finding, and when a scanner doesn't run.",
+      "Build on a clean machine (SI-14, SC-07, CM-02, SI-02): Give each build a new virtual machine and destroy it afterwards. Register a self-hosted runner for one job only, and keep it away from public repositories. Allow no mounted Docker socket or privileged container on a shared machine. Limit outbound traffic to a list of hosts, and give runners no route to production. Build, sign and patch the runner image through the same pipeline.",
+      "Sign and store the release (SR-04, SC-12, SC-28): The platform records the repository, commit, workflow and builder, and signs that record, the provenance, together with the digest. At SLSA Build Level 2 a hosted platform signs it. At Level 3 the signing key is also out of reach of the build steps, and one run can't influence another. On GitHub, attestations alone give Level 2, and building in a shared reusable workflow is the route to Level 3. Keep the key in a key service, or use short-lived certificates such as Sigstore's. Store each release once, under its digest.",
+      "Approve major releases (CM-04, AC-05): A routine change goes out once its review and the checks have passed. The Service Owner approves a new application, a major change and any release with a serious flaw still open. SP-012 says what that approval rests on. A rule on file paths and open findings decides which releases wait, so the author can't. Show the approver the digest that passed the tests, and never rebuild it. Neither the author nor the person who started the release can approve it. GitHub's setting against self-review covers only the second, and its administrators can skip the approval unless you forbid that.",
+      "Get a short-lived credential (IA-09, IA-05): The deployment job exchanges its OIDC token for a cloud role that lasts an hour at most. Only the signing and deployment jobs may request a token, each with its own audience. In the TanStack attack of May 2026, hostile code in the release job read the token from the runner's memory and published with it. A thief can do everything the role allows until the credential expires. So the role can't create users or keys, and a fixed limit applies to any role it creates. Bind any stored secret you still need to one protected environment.",
+      "Verify, then deploy the release (CM-14, SI-07): Check the signature where the release will run, so that nobody can deploy round the pipeline. Name the builder, workflow, repository and branch you expect. Change this policy through a separate role, with the Security Architect's approval, so that a stolen deployment role can't add a key of its own. The check can't detect hostile code that ran inside the approved build, because that release is signed correctly. Rely on build isolation, scans and SP-059's limits there. Send a small share of traffic to a new release first, and go back if errors rise.",
+      "Manage infrastructure as code and detect drift (CM-06, CM-02, CA-07): Checkov and Trivy read the templates before you apply them, and kube-bench checks a running cluster. Making a plan can run code from the change, so the deployment service makes it once a colleague has read the code, with a read-only role. Apply the plan that was approved, and stop if the live settings have changed since. State and plan files can hold passwords in clear text. Encrypt them, and let only the deployment service read them. Compare the live settings with the code at least daily.",
+      "Send logs off the platform (AU-02, AU-09, AU-12, AU-11, AU-06, SI-04, SC-08): Record who changed a workflow, rule, secret or runner, who approved each change and release, and which digest went where. Stream the records to an account that pipeline administrators can't change. Copy the logs of release runs too, because an audit stream can leave them out. Keep secrets out of them. Alert when a deployment credential is used from an unknown network, when a failed run publishes a release, and when the records stop arriving.",
+      "Know your platform and its settings (SA-09, CM-08): On a hosted platform, write down which settings are yours and which are the provider's, and read its change notices. List every pipeline, runner, bot, action and cloud role with its owner, and delete what nobody uses.",
+      "Revoke all pipeline credentials (IR-04, IA-05): List every credential the pipeline can reach, and how to revoke it. In a compromise, stop the workflows and keep the runners and logs as evidence. Revoke every key, token and open session at once, and only then issue new ones, because an attacker with one live token can read its replacements. Replace the signing key too if a job could reach it.",
+      "Replace suspect releases (CP-10, CP-02, SI-07): Settle when the attacker may first have entered. Every release, cache, runner image and infrastructure change since then is suspect. Block those releases in the admission policy, and return to the last good one. Once the evidence is copied, delete the caches and runners. Check the workflow files and rules, and rebuild from reviewed code. Compare the signing records with your list of releases to find any you didn't make. Tell everyone who installed a suspect release. Keep a second way to release, signed and approved like the first, for when the platform is down."
+    ],
+    "assumptions": "Your organisation builds or deploys software, infrastructure code or both through an automated pipeline. The CI platform is a hosted service such as GitHub or GitLab, or one you run yourself. Your cloud and your registry accept OIDC tokens from it. Some of the code that runs in a job comes from people you don't know. An attacker may hold the account of one developer or one bot.",
+    "typicalChallenges": "Slow scans and false alarms lead teams to ask for exceptions, and the exceptions stay. Old pipelines depend on a stored key that nobody dares to remove. A runner shared by twenty teams has rights that none of them needs alone. The release job also runs the tests, so test code can reach the release identity. Pinned actions grow old unless a bot proposes updates. Administrators keep a bypass for emergencies and use it on ordinary days. Logs expire on the platform before anyone needs them. Nobody has a full list of what the pipeline's credentials can reach.",
+    "indications": "Use this pattern if a commit can reach production, customers or cloud accounts through automation. It suits teams on hosted CI platforms, teams with runners of their own, and platform teams that manage infrastructure as code. It is most urgent if your pipeline holds long-lived cloud keys, accepts changes from outside, or publishes software that others install.",
+    "contraIndications": "If you neither build software nor manage infrastructure as code, SP-042 and SP-058 cover what you buy and install. For the security of the application itself, begin with SP-012. SP-030 covers its APIs, SP-032 its sign-in and SP-059 its containers. Code for industrial controllers needs the slower change process in SP-023. A small team can start with hosted runners, pinned actions, one reviewer and short-lived credentials, and add the rest later.",
+    "threatResistance": "The pattern stops an unreviewed change from reaching secrets, a stolen key from working for long, and an unsigned release from running. It makes a hostile change need two people, and keeps the evidence out of an attacker's reach. Some risk remains. A reviewer can miss a hostile line. A package you trust can turn hostile, and the pipeline will build and sign the result. A credential works until it expires. If the CI provider itself is compromised, it can issue a token for any of your jobs. Your checks at production and your ability to revoke everything are then what you have left.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "One team owns the pipeline and has the authority to stop a release."
+      },
+      {
+        "kind": "building-block",
+        "statement": "People sign in to the source platform with a second factor that resists phishing.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrator accounts are controlled and reviewed.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone receives the alerts and acts on them.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Your cloud accounts separate production from everything else.",
+        "pattern": "SP-011"
+      }
+    ]
   },
   "examples": {
-    "Managed CI/CD Platforms": [
-      "GitHub Actions with branch protection, required reviews, and Dependabot",
-      "GitLab CI/CD with integrated SAST, DAST, container scanning, and dependency scanning",
-      "Azure DevOps Pipelines with Azure Key Vault integration and environment approvals",
-      "AWS CodePipeline with CodeBuild, ECR scanning, and IAM-scoped deployment roles"
+    "Small Team on a Hosted Platform": [
+      "Hosted runners only, with a lock file for the actions",
+      "One cloud role for production, trusted by repository ID and environment",
+      "Two people approve each other's changes, and administrators follow the same rule",
+      "An alert to both on any change to a workflow file"
     ],
-    "Supply Chain & Artifact Security": [
-      "Sigstore (Cosign, Fulcio, Rekor) for keyless container image signing and transparency",
-      "SLSA framework implementation for build provenance attestation",
-      "Dependabot and Renovate for automated dependency updates with security advisory integration",
-      "Snyk, Grype, and Trivy for vulnerability scanning across dependencies and container images"
+    "Bank with Its Own Runners": [
+      "Each runner starts for one job, in an account with no route to the core network",
+      "Releases are signed through a hardware security module that no job can call directly",
+      "The change record is written from the approval, with the digest and the scan results",
+      "A second pool of runners in another region is tested every quarter"
     ],
-    "Policy & Infrastructure as Code": [
-      "Open Policy Agent (OPA) with Rego policies for admission control and pipeline governance",
-      "HashiCorp Sentinel policies for Terraform deployment guardrails",
-      "Checkov, tfsec, and KICS for Infrastructure as Code security scanning",
-      "Kyverno and Gatekeeper for Kubernetes policy enforcement"
+    "Open Source Project": [
+      "Pull requests run with a read-only token and can't write to the release cache",
+      "The publishing job runs none of the project's code",
+      "Packages go out through the registry's trusted publishing, with no stored token",
+      "Each release carries provenance that users can check"
     ],
-    "Deployment & Runtime Security": [
-      "ArgoCD and Flux for GitOps-based deployment with audit trails and rollback",
-      "Kubernetes admission controllers enforcing signed image requirements",
-      "Istio and Linkerd service meshes providing mTLS and network policy enforcement",
-      "Falco and Sysdig for runtime container security monitoring"
+    "Infrastructure Team": [
+      "The approver sees the plan, made with a read-only role once a colleague has read the code",
+      "A policy check refuses public storage and wildcard roles before anyone reviews",
+      "The approved plan is applied as saved, and stops if the environment has changed",
+      "A nightly comparison finds settings changed by hand"
     ],
     "Developing Areas": [
-      "AI-generated code security review is an urgent and largely unsolved challenge as AI coding assistants become standard developer tools. Code generated by LLMs may contain subtle security vulnerabilities, use deprecated APIs, or introduce insecure patterns that look syntactically correct but violate security properties. Traditional SAST tools catch some of these issues, but AI-generated code can exhibit novel vulnerability patterns that are not in existing rule databases. The emerging discipline of AI code review -- where AI reviews AI-generated code -- creates recursive trust problems that the industry has not resolved.",
-      "SLSA provenance adoption beyond Level 1 remains limited despite growing ecosystem support. SLSA Level 1 (documented build process) is achievable with standard CI/CD platforms, but Levels 2-4 (hermetic builds, verified provenance, reproducible builds) require significant infrastructure investment and workflow changes. Most open-source projects and enterprise pipelines operate at Level 1 at best, and the tooling for generating, storing, and verifying SLSA provenance attestations across heterogeneous build systems is still maturing. Sigstore adoption is helping, but integration with enterprise change management and compliance workflows remains incomplete.",
-      "Ephemeral build environment security is improving but introduces its own attack surface. While ephemeral runners eliminate persistence of compromised state, they create supply chain risks around the build environment images themselves -- a poisoned base image used by ephemeral runners compromises every build that uses it. The attestation chain from build environment image, through runner provisioning, to artifact production is a nascent area where solutions like GitHub's verified build environments and Google Cloud Build's provenance attestation are establishing patterns, but standardisation across CI/CD platforms does not exist.",
-      "Pipeline-as-target attacks are increasing in sophistication as adversaries recognise that compromising a CI/CD pipeline provides a scalable supply chain attack vector. The attacks on SolarWinds, Codecov, and GitHub Actions third-party actions demonstrated that build systems are high-value targets, yet most pipeline security assessments focus on the artifacts produced rather than the pipeline infrastructure itself. Emerging practices include treating pipeline configuration as security-critical code, applying the principle of least privilege to pipeline service accounts, and deploying runtime security monitoring within build environments -- but these practices are adopted by fewer than 10% of organisations with mature DevOps programmes.",
-      "Software attestation ecosystem maturity is progressing through initiatives like Sigstore, in-toto, and the OpenSSF's GUAC project, but the end-to-end verification story remains fragmented. Generating attestations at build time is increasingly straightforward, yet verifying them at deployment time across heterogeneous environments -- Kubernetes clusters, serverless platforms, VM-based deployments -- requires tooling that is still in early stages. The vision of a continuous chain of trust from source code through build to runtime, where every component can prove its provenance, is technically feasible but operationally distant for most organisations.",
-      "Software composition analysis (SCA) accuracy is improving but still generates significant noise. The core challenge is determining whether a vulnerable dependency is actually reachable in the application's execution path -- a library may contain a vulnerable function that the application never calls. Reachability analysis is an emerging SCA capability that reduces false positives by 40-60% in early implementations, but it requires deep language-specific analysis that not all SCA tools support across all ecosystems.",
-      "Interactive Application Security Testing (IAST) adoption is growing as a middle ground between SAST (high false positives, no runtime context) and DAST (limited code coverage, slow feedback). IAST instruments the running application to observe data flow and detect vulnerabilities with runtime context, producing fewer false positives than SAST. However, IAST requires instrumentation agents that may not support all language runtimes, and coverage depends on test suite quality. The tool category is approximately 5 years behind SAST/DAST in ecosystem maturity."
+      "Hosted platforms are changing their defaults. Since 2 December 2026 GitHub blocks pull_request_target by default in public repositories, and lock files for actions became generally available in October. Private repositories aren't covered by the new block, so set that rule yourself.",
+      "Hostile releases can carry valid provenance. The 84 TanStack versions published by an attacker in May 2026 named the right repository, workflow and branch. The SLSA project's review says that the platform behind them met Build Level 2, and that the isolation Level 3 asks for would have stopped the poisoned cache. Find out which level your own platform reaches.",
+      "SLSA v1.2 added the Source track in November 2025. Tracks for the build environment and for dependencies are still drafts.",
+      "GitHub repositories created after 15 July 2026 put numeric owner and repository IDs in the token's subject. Older ones keep the names until you opt in. Your trust policy has to match the form in use.",
+      "AI agents now write changes and run inside workflows. Text in an issue or a pull request can steer one, so give an agent the rights of an unreviewed change. SP-047 covers agents."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-218 - Secure Software Development Framework (SSDF)",
-      "url": "https://csrc.nist.gov/pubs/sp/800/218/final",
-      "note": "Foundational NIST guidance for secure software development practices, including build integrity, dependency management, and vulnerability response. Maps directly to CI/CD security controls."
+      "title": "SLSA v1.2: Supply-chain Levels for Software Artifacts",
+      "url": "https://slsa.dev/spec/v1.2/",
+      "note": "The current specification. The Build track has Levels 1 to 3 and the new Source track Levels 1 to 4, with the requirements for each."
     },
     {
-      "title": "SLSA - Supply Chain Levels for Software Artifacts",
-      "url": "https://slsa.dev/",
-      "note": "Framework for software supply chain integrity with four assurance levels from basic build provenance to hermetic, reproducible builds. Provides concrete, incremental targets for pipeline hardening."
-    },
-    {
-      "title": "CIS Software Supply Chain Security Guide",
-      "url": "https://www.cisecurity.org/insights/white-papers/cis-software-supply-chain-security-guide",
-      "note": "Comprehensive benchmark covering source code, build pipelines, dependencies, artifacts, and deployment with specific configuration guidance for major CI/CD platforms."
-    },
-    {
-      "title": "OWASP DevSecOps Guideline",
-      "url": "https://owasp.org/www-project-devsecops-guideline/",
-      "note": "Practical guidance for integrating security practices into DevOps pipelines, including tool selection, pipeline design, and cultural transformation."
-    },
-    {
-      "title": "CISA Secure Software Development Attestation Form",
-      "url": "https://www.cisa.gov/secure-software-attestation-form",
-      "note": "US federal requirement for software suppliers to attest to secure development practices. Drives adoption of SSDF practices across the software supply chain."
-    },
-    {
-      "title": "Sigstore - Software Signing for Everyone",
-      "url": "https://www.sigstore.dev/",
-      "note": "Open source project providing keyless signing, transparency logs, and verification for software artifacts. Adopted by major package registries and container platforms."
-    },
-    {
-      "title": "NIST SP 800-204D - Strategies for Integration of Software Supply Chain Security in DevSecOps CI/CD Pipelines",
+      "title": "NIST SP 800-204D: Software Supply Chain Security in DevSecOps CI/CD Pipelines",
       "url": "https://csrc.nist.gov/pubs/sp/800/204/d/final",
-      "note": "Specific NIST guidance on embedding supply chain security controls in CI/CD pipelines, covering SBOM generation, artifact verification, and policy enforcement."
+      "note": "NIST's strategies for building supply chain checks into a pipeline, for build and for deployment."
     },
     {
-      "title": "OpenSSF Scorecard",
-      "url": "https://securityscorecards.dev/",
-      "note": "Automated security health assessment for open source projects. Evaluates branch protection, dependency management, CI/CD practices, and vulnerability response across GitHub repositories."
+      "title": "NIST SP 800-218: Secure Software Development Framework (SSDF) Version 1.1",
+      "url": "https://csrc.nist.gov/pubs/sp/800/218/final",
+      "note": "The practices that auditors and buyers ask about. Version 1.2 has been a public draft since December 2025, and 1.1 remains the final version."
     },
     {
-      "title": "CIS Benchmarks",
-      "url": "https://www.cisecurity.org/cis-benchmarks",
-      "note": "Industry-standard configuration baselines for cloud platforms, operating systems, containers, and databases. The practical implementation of CM-02/CM-06."
+      "title": "OWASP Top 10 CI/CD Security Risks",
+      "url": "https://owasp.org/projects/top-10-cicd-security-risks",
+      "note": "The ten common weaknesses of pipelines, each with examples and recommendations. Useful as a checklist for a first review."
     },
     {
-      "title": "OWASP Application Security Verification Standard (ASVS)",
-      "url": "https://owasp.org/www-project-application-security-verification-standard/",
-      "note": "Comprehensive application security requirements organised by verification level. Maps control requirements to testable assertions that pipelines can validate."
+      "title": "CISA and NSA: Defending Continuous Integration/Continuous Delivery (CI/CD) Environments",
+      "url": "https://www.cisa.gov/news-events/alerts/2023/06/28/cisa-and-nsa-release-joint-guidance-defending-continuous-integrationcontinuous-delivery-cicd",
+      "note": "Links to the joint guidance of June 2023, with attack scenarios and hardening advice. It asks for as few long-term credentials as possible."
     },
     {
-      "title": "CycloneDX SBOM Standard",
-      "url": "https://cyclonedx.org/",
-      "note": "OWASP standard for Software Bill of Materials. Supports SBOM, CBOM, VEX, and attestation formats for supply chain transparency."
+      "title": "SLSA: Mini Shai-Hulud, Where SLSA's Boundaries Fall",
+      "url": "https://slsa.dev/blog/2026/05/mini-shai-hulud-what-slsa-can-and-cannot-do",
+      "note": "The SLSA project's review of the TanStack attack: why the hostile packages had valid provenance, what Build Level 3 would have stopped and what no signature can show."
     },
     {
-      "title": "Kubernetes Pod Security Standards",
-      "url": "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
-      "note": "Three-tier pod security model (Privileged, Baseline, Restricted) implementing CM-07 and SC-07 for container workloads."
+      "title": "GitHub: Secure use reference for Actions",
+      "url": "https://docs.github.com/en/actions/reference/security/secure-use",
+      "note": "Commit pinning, dangerous triggers, the limits of masking secrets in logs, and the risks of self-hosted runners."
     },
     {
-      "title": "OWASP Cheat Sheet Series",
-      "url": "https://cheatsheetseries.owasp.org/",
-      "note": "Practical implementation guidance for specific security topics including authentication, session management, input validation, and API security."
+      "title": "GitHub: OpenID Connect reference",
+      "url": "https://docs.github.com/en/actions/reference/security/oidc",
+      "note": "Every claim in a job's token, how to write a trust policy on them, and the subject format with permanent IDs."
+    },
+    {
+      "title": "GitLab: OpenID Connect authentication using ID tokens",
+      "url": "https://docs.gitlab.com/ci/secrets/id_token_authentication/",
+      "note": "How a GitLab job gets a token of its own for a cloud provider or a secrets store."
+    },
+    {
+      "title": "Sigstore documentation",
+      "url": "https://docs.sigstore.dev/",
+      "note": "How to sign and verify releases with short-lived certificates and a public log of signatures."
+    },
+    {
+      "title": "Terraform: Manage sensitive data in your configuration",
+      "url": "https://developer.hashicorp.com/terraform/language/manage-sensitive-data",
+      "note": "Why state and plan files hold secrets, and how to keep them out or encrypt them."
+    },
+    {
+      "title": "TanStack: Postmortem of the npm supply-chain compromise",
+      "url": "https://tanstack.com/blog/npm-supply-chain-compromise-postmortem",
+      "note": "How a pull request filled a shared cache, reached the release job and took its token. May 2026."
+    },
+    {
+      "title": "Trivy security advisory GHSA-69fq-xp46-6x23",
+      "url": "https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23",
+      "note": "The hijack of the scanner's action tags in March 2026, and how replacing credentials over several days may have let the attacker return."
+    },
+    {
+      "title": "HashiCorp HCSEC-2026-64: Security Update Regarding HashiCorp CI Systems",
+      "url": "https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844",
+      "note": "A software supplier's account of a compromised CI system in December 2026, with what it rebuilt, replaced and checked. It doesn't say how the attacker got in."
     }
   ],
   "relatedPatterns": [
-    "SP-002",
-    "SP-008",
-    "SP-011",
     "SP-012",
-    "SP-025",
-    "SP-027"
+    "SP-058",
+    "SP-057",
+    "SP-059",
+    "SP-011",
+    "SP-037",
+    "SP-030",
+    "SP-031",
+    "SP-036",
+    "SP-038",
+    "SP-042"
   ],
   "relatedPatternNames": [
-    "Server Module",
-    "Public Web Server Pattern",
-    "Cloud Computing Pattern",
     "Secure Software Development Lifecycle",
-    "Advanced Monitoring and Detection",
-    "Secure LLM Usage"
+    "Software Supply Chain",
+    "Workload Identity, Secrets and Certificates",
+    "Container Platform",
+    "Cloud Computing Pattern",
+    "Privileged User Management",
+    "API Security",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management"
   ],
-  "threats": [
-    {
-      "id": "T-DSO-001",
-      "name": "Supply Chain Attack via Compromised Dependency",
-      "mitigatedBy": [
-        "SR-03",
-        "SR-04",
-        "SI-07",
-        "SA-11"
-      ]
-    },
-    {
-      "id": "T-DSO-002",
-      "name": "Secret Exposure in Build Logs or Artifacts",
-      "mitigatedBy": [
-        "IA-05",
-        "SC-12",
-        "SC-28",
-        "AU-03"
-      ]
-    },
-    {
-      "id": "T-DSO-003",
-      "name": "Pipeline Poisoning (Malicious Build Step Injection)",
-      "mitigatedBy": [
-        "CM-03",
-        "AC-03",
-        "AC-05",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-DSO-004",
-      "name": "Artifact Tampering Between Build and Deployment",
-      "mitigatedBy": [
-        "SI-07",
-        "CM-14",
-        "SR-04",
-        "SC-08"
-      ]
-    },
-    {
-      "id": "T-DSO-005",
-      "name": "Privilege Escalation via CI/CD Service Accounts",
-      "mitigatedBy": [
-        "AC-06",
-        "AC-02",
-        "IA-05",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-DSO-006",
-      "name": "Unauthorised Code Injection via Merge Request",
-      "mitigatedBy": [
-        "AC-03",
-        "AC-05",
-        "CM-03",
-        "SA-11"
-      ]
-    },
-    {
-      "id": "T-DSO-007",
-      "name": "Infrastructure Drift from Declared State",
-      "mitigatedBy": [
-        "CM-02",
-        "CM-06",
-        "CA-07",
-        "SA-10"
-      ]
-    },
-    {
-      "id": "T-DSO-008",
-      "name": "Container Image Supply Chain Compromise",
-      "mitigatedBy": [
-        "SR-03",
-        "SI-07",
-        "CM-14",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-DSO-009",
-      "name": "Insider Threat via Pipeline Access",
-      "mitigatedBy": [
-        "AC-05",
-        "AC-06",
-        "AU-02",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-DSO-010",
-      "name": "Deployment Without Security Gate Verification",
-      "mitigatedBy": [
-        "CM-04",
-        "AC-05",
-        "CA-02",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-DSO-011",
-      "name": "Dependency Confusion and Typosquatting Attacks",
-      "mitigatedBy": [
-        "SR-03",
-        "SR-04",
-        "CM-07",
-        "SI-07"
-      ]
-    },
-    {
-      "id": "T-DSO-012",
-      "name": "Compliance Evidence Tampering",
-      "mitigatedBy": [
-        "AU-02",
-        "AU-03",
-        "AU-12",
-        "SI-07"
-      ]
-    },
-    {
-      "id": "T-DSO-013",
-      "name": "Injection Attacks (SQL, NoSQL, Command, XSS) Through Unvalidated User Input",
-      "mitigatedBy": [
-        "SI-10",
-        "SI-15",
-        "SA-11",
-        "SA-15"
-      ]
-    },
-    {
-      "id": "T-DSO-014",
-      "name": "Broken Authentication Enabling Session Hijacking, Credential Stuffing, or Privilege Escalation",
-      "mitigatedBy": [
-        "AC-03",
-        "AC-06",
-        "IA-02",
-        "IA-08"
-      ]
-    },
-    {
-      "id": "T-DSO-015",
-      "name": "API Abuse via Unauthenticated, Unrate-Limited, or Improperly Validated Endpoints",
-      "mitigatedBy": [
-        "SC-08",
-        "AC-04",
-        "SC-13",
-        "SI-10"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-012": "SP-012 decides what to check, who may approve a change and what a release approval rests on. This pattern enforces that from the commit onwards, and signs and deploys the release.",
+    "SP-058": "SP-058 controls the packages, suppliers and parts lists behind a release. This pattern secures the jobs that use them, and the route to production.",
+    "SP-057": "SP-057 issues identities to workloads and stores their secrets. This pattern says which job may ask for which credential.",
+    "SP-059": "SP-059 runs the containers and limits what they may do. This pattern delivers signed releases for its admission check to verify.",
+    "SP-011": "SP-011 lays out the cloud accounts and the rules that none can break. This pattern deploys into them and finds changes made by hand.",
+    "SP-037": "SP-037 controls administrators and emergency access. This pattern treats the pipeline's administrators as privileged users.",
+    "SP-030": "SP-030 protects the APIs you offer. This pattern tests and deploys them.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which pipeline events to record and which deserve an alert.",
+    "SP-036": "SP-036 handles any incident. This pattern adds how to revoke a pipeline's credentials and replace its releases.",
+    "SP-038": "SP-038 decides how fast to fix a flaw. This pattern gives you a tested and signed way to release the fix.",
+    "SP-042": "SP-042 assesses suppliers. This pattern lists the settings you keep when a provider runs your CI platform."
+  },
   "controls": [
-    {
-      "id": "AC-01",
-      "name": "Policy and Procedures",
-      "family": "AC",
-      "emphasis": "standard"
-    },
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "AC-04",
-      "name": "Information Flow Enforcement",
-      "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-05",
       "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "AT-02",
-      "name": "Literacy Training and Awareness",
-      "family": "AT",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AT-03",
       "name": "Role-based Training",
       "family": "AT",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
-    },
-    {
-      "id": "AU-03",
-      "name": "Content of Audit Records",
-      "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-12",
       "name": "Audit Record Generation",
       "family": "AU",
-      "emphasis": "important"
-    },
-    {
-      "id": "CA-02",
-      "name": "Control Assessments",
-      "family": "CA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-02",
       "name": "Baseline Configuration",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-04",
       "name": "Impact Analyses",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-06",
       "name": "Configuration Settings",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-07",
       "name": "Least Functionality",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-14",
       "name": "Signed Components",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "important"
-    },
-    {
-      "id": "IA-04",
-      "name": "Identifier Management",
-      "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IA-08",
-      "name": "Identification and Authentication (Non-organizational Users)",
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IR-01",
-      "name": "Policy and Procedures",
+      "id": "IR-04",
+      "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "standard"
-    },
-    {
-      "id": "IR-06",
-      "name": "Incident Reporting",
-      "family": "IR",
-      "emphasis": "standard"
-    },
-    {
-      "id": "RA-03",
-      "name": "Risk Assessment",
-      "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SA-04",
-      "name": "Acquisition Process",
-      "family": "SA",
-      "emphasis": "standard"
-    },
-    {
-      "id": "SA-08",
-      "name": "Security and Privacy Engineering Principles",
-      "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-09",
       "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SA-10",
       "name": "Developer Configuration Management",
       "family": "SA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SA-11",
       "name": "Developer Testing and Evaluation",
       "family": "SA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-15",
       "name": "Development Process, Standards, and Tools",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "important"
-    },
-    {
-      "id": "SC-13",
-      "name": "Cryptographic Protection",
-      "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-28",
       "name": "Protection of Information at Rest",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-02",
       "name": "Flaw Remediation",
       "family": "SI",
-      "emphasis": "important"
-    },
-    {
-      "id": "SI-03",
-      "name": "Malicious Code Protection",
-      "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SI-10",
-      "name": "Information Input Validation",
+      "id": "SI-14",
+      "name": "Non-persistence",
       "family": "SI",
-      "emphasis": "important"
-    },
-    {
-      "id": "SI-15",
-      "name": "Information Output Filtering",
-      "family": "SI",
-      "emphasis": "important"
-    },
-    {
-      "id": "SR-01",
-      "name": "Policy and Procedures",
-      "family": "SR",
-      "emphasis": "standard"
-    },
-    {
-      "id": "SR-02",
-      "name": "Supply Chain Risk Management Plan",
-      "family": "SR",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SR-03",
       "name": "Supply Chain Controls and Processes",
       "family": "SR",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SR-04",
       "name": "Provenance",
       "family": "SR",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 6,
-    "AT": 2,
-    "AU": 4,
-    "CA": 2,
-    "CM": 6,
-    "IA": 4,
-    "IR": 2,
-    "RA": 2,
-    "SA": 6,
+    "AC": 4,
+    "AT": 1,
+    "AU": 5,
+    "CA": 1,
+    "CM": 8,
+    "CP": 2,
+    "IA": 3,
+    "IR": 1,
+    "RA": 1,
+    "SA": 4,
     "SC": 5,
-    "SI": 6,
-    "SR": 4
+    "SI": 4,
+    "SR": 2
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-DSO-001",
+      "name": "A third-party action turns hostile",
+      "description": "An attacker takes over an action, plugin or scanner that your jobs call, and moves its version tags to code that steals credentials. It happened to tj-actions in March 2025 and to Trivy's scanner action a year later. Your jobs run each action at a fixed commit from an allow-list, so a moved tag changes nothing. The test and build jobs hold no secrets and reach only listed hosts.",
+      "mitigatedBy": [
+        "SR-03",
+        "CM-07",
+        "SI-07",
+        "SC-07",
+        "AC-06",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A commit that was already hostile when you approved it still runs. It can send data out through any host on your list, including the source platform itself. In the deployment job it has that job's rights, so use as few actions there as you can.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-006",
+      "name": "A pull request runs hostile code with secrets",
+      "description": "Some triggers run an outsider's change with the repository's own secrets and rights. Here every unreviewed change runs on a separate runner with a read-only token and no secrets. Risky triggers are blocked for the whole organisation, and a scan of the workflow files finds unsafe ones.",
+      "mitigatedBy": [
+        "SC-39",
+        "AC-06",
+        "CM-06",
+        "CM-07",
+        "SA-11",
+        "AT-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A workflow that passes a value from a pull request to a later, trusted job can still carry the attack across.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1677"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-003",
+      "name": "An attacker changes the pipeline definition",
+      "description": "With a stolen developer or bot account, an attacker adds a workflow that collects every secret it can reach. In December 2026 HashiCorp reported hostile activity in its CI systems that exposed automation credentials, and it removed all bots from its GitHub organisation. Its bulletin doesn't say how the attacker got in. Here workflow files need the approval of a second engineer, bots follow the same rules as people, and secrets are bound to a protected environment that a new branch can't use.",
+      "mitigatedBy": [
+        "CM-05",
+        "CM-03",
+        "AC-03",
+        "AC-02",
+        "IA-02",
+        "SA-10",
+        "SA-15",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A reviewer can miss a hostile line in a long change. An owner of the organisation can switch a rule off, and the alert comes afterwards.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1677"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-002",
+      "name": "Logs, images or state files reveal a secret",
+      "description": "A job prints a secret in its log, leaves it in an image, or writes it to an infrastructure tool's state or plan file in clear text. Masking in logs fails once the value has been transformed. Short-lived credentials leave few secrets to take, and each remaining one is bound to a single environment. Scans look for copies, and state files are encrypted in a store that only the deployment service can read.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-09",
+        "AC-06",
+        "AC-03",
+        "SC-28",
+        "SA-11",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A leaked secret works until someone finds and revokes it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-005",
+      "name": "A stolen pipeline credential is used elsewhere",
+      "description": "An attacker copies a deployment credential and uses it from their own machine, or registers a repository name that you gave up and requests one. A credential lasts an hour at most. Each role trusts one repository ID, branch, environment and workflow, can't create users or keys, and raises an alert when it's used from an unknown network.",
+      "mitigatedBy": [
+        "IA-09",
+        "IA-05",
+        "AC-06",
+        "AC-02",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until the credential expires or you revoke it, the attacker can do all that the role allows, such as change the cloud resources behind one application.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-016",
+      "name": "A hostile job takes over a shared runner",
+      "description": "A self-hosted runner that serves many jobs lets one of them leave code for the next, read its credentials or explore your network. A mounted Docker socket or a privileged container gives it the whole host. Each job has a machine of its own that is destroyed afterwards, and runners have no route to production.",
+      "mitigatedBy": [
+        "SI-14",
+        "SC-39",
+        "SC-07",
+        "CM-02",
+        "CM-08",
+        "SI-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in the layer that separates virtual machines could still join two jobs.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1611"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-008",
+      "name": "The runner image is poisoned",
+      "description": "Every build starts from the same image, so one hostile tool inside it reaches every release. The image is built and signed in the pipeline, fixed by its digest, scanned and rebuilt with current patches. The list of runners shows which image each one uses.",
+      "mitigatedBy": [
+        "CM-02",
+        "CM-14",
+        "SI-07",
+        "SI-02",
+        "RA-05",
+        "CM-08",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "On hosted runners the provider builds the image. You rely on its checks and its published parts list.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1525"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-017",
+      "name": "A poisoned cache reaches the release build",
+      "description": "In May 2026 a pull request to TanStack filled the shared build cache, and the release job restored it. The attacker published 84 package versions with the project's own identity. Here release builds never restore a cache that an unreviewed job could write, and the job that runs the project's code has no right to publish.",
+      "mitigatedBy": [
+        "SC-39",
+        "SI-14",
+        "SI-07",
+        "AC-06",
+        "SA-15"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A build still runs your dependencies, so a hostile package can have the same effect. SP-058 covers those.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1677"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-004",
+      "name": "A release is replaced after the build",
+      "description": "Someone with access to the registry, or to the traffic, swaps a finished release for another. The registry refuses to overwrite a version, only the signing service can write to it, and production accepts a digest only with a matching signature.",
+      "mitigatedBy": [
+        "SI-07",
+        "CM-14",
+        "SR-04",
+        "SC-12",
+        "SC-28",
+        "AC-03",
+        "SC-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Customers who download your release are protected only if they check the signature too.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-018",
+      "name": "A hostile release carries a valid signature",
+      "description": "An attacker whose code runs inside your build gets the result signed by your platform. The provenance is true, the policy accepts it and the release is hostile. Isolated builds keep unreviewed code away from the release. The signing key stays out of reach, so the attacker can't sign anything outside the pipeline, and an alert follows when a failed run publishes.",
+      "mitigatedBy": [
+        "SC-39",
+        "SI-14",
+        "SC-12",
+        "SR-04",
+        "SA-11",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A signature shows where a release was built. It says nothing about whether the code is harmless, so a hostile package that a scan misses still reaches production.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1553.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-010",
+      "name": "A release skips the checks",
+      "description": "Someone switches off a failing scan, uses an administrator's bypass or deploys from a laptop. The rules apply to administrators too, and the author can't decide that a release needs no approval. Only the deployment service can reach production, and the admission policy refuses a release that the pipeline didn't sign. The deployment role can't change that policy. Each change to a rule raises an alert.",
+      "mitigatedBy": [
+        "CM-14",
+        "CM-05",
+        "CM-04",
+        "SI-07",
+        "AC-03",
+        "AC-06",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Emergency access to production exists for a reason, and it can be misused. SP-037 controls it, and the drift check shows what it changed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-009",
+      "name": "An insider releases a hidden change",
+      "description": "A developer or an administrator adds hostile code and moves it to production alone. Every change needs an independent approval, a major release needs the Service Owner's as well, and neither developers nor administrators can change the records.",
+      "mitigatedBy": [
+        "AC-05",
+        "CM-03",
+        "AC-06",
+        "SA-10",
+        "AU-06",
+        "AU-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people who work together can still do it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-007",
+      "name": "Production is changed outside the pipeline",
+      "description": "Someone edits a setting in the cloud console, by mistake, to save time or to open a way in. People have no standing right to change production. A daily comparison with the code finds each difference, and it is reversed or put through review.",
+      "mitigatedBy": [
+        "CM-06",
+        "CM-02",
+        "CA-07",
+        "CM-05",
+        "AC-03",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A change made by hand stays in effect until the next comparison finds it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1578"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-012",
+      "name": "Pipeline logs are altered or deleted",
+      "description": "An attacker who controls the CI platform deletes the runs that would show what happened. Each event goes at once to a write-once store in a separate account, and an attempt to delete one raises an alert.",
+      "mitigatedBy": [
+        "AU-09",
+        "AU-11",
+        "AU-12",
+        "AU-02",
+        "AU-06",
+        "SC-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An owner of the platform can stop the copying. The alert for missing records shows when that happened.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.002"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-019",
+      "name": "An attacker returns after the clean-up",
+      "description": "Trivy's maintainers disclosed a first attack on 1 March 2026 and replaced their credentials over several days. They think the attacker may have read the new ones in that time. Hostile versions followed on 19 March. A poisoned cache, runner image or release can survive a clean-up in the same way. Here every credential is revoked before a new one is issued, runners and caches are deleted, and each release since the intrusion is blocked and rebuilt.",
+      "mitigatedBy": [
+        "IR-04",
+        "IA-05",
+        "AC-02",
+        "CP-10",
+        "SI-07",
+        "SI-14",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You can replace only what you know about. A release that customers installed stays with them until they act.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-DSO-020",
+      "name": "The pipeline is down when a fix is urgent",
+      "description": "A compromise or a provider's outage stops every release, including the one that closes a flaw. You keep a second way to build and release, with the same signing and approval, and you practise with it. The response plan says who may use it.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-10",
+        "IR-04",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until the second route is running, production stays on the last good release."
+    }
+  ]
 }

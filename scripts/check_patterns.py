@@ -83,7 +83,7 @@ UNWANTED = re.compile(
 
 # What each rule asks for, in the words a failed check prints
 RULES = {
-    "summary": "one plain line says what the pattern covers, in 30 to 80 characters with no full stop",
+    "summary": "one line says what the pattern covers, in the terms an architect searches for: 30 to 80 characters, no full stop",
     "sections": "every section of the text is filled in",
     "controls-listed": "the pattern lists controls",
     "controls-current": "every control is one NIST still publishes",

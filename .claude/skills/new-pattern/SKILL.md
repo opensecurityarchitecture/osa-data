@@ -65,7 +65,7 @@ Write it before the prose. It shows which controls do the work, and which steps 
 - `relatedPatternBoundaries` says where each hand-over is: "SP-013 classifies and protects data of every kind. This pattern applies it to card data."
 - Point to the pattern that owns a subject instead of restating its numbers: fix times SP-038, privileged access SP-037, incident response SP-036, monitoring SP-031, backup SP-056, certificates and secrets SP-057, identity lifecycle SP-010, suppliers SP-042.
 - `examples` has four settings of three or four short lines, then `Developing Areas`: four or five short paragraphs on what is changing, each true today.
-- `summary` is the plain line on the pattern's tile.
+- `summary` is the line on the pattern's tile, in 30 to 80 characters. Lead with the terms an architect searches for, and name only what the steps do: "A DMZ that serves untrusted clients and networks, apart from internal systems". The steps' bold lines stay in everyday words.
 - `metadata.classification` is one of the twelve areas of the Capability Landscape. `authors` are aliases, `status` is `draft` and `reviewers` starts empty.
 
 A pattern runs to about 40 KB. Write it with a Python script in the scratch folder, a section at a time, and save it with `json.dumps(pattern, indent=2, ensure_ascii=False)` and a newline.

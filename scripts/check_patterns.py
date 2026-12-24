@@ -57,6 +57,7 @@ SECTIONS = ("description", "keyControlAreas", "assumptions", "typicalChallenges"
 
 # What each rule asks for, in the words a failed check prints
 RULES = {
+    "summary": "one plain line says what the pattern covers, in 30 to 80 characters with no full stop",
     "sections": "every section of the text is filled in",
     "controls-listed": "the pattern lists controls",
     "controls-current": "every control is one NIST still publishes",
@@ -133,6 +134,9 @@ def findings(pattern: dict, withdrawn: set) -> dict:
     threats = pattern.get("threats", [])
     mitigating = {cid for t in threats for cid in t.get("mitigatedBy", [])}
 
+    line = pattern.get("summary", "")
+    if not 30 <= len(line) <= 80 or line.endswith("."):
+        found["summary"].add(f"{len(line)} characters")
     found["sections"] |= {s for s in SECTIONS if not content.get(s)}
     if not controls:
         found["controls-listed"].add("none")
@@ -324,12 +328,13 @@ def compare(found: dict, record: dict) -> tuple:
 
 
 def what_a_reader_sees(pattern: dict) -> dict:
-    """The pattern without its date, and without the names sync_nist.py writes."""
+    """The pattern without its date, the names sync_nist.py writes, and its line on the pattern list."""
     copy = json.loads(json.dumps(pattern))
     copy.get("metadata", {}).pop("dateModified", None)
     for control in copy.get("controls", []):
         control.pop("name", None)
     copy.pop("relatedPatternNames", None)
+    copy.pop("summary", None)
     return copy
 
 

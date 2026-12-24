@@ -11,6 +11,7 @@ import check_patterns as rules  # noqa: E402
 
 GOOD = {
     "id": "SP-900",
+    "summary": "Protecting a thing from the first day to the last",
     "description": "Protects a thing.",
     "metadata": {"status": "active", "dateModified": "2026-01-10"},
     "content": {**{section: "Text." for section in rules.SECTIONS},
@@ -134,6 +135,7 @@ class Rules(unittest.TestCase):
         cases = {
             "sections": (changed(content={**content, "assumptions": ""}), {"assumptions"}),
             "controls-listed": (changed(controls=[], controlFamilySummary={}), {"none"}),
+            "summary": (changed(summary="Protecting a thing."), {"19 characters"}),
             "critical-is-a-minority": (changed(controls=[{**c, "emphasis": "critical"} for c in GOOD["controls"]]), {"over half"}),
             "critical-has-threat": (changed(threats=[{**threat, "mitigatedBy": ["AC-03", "AU-02"]}]), {"AC-02"}),
             "control-has-threat": (changed(threats=[threat]), {"AU-02"}),

@@ -3,21 +3,21 @@
   "id": "SP-030",
   "slug": "api-security",
   "title": "API Security",
-  "description": "Security pattern for APIs across their lifecycle. Maps 47 NIST 800-53 controls to authentication, authorisation, input validation, rate limiting, transport security, API inventory and monitoring, and traces them to the OWASP API Security Top 10.",
+  "description": "Security pattern for APIs across their lifecycle. The callers belong to other people: mobile apps, partners, SaaS products and software agents. Covers the inventory, sign-in of the caller, the check on each operation and record, and safe input and output. Also covers limits on requests and cost, abuse of business functions, tokens, old versions and the response to a stolen token. Maps 45 NIST 800-53 controls to all ten risks in the OWASP API Security Top 10. Use it when you build, run or review an API that people outside your organisation can reach.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-030",
   "metadata": {
-    "release": "26.10",
+    "release": "26.12",
     "classification": "Application Security",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-06",
-    "dateModified": "2026-12-23",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "From securing payment, open banking and partner APIs in financial services. Draws on the OWASP API Security Top 10, NIST SP 800-204 on microservices, and work with API gateways, OAuth 2.0 and API abuse detection.",
+    "provenance": "From securing payment, open banking and partner APIs in financial services. Draws on the OWASP API Security Top 10, NIST SP 800-204 on microservices, and work with API gateways, OAuth 2.0 and API abuse detection. Rebuilt as a model in December 2026 against the OWASP API Security Top 10 (2023), NIST SP 800-228 with its update of March 2026, the NCSC's guidance on securing HTTP-based APIs, and the OAuth best practice in RFC 9700.",
     "contributors": [
       {
         "name": "Cyber Security Coalition, Enterprise Security Architecture focus group",
@@ -52,35 +52,29 @@
         "icon": "osa_users_blue_green"
       },
       {
-        "id": "consumers",
-        "name": "API consumers",
-        "trust": "Untrusted: any client can be altered",
+        "id": "outside",
+        "name": "Callers and providers",
+        "trust": "Untrusted: every message is checked",
         "icon": "osa_globe"
       },
       {
         "id": "edge",
-        "name": "Edge",
-        "trust": "Terminates TLS; checks every call",
+        "name": "Gateway zone",
+        "trust": "Behind the edge service of SP-061",
         "icon": "osa_server_gateway"
       },
       {
         "id": "services",
         "name": "APIs and data",
-        "trust": "Verifies each call itself",
+        "trust": "No direct route; authorises each call",
         "icon": "osa_api",
         "protected": true
       },
       {
         "id": "shared",
         "name": "Shared services",
-        "trust": "Tier 0: can issue any token",
+        "trust": "Administered as tier 0",
         "icon": "osa_server_identity"
-      },
-      {
-        "id": "outside",
-        "name": "External providers",
-        "trust": "Under contract, outside your control",
-        "icon": "osa_saas"
       }
     ],
     "components": [
@@ -90,15 +84,14 @@
         "zone": "people",
         "kind": "actor",
         "role": "service-owner",
-        "description": "Accountable for the API: who may use it, what it returns and when each version retires.",
+        "description": "Accountable for the API: who may call each operation, the business limits and when each version retires.",
         "answersFor": [
-          "AC-20",
-          "AC-21",
-          "AT-02",
+          "AC-02",
+          "AC-14",
+          "CA-03",
           "CM-08",
           "IA-04",
-          "IA-08",
-          "SR-02"
+          "SA-09"
         ]
       },
       {
@@ -107,58 +100,60 @@
         "zone": "people",
         "kind": "actor",
         "role": "security-architect",
-        "description": "Leads the threat model, and sets the standards for tokens, keys and encryption.",
+        "description": "Leads the threat model, and sets the rules for tokens, keys and encryption.",
         "answersFor": [
-          "IA-05",
-          "PL-08",
+          "IA-13",
           "RA-03",
           "SA-08",
+          "SC-12",
           "SC-13",
           "SC-23"
         ]
       },
       {
-        "id": "developers",
+        "id": "developer",
         "name": "Developer",
         "zone": "people",
         "kind": "actor",
         "role": "developer",
-        "description": "Builds the API with authorisation, validation and error handling in the service.",
+        "description": "Builds and tests authorisation, input checks, limits and error handling in the service.",
         "answersFor": [
           "AC-03",
           "AC-06",
-          "AT-03",
           "SA-11",
+          "SC-06",
           "SI-10",
           "SI-11",
-          "SI-15",
-          "SR-03"
+          "SI-15"
         ]
       },
       {
-        "id": "platform-team",
+        "id": "platform-engineer",
         "name": "Platform Engineer",
         "zone": "people",
         "kind": "actor",
         "role": "platform-engineer",
-        "description": "Operates the gateway, the identity provider and the container platform.",
+        "description": "Runs, patches and scans the gateway, the identity provider and the platform under the service.",
         "answersFor": [
           "AC-04",
           "AC-07",
           "AC-10",
-          "AC-12",
-          "AC-17",
+          "CA-07",
           "CM-02",
           "CM-03",
+          "CM-06",
           "CM-07",
           "IA-02",
+          "IA-05",
+          "IA-08",
           "IA-09",
+          "RA-05",
           "SC-05",
-          "SC-06",
           "SC-07",
           "SC-08",
+          "SC-17",
           "SC-28",
-          "SI-03"
+          "SI-02"
         ]
       },
       {
@@ -167,15 +162,13 @@
         "zone": "people",
         "kind": "actor",
         "role": "security-operations",
-        "description": "Monitors API traffic for abuse, and revokes stolen tokens and keys.",
+        "description": "Investigates unusual calls, and revokes stolen tokens and keys.",
         "answersFor": [
+          "AC-12",
           "AU-02",
           "AU-03",
           "AU-06",
-          "AU-12",
-          "CA-07",
           "IR-04",
-          "IR-05",
           "SI-04"
         ]
       },
@@ -185,62 +178,53 @@
         "zone": "people",
         "kind": "actor",
         "role": "penetration-tester",
-        "description": "Tests each API against the OWASP API Security Top 10, and scans for unlisted ones.",
+        "description": "Tests each API from outside the team, with the accounts of two customers.",
         "answersFor": [
-          "CA-02",
-          "RA-05"
+          "CA-08"
         ]
       },
       {
-        "id": "consumer",
-        "name": "API consumer",
-        "zone": "consumers",
+        "id": "client",
+        "name": "API client",
+        "zone": "outside",
         "kind": "system",
         "icon": "osa_laptop",
-        "description": "Any program that calls the API, inside or outside the organisation."
-      },
-      {
-        "id": "web-client",
-        "name": "Web client",
-        "zone": "consumers",
-        "kind": "system",
-        "icon": "osa_window",
-        "description": "A page in a browser, which cannot keep a secret.",
-        "partOf": "consumer"
+        "description": "Any program outside your organisation that calls the API, for a person or for itself."
       },
       {
         "id": "mobile-app",
         "name": "Mobile app",
-        "zone": "consumers",
+        "zone": "outside",
         "kind": "system",
         "icon": "osa_mobile_pda",
-        "description": "An app on a phone, which cannot keep a secret.",
-        "partOf": "consumer"
+        "description": "Runs on a phone you don't control, so any secret inside it is public.",
+        "partOf": "client"
       },
       {
-        "id": "server-app",
-        "name": "Server app",
-        "zone": "consumers",
+        "id": "partner-system",
+        "name": "Partner system",
+        "zone": "outside",
         "kind": "system",
         "icon": "osa_server_application",
-        "description": "A partner's or a team's own service, which holds its own key or certificate.",
-        "partOf": "consumer"
+        "description": "A partner's server or a SaaS product, which holds a private key or certificate of its own.",
+        "partOf": "client"
       },
       {
-        "id": "flood-protection",
-        "name": "DDoS protection",
-        "zone": "edge",
-        "kind": "service",
-        "icon": "osa_cloud",
-        "description": "Absorbs floods of traffic before they reach the gateway."
+        "id": "software-agent",
+        "name": "Software agent",
+        "zone": "outside",
+        "kind": "system",
+        "icon": "osa_ai_agent",
+        "description": "A program that chooses its own calls with a language model, on a person's behalf.",
+        "partOf": "client"
       },
       {
-        "id": "web-firewall",
-        "name": "Web application firewall",
-        "zone": "edge",
+        "id": "external-api",
+        "name": "External API",
+        "zone": "outside",
         "kind": "service",
-        "icon": "osa_firewall",
-        "description": "Blocks requests that match known attacks."
+        "icon": "osa_saas",
+        "description": "A supplier's API that your service depends on. Its replies are checked like any other input."
       },
       {
         "id": "gateway",
@@ -248,7 +232,15 @@
         "zone": "edge",
         "kind": "service",
         "icon": "osa_server_gateway",
-        "description": "The one way in to every API: checks the token, the limits and the schema."
+        "description": "The one route from outside to every API. Checks the token, the limits and the schema."
+      },
+      {
+        "id": "egress-proxy",
+        "name": "Egress proxy",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_server_proxy",
+        "description": "The one route out to other systems. Reaches the hosts on its list and no others."
       },
       {
         "id": "service",
@@ -256,8 +248,7 @@
         "zone": "services",
         "kind": "service",
         "icon": "osa_api",
-        "description": "The business logic behind the API, which decides who may read or change each record.",
-        "runsOn": "platform"
+        "description": "Holds the business logic, and decides who may call each operation and read or change each record."
       },
       {
         "id": "data",
@@ -265,15 +256,7 @@
         "zone": "services",
         "kind": "database",
         "icon": "osa_database",
-        "description": "The records the API serves, reached by the service alone."
-      },
-      {
-        "id": "platform",
-        "name": "Container platform",
-        "zone": "services",
-        "kind": "system",
-        "icon": "osa_container",
-        "description": "The cluster, operating system and hardware under the service."
+        "description": "The records that the API serves, reached by the service alone."
       },
       {
         "id": "identity-provider",
@@ -281,7 +264,7 @@
         "zone": "shared",
         "kind": "service",
         "icon": "osa_server_identity",
-        "description": "Signs users and clients in, and issues their tokens."
+        "description": "Signs in users and clients, and issues a token for one API at a time."
       },
       {
         "id": "inventory",
@@ -289,37 +272,26 @@
         "zone": "shared",
         "kind": "service",
         "icon": "osa_checklist",
-        "description": "The list of every API, with its owner, version and consumers."
-      },
-      {
-        "id": "monitoring",
-        "name": "Security monitoring",
-        "zone": "shared",
-        "kind": "service",
-        "icon": "osa_server_monitor",
-        "description": "Collects the logs and raises an alert on unusual use."
-      },
-      {
-        "id": "external-api",
-        "name": "External APIs",
-        "zone": "outside",
-        "kind": "service",
-        "icon": "osa_saas",
-        "description": "Other organisations' APIs that the service depends on."
+        "description": "The list of every API and version, with its owner, callers and retirement date."
       }
     ],
     "routes": [
       {
-        "from": "consumers",
+        "from": "outside",
         "to": "services",
         "through": "gateway"
+      },
+      {
+        "from": "services",
+        "to": "outside",
+        "through": "egress-proxy"
       }
     ],
     "map": [
-      "consumer consumer flood-protection web-firewall gateway external-api",
-      "inventory identity-provider monitoring . service service",
-      ". . . . platform data",
-      "service-owner security-architect security-operations penetration-tester platform-team developers"
+      ". client client client external-api .",
+      "identity-provider gateway gateway gateway egress-proxy .",
+      "inventory service service service data .",
+      "service-owner platform-engineer security-architect developer security-operations penetration-tester"
     ],
     "phases": [
       {
@@ -331,8 +303,8 @@
         "name": "Handle a call"
       },
       {
-        "id": "watch",
-        "name": "Monitor and test"
+        "id": "run",
+        "name": "Operate and retire"
       },
       {
         "id": "bad",
@@ -341,67 +313,74 @@
     ],
     "flows": [
       {
-        "id": "think",
+        "id": "rules",
         "phase": "publish",
-        "from": "security-architect",
-        "to": "security-architect",
-        "does": "Model the threats",
-        "note": "OWASP API Top 10 abuse cases; trust boundaries marked on the data-flow diagram",
-        "test": "Pick the last new API. Expect a threat model dated before release, with a test for every abuse case.",
+        "from": "developer",
+        "to": "developer",
+        "does": "Define and test access rules",
+        "note": "Contract sets role, record owner and fields per operation; CI tests each refusal",
+        "test": "Remove one ownership check in a test branch. Expect the build to fail before release.",
         "see": "SP-012",
-        "icon": "osa_risk",
-        "controls": [
-          "SA-08",
-          "RA-03",
-          "PL-08"
-        ]
-      },
-      {
-        "id": "release",
-        "phase": "publish",
-        "from": "developers",
-        "to": "service",
-        "does": "Release a tested API",
-        "note": "OpenAPI contract, object-level authorisation and fuzz tests in CI; SBOM",
-        "test": "Remove an object-level check in a test branch. Expect the build to fail before release.",
-        "see": "SP-058",
         "icon": "osa_test",
         "controls": [
           "SA-11",
-          "CM-03",
-          "SR-03",
-          "IA-02",
-          "SC-08"
+          "SA-08",
+          "RA-03",
+          "CM-03"
         ]
       },
       {
-        "id": "list",
+        "id": "register",
         "phase": "publish",
         "from": "service-owner",
         "to": "inventory",
         "does": "Register the API",
-        "note": "Owner, version, data class and retirement date; no route without an entry",
-        "test": "Compare the gateway's routes with the inventory. Expect one entry for each, with an owner and a retirement date.",
+        "note": "Owner, version, data class, callers, public operations and retirement date",
+        "test": "Compare the gateway's routes with the inventory. Expect an entry for each, with an owner and a retirement date.",
+        "see": "SP-046",
         "icon": "osa_id_card",
         "controls": [
           "CM-08",
+          "AC-14",
+          "CA-07",
           "IA-02",
           "SC-08"
         ]
       },
       {
-        "id": "baseline",
+        "id": "harden",
         "phase": "publish",
-        "from": "platform-team",
+        "from": "platform-engineer",
         "to": "gateway",
-        "does": "Set the gateway's rules",
-        "note": "Policy as code: TLS 1.2+, deny by default, unused methods and versions off",
-        "test": "Send a method that the contract leaves out, then call a retired version. Expect the gateway to refuse both.",
+        "does": "Harden and patch the gateway",
+        "note": "Config as code: TLS 1.2+, listed operations, CORS list; critical fixes in hours",
+        "test": "Send an unlisted method, then open the admin page from the internet. Expect refusals, and the last critical fix done in hours.",
+        "see": "SP-038",
         "icon": "osa_policy",
         "controls": [
           "CM-02",
+          "CM-06",
           "CM-07",
-          "AC-17",
+          "SI-02",
+          "RA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "publish",
+        "from": "service-owner",
+        "to": "identity-provider",
+        "does": "Approve each client",
+        "note": "Owner, agreement and scopes recorded; key pair or certificate, no shared secret",
+        "test": "Request a scope that the client's registration leaves out. Expect the identity provider to refuse.",
+        "see": "SP-032",
+        "icon": "osa_approval",
+        "controls": [
+          "AC-02",
+          "CA-03",
+          "IA-04",
           "IA-02",
           "SC-08"
         ]
@@ -409,84 +388,58 @@
       {
         "id": "token",
         "phase": "call",
-        "from": "consumer",
+        "from": "client",
         "to": "identity-provider",
         "does": "Get a short-lived token",
-        "note": "OAuth 2.0 with PKCE or client credentials; 15-minute token, throttled log-ins",
-        "test": "Replay an authorisation code, then use a token after 15 minutes. Expect both to be refused.",
-        "see": "SP-010",
+        "note": "PKCE or private_key_jwt; 15 minutes at most, one audience; DPoP or mTLS",
+        "test": "Replay a token without its key, then redeem an authorisation code twice. Expect both to be refused.",
+        "see": "SP-032",
         "icon": "osa_hardware_token",
         "controls": [
           "IA-05",
+          "IA-08",
+          "IA-13",
           "AC-07",
           "AC-10",
-          "IA-08",
           "SC-08"
-        ]
-      },
-      {
-        "id": "arrive",
-        "phase": "call",
-        "from": "consumer",
-        "to": "flood-protection",
-        "does": "Send a request",
-        "note": "TLS 1.2+; volumetric floods absorbed by anycast capacity",
-        "test": "Offer TLS 1.1, then run a flood test agreed with the provider. Expect a refused connection, and an API that still answers.",
-        "see": "SP-061",
-        "icon": "osa_window",
-        "controls": [
-          "SC-05",
-          "SC-06",
-          "SC-13",
-          "IA-09",
-          "SC-08"
-        ]
-      },
-      {
-        "id": "filter",
-        "phase": "call",
-        "from": "flood-protection",
-        "to": "web-firewall",
-        "does": "Block known attacks",
-        "note": "Managed rules for injection and bots; payloads decoded before matching",
-        "test": "Send a test injection string, plain and then double-encoded. Expect the firewall to block both.",
-        "icon": "osa_filter",
-        "controls": [
-          "SI-03",
-          "SI-10",
-          "SC-07"
         ]
       },
       {
         "id": "gate",
         "phase": "call",
-        "from": "web-firewall",
+        "from": "client",
         "to": "gateway",
         "does": "Check the token and the limits",
-        "note": "JWT signature, expiry and audience; per-client quota; body matched to schema",
-        "test": "Send an altered token, one for another audience and an unknown field. Expect the gateway to refuse all of them.",
+        "note": "TLS 1.2+; issuer, signature, audience, expiry, key proof; client quota; schema",
+        "test": "Send an altered token, one for another API and a body with an extra field. Expect three refusals.",
+        "see": "SP-061",
         "icon": "osa_certificate",
         "controls": [
           "SC-23",
           "SC-07",
-          "SI-10"
+          "SC-05",
+          "SI-10",
+          "IA-08",
+          "SC-08",
+          "SC-13",
+          "SC-17"
         ]
       },
       {
-        "id": "pass",
+        "id": "forward",
         "phase": "call",
         "from": "gateway",
         "to": "service",
-        "does": "Forward valid requests",
-        "note": "Mutual TLS between SPIFFE IDs; token exchanged for one scoped to the service",
-        "test": "Call the service directly, without going through the gateway. Expect the connection to fail.",
+        "does": "Forward accepted requests",
+        "note": "Mutual TLS; RFC 8693 token names the user, the client and this service only",
+        "test": "Call the service directly, around the gateway. Expect the connection to fail.",
         "see": "SP-005",
         "icon": "osa_link",
         "controls": [
-          "AC-04",
-          "SC-07",
           "IA-09",
-          "SC-08"
+          "SC-08",
+          "AC-04",
+          "SC-07"
         ]
       },
       {
@@ -494,14 +447,27 @@
         "phase": "call",
         "from": "service",
         "to": "service",
-        "does": "Check access to each record",
-        "note": "Caller's right to the object and field, deny by default; input validated again",
-        "test": "Ask for another customer's record with a valid token, by changing the ID. Expect a refusal and a log entry.",
+        "does": "Check each operation and record",
+        "note": "Role for the operation, right to the record, fields allowed; refused by default",
+        "test": "As a customer, call an administrator's operation, then ask for another customer's record. Expect two refusals.",
         "icon": "osa_shield_check",
         "controls": [
           "AC-03",
-          "AC-06",
-          "SI-10"
+          "AC-06"
+        ]
+      },
+      {
+        "id": "cap",
+        "phase": "call",
+        "from": "service",
+        "to": "service",
+        "does": "Limit each business function",
+        "note": "Daily cap per customer on orders, vouchers and look-ups; second factor above",
+        "test": "Place small orders slowly from one account until its daily cap. Expect a refusal and an alert.",
+        "icon": "osa_dashboard",
+        "controls": [
+          "SC-06",
+          "SI-04"
         ]
       },
       {
@@ -510,27 +476,45 @@
         "from": "service",
         "to": "data",
         "does": "Read only the fields needed",
-        "note": "Parameterised query through a least-privilege account; encrypted at rest",
-        "test": "Try to delete a table with the service's database account. Expect a refusal.",
+        "note": "Parameterised query with the owner's ID; account can't change the schema",
+        "test": "Send SQL text in every text field, then drop a table with the service's account. Expect no effect, then a refusal.",
         "icon": "osa_database",
         "controls": [
+          "SI-10",
+          "AC-06",
           "SC-28",
-          "AC-06"
+          "SC-06"
+        ]
+      },
+      {
+        "id": "outbound",
+        "phase": "call",
+        "from": "service",
+        "to": "egress-proxy",
+        "does": "Restrict outbound calls",
+        "note": "List of allowed hosts; name resolved, private and metadata addresses refused",
+        "test": "Ask the API to fetch 169.254.169.254, then a listed test host that redirects there. Expect both to be blocked.",
+        "icon": "osa_server_proxy",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "IA-09",
+          "SC-08"
         ]
       },
       {
         "id": "external",
         "phase": "call",
-        "from": "service",
+        "from": "egress-proxy",
         "to": "external-api",
         "does": "Call an external API",
-        "note": "Egress allow-list by host; response validated as untrusted input; time-out set",
-        "test": "Call a host outside the allow-list, then return a malformed response from a test host. Expect a block, then a safe error.",
+        "note": "A key per supplier; reply's schema, size and time limits checked in the service",
+        "test": "Return an oversized reply, then one with a wrong field type, from a test host. Expect a safe error each time.",
+        "see": "SP-042",
         "icon": "osa_cloud",
         "controls": [
-          "AC-20",
-          "SR-02",
-          "AC-04",
+          "SA-09",
+          "SI-10",
           "IA-09",
           "SC-08"
         ]
@@ -539,67 +523,50 @@
         "id": "answer",
         "phase": "call",
         "from": "gateway",
-        "to": "consumer",
+        "to": "client",
         "does": "Return the permitted fields",
-        "note": "Response filtered by schema; RFC 9457 errors without stack traces",
-        "test": "Cause an error, and read a record with internal fields. Expect no stack trace, and only the fields in the contract.",
+        "note": "Built from the contract's field list; RFC 9457 errors without stack traces",
+        "test": "Cause an error, and read a record that has internal fields. Expect no stack trace, and the contract's fields alone.",
         "icon": "osa_code",
         "controls": [
           "SI-15",
           "SI-11",
-          "AC-21",
           "IA-09",
           "SC-08"
         ]
       },
       {
-        "id": "log",
-        "phase": "watch",
-        "from": "gateway",
-        "to": "monitoring",
-        "does": "Send logs and alerts",
-        "note": "Identity, endpoint, status, size and correlation ID; tokens redacted",
-        "test": "Send one request with a known correlation ID. Expect one record in the log, with the token redacted.",
+        "id": "report",
+        "phase": "run",
+        "from": "service",
+        "to": "security-operations",
+        "does": "Report unusual calls",
+        "note": "Client, user, operation, record ID, decision; alert on refusals and ID runs",
+        "test": "Read 200 records in ID order with a test client. Expect an alert that names the client within minutes.",
         "see": "SP-031",
-        "icon": "osa_log",
+        "icon": "osa_alert",
         "controls": [
           "AU-02",
           "AU-03",
-          "AU-12",
+          "AU-06",
+          "SI-04",
           "IA-09",
           "SC-08"
         ]
       },
       {
-        "id": "watch",
-        "phase": "watch",
-        "from": "monitoring",
-        "to": "security-operations",
-        "does": "Investigate API abuse",
-        "note": "Alert on sequential object IDs, bulk paging or a client in a new location",
-        "test": "Request 200 records in a row by counting up the ID. Expect an alert that names the client within minutes.",
-        "icon": "osa_alert",
-        "controls": [
-          "SI-04",
-          "AU-06",
-          "CA-07",
-          "IA-02",
-          "SC-08"
-        ]
-      },
-      {
-        "id": "test",
-        "phase": "watch",
-        "from": "penetration-tester",
+        "id": "retire",
+        "phase": "run",
+        "from": "platform-engineer",
         "to": "gateway",
-        "does": "Test and scan every API",
-        "note": "OWASP WSTG tests yearly and before a major release; scan for unlisted APIs",
-        "test": "Publish a test API that is not in the inventory. Expect the next scan to report the API.",
-        "see": "SP-035",
-        "icon": "osa_target",
+        "does": "Retire the old version",
+        "note": "Notice in the Deprecation and Sunset headers; then route, host and keys removed",
+        "test": "Call a retired version, then its old host name. Expect a refusal from the first, and no DNS answer for the second.",
+        "icon": "osa_disposal",
         "controls": [
-          "CA-02",
-          "RA-05",
+          "CM-07",
+          "CM-08",
+          "CM-03",
           "IA-02",
           "SC-08"
         ]
@@ -610,173 +577,862 @@
         "from": "security-operations",
         "to": "identity-provider",
         "does": "Revoke the stolen token",
-        "note": "Client disabled and refresh tokens revoked; gateway denylist updated in seconds",
-        "test": "Revoke a test client in an exercise. Expect its token to fail at the gateway within seconds, and its refresh token too.",
+        "note": "Client disabled, refresh tokens revoked; access tokens denied at the gateway",
+        "test": "Revoke a test client in an exercise. Expect its refresh token to fail at once, and its access token within the time you chose.",
         "see": "SP-036",
         "icon": "osa_padlock",
         "controls": [
           "AC-12",
+          "AC-02",
           "IR-04",
-          "IR-05",
-          "IA-04",
           "IA-02",
           "SC-08"
         ]
       }
     ]
   },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set the access rules, register the API, harden the gateway and approve the clients. The next follow one call from the client to the data and back. Reports, retirement and the response to a stolen token come last. Solid badges are critical controls. Click a badge to read the control.",
   "content": {
-    "description": "<p>An API security architecture puts four layers around every call: a gateway that authenticates the caller, an authorisation check on each object, input validation and monitoring for abuse. OSA's SP-030 pattern draws the layers in one diagram, with the 47 NIST SP 800-53 controls they need, traced to the OWASP API Security Top 10.</p><h3>Context</h3><p>Microservices, mobile apps, SaaS integrations, partners and IoT devices all talk through APIs, so for most organisations the API layer is the largest exposed surface. A web application firewall built for rendered pages sees only part of it. APIs expose data and business logic directly, and most serious attacks go after authentication, object-level authorisation, data exposure, rate limits and abuse of business functions.</p><h3>Summary</h3><p>Every call passes four layers. The <em>API gateway</em> authenticates the caller, applies rate limits and checks the request against its schema. The <em>authorisation layer</em> decides whether this caller may act on this object. The <em>validation layer</em> checks every input before business logic sees it. The <em>monitoring layer</em> looks for credential abuse, unusual usage and data leaving in bulk. Around the call sits the lifecycle: schema-first design, testing in the pipeline, an inventory of published APIs, and retirement of old versions.</p><p>The pattern covers the whole lifecycle and applies to REST, GraphQL, gRPC, WebSocket and event-driven APIs. The ArchiMate view covers less: one inbound call from a consumer outside the organisation to a service inside it. The 32 controls on that path are the architecture; the other 15 come from the organisation around it.</p><h3>Key principles</h3><p><strong>Validate at three points.</strong> Input is checked at the web application firewall, at the gateway and in the service (SI-10 three times). Teams often build one and stop. Only the service-side check knows the business rules.</p><p><strong>The identity provider is a rate limiter too.</strong> The DDoS service absorbs floods of traffic (SC-05, SC-06) and the gateway applies per-client rate limits (SC-07). The identity provider throttles authentication: it slows down and then locks out repeated failed attempts (AC-07), which stops credential stuffing and password spraying before any token is issued. Short token lifetimes and session termination (AC-12) limit how long a token that does get through stays useful.</p><p><strong>The API inventory is a security control.</strong> An API missing from the inventory (CM-08) is not behind the gateway, not tested and not monitored. The same inventory tells you which third-party APIs you depend on when a supplier is compromised.</p>",
+    "description": "An API security architecture puts four layers around every call: a gateway that authenticates the caller, an authorisation check on each object, input validation and monitoring for abuse. OSA's SP-030 pattern draws the layers in one diagram, with the 45 NIST SP 800-53 controls they need, traced to the OWASP API Security Top 10.\n\nAn API gives programs direct access to your data and your business functions. The callers in this pattern belong to other people: a customer's phone, a partner's server, a SaaS product, a software agent that acts for someone. You control none of them. Anyone can decompile an app, read the calls it makes and send calls of their own.\n\nThe most serious attacks use a valid account. A customer signs in, changes the number in a request and receives another customer's record. The gateway sees nothing wrong, because the token is genuine and the request fits the schema. The service alone knows who owns the record and what the caller's role allows, so it checks every operation, record and field itself. Three of the ten risks on OWASP's list are a missing check of this kind. CISA, the US cyber agency, cites a financial company that exposed more than 800 million files through this flaw in 2019.\n\nEach place has its own job. The identity provider signs callers in and issues tokens that end within the 15 minutes that SP-032 allows. The gateway is the one route in, and it checks the token, the schema and the caller's limits. The service authorises the call, runs the query safely and returns the fields in the contract. Its own calls to other systems leave through a proxy with a short list of hosts. In front of them all, the edge service of SP-061 absorbs floods and filters known attacks.\n\nUnlisted and old APIs are the easiest to attack. One that nobody listed has no owner, no limits and no tests. A version that nobody retired keeps its old flaws. So the gateway serves only the versions on the list, and every version has an owner and an end date.\n\nThe pattern covers APIs that answer requests: REST, GraphQL and gRPC. One section adds what WebSocket connections and webhooks need. Calls between your own services follow SP-005, where each service checks its caller and needs no central gateway. SP-010 manages the identities, and SP-032 designs the sign-in. The ArchiMate view, contributed by the Cyber Security Coalition, shows one inbound call in that notation.",
     "keyControlAreas": [
-      "API Authentication and Identity Management (IA-02, IA-04, IA-05, IA-08, IA-09): Every call is authenticated, with OAuth 2.0 tokens, signed API keys or mutual TLS, never basic authentication over plain HTTP. IA-02 covers the organisation's own users and IA-08 external ones: partners, third-party developers and public consumers. IA-04 runs the lifecycle of client IDs and API keys, from issue to revocation. IA-05 sets how authenticators are handled: signing keys rotated, keys long enough, secrets kept in a secrets manager rather than in code or config. IA-09 authenticates services to each other with mutual TLS, workload identity (SPIFFE) or signed tokens, instead of trusting the network. In practice: access tokens of about 15 minutes, rotating refresh tokens, and key rotation that does not need downtime.",
-      "API Authorisation and Access Control (AC-03, AC-04, AC-06, AC-07, AC-10, AC-12): Authorisation is checked per endpoint, per object, per field and per operation. AC-03 enforces it from scopes, roles or attributes, and the check that matters most is per object: may this caller read this record, not just this endpoint (OWASP API1). AC-04 stops data crossing trust boundaries or reaching a caller who should not see it. AC-06 keeps token scopes to what the operation needs. AC-07 locks out repeated failed logins, which stops credential stuffing. AC-10 limits concurrent sessions per identity. AC-12 ends sessions: short-lived access tokens, refresh tokens that rotate, and revocation that reaches every enforcement point within seconds.",
-      "API Gateway and Boundary Protection (SC-07, AC-17, AC-20, AC-21): All traffic passes the gateway; no consumer talks to a backend service directly. SC-07 makes the gateway the boundary: it terminates TLS, validates tokens, applies rate limits, checks the schema and forwards only requests that pass. AC-17 covers remote and administrative access to the API platform itself. AC-20 governs the external APIs the organisation calls: each is listed, risk-assessed and watched for outages, incidents and breaking changes. AC-21 ties what an endpoint returns to data classification: public endpoints return public data, partner endpoints stay within the contract, internal endpoints serve authenticated internal services.",
-      "Input Validation and Injection Prevention (SI-10, SI-03, SI-11, SI-15): SI-10 validates every input (path, query, headers and body) against the API schema before business logic runs, using allow-lists rather than block-lists. That stops SQL, NoSQL and command injection, XML external entities and server-side request forgery. SI-03 scans uploads and catches encoded or disguised payloads. SI-11 returns standard error codes without stack traces, schema details or internal paths. SI-15 filters output so a response carries only the fields the consumer needs (OWASP API3).",
-      "Transport Security and Cryptography (SC-08, SC-13, SC-23, SC-28): SC-08 requires TLS 1.2 or later on every API call, internal ones included, with no fallback to HTTP; in a service mesh, mutual TLS adds service identity. SC-13 sets the cryptography: asymmetric token signing (RS256 or ES256, not a shared HS256 secret), API keys of at least 256 bits, and JWE where the payload itself is sensitive. SC-23 binds tokens to the client and checks signature, expiry and audience on every request. SC-28 protects data at rest: encrypted logs that hold request bodies, API keys stored as hashes, encrypted caches and queues.",
-      "API Inventory and Lifecycle Management (CM-02, CM-03, CM-07, CM-08): CM-08 keeps an inventory of every API: endpoint, version, owner, consumers, authentication method, data classification and status. Undocumented APIs and old versions still running are what it is there to find. CM-02 sets the baseline for every deployment: gateway policies, security headers (CORS, HSTS), TLS versions and default rate limits. CM-03 controls change: schema changes are versioned and contract-tested in CI/CD, and breaking changes come with notice and a migration period. CM-07 removes what is not needed: unused HTTP methods, debug endpoints, GraphQL introspection in production, and retired versions on a published date.",
-      "API Monitoring and Anomaly Detection (AU-02, AU-03, AU-06, AU-12, CA-07, SI-04): Monitoring covers security events and abuse of business functions. AU-02 lists what is logged: authentication attempts, authorisation decisions, rate-limit hits, validation failures and access to sensitive data. AU-03 sets the record: time, source, identity, endpoint, method, status, size and a correlation ID. AU-12 logs at the gateway and in each service so a request can be traced end to end. AU-06 reviews the records for credential stuffing, sequential ID enumeration, bulk scraping through pagination and unusual transactions. SI-04 watches traffic as it happens for jumps in volume, new locations or clients, and responses larger than usual. CA-07 tracks the security state of the API estate over time.",
-      "API Security Testing and Assessment (CA-02, RA-03, RA-05, SA-08, SA-11): RA-03 threat-models each API at design time: trust boundaries, data flows, authentication points and abuse cases. SA-08 builds the answers into the design: security constraints in the schema, authorisation that fails closed, validation at gateway and service. SA-11 has developers test it: unit tests for authorisation logic, contract tests for the schema, integration tests across the stack. RA-05 scans deployed APIs in the pipeline for injection, authentication bypass and data exposure. CA-02 adds periodic assessment: penetration tests against the OWASP API Top 10, fuzzing, and attempts to bypass authorisation."
+      "Define and test access rules (SA-11, SA-08, RA-03, CA-08): Write the contract first, in OpenAPI or your protocol's own language. For each operation, state which role may call it, who may reach which record, and which fields each caller may read and write. Ask how each risk on OWASP's list would look here. Turn every rule into a test that expects a refusal, and let a failed test stop the release. Each year, have testers from outside the team try the same with two customers' accounts.",
+      "Register each API and retire old versions (CM-08, AC-14, CA-07, CM-03): Keep one entry per version, with its owner, callers, data class and retirement date. The gateway serves no route without an entry, and a daily check compares the two. List each operation that answers without a sign-in, with a reason. SP-046 searches from outside for the APIs on no list. Announce the end of a version early, call its last users, then remove the route, the host name and the keys.",
+      "Harden and patch the gateway (CM-02, CM-06, CM-07, SI-02, RA-05): Keep the settings as code and review each change. Refuse every operation and method that the contract leaves out. Name the websites whose pages may call from a browser (CORS). Other programs ignore that list. Turn off debug pages and sample routes, and keep the administration page off the internet. Accept connections from the edge service alone. Block an attack on a serious flaw within minutes and fix the flaw within hours (SP-038). Scan for known flaws and changed settings.",
+      "Approve each client (AC-02, CA-03, IA-04): Give every application, partner and agent an ID of its own, with an owner, a purpose and a list of scopes. The agreement with a partner says what data may pass, which security each side provides and how soon a breach is reported. Disable a client that nobody has used for a quarter.",
+      "Sign in the caller (IA-08, IA-02, IA-05, IA-13, AC-07): Use OAuth 2.0 as RFC 9700 describes: the authorisation code flow with PKCE for people, and a key pair or certificate for servers. Offer customers a passkey or a second factor, and refuse breached passwords. A limit on failed attempts slows guessing. Credential stuffing passes under that limit, because it tries each stolen password once, and a hard lock lets an attacker shut out your customers. Look for the pattern across accounts, as SP-061 does at the edge. An API key is a shared secret that seldom expires. Use one only to count calls to public data.",
+      "Bind tokens and plan how to revoke them (SC-23, SC-12, AC-12, AC-10, SC-28): A bearer token works for whoever holds it. Where an API moves money, changes access or returns personal data, bind the token to a key that the client keeps, and check it on each call. DPoP (RFC 9449) travels in a header, so it passes an edge service. Mutual TLS (RFC 8705) needs the client's certificate at the gateway. An edge service that ends the TLS connection must pass it on, in a header that the gateway accepts from the edge alone. Set the accepted signing algorithm in your configuration, never from the token. A signed token stays valid until it expires, even after you revoke the session. Choose: accept that gap, ask the identity provider on each call (RFC 7662), or keep a list of revoked clients and token IDs at the gateway. Limit the live sessions per account, replace refresh tokens at each use or bind them too, keep signing keys in hardware and hash API keys.",
+      "Check each operation and record (AC-03, AC-06): Ask three questions on every call. May this role use this operation? May this caller reach this record? Which fields may they read or change? Put the answers in one module that every operation calls, and refuse by default. Take the caller's identity from the checked token, never from another field. Random record IDs are harder to guess, and the check is still needed. Put administrators' operations on a separate route, closed to the internet.",
+      "Check input and run it safely (SI-10): Check type, length, range and unknown fields at the gateway, and the business rules in the service. Schema validation narrows what arrives. It doesn't stop injection by itself, since a well-formed string can carry an attack. What stops it is keeping input apart from commands, which NIST covers in SI-10(6): parameterised queries, library calls in place of shell commands, and an XML parser that loads no external entities. Copy named fields into your objects one by one, so that an added isAdmin changes nothing.",
+      "Control calls to external systems (SC-07, AC-04, SA-09): A web address can fit the schema and still point inside your network. Send every outbound call through a proxy with a short list of hosts, and leave the service no other route out. The proxy resolves the name and refuses private addresses. Turn off redirects in the service's own HTTP client. Block the cloud metadata address on the host too: calls to it don't cross the proxy. Treat a supplier's reply like input from a stranger, with a schema and limits on size and time (SP-042).",
+      "Limit requests and cost (SC-05, SC-06): The edge service absorbs floods (SP-061). The gateway counts requests per client and user. The service limits what one request can cost: page size, upload size, query depth and running time. The identity provider limits sign-in attempts (AC-07). In GraphQL, count each operation in a batch. Cap spending on anything you pay for by the call, such as text messages or a language model (SP-027).",
+      "Limit each business function (SC-06, SI-04): Ask which functions would do harm if one customer used them ten thousand times: buying scarce stock, trying vouchers, checking whether an account exists. Each request is valid, so a rate limit misses the abuse. Set caps per person, payment card and address, and ask for a second factor above them. Look for steps completed faster than a person could.",
+      "Treat software agents as clients (AC-02, AC-06, RA-03): Give an agent its own client ID, so that logs and limits tell it apart from the person. Grant the scopes of the task, and have the person confirm a payment, a deletion or a change of rights. Text that the agent reads can carry an attacker's instructions, so assume that it may ask for anything its token allows. A Model Context Protocol server in front of your API must refuse a token issued for another service, and use its own to call you. SP-047 covers the agent.",
+      "Return the permitted fields (SI-15, SI-11): Build each reply from the contract's list of fields. Never send the whole database object and leave the app to hide the rest. An error gives a code and a reference number. Answer alike for a record that doesn't exist and one the caller may not see.",
+      "Verify each connection (SC-08, SC-13, SC-17, IA-09): Use TLS 1.2 or later on every hop, inside your network too. The gateway and the service check each other's certificates, which SP-057 issues and renews. The gateway swaps the caller's token for one that names this service alone (RFC 8693). On a WebSocket, check the origin and the token at the start and the caller's rights on each message, and close it when the token expires. Check a webhook's signature over the raw body, refuse old and repeated ones, and sign those you send.",
+      "Report unusual calls and revoke stolen tokens (AU-02, AU-03, AU-06, SI-04, IR-04): Record the client, the user, the operation, the record ID and the decision, and leave tokens out. Alert on a run of refusals, record IDs in sequence and bulk reads. Practise revoking a client: who decides, how long it takes and how a new key is issued."
     ],
-    "assumptions": "The organisation builds or consumes APIs. An API gateway or reverse proxy exists or can be deployed. Teams design APIs schema-first (OpenAPI, GraphQL SDL, protobuf). OAuth 2.0 or a similar token service is available. Every consumer can be identified, including on public APIs, where an API key is the minimum for rate limiting and abuse tracking. A CI/CD pipeline runs automated tests. Logging can take the full API traffic volume.",
-    "typicalChallenges": "Legacy APIs are hard to retrofit: basic authentication, no input validation, responses that return too much. Teams publish APIs outside governance, and nobody knows they exist. Deeply nested GraphQL queries take a service down unless depth and cost are limited. Rate limits are hard to set: too coarse blocks heavy legitimate users, too fine is costly to run. API keys spread across consumers make rotation and revocation painful without central key management. East-west traffic between microservices is expensive to monitor in full. When the specification drifts from the implementation, tests pass against an API that no longer exists. Partner contracts limit which controls can be imposed. Old versions stay alive because consumers do not migrate.",
-    "indications": "Use this pattern wherever the organisation publishes or consumes APIs. It matters most for public APIs used by third-party developers, mobile apps on REST or GraphQL, microservices with heavy service-to-service traffic, open banking and PSD2, partner integrations, and IoT fleets.",
-    "contraIndications": "It is overhead for an internal monolith that exposes no APIs, and of little use where integration is file-based only (SFTP, batch). A prototype can defer most of it, but not authentication and input validation.",
-    "threatResistance": "The pattern answers the OWASP API Security Top 10 (2023) and four threats outside it: injection, interception, supply chain compromise and platform vulnerabilities. Object-level authorisation is checked in the service, not only at the gateway (AC-03, AC-06). Tokens are short-lived, bound to the client and revocable (IA-05, SC-23, AC-12). Input is validated against the schema at three points (SI-10), and output is filtered to the fields the consumer needs (SI-15). Rate limits work at the network and at the identity provider (SC-05, AC-10). The table below gives each threat, how it is classified and which controls counter it. Open a threat for its scenario."
+    "assumptions": "Callers are outside your control, and some are hostile. An identity provider can issue OAuth 2.0 tokens. You own the service's code, or can require changes to it, because the gateway can't make the most important checks. A pipeline runs tests on every change. An edge service or a network provider can absorb a flood that is larger than your own connection.",
+    "typicalChallenges": "Old APIs use a shared key, return whole records and have callers nobody can name. Teams publish an API for one project and forget it. The specification says one thing and the code does another, so tests pass against an API that doesn't exist. Partners resist a new sign-in method, and an old version stays for the last of them. Limits are hard to set: a low one blocks your best customer, a high one lets abuse through. A check on record ownership has to be written for each kind of record, and one is easily missed. Agents retry quickly and at any hour, and look like an attack.",
+    "indications": "Use this pattern for any API that somebody outside your organisation can call. It may serve a mobile app or a single-page website, partners, open banking or the customers of a SaaS product. It may carry data transfers between companies, or be a tool for software agents. It also helps you review an API that is already running. Start with the inventory and the access tests.",
+    "contraIndications": "For calls between your own services, use SP-005. For a website that people open in a browser, start with SP-008. If two organisations exchange a file once a night, managed file transfer may be enough (SP-019). For a small API on public data with no accounts, keep the edge service, the limits, patching and the inventory entry, and leave the sign-in out. A prototype with real customer data needs the access checks from its first day.",
+    "threatResistance": "The pattern answers all ten risks in the OWASP API Security Top 10 of 2023, which was still the current edition in December 2026, and four threats outside it. Each threat gives its OWASP number. The service refuses a valid account that asks for someone else's record, a stolen token soon expires, and one request can't exhaust the service. Some risk remains. A rule that nobody wrote has no test. Patient abuse stays under a cap. A plain bearer token works for a thief until it expires. A new flaw in the gateway can be used before it is fixed.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "Each API has an owner with the authority to refuse a caller and to retire a version."
+      },
+      {
+        "kind": "building-block",
+        "statement": "An identity provider signs in people and clients, and issues OAuth 2.0 tokens.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "building-block",
+        "statement": "An edge service absorbs floods in front of the gateway.",
+        "pattern": "SP-061"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A pipeline tests and deploys every change.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
   },
   "examples": {
-    "Public REST API": [
-      "OAuth 2.0 authorization code flow with PKCE for user-facing APIs, client credentials for server-to-server",
-      "API gateway enforcing rate limits (1000 req/min per API key), schema validation against OpenAPI spec, and geographic IP filtering",
-      "JWT access tokens with 15-minute expiry, RS256 signing, and audience claim validation on every request",
-      "Structured error responses with correlation IDs, no stack traces or internal details in production"
+    "Mobile Banking App": [
+      "The customer signs in with a passkey, and the app holds no secret of its own",
+      "Each token is bound to a key in the phone's hardware, so a copy fails on another device",
+      "A new payee needs a second confirmation, and transfers stop at a daily cap",
+      "Every build signs in as one test customer and asks for another's account"
     ],
-    "Internal Microservices": [
-      "Service mesh (Istio/Linkerd) with mTLS between all services and SPIFFE identity for service authentication",
-      "gRPC with protobuf schema validation, automatic payload size limits, and deadline propagation",
-      "Internal API gateway for east-west traffic with circuit breakers, retry budgets, and distributed tracing",
-      "Service-to-service authorization via short-lived JWTs issued by internal identity provider"
-    ],
-    "Partner API Integration": [
-      "Dedicated partner API gateway with per-partner rate limits, IP allowlisting, and webhook signature validation",
-      "Contractual data boundaries enforced at the API layer: partner tokens scoped to specific resources and operations",
-      "Third-party API dependencies monitored for availability, latency degradation, and security advisories",
-      "API versioning with 12-month deprecation windows and automated consumer migration notifications"
+    "Partners and SaaS Products": [
+      "Each partner has its own certificate, quota and scopes, named in the agreement",
+      "The partner's ID comes from the token and is part of every query",
+      "Webhooks carry a signature and a time, and one older than five minutes is refused",
+      "A version closes 12 months after the notice, and the owner calls everyone who still uses it"
     ],
     "GraphQL API": [
-      "Query depth limiting (max 10 levels), query complexity scoring with cost-based rate limiting",
-      "Field-level authorization: different user roles see different fields on the same type",
-      "Persisted queries in production eliminating arbitrary query execution, introspection disabled",
-      "Automatic query complexity analysis in CI/CD preventing deployment of expensive resolver patterns"
+      "Production runs stored queries only, and introspection is off",
+      "Depth, page size and running time have limits, and each operation in a batch counts",
+      "Each field has a rule, so two roles get different answers to the same query",
+      "A test asks for a stranger's record through every path that leads to it"
+    ],
+    "Assistant Acting for a Customer": [
+      "The assistant has a client ID of its own, and its token also names the customer",
+      "It can read orders, and the customer confirms each return in the shop's own app",
+      "A budget per customer stops a loop after a few dozen calls",
+      "The customer sees which assistants have access and can remove each one"
     ],
     "Developing Areas": [
-      "GraphQL security tooling lags behind REST. WAF rules, gateway policies and scanners were built for REST; GraphQL adds nested queries, alias batching and field-suggestion enumeration that generic tools miss. Field-level authorisation and cost-based rate limiting still need custom work.",
-      "Business-logic abuse such as coupon stacking, inventory hoarding and price scraping looks like legitimate use at the protocol level. Catching it needs behavioural baselines and business context, which gateway and WAF products are only starting to provide.",
-      "Machine-to-machine credentials do not scale by hand. With hundreds of services, each needing its own keys, certificates and tokens, manual rotation breaks down. Workload identity (SPIFFE/SPIRE) and identity federation solve it, at a real infrastructure cost.",
-      "Automated API discovery from traffic, code repositories and cloud configuration can find undocumented and forgotten APIs, but its accuracy varies, and keeping the inventory current is still mostly manual.",
-      "Runtime protection inside or beside the service sees what the gateway cannot: object-level authorisation failures and data exposure that depend on the application's data model. The cost is added latency on high-volume APIs."
+      "OAuth 2.1 gathers the best practice into one document. It requires PKCE and leaves out the implicit and password grants. It was still a draft in December 2026, at version 18, and RFC 9700 already asks for most of it. RFC 10017, published in August 2026, adds the rules for applications that run in a browser.",
+      "NIST added two appendices to SP 800-228 in March 2026: a list of API risks, and a list of controls for each stage of an API's life. A companion for REST APIs, SP 800-228A, went out as a draft in May 2026, and comments closed in July.",
+      "Software agents need an identity that shows both the agent and the person behind it. NIST's cybersecurity centre has a project on this and plans a practice guide. Until then, use the OAuth standards you have, with one client ID per agent.",
+      "Signals between providers can end a session at once. The OpenID Foundation's final Continuous Access Evaluation Profile dates from August 2025. Ask your identity provider and your gateway whether they support it before you rely on it.",
+      "OWASP's list for APIs dates from 2023, and the project showed no newer edition on 24 December 2026. When one appears, compare it with the threats here."
     ]
   },
   "references": [
     {
-      "title": "OWASP API Security Top 10 (2023)",
-      "url": "https://owasp.org/API-Security/",
-      "note": "The standard list of API risks, including broken object-level authorisation, broken authentication and unrestricted resource consumption."
+      "title": "OWASP API Security Top 10, 2023 edition",
+      "url": "https://api-security.owasp.org/editions/2023/en/0x11-t10/",
+      "note": "The ten risks that the threats in this pattern are numbered by, each with attack examples and prevention advice."
     },
     {
-      "title": "NIST SP 800-204: Security Strategies for Microservices-based Application Systems",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-204/final",
-      "note": "NIST guidance for microservices: API gateways, service mesh and service-to-service authentication."
+      "title": "NIST SP 800-228: Guidelines for API Protection for Cloud-Native Systems",
+      "url": "https://csrc.nist.gov/pubs/sp/800/228/upd1/final",
+      "note": "Risks and controls before and during operation, basic and advanced. June 2025, with two appendices added in March 2026."
     },
     {
-      "title": "NIST SP 800-204A: Building Secure Microservices-based Applications Using Service-Mesh Architecture",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-204a/final",
-      "note": "Service mesh in detail: mutual TLS, service identity and traffic monitoring."
+      "title": "NCSC: Securing HTTP-based APIs",
+      "url": "https://www.ncsc.gov.uk/collection/securing-http-based-apis",
+      "note": "Seven short sections, from development to limiting exposure. Explains why API keys and basic authentication are weak."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue this pattern maps to."
+      "title": "RFC 9700: Best Current Practice for OAuth 2.0 Security",
+      "url": "https://www.rfc-editor.org/rfc/rfc9700.html",
+      "note": "Which OAuth flows to use and which to drop, with the attacks behind each rule."
     },
     {
-      "title": "RFC 6749: The OAuth 2.0 Authorization Framework",
-      "url": "https://datatracker.ietf.org/doc/html/rfc6749",
-      "note": "The OAuth 2.0 specification. Read with RFC 7636 (PKCE), RFC 7519 (JWT) and RFC 8725 (JWT best current practice)."
+      "title": "RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP)",
+      "url": "https://www.rfc-editor.org/rfc/rfc9449.html",
+      "note": "How a client proves on each call that it holds the key a token is bound to."
     },
     {
-      "title": "OpenAPI Specification 3.1",
-      "url": "https://spec.openapis.org/oas/v3.1.0",
-      "note": "The usual format for describing REST APIs; a schema in it drives validation, tests and documentation."
+      "title": "RFC 8705: OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens",
+      "url": "https://www.rfc-editor.org/rfc/rfc8705.html",
+      "note": "The same binding with a client certificate, which suits servers and partners."
+    },
+    {
+      "title": "RFC 8693: OAuth 2.0 Token Exchange",
+      "url": "https://www.rfc-editor.org/rfc/rfc8693.html",
+      "note": "How to swap a token for one that names a single service, and both the user and the party acting for them."
+    },
+    {
+      "title": "CISA, NSA and ACSC: Preventing Web Application Access Control Abuse (AA23-208A)",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-208a",
+      "note": "How attackers read other people's records by changing an ID, with the 2019 case above and advice for developers."
     },
     {
       "title": "OWASP Web Security Testing Guide: API Testing",
-      "url": "https://wstg.owasp.org/latest/4-Web_Application_Security_Testing/12-API_Testing/",
-      "note": "How to test APIs: reconnaissance, object- and function-level authorisation, data exposure and GraphQL."
+      "url": "https://wstg.owasp.org/latest/16-API_Testing/",
+      "note": "Test steps for record and operation checks, limits, GraphQL, gRPC and webhooks."
     },
     {
-      "title": "Google API Design Guide",
-      "url": "https://cloud.google.com/apis/design",
-      "note": "Google's API design rules, including authentication, errors and versioning."
+      "title": "OWASP: Server-Side Request Forgery Prevention Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "note": "How to handle a web address from a caller, with and without a fixed list of hosts."
+    },
+    {
+      "title": "OWASP: GraphQL Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
+      "note": "Limits on depth, amount and batches, with the access checks that GraphQL needs."
+    },
+    {
+      "title": "Model Context Protocol: Authorization",
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization",
+      "note": "What a server that offers your API to software agents has to check in a token. Version of 28 July 2026."
+    },
+    {
+      "title": "NIST IR 8587: Protecting Tokens and Assertions from Forgery, Theft, and Misuse",
+      "url": "https://csrc.nist.gov/pubs/ir/8587/final",
+      "note": "How to protect signing keys, check tokens and manage their life. Final in September 2026."
     },
     {
       "title": "Security Patterns: API Services Security Pattern",
       "url": "https://securitypatterns.io/docs/06-api-services-security-pattern/",
-      "note": "Cited by the Cyber Security Coalition pattern document behind the ArchiMate view."
-    },
-    {
-      "title": "OWASP API Security Project",
-      "url": "https://owasp.org/www-project-api-security/",
-      "note": "Project page for the OWASP API Security Top 10; the threat table maps to its 2023 edition."
-    },
-    {
-      "title": "OWASP Cheat Sheet: Network Segmentation",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html",
-      "note": "Background for the External, DMZ and Back Office zoning the ArchiMate view assumes."
-    },
-    {
-      "title": "OWASP Cheat Sheet: OAuth 2.0",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html",
-      "note": "Token handling behind the identity provider and internal token in the ArchiMate view."
+      "note": "An open pattern for API services. The Cyber Security Coalition cites it as a source for the ArchiMate view."
     }
   ],
   "relatedPatterns": [
-    "SP-002",
     "SP-005",
     "SP-008",
-    "SP-011",
+    "SP-010",
+    "SP-012",
     "SP-016",
     "SP-028",
-    "SP-029"
+    "SP-031",
+    "SP-032",
+    "SP-036",
+    "SP-038",
+    "SP-042",
+    "SP-046",
+    "SP-047",
+    "SP-050",
+    "SP-057",
+    "SP-059",
+    "SP-061"
   ],
   "relatedPatternNames": [
-    "Server Module",
     "SOA Internal Service Usage Pattern",
     "Public Web Server Pattern",
-    "Cloud Computing Pattern",
+    "Identity Management Pattern",
+    "Secure Software Development Lifecycle",
     "DMZ Module",
     "Secure DevOps Pipeline",
-    "Zero Trust Architecture"
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "External Attack Surface Management",
+    "Secure Agentic AI Frameworks",
+    "Mobile Security Architecture",
+    "Workload Identity, Secrets and Certificates",
+    "Container Platform",
+    "Internet Edge"
   ],
   "relatedPatternBoundaries": {
-    "SP-002": "SP-002 hardens the servers the API runs on. SP-030 starts at the API and assumes that baseline.",
-    "SP-005": "SP-005 covers calls between internal services, and the directory where those services are published and found. SP-030 covers APIs offered to consumers, and uses that directory as part of its API inventory (CM-08). Its ArchiMate view draws the call from outside.",
-    "SP-008": "SP-008 secures a web server that serves pages to browsers. SP-030 secures data and logic served to programs; behind a shared web application firewall it adds the gateway and service checks.",
-    "SP-011": "SP-011 sets shared responsibility and provider controls for cloud services. SP-030 applies inside it, wherever the API is hosted.",
-    "SP-016": "SP-016 designs the DMZ. SP-030 places its DDoS protection, web application firewall and gateway in it (NORA-2 in the ArchiMate view).",
-    "SP-028": "SP-028 secures the pipeline that builds and ships APIs. SP-030 relies on it for developer testing (SA-11) and dependency integrity, and starts at deployment.",
-    "SP-029": "SP-029 sets the zero-trust model for users, devices and workloads. SP-030 applies it to API traffic, including mutual authentication between services (IA-09, SC-23)."
+    "SP-005": "SP-005 covers calls between your own services, where each service checks its caller. This pattern covers calls from outside, and hands over when the gateway forwards a request.",
+    "SP-008": "SP-008 covers pages that people open in a browser. This pattern covers APIs that programs call.",
+    "SP-010": "SP-010 manages identities from the first day to the last. This pattern decides what a signed-in caller may do at an API.",
+    "SP-012": "SP-012 sets the process that designs and tests all software. This pattern gives the rules and tests for APIs.",
+    "SP-016": "SP-016 builds the network zone where the gateway stands when you host it yourself. This pattern starts at the gateway.",
+    "SP-028": "SP-028 runs the pipeline that tests and deploys the API. This pattern says which access tests must stop a release.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says what an API records and which calls are unusual.",
+    "SP-032": "SP-032 designs the sign-in and issues the token. This pattern checks the token, then decides on each operation and record.",
+    "SP-036": "SP-036 handles any incident. This pattern adds how to revoke a client and its tokens.",
+    "SP-038": "SP-038 ranks flaws and sets the times to fix them. This pattern applies it to the gateway, which faces the internet.",
+    "SP-042": "SP-042 assesses suppliers and partners as companies. This pattern checks each reply from a supplier's API.",
+    "SP-046": "SP-046 finds the APIs missing from the inventory and calls each one without a sign-in. This pattern keeps the inventory, and covers what a signed-in caller can reach.",
+    "SP-047": "SP-047 limits what a software agent may do on your side. This pattern treats an agent as one more caller of the API.",
+    "SP-050": "SP-050 covers the mobile app, and what the API must know about a call from one. This pattern protects the API for every kind of caller.",
+    "SP-057": "SP-057 proves which workload is calling, and keeps keys, secrets and certificates. This pattern decides what the caller may do.",
+    "SP-059": "SP-059 secures the container platform when the gateway or the service runs on one. This pattern secures the API on top of it.",
+    "SP-061": "SP-061 absorbs floods and filters known attacks at the internet edge. This pattern starts at the gateway, with the requests that SP-061 lets through."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "organisational"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high",
+      "scope": "inbound"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "AC-07",
+      "name": "Unsuccessful Logon Attempts",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "AC-10",
+      "name": "Concurrent Session Control",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "AC-12",
+      "name": "Session Termination",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "AC-14",
+      "name": "Permitted Actions Without Identification or Authentication",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "organisational"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "CA-03",
+      "name": "Information Exchange",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "IA-04",
+      "name": "Identifier Management",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "IA-13",
+      "name": "Identity Providers and Authorization Servers",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "SA-08",
+      "name": "Security and Privacy Engineering Principles",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "SC-06",
+      "name": "Resource Availability",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "organisational"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "organisational"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "organisational"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "inbound"
+    },
+    {
+      "id": "SI-11",
+      "name": "Error Handling",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low",
+      "scope": "inbound"
+    },
+    {
+      "id": "SI-15",
+      "name": "Information Output Filtering",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium",
+      "scope": "organisational"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 8,
+    "AU": 3,
+    "CA": 3,
+    "CM": 5,
+    "IA": 6,
+    "IR": 1,
+    "RA": 2,
+    "SA": 3,
+    "SC": 9,
+    "SI": 5
   },
   "threats": [
     {
-      "id": "T-API-001",
-      "name": "Broken authentication and credential stuffing",
-      "description": "An attacker replays leaked username and password pairs, or guesses API keys, against the login or token endpoint until one works. APIs make this easy: they answer success and failure in machine-readable form and rarely show a CAPTCHA. The attack lands at the identity provider before any business logic runs.",
+      "id": "T-API-002",
+      "name": "A caller opens another customer's record (OWASP API1)",
+      "description": "The caller signs in as themselves, changes the ID in the request and gets a stranger's data. The token is genuine, so the gateway lets the call through. The service checks the caller's right to each record, a test in every build tries to read a stranger's record, and a run of IDs raises an alert. OWASP calls this broken object level authorisation (BOLA).",
       "mitigatedBy": [
-        "AC-07",
-        "IA-02",
-        "IA-04",
-        "IA-05",
-        "IA-08",
+        "AC-03",
+        "AC-06",
+        "SA-11",
+        "CA-08",
+        "AU-03",
+        "AU-06",
         "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Each new kind of record needs its own rule and its own test. One that nobody wrote stays open.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ],
+      "owaspApi": [
+        "API1"
+      ],
+      "archimate": {
+        "threat": "Unauthorized changes or manipulation of data records",
+        "strideLm": "Tampering",
+        "controls": [
+          "AC-03",
+          "AC-04",
+          "AC-06",
+          "SI-04"
+        ]
+      }
+    },
+    {
+      "id": "T-API-001",
+      "name": "Stolen passwords or keys open an account (OWASP API2)",
+      "description": "An attacker tries passwords from other breaches, or finds a key in a public repository or inside an app. A passkey or a second factor makes the password useless alone, servers sign in with a private key, and failed attempts are counted across all accounts as well as for each one. OWASP calls this broken authentication.",
+      "mitigatedBy": [
+        "IA-08",
+        "IA-02",
+        "IA-05",
+        "IA-13",
+        "AC-07",
+        "SC-28",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Customers who refuse a second factor can still lose their account, and so can partners who store a key badly.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
       ],
       "owaspApi": [
         "API2"
@@ -795,68 +1451,59 @@
       }
     },
     {
-      "id": "T-API-002",
-      "name": "Broken object level authorization (BOLA/IDOR)",
-      "description": "An authenticated caller changes an object ID in the request, say /accounts/1043 to /accounts/1044, and gets another customer's record. The token is valid, so the gateway passes the call; only the service knows who owns the object. It is the most common serious API flaw (OWASP API1).",
+      "id": "T-API-011",
+      "name": "A stolen token is replayed (OWASP API2)",
+      "description": "The attacker takes a token from a log, a browser or a compromised partner, or copies the signing key and makes tokens of their own. A bound token fails without the client's key. Others expire within 15 minutes, work at one API and can be denied at the gateway. Signing keys stay in hardware. OWASP calls this broken authentication.",
       "mitigatedBy": [
-        "AC-03",
-        "AC-04",
+        "SC-23",
+        "IA-05",
+        "IA-13",
+        "SC-12",
         "AC-06",
-        "AU-06",
-        "SI-04"
+        "AC-10",
+        "AC-12",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A plain bearer token works for the thief until it expires or is denied. Malware on the client can use a bound token in place.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        }
       ],
       "owaspApi": [
-        "API1"
+        "API2"
       ],
       "archimate": {
-        "threat": "Unauthorized changes or manipulation of data records",
-        "strideLm": "Tampering",
+        "threat": "CAPEC-21: Exploitation of Trusted Identifiers",
+        "strideLm": "Spoofing",
         "controls": [
-          "AC-03",
-          "AC-04",
-          "AC-06",
+          "AC-12",
+          "IA-05",
+          "SC-23",
           "SI-04"
         ]
       }
     },
     {
-      "id": "T-API-003",
-      "name": "Injection attacks via API parameters",
-      "description": "A caller puts SQL, NoSQL, shell or template syntax into a parameter, header or JSON field, and the service hands it to an interpreter. Schema validation at the gateway catches wrong types, not a well-formed string carrying a payload, so the service has to validate as well.",
-      "mitigatedBy": [
-        "AC-04",
-        "SC-07",
-        "SI-03",
-        "SI-04",
-        "SI-10",
-        "SI-11"
-      ],
-      "owaspApi": [],
-      "archimate": {
-        "threat": "CAPEC-242: Code Injection",
-        "strideLm": "Tampering",
-        "controls": [
-          "AC-04",
-          "SC-07",
-          "SI-03",
-          "SI-04",
-          "SI-10",
-          "SI-11"
-        ]
-      }
-    },
-    {
       "id": "T-API-004",
-      "name": "Excessive data exposure in API responses",
-      "description": "The service returns whole database objects and relies on the client to show only some fields. Anyone reading the raw response sees internal IDs, other users' personal data or security attributes. The caller may see the object, just not every field of it, which is what separates this from object-level authorisation failure.",
+      "name": "A reply holds more than the caller may see (OWASP API3)",
+      "description": "The service returns the whole record and leaves the app to show a few fields. Anyone who reads the raw reply sees the rest. The service builds each reply from the contract's fields, checks the caller's right to each one, and tests compare the replies with the contract. OWASP calls this broken object property level authorisation.",
       "mitigatedBy": [
+        "SI-15",
         "AC-03",
-        "AC-04",
         "AC-06",
-        "AU-06",
-        "SI-04",
-        "SI-15"
+        "SA-11",
+        "SA-08"
       ],
+      "status": "partially-mitigated",
+      "reason": "A field can be in the contract and still be more than the caller needs. The design review has to ask.",
       "owaspApi": [
         "API3"
       ],
@@ -872,18 +1519,57 @@
       }
     },
     {
-      "id": "T-API-005",
-      "name": "Rate limiting bypass and API abuse",
-      "description": "A caller gets round per-key or per-IP limits by rotating keys, spreading requests over many addresses or opening many valid sessions, then scrapes data or abuses a function such as a voucher or price check. Each request is legitimate; the abuse is in the volume and the pattern.",
+      "id": "T-API-006",
+      "name": "A caller changes a field they may not write (OWASP API3)",
+      "description": "The caller adds a field such as isAdmin or price, and the service copies the whole body into its own object. The gateway refuses fields that the contract leaves out. The service copies named fields one by one and checks who may write each. OWASP calls this broken object property level authorisation.",
       "mitigatedBy": [
-        "AC-07",
-        "AC-10",
-        "AC-12",
-        "AU-02",
+        "SI-10",
+        "AC-03",
+        "AC-06",
+        "SA-08",
+        "SA-11"
+      ],
+      "status": "mitigated",
+      "owaspApi": [
+        "API3"
+      ],
+      "archimate": {
+        "threat": "Unauthorized changes or manipulation of data records",
+        "strideLm": "Tampering",
+        "controls": [
+          "AC-03",
+          "AC-04",
+          "AC-06",
+          "SI-04"
+        ]
+      }
+    },
+    {
+      "id": "T-API-012",
+      "name": "Costly requests exhaust the service or the budget (OWASP API4)",
+      "description": "One caller asks for a million rows, sends a deeply nested query, or triggers thousands of paid text messages. The gateway counts requests per client. The service limits size, depth and running time, spending has a ceiling, and the edge service in front absorbs a flood. OWASP calls this unrestricted resource consumption.",
+      "mitigatedBy": [
         "SC-05",
         "SC-06",
         "SC-07",
+        "SI-10",
         "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Many clients that each stay within their limit can still add up to an overload.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1498"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1496.003"
+        }
       ],
       "owaspApi": [
         "API4"
@@ -901,41 +1587,77 @@
       }
     },
     {
-      "id": "T-API-006",
-      "name": "Mass assignment and parameter tampering",
-      "description": "The service binds the request body straight onto an internal object, so a caller who adds a field such as isAdmin or price changes something the API never meant to expose. The caller acts on their own object, but on fields they should not be able to write.",
+      "id": "T-API-014",
+      "name": "An ordinary user calls an administrator's operation (OWASP API5)",
+      "description": "The app hides the button, and the operation behind it answers anyone. The attacker guesses the path, or changes GET to DELETE. The service checks the role for every operation and refuses by default, administrators' operations have a route of their own, and each role is tested against each operation. OWASP calls this broken function level authorisation (BFLA).",
       "mitigatedBy": [
         "AC-03",
-        "AC-04",
         "AC-06",
-        "CM-02",
-        "SA-08",
-        "SI-04",
-        "SI-10"
+        "SA-11",
+        "CM-08",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An operation added without a role in the contract is refused, and one with the wrong role isn't. Someone has to review the roles.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
       ],
       "owaspApi": [
-        "API3"
+        "API5"
       ],
       "archimate": {
-        "threat": "Unauthorized changes or manipulation of data records",
-        "strideLm": "Tampering",
-        "controls": [
-          "AC-03",
-          "AC-04",
-          "AC-06",
-          "SI-04"
-        ]
+        "threat": null,
+        "strideLm": null,
+        "controls": []
+      }
+    },
+    {
+      "id": "T-API-005",
+      "name": "A business function is abused at scale (OWASP API6)",
+      "description": "Programs buy up scarce tickets, try voucher codes or copy the price list. Every request is valid, and the harm is in the number. Each sensitive function has a cap per customer, needs a second factor above that, and is watched for a pace that no person could keep. OWASP calls this unrestricted access to sensitive business flows.",
+      "mitigatedBy": [
+        "SC-06",
+        "SC-05",
+        "SI-04",
+        "AC-02",
+        "IA-08",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker with many real accounts, or with patience, stays under each cap.",
+      "owaspApi": [
+        "API6"
+      ],
+      "archimate": {
+        "threat": null,
+        "strideLm": null,
+        "controls": []
       }
     },
     {
       "id": "T-API-007",
-      "name": "Server-side request forgery via API input",
-      "description": "An API that fetches a URL supplied by the caller, to import an image or call a webhook, is pointed at an internal address such as a cloud metadata endpoint or an admin console. The request leaves from inside the network, so perimeter controls never see it. The ArchiMate view does not name this threat yet.",
+      "name": "The service is made to call an internal address (OWASP API7)",
+      "description": "The caller supplies a web address for an image or a webhook, and it points to an administration page or the cloud's metadata service. The request comes from inside, so it is trusted. Outbound calls go through a proxy that reaches listed hosts alone and checks the address after resolving the name. A redirect has to pass the same check. OWASP calls this server side request forgery (SSRF).",
       "mitigatedBy": [
-        "AC-04",
         "SC-07",
-        "SI-03",
-        "SI-10"
+        "AC-04",
+        "SI-10",
+        "SA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A webhook product has to call addresses that customers choose. Send those from a separate network with no route inside.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.005"
+        }
       ],
       "owaspApi": [
         "API7"
@@ -947,17 +1669,92 @@
       }
     },
     {
-      "id": "T-API-008",
-      "name": "Third-party API supply chain compromise",
-      "description": "A third-party API the organisation calls, or a library used to build the API, is compromised and starts returning malicious data or leaking what it is sent. The organisation's own controls still work; it is the trust placed in the supplier that fails.",
+      "id": "T-API-015",
+      "name": "A loose setting exposes the API (OWASP API8)",
+      "description": "A debug page is left on, any website may call with the user's session, or an error prints the database version. Settings are code, start from a hardened baseline and are compared with it every day. Unused functions are off, and errors say little. OWASP calls this security misconfiguration.",
       "mitigatedBy": [
-        "AC-20",
+        "CM-02",
+        "CM-06",
+        "CM-07",
+        "CM-03",
+        "CA-07",
+        "RA-05",
+        "SI-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A setting that the baseline doesn't mention goes unnoticed until a scan or a tester finds it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ],
+      "owaspApi": [
+        "API8"
+      ],
+      "archimate": {
+        "threat": null,
+        "strideLm": null,
+        "controls": []
+      }
+    },
+    {
+      "id": "T-API-010",
+      "name": "An attacker finds an old or unlisted API (OWASP API9)",
+      "description": "A team published it for one project, or version 1 still answers after version 3. Nobody tests or patches it, and it may ask for no sign-in. The gateway serves listed routes alone, each version has a retirement date, and the list is compared with what is running. OWASP calls this improper inventory management.",
+      "mitigatedBy": [
         "CM-08",
+        "CM-07",
+        "CM-03",
+        "AC-14",
+        "CA-07",
+        "RA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An API that never passed your gateway is on none of your lists. SP-046 looks for those from the internet.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1595.003"
+        }
+      ],
+      "owaspApi": [
+        "API9"
+      ],
+      "archimate": {
+        "threat": "CAPEC-169: Footprinting",
+        "strideLm": "Information disclosure",
+        "controls": [
+          "CA-07",
+          "CM-02",
+          "CM-03",
+          "CM-08"
+        ]
+      }
+    },
+    {
+      "id": "T-API-008",
+      "name": "An external API returns harmful data (OWASP API10)",
+      "description": "A supplier is breached, and its replies carry an attack, a redirect or a file without end. Teams check what callers send and trust what suppliers return. The service checks each reply against a schema, limits its size and time, and refuses redirects. The agreement says how soon you must be told. OWASP calls this unsafe consumption of APIs.",
+      "mitigatedBy": [
+        "SI-10",
+        "SC-07",
+        "SA-09",
+        "CA-03",
         "IA-09",
-        "SA-11",
-        "SI-04",
-        "SR-02",
-        "SR-03"
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Wrong data in the right format passes every check.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
       ],
       "owaspApi": [
         "API10"
@@ -977,14 +1774,59 @@
       }
     },
     {
-      "id": "T-API-009",
-      "name": "Man-in-the-middle on API traffic",
-      "description": "Someone on the network path, on public Wi-Fi, in a compromised proxy or between internal services, reads or changes API traffic, bearer tokens included. Without TLS a stolen token is as good as a password; without mutual authentication one service cannot tell another from an impostor.",
+      "id": "T-API-003",
+      "name": "Input is run as a query or a command",
+      "description": "A well-formed text field carries SQL or a shell command, and the service passes it to a program that runs it. The schema check lets it through. Parameterised queries and safe library calls keep input as data, tests try the known attacks, and the database account can do little.",
       "mitigatedBy": [
-        "IA-09",
+        "SI-10",
+        "SA-11",
+        "AC-06",
+        "SC-07",
+        "CA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The filter at the edge misses new forms of attack. One unsafe query in old code is enough.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ],
+      "owaspApi": [],
+      "archimate": {
+        "threat": "CAPEC-242: Code Injection",
+        "strideLm": "Tampering",
+        "controls": [
+          "AC-04",
+          "SC-07",
+          "SI-03",
+          "SI-04",
+          "SI-10",
+          "SI-11"
+        ]
+      }
+    },
+    {
+      "id": "T-API-009",
+      "name": "Traffic is read or changed on its way",
+      "description": "Someone on a public network, or on your own, reads tokens and data or poses as the service. Every hop uses current TLS and checks the certificate, and the gateway and the service prove themselves to each other.",
+      "mitigatedBy": [
         "SC-08",
         "SC-13",
-        "SC-23"
+        "SC-17",
+        "IA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An edge service that ends the TLS connection can read everything that passes. Choose that supplier with care.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
       ],
       "owaspApi": [],
       "archimate": {
@@ -998,93 +1840,23 @@
       }
     },
     {
-      "id": "T-API-010",
-      "name": "Shadow API and zombie API exposure",
-      "description": "Teams publish APIs outside the gateway, or old versions keep running after the new one ships. Nobody tests, monitors or patches them, and attackers find them by enumerating hostnames, paths and version numbers.",
-      "mitigatedBy": [
-        "CA-07",
-        "CM-02",
-        "CM-03",
-        "CM-07",
-        "CM-08",
-        "RA-05"
-      ],
-      "owaspApi": [
-        "API9"
-      ],
-      "archimate": {
-        "threat": "CAPEC-169: Footprinting",
-        "strideLm": "Information disclosure",
-        "controls": [
-          "CA-07",
-          "CM-02",
-          "CM-03",
-          "CM-08"
-        ]
-      }
-    },
-    {
-      "id": "T-API-011",
-      "name": "Token theft and replay attacks",
-      "description": "An attacker takes an access or refresh token from browser storage, a log, a mobile app or a network trace, and replays it as the user until it expires. The token is genuine, so authentication succeeds.",
-      "mitigatedBy": [
-        "AC-12",
-        "IA-05",
-        "SC-23",
-        "SI-04"
-      ],
-      "owaspApi": [
-        "API2"
-      ],
-      "archimate": {
-        "threat": "CAPEC-21: Exploitation of Trusted Identifiers",
-        "strideLm": "Spoofing",
-        "controls": [
-          "AC-12",
-          "IA-05",
-          "SC-23",
-          "SI-04"
-        ]
-      }
-    },
-    {
-      "id": "T-API-012",
-      "name": "API denial of service via resource exhaustion",
-      "description": "A caller sends requests that are cheap to send and expensive to answer: deeply nested GraphQL queries, huge page sizes, large uploads. The service or its database runs out of CPU, memory or connections. Unlike rate-limit abuse, a handful of requests can be enough.",
-      "mitigatedBy": [
-        "AC-07",
-        "AC-10",
-        "AC-12",
-        "AU-02",
-        "CA-07",
-        "SC-05",
-        "SC-06",
-        "SC-07",
-        "SI-10"
-      ],
-      "owaspApi": [
-        "API4"
-      ],
-      "archimate": {
-        "threat": "CAPEC-125: Flooding",
-        "strideLm": "Denial of service",
-        "controls": [
-          "AC-10",
-          "AC-12",
-          "AU-02",
-          "SC-05",
-          "SC-06"
-        ]
-      }
-    },
-    {
       "id": "T-API-013",
-      "name": "Exploit hardware or platform vulnerabilities",
-      "description": "An attacker exploits a known flaw in the platform under the API: the gateway product, the container runtime, the operating system or firmware. Application controls do not help once the layer beneath them is taken. This threat comes from the Cyber Security Coalition's model.",
+      "name": "A known flaw in the gateway or platform is used",
+      "description": "The gateway stands on the internet, and a flaw in the product gives access to every API behind it. This threat comes from the Cyber Security Coalition's model. You know which version runs where. A rule at the edge blocks the attack within minutes, and the fix is in place within hours.",
       "mitigatedBy": [
-        "CM-07",
+        "SI-02",
         "RA-05",
+        "CM-08",
+        "SC-07",
         "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some flaws are used before anyone knows of them. The service's own checks limit what a taken gateway can reach.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
       ],
       "owaspApi": [],
       "archimate": {
@@ -1097,354 +1869,41 @@
         ]
       },
       "source": "archimate"
+    },
+    {
+      "id": "T-API-016",
+      "name": "A client or an agent misuses its own access",
+      "description": "A partner's server is compromised, or text that an agent reads tells it to delete records. The calls come from an approved client with a valid token. Scopes are narrow, serious operations need a person's approval, and the client's ID shows in every record, so you can disable that client alone.",
+      "mitigatedBy": [
+        "AC-02",
+        "AC-06",
+        "CA-03",
+        "IA-04",
+        "RA-03",
+        "AU-02",
+        "AU-03",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Whatever the client may do, its attacker may do too, until someone notices.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ],
+      "owaspApi": [],
+      "archimate": {
+        "threat": null,
+        "strideLm": null,
+        "controls": []
+      }
     }
   ],
-  "controls": [
-    {
-      "id": "AC-03",
-      "name": "Access Enforcement",
-      "family": "AC",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "AC-04",
-      "name": "Information Flow Enforcement",
-      "family": "AC",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "AC-06",
-      "name": "Least Privilege",
-      "family": "AC",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "AC-07",
-      "name": "Unsuccessful Logon Attempts",
-      "family": "AC",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "AC-10",
-      "name": "Concurrent Session Control",
-      "family": "AC",
-      "emphasis": "standard",
-      "scope": "inbound"
-    },
-    {
-      "id": "AC-12",
-      "name": "Session Termination",
-      "family": "AC",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "AC-17",
-      "name": "Remote Access",
-      "family": "AC",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "AC-20",
-      "name": "Use of External Systems",
-      "family": "AC",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "AC-21",
-      "name": "Information Sharing",
-      "family": "AC",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "AT-02",
-      "name": "Literacy Training and Awareness",
-      "family": "AT",
-      "emphasis": "standard",
-      "scope": "organisational"
-    },
-    {
-      "id": "AT-03",
-      "name": "Role-based Training",
-      "family": "AT",
-      "emphasis": "standard",
-      "scope": "organisational"
-    },
-    {
-      "id": "AU-02",
-      "name": "Event Logging",
-      "family": "AU",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "AU-03",
-      "name": "Content of Audit Records",
-      "family": "AU",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "AU-06",
-      "name": "Audit Record Review, Analysis, and Reporting",
-      "family": "AU",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "AU-12",
-      "name": "Audit Record Generation",
-      "family": "AU",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "CA-02",
-      "name": "Control Assessments",
-      "family": "CA",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
-      "family": "CA",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "CM-02",
-      "name": "Baseline Configuration",
-      "family": "CM",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "CM-03",
-      "name": "Configuration Change Control",
-      "family": "CM",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "CM-07",
-      "name": "Least Functionality",
-      "family": "CM",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "CM-08",
-      "name": "System Component Inventory",
-      "family": "CM",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "IA-02",
-      "name": "Identification and Authentication (Organizational Users)",
-      "family": "IA",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "IA-04",
-      "name": "Identifier Management",
-      "family": "IA",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "IA-05",
-      "name": "Authenticator Management",
-      "family": "IA",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "IA-08",
-      "name": "Identification and Authentication (Non-organizational Users)",
-      "family": "IA",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "IA-09",
-      "name": "Service Identification and Authentication",
-      "family": "IA",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "IR-04",
-      "name": "Incident Handling",
-      "family": "IR",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "IR-05",
-      "name": "Incident Monitoring",
-      "family": "IR",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "PL-08",
-      "name": "Security and Privacy Architectures",
-      "family": "PL",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "RA-03",
-      "name": "Risk Assessment",
-      "family": "RA",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "RA-05",
-      "name": "Vulnerability Monitoring and Scanning",
-      "family": "RA",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "SA-08",
-      "name": "Security and Privacy Engineering Principles",
-      "family": "SA",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "SA-11",
-      "name": "Developer Testing and Evaluation",
-      "family": "SA",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "SC-05",
-      "name": "Denial-of-service Protection",
-      "family": "SC",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "SC-06",
-      "name": "Resource Availability",
-      "family": "SC",
-      "emphasis": "standard",
-      "scope": "inbound"
-    },
-    {
-      "id": "SC-07",
-      "name": "Boundary Protection",
-      "family": "SC",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "SC-08",
-      "name": "Transmission Confidentiality and Integrity",
-      "family": "SC",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "SC-13",
-      "name": "Cryptographic Protection",
-      "family": "SC",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "SC-23",
-      "name": "Session Authenticity",
-      "family": "SC",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "SC-28",
-      "name": "Protection of Information at Rest",
-      "family": "SC",
-      "emphasis": "standard",
-      "scope": "organisational"
-    },
-    {
-      "id": "SI-03",
-      "name": "Malicious Code Protection",
-      "family": "SI",
-      "emphasis": "standard",
-      "scope": "inbound"
-    },
-    {
-      "id": "SI-04",
-      "name": "System Monitoring",
-      "family": "SI",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "SI-10",
-      "name": "Information Input Validation",
-      "family": "SI",
-      "emphasis": "critical",
-      "scope": "inbound"
-    },
-    {
-      "id": "SI-11",
-      "name": "Error Handling",
-      "family": "SI",
-      "emphasis": "important",
-      "scope": "inbound"
-    },
-    {
-      "id": "SI-15",
-      "name": "Information Output Filtering",
-      "family": "SI",
-      "emphasis": "important",
-      "scope": "organisational"
-    },
-    {
-      "id": "SR-02",
-      "name": "Supply Chain Risk Management Plan",
-      "family": "SR",
-      "emphasis": "standard",
-      "scope": "inbound"
-    },
-    {
-      "id": "SR-03",
-      "name": "Supply Chain Controls and Processes",
-      "family": "SR",
-      "emphasis": "standard",
-      "scope": "inbound"
-    }
-  ],
-  "controlFamilySummary": {
-    "AC": 9,
-    "AT": 2,
-    "AU": 4,
-    "CA": 2,
-    "CM": 4,
-    "IA": 5,
-    "IR": 2,
-    "PL": 1,
-    "RA": 2,
-    "SA": 2,
-    "SC": 7,
-    "SI": 5,
-    "SR": 2
-  },
   "archimateView": {
     "name": "API inbound security pattern",
     "alsoKnownAs": "API inbound - ESA pattern",
@@ -1469,7 +1928,7 @@
       "STRIDE-LM, for the threat categories."
     ],
     "intro": "This pattern is available in two notations, and each takes a slightly different angle. The overview gives you a helicopter view of how API security fits into your organisation as a security capability. The ArchiMate view shows the same pattern in ArchiMate notation, and splits it into a threat view, which says what can go wrong, and a control view, which says what we are doing about it. That view should be useful to security architects who work where ArchiMate is the common notation, or to anyone who wants more detail on this pattern.",
-    "overviewNote": "<p>The map shows what sits where, and which part calls which. Read it by the numbers.</p><ol><li>Steps 1 to 4 get an API ready: its threats, its release, its entry in the inventory and its rules at the gateway.</li><li>Steps 5 to 13 follow one call from the consumer to the data and back.</li><li>Steps 14 to 16 log each call, investigate abuse and test every API.</li><li>Step 17 revokes a stolen token.</li></ol><p>A box inside another is a part of it: a web client, a mobile app and a server app are all API consumers. A dashed line says what a part runs on. The heavy border marks what the pattern protects, and every call has to pass the gateway to get there.</p><p>Each control on the map links to its page. Point at a step for its technical detail, the threats it helps stop and its abbreviations.</p>",
+    "overviewNote": "<p>The map shows what sits where, and which part calls which. Read it by the numbers.</p> <ol><li>Steps 1 to 4 prepare an API. The access rules are tested, the API is registered, the gateway is hardened and each client is approved.</li> <li>Steps 5 to 13 follow one call from the client to the data and back.</li> <li>Steps 14 and 15 report unusual calls and retire old versions.</li> <li>Step 16 revokes a stolen token.</li></ol> <p>A box inside another is a part of it. A mobile app, a partner system and a software agent are all API clients. The heavy border marks what the pattern protects. Every call from outside passes the gateway to get there, and every call out passes the egress proxy.</p> <p>Each control on the map links to its page. Point at a step for its technical detail, the threats it helps stop and its abbreviations.</p>",
     "views": [
       {
         "key": "tm",
@@ -1488,42 +1947,67 @@
     "download": "/archimate/sp-030/sp-030-api-inbound.xml",
     "keyControlAreaServices": [
       [
+        "STS-04",
+        "Service"
+      ],
+      [
+        "STS-23",
+        "STS-26"
+      ],
+      [
+        "STS-12",
+        "STS-23",
+        "STS-28"
+      ],
+      [
         "STS-02",
+        "STS-40"
+      ],
+      [
         "STS-03"
       ],
       [
         "STS-03",
-        "STS-23",
+        "STS-23"
+      ],
+      [
         "Service"
       ],
       [
         "STS-17",
-        "STS-21",
         "STS-23",
-        "STS-40"
+        "Service"
       ],
       [
-        "STS-17",
-        "STS-23",
+        "STS-40",
         "Service"
       ],
       [
         "STS-03",
-        "STS-17",
-        "Service"
-      ],
-      [
+        "STS-21",
         "STS-23",
-        "STS-26",
-        "STS-28"
+        "Service"
       ],
       [
         "STS-13",
         "Service"
       ],
       [
-        "STS-04",
-        "STS-12"
+        "STS-02",
+        "STS-03",
+        "Service"
+      ],
+      [
+        "Service"
+      ],
+      [
+        "STS-23",
+        "Service"
+      ],
+      [
+        "STS-03",
+        "STS-13",
+        "Service"
       ]
     ],
     "services": {
@@ -1541,22 +2025,14 @@
       "Service": "The API service itself"
     },
     "otherControls": {
-      "controls": [
-        "SC-05",
-        "SC-06",
-        "SR-02",
-        "SR-03"
-      ],
-      "deliveredBy": [
-        "STS-21",
-        "STS-40"
-      ]
+      "controls": [],
+      "deliveredBy": []
     },
     "notes": {
-      "controls": "Every control on the inbound path answers one of the threats in the ArchiMate view. Organisation-level controls are part of the pattern but sit outside the inbound call: governance, training, incident response, at-rest protection and assessment.",
-      "typicalChallenges": "Three of these challenges appear in the ArchiMate view. Input validation is drawn three times: at the web application firewall, at the gateway and at the service. Teams build one of the three and stop. Rate limiting is not only a network control, because AC-10 and AC-12 sit with the identity provider, and that pair stops a flood of valid sessions. CM-08 answers shadow APIs, and supply chain compromise depends on it too, so an out-of-date inventory of published APIs leaves both threats unanswered.",
-      "threatResistance": "<p>The ArchiMate view does not answer one of OSA's threats: server-side request forgery. It is answered by SI-10 and SC-07, already in the pattern, but no threat in the model names it.</p><p>The OWASP column uses the 2023 edition of the OWASP API Security Top 10. Injection and adversary in the middle have no entry there, so they show a dash. API3 merges the 2019 entries for excessive data exposure and mass assignment, so two rows carry it.</p><p>Two model threats answer two OSA threats each: <em>CAPEC-125: Flooding</em> and <em>Unauthorized changes or manipulation of data records</em>. They should be split in a later version of the model.</p>",
-      "assumptions": "The ArchiMate view adds two assumptions. The organisation enforces a network zoning model, and the view places every element in External, DMZ or Back Office. The consumer holds a valid access token before the first call reaches the web application firewall. An identity provider validates that token and issues the internal token used behind the gateway. Issuing the first token is outside this pattern."
+      "controls": "The contributed drawing shows 32 controls, and 28 of them are still listed here. This edition no longer lists the other four: AC-20, SI-03, SR-02 and SR-03. CA-03 and SA-09 now cover what AC-20 did for partners and suppliers. SP-042 covers SR-02 and SR-03, and SP-008 and SP-058 cover SI-03. Controls marked organisation level are part of the pattern and sit outside the drawing's inbound call. They cover client accounts and agreements, design, hardening and patching, keys, stored data, penetration tests, log content and incident response.",
+      "typicalChallenges": "Two of these challenges appear in the ArchiMate view. CM-08 answers forgotten APIs, and supply chain compromise depends on it too, so an out-of-date inventory leaves both threats unanswered. Limits belong to the identity provider as well as the network: AC-10 and AC-12 sit there, and hold down the number of valid sessions. The view adds a third. It draws input validation three times: at the web application firewall, at the gateway and at the service. Teams build one of the three and stop.",
+      "threatResistance": "<p>Five of OSA's threats have no match in the ArchiMate view. Two are about misuse: a business function is abused at scale, and a client or an agent misuses its own access. In the other three, an ordinary user calls an administrator's operation, the service is made to call an internal address, or a loose setting exposes the API.</p> <p>The OWASP column uses the 2023 edition of the OWASP API Security Top 10. Four threats have no entry there, so they show a dash. API2 and API3 each answer to two rows.</p> <p>One model threat, <em>Unauthorized changes or manipulation of data records</em>, answers two OSA threats. It should be split in a later version of the model.</p>",
+      "assumptions": "The ArchiMate view adds two assumptions. The organisation enforces a network zoning model, and the view places every element in External, DMZ or Back Office. The consumer holds a valid access token before the first call reaches the web application firewall. An identity provider validates that token and issues the internal token used behind the gateway. The view leaves out how the first token is issued, and step 5 of this pattern covers that."
     },
     "knownUses": [
       "Single-page web application calling an API. The browser holds the token, so session handling carries most of the risk.",

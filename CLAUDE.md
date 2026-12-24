@@ -122,7 +122,7 @@ A new pattern is a draft. It leaves draft when `metadata.reviewers` names a pers
 ## Pattern Schema Key Fields
 
 - `id`, `title`, `slug`, `description` — identity
-- `summary` — one plain line that says what the pattern covers, for a list of patterns: 30 to 80 characters, no full stop
+- `summary` — one line that says what the pattern covers, for a list of patterns: 30 to 80 characters, no full stop. Lead with the terms an architect searches for, such as "Network segmentation that limits the blast radius of a breach", and name only what the steps do
 - `metadata.status` — `active`, `draft`, `published`, `reserved`, `deprecated`
 - `metadata.classification` — the pattern's area in the Capability Landscape, one of the twelve names in `check_patterns.py` (`AREAS`). Until 24 December 2026 the 56 patterns had 23 different words here, and nothing read them
 - `metadata.type` — `pattern`, `module`, `reference`

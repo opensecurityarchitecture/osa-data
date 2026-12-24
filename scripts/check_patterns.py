@@ -121,7 +121,7 @@ RULES = {
     "model-has-critical": "every critical control acts at a step of the model",
     "model-boundaries": "a step between two zones, unless it is from one person to another, names a control that proves who is calling and one that encrypts the link",
     "model-owners": "every control has one actor in the model who answers for it",
-    "model-map": "the map gives every part one place, keeps each zone in a block of its own, and one zone is the protected one",
+    "model-map": "the map gives every part one place, keeps each zone in a block of its own, has room for a part inside another's box, and one zone is the protected one",
     "model-routes": "each route the pattern names holds: every path of steps between its two places goes through the part it names",
     "model-headings": "a step's heading names the action and what it acts on, with no 'it' or 'them', and no 'the' or 'a' to begin",
     "model-see": "a step points to a pattern that is in use, other than its own",
@@ -364,6 +364,12 @@ def link_problems(model: dict) -> set:
     return problems
 
 
+def width_inside(name: str) -> float:
+    """How wide a part is when the website draws it inside another's box (widthOf in its src/lib/pattern-drawing.mjs)."""
+    sizes = ((re.compile(r"[iljtf.,:;'|!I]"), 0.3), (re.compile(r"[mwMW@]"), 0.89), (re.compile(r"[A-Z0-9]"), 0.66), (re.compile(" "), 0.28))
+    return sum(next((em for kind, em in sizes if kind.match(letter)), 0.56) for letter in name) * 11 * 1.06 + 34
+
+
 def map_problems(model: dict) -> set:
     """What is wrong with where a model's map puts its parts."""
     problems = set()
@@ -383,6 +389,10 @@ def map_problems(model: dict) -> set:
         if len(rows) > 1 or columns[-1] - columns[0] >= len(columns):
             problems.add(f"{part} is in two places")
         blocks.setdefault(parts.get(part), []).extend(at)
+    # A box is 136 wide, and 182 more for each column after the first. The drawing stops at a part that doesn't fit
+    room = {part: 116 + 182 * (len(at) - 1) for part, at in places.items()}
+    problems |= {f"{c['id']} is too wide for the box of {c['partOf']}: repeat {c['partOf']} in its row, or shorten the name" for c in model["components"]
+                 if c.get("partOf") in room and width_inside(c.get("name", "")) > room[c["partOf"]]}
     # A zone's box runs round all its parts, so another zone's part inside it would look like its own
     for zone, at in blocks.items():
         (top, bottom), (left, right) = ((min(v), max(v)) for v in zip(*at))

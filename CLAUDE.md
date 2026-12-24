@@ -199,9 +199,11 @@ python3 scripts/validate_json.py
 # Check the patterns against the pattern rules alone
 python3 scripts/check_patterns.py
 
-# Help for writing a pattern: fill in what follows, open its references, see how icons are used
+# Help for writing a pattern: the limits, an empty pattern, what follows from the rest, its references, how icons are used
 python3 scripts/pattern_tools.py fill|links SP-NNN
 python3 scripts/pattern_tools.py icons [word]
+python3 scripts/pattern_tools.py limits
+python3 scripts/pattern_tools.py new SP-NNN "Title"
 
 # Test the pattern rules and the builder of the threat figures
 python3 -m unittest discover -s tests

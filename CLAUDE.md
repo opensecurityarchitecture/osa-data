@@ -118,6 +118,7 @@ The `new-pattern` skill in `.claude/skills/` walks through each step, with the c
 ## Pattern Schema Key Fields
 
 - `id`, `title`, `slug`, `description` — identity
+- `summary` — one plain line that says what the pattern covers, for a list of patterns: 30 to 80 characters, no full stop
 - `metadata.status` — `active`, `draft`, `published`, `reserved`, `deprecated`
 - `metadata.type` — `pattern`, `module`, `reference`
 - `metadata.authors` — use aliases (Aurelius, Vinylwasp, Spinoza, Vitruvius)

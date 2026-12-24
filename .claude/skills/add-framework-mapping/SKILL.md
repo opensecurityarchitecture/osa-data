@@ -141,7 +141,7 @@ Other mapping branches touch the same control files. When one lands before yours
 
 ## 6. Register on the website
 
-Add the entry to osa-website's `content/frameworks.json`: `id`, `slug`, `name`, `fullName`, `description`, `category`, `region`, `publisher`, `version` and `url`. The region must belong to one of the filter groups in `src/pages/frameworks/index.astro`. If it does not, the build stops and names the framework.
+Add the entry to osa-website's `content/frameworks.json`: `id`, `slug`, `name`, `fullName`, `summary`, `description`, `category`, `region`, `publisher`, `version` and `url`. The `summary` is the line on the framework's tile: say who or what the framework is for, in 30 to 80 characters with no full stop. The region must belong to one of the filter groups in `src/pages/frameworks/index.astro`. If it does not, the build stops and names the framework.
 
 A new framework also raises the framework count in `README.md`, `CLAUDE.md`, `skills/osa-security-patterns/SKILL.md` and `skills/osa-control-mapping/SKILL.md`. Change them on the same branch.
 

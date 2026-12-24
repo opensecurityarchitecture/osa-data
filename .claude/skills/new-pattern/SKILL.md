@@ -24,7 +24,7 @@ Read `data/patterns/_manifest.json` and `data/patterns/_reserved.json`, and take
 
 ## 3. Write the pattern
 
-Top level: `$schema` (`"../schema/pattern.schema.json"`), `id`, `slug`, `title`, `description` (three to five sentences on what it protects, its control count and main families, and when it applies), `url` (`https://www.opensecurityarchitecture.org/patterns/sp-nnn`), `metadata`, `diagram` (`{"svg": "/images/drawn/sp-nnn-descriptive-title.svg"}`, where the website's build puts the drawing), `architecture` (the model, step 6) and `legend`.
+Top level: `$schema` (`"../schema/pattern.schema.json"`), `id`, `slug`, `title`, `summary` (one plain line for a list of patterns, 30 to 80 characters, no full stop), `description` (three to five sentences on what it protects, its control count and main families, and when it applies), `url` (`https://www.opensecurityarchitecture.org/patterns/sp-nnn`), `metadata`, `diagram` (`{"svg": "/images/drawn/sp-nnn-descriptive-title.svg"}`, where the website's build puts the drawing), `architecture` (the model, step 6) and `legend`.
 
 `metadata`: `release` (YY.MM), `classification`, `status` `"draft"`, `type` `"pattern"`, `datePublished`, `dateModified`, `authors` by alias (Aurelius, Vinylwasp, Spinoza, Vitruvius), `reviewers` and `provenance`.
 

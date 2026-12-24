@@ -51,6 +51,8 @@ data/
 ├── nist/
 │   └── sp800-53-rev5.json               # SP 800-53 Release 5.2.0 as NIST publishes it. Generated, not edited
 ├── templates/policies/                  # Policy templates; each statement is tagged with SP 800-53 controls
+├── icons.json                           # The icons a model may name, in step with osa-website
+├── abbreviations.json                   # The abbreviations in the models' technical lines, spelled out
 ├── verticals/
 │   └── financial-services.json          # FS vertical profile with threat profiles
 └── schema/                             # JSON Schemas: pattern, control, framework coverage and SAM
@@ -106,21 +108,22 @@ The website's Cyber Threat Intelligence page shows new CVE records, CISA's explo
 
 ## Adding a New Pattern
 
-1. Create `data/patterns/SP-NNN-descriptive-title.json` following the schema
-2. Add entry to `data/patterns/_manifest.json`
-3. Create SVG diagram at `../website/public/images/sp-NNN-descriptive-title.svg`
-4. Run `python3 scripts/sync_nist.py`, which gives each control the pattern lists its name as NIST has it. The validator fails on a name that differs
-5. That's it — the website reads the manifest and renders automatically
+The `new-pattern` skill in `.claude/skills/` walks through it, and `review-pattern` is the second reader's. In short:
 
-A number a founder has taken for a draft that is not here yet is in `data/patterns/_reserved.json`.
+1. Take the next free number. One a founder has taken for a draft that is not here yet is in `data/patterns/_reserved.json`, with its title, line and area, and the site lists it as reserved.
+2. Create `data/patterns/SP-NNN-short-title.json`, the model first.
+3. Run `python3 scripts/pattern_tools.py fill SP-NNN`. It writes what follows from the rest: the names of controls as NIST has them, the counts, the titles of related patterns and the entry in `_manifest.json`.
+4. Run `python3 scripts/check_patterns.py` and `python3 scripts/validate_json.py`, then look at the drawings.
+5. The site does the rest from this repository: the page, the pictures, the tile, the cards, the API and the place in the Capability Landscape, which `metadata.classification` names.
 
-The `new-pattern` skill in `.claude/skills/` walks through each step, with the checks on references and the diagram footer.
+A new pattern is a draft. It leaves draft when `metadata.reviewers` names a person besides its authors, which CI checks.
 
 ## Pattern Schema Key Fields
 
 - `id`, `title`, `slug`, `description` — identity
 - `summary` — one plain line that says what the pattern covers, for a list of patterns: 30 to 80 characters, no full stop
 - `metadata.status` — `active`, `draft`, `published`, `reserved`, `deprecated`
+- `metadata.classification` — the pattern's area in the Capability Landscape, one of the twelve names in `check_patterns.py` (`AREAS`). Until 24 December 2026 the 56 patterns had 23 different words here, and nothing read them
 - `metadata.type` — `pattern`, `module`, `reference`
 - `metadata.authors` — use aliases (Aurelius, Vinylwasp, Spinoza, Vitruvius)
 - `controls[]` — NIST 800-53 control mappings with `emphasis` (critical/important/standard)
@@ -128,7 +131,7 @@ The `new-pattern` skill in `.claude/skills/` walks through each step, with the c
 - `content.keyControlAreas[]` — key areas with inline NIST references
 - `examples{}`, `references[]`, `relatedPatterns[]`
 
-Optional fields for the quality dimensions (review deck at `/decks/quality-dimensions/`, November 2026). None is filled in yet; a pattern gains them as it is reviewed:
+Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`, November 2026). Every pattern has had them since December 2026, apart from `implementations`, which waits for the first report:
 
 - `threats[].catalogueRefs` — the threat's entries in a named catalogue: `mitre-attack` by default, `capec` or `bsi-elementary` as well. The validator checks ATT&CK ids against `data/mitre-attack/enterprise-attack.json`
 - `threats[].status` — `mitigated`, `partially-mitigated` or `residual`; the last two need `reason`
@@ -139,10 +142,13 @@ Optional fields for the quality dimensions (review deck at `/decks/quality-dimen
 
 ## Pattern Rules
 
-`scripts/check_patterns.py` checks that the parts of a pattern agree, on every pull request (December 2026). Its `RULES` list is the source. Among them: every control mitigates a threat, every threat has a description and two controls from the pattern's list, the key control areas name controls from the list, no control has been withdrawn by NIST, and the text is British English without HTML.
+`scripts/check_patterns.py` checks every pattern on every pull request (December 2026). Its `RULES` list is the source, and `tests/test_check_patterns.py` breaks a pattern in each way and expects the rule to notice.
 
-- The gaps older patterns had when the check was added are in `scripts/pattern_open_items.json`, which only gets shorter. A new gap fails. So does a fixed one that is still listed: `python3 scripts/check_patterns.py --prune` takes it off. Never add to `open`. A finding that is right as it stands goes under `kept`, with the reason.
-- On a pull request it also compares each pattern with the commit the request starts from. A change to what a reader sees needs a new `metadata.dateModified`, which the page and the card print.
+- **Agreement:** every control mitigates a threat, is named in a key control area and has one accountable actor. Every threat has a description and two controls from the pattern's list. No control has been withdrawn by NIST.
+- **Form:** a model with a test for every step, icons the site has, an area, a size and section lengths within the library's range (`SIZES` and `WORDS`), no archived pattern named, plain words and no sentence over 45 words. Before 24 December 2026 a pattern with no model, no tests or an icon that doesn't exist passed here and stopped the site's build after the merge.
+- **Change:** with `--base`, each pattern is compared with the commit the pull request starts from. A change to what a reader sees needs a new `metadata.dateModified`. A new pattern is a draft, and leaving draft takes a reviewer besides the authors.
+- `scripts/pattern_open_items.json` holds the exceptions. `open` is for gaps waiting to be fixed: it is empty, and never add to it. `kept` is for a finding that is right as it stands, with the reason. `--prune` takes off what has been fixed.
+- A fault that repeats across patterns is a rule waiting to be written. Measure it on all of them first, and set the limit where the library is.
 
 ## Fix Times
 
@@ -175,36 +181,9 @@ A pattern's `architecture` describes it as data (December 2026; SP-056 was the f
 - `check_patterns.py` checks the model. Each step joins components that exist and names controls the pattern lists. Every critical control acts at a step. A step between two zones names a control that proves who is calling (IA-02, IA-03, IA-08 or IA-09) and one that encrypts the link (SC-08 or SC-13).
 - The shape follows FINOS CALM 1.3: zones and components are its nodes, and a flow is a relationship that connects two of them. `partOf` and `runsOn` are its other two.
 
-## SVG Diagram Conventions
+## Drawings
 
-These are for the older patterns, whose diagrams are drawn by hand.
-
-**Canonical reference: `data/patterns/SP-000-reference-pattern.json`** — always check this before creating or editing SVGs.
-
-### Structure
-- **ViewBox**: `960 x 720` (may extend to 750 for larger diagrams)
-- **Background**: `fill="#f8fafc" rx="8"` (slate-50, rounded corners) — NOT white
-- **Title bar**: `rect fill="#00171F" rx="6"` (Midnight), title text `fill="white" font-weight="700"`
-- **Font stack**: `font-family="system-ui, -apple-system, sans-serif"` — NOT named fonts like GillSans
-
-### Palette
-`#003459` (Navy), `#007EA7` (OSA Blue), `#00A8E8` (Sky), `#00171F` (Midnight), `#FFFFFF` (White)
-
-### Interactive Elements
-- **NIST badges**: clickable `<a xlink:href="/controls/xx-nn" target="_top">` — **lowercase** control IDs, always include `target="_top"`
-- **Inline badges** (on light backgrounds): `fill` at `opacity="0.12"`, **NO stroke**, text `fill` at full colour
-- **Dark-bar badges** (on dark backgrounds): `fill` at `opacity="0.35"` **with** `stroke` and `stroke-opacity`
-- **Reference taglines**: clickable links at bottom — authoritative sources for the pattern topic
-- **Related patterns**: `<a xlink:href="/patterns/sp-NNN" target="_top">`
-
-### Required Sections
-- **Legend/Key**: colour-coded key explaining zone/component colours
-- **Reference bar**: clickable links to authoritative sources
-- **opensecurityarchitecture.org**: right-aligned at bottom
-
-### Techniques
-- White lozenge: `rect fill="white" opacity="0.9" rx="3"` behind arrow text
-- Icons from OSA icon library (`../website/public/icons/`)
+The website draws each pattern from its model (`architecture`): the map, the steps and the tile. SP-000, SP-999 and the five archived patterns keep pictures drawn by hand, and SP-000 describes the conventions of that time. An ArchiMate view a partner contributed is in `data/archimate/`.
 
 ## GitHub Issues
 
@@ -218,6 +197,10 @@ python3 scripts/validate_json.py
 
 # Check the patterns against the pattern rules alone
 python3 scripts/check_patterns.py
+
+# Help for writing a pattern: fill in what follows, open its references, see how icons are used
+python3 scripts/pattern_tools.py fill|links SP-NNN
+python3 scripts/pattern_tools.py icons [word]
 
 # Test the pattern rules and the builder of the threat figures
 python3 -m unittest discover -s tests
@@ -240,7 +223,7 @@ npm --prefix ~/osa/website run dev
 Two kinds, kept apart.
 
 - **Published, for anyone's agent**: `skills/` in this repo. `skills/osa-security-patterns/SKILL.md` teaches an agent to use the site in a few requests. `skills/osa-control-mapping/SKILL.md` teaches it to map an organisation's own controls to SP 800-53 and carry them to frameworks through `/api/v1/crosswalk`. The website serves each at `/skills/{name}/SKILL.md` and links them from `llms.txt`. Each names routes on the live site, so change one only when the routes it names are live, and keep its numbers (limits, sizes) in step with `llms.txt`.
-- **For maintaining OSA**: `.claude/skills/` in this repo: `new-pattern` and `add-framework-mapping`, rewritten on 29 October 2026 to the rules in this file. The older `enrich-pattern`, `generate-coverage` and `pattern-audit` stay in osa-trident's `.claude/skills/`, archived and last changed in March 2026, so check each step against this file before following one. `review-spec` and `review-tests` are user-level skills.
+- **For maintaining OSA**: `.claude/skills/` in this repo. `new-pattern` writes a pattern or rebuilds one, `review-pattern` is the second reader, and `add-framework-mapping` maps a framework. They replace every skill in osa-trident's `.claude/skills/`, which was archived with that repository: `enrich-pattern` (now `new-pattern`), `pattern-audit` (now `review-pattern` and `check_patterns.py`), `generate-coverage` (now `add-framework-mapping`), and the ones for deriving patterns from TRIDENT. Don't follow those. `review-spec` and `review-tests` are user-level skills.
 
 The published skills are also a Claude Code plugin, `open-security-architecture` (December 2026). The plugin's folder is `skills/` itself, so an install copies the skills and leaves the data. Its manifest is `skills/.claude-plugin/plugin.json`, and `.claude-plugin/marketplace.json` at the top of the repo offers it. `scripts/check_skills.py`, which `validate_json.py` runs, fails when the skills, the two manifests and `skills/README.md` disagree.
 

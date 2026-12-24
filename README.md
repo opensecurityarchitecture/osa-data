@@ -6,7 +6,7 @@ Security architecture patterns, the NIST SP 800-53 Rev 5 controls they use, and 
 
 OSA provides **operational, ready-to-use security architecture patterns** with compliance control mappings. Unlike SABSA (strategic/business-focused) or O-ESA (policy-driven), OSA patterns are practical and implementable.
 
-Each pattern names the controls that matter for a kind of system, says which are critical, and lists the threats each control mitigates. The framework mappings then show which clauses of ISO 27001, PCI DSS, DORA, NIS2 and 91 other frameworks those controls answer.
+Each pattern names the controls that matter for a kind of system, says which are critical, and lists the threats each control mitigates. The framework mappings then show which clauses of ISO 27001, PCI DSS, DORA, NIS2 and over a hundred other frameworks those controls answer.
 
 ## What's here
 

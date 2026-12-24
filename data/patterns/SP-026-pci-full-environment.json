@@ -4,7 +4,7 @@
   "slug": "pci-full-environment",
   "joomla_id": 315,
   "title": "PCI Full Environment",
-  "summary": "PCI DSS controls for taking card payments, with segmentation to reduce scope",
+  "summary": "PCI DSS controls for card payments: segmentation and tokenisation to cut scope",
   "description": "Security architecture for an organisation that stores, processes or transmits payment card data itself and has to meet PCI DSS v4.0.1. Covers deciding what is in scope, separating the card systems, protecting card numbers and keys, sign-in for administrators, scripts on payment pages, card terminals, logging and testing. Maps 47 NIST 800-53 controls to the parts of the standard they answer. Use it for merchants, payment processors and service providers with a cardholder data environment of their own.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-026",
   "metadata": {
@@ -263,11 +263,11 @@
       },
       {
         "id": "vault",
-        "name": "Card vault",
+        "name": "Token vault",
         "zone": "cards",
         "kind": "service",
         "icon": "osa_safe",
-        "description": "The one place that keeps card numbers, unreadable without a key."
+        "description": "The one place that keeps card numbers, encrypted. It gives every other system a token."
       },
       {
         "id": "key-hardware",
@@ -434,8 +434,8 @@
         "from": "payment-service",
         "to": "vault",
         "does": "Encrypt the stored card number",
-        "note": "PAN encrypted with AES-256; every other system receives a token",
-        "test": "Read the vault's table with a database account. Expect ciphertext, and tokens everywhere else.",
+        "note": "PAN encrypted with AES-256 in the vault, and stored nowhere else",
+        "test": "Read the vault's table with a database account. Expect ciphertext.",
         "icon": "osa_safe",
         "controls": [
           "SC-28",
@@ -455,6 +455,22 @@
         "controls": [
           "SC-12",
           "AC-05"
+        ]
+      },
+      {
+        "id": "token",
+        "phase": "pay",
+        "from": "vault",
+        "to": "payment-service",
+        "does": "Replace card numbers with tokens",
+        "note": "Random token for every other system; detokenisation limited by caller and rate",
+        "test": "Ask for a card number from a service that is not on the vault's list. Expect a refusal and an alert.",
+        "see": "SP-013",
+        "icon": "osa_masked_data",
+        "controls": [
+          "SC-28",
+          "AC-06",
+          "IA-09"
         ]
       },
       {
@@ -570,9 +586,9 @@
     "description": "PCI DSS applies to any organisation that stores, processes or transmits payment card data, and to those that could affect its security. This pattern is for the ones that do it themselves, with card numbers passing through their own systems. The standard calls those systems the cardholder data environment.\n\nStart with less. Every system that touches a card number is in scope, and so is every system that can reach one. A payment page run by your provider, a token in place of the number, or terminals that encrypt inside the device each take whole systems out. The cheapest control for a card number is to have none.\n\nIsolate what stays. Card systems do payment work and nothing else, they accept a short list of connections, and administrators reach them through one gateway with a second factor. The number is stored in one place, unreadable without a key that no single person can use. The security code, the PIN and the full contents of the stripe or chip are erased once the bank has answered. The standard forbids keeping them, even encrypted.\n\nAttackers have moved to the page. A hostile script on a checkout copies the card as the customer types it, before any of your encryption begins. PCI DSS v4 answers with two requirements, 6.4.3 and 11.6.1. You approve every script on a payment page, and you are told when one changes.\n\nThe current version is v4.0.1, published in June 2024. It added no requirements to v4.0, and the 51 that v4.0 had marked for later became mandatory on 31 March 2025. OSA maps each requirement to NIST SP 800-53, so you can follow any control in this pattern to the clauses it answers.",
     "keyControlAreas": [
       "Define the scope (CM-12, CM-08, RA-03): Follow card data from the moment a customer presents a card to the moment you delete it, through backups, logs, test systems, spreadsheets and call recordings. List every system it passes and every system that can reach those. Draw both on one page. Confirm the scope every 12 months and after a big change (12.5.2), and every six months if you are a service provider (12.5.2.1). Search for card numbers in places where there should be none, and treat a find as an incident (12.10.7).",
-      "Keep less card data (SI-12, MP-06): Set a time limit for stored card numbers and delete them by machine (3.2.1). Erase the security code, the PIN and the full track after authorisation, even if they were encrypted (3.3.1). Give refunds, loyalty and analytics a token in place of the number. Shred paper, and destroy or wipe media that held card data.",
-      "Isolate the card systems (SC-07, CM-02, CM-06): Refuse all traffic and allow a short list, with a reason for each line. Put web servers in a zone of their own, so that nothing on the internet speaks to the card vault. Treat Wi-Fi as outside the segment, and look for unknown access points every three months (11.2.1). Build each system from a hardened standard, change every default password and remove what isn't used. In the cloud, the Council's 2024 guidance on modern networks explains how scope works with containers and zero trust.",
-      "Encrypt stored card numbers and protect the keys (SC-28, SC-12, SC-13, AC-05): Make stored numbers unreadable with strong encryption or tokens (3.5.1). Encrypting the whole disk no longer counts on a server (3.5.1.2), because the disk is open whenever the server runs. Keep keys in a hardware security module, away from the data. Where people handle a key in the clear, two must take part and neither may know it all (3.7.6). Show staff only the digits that identify the bank and the last four, unless their job needs more (3.4.1). List every algorithm and certificate in use and have a plan for changing them (12.3.3), a duty the Council repeated in December 2026.",
+      "Keep less card data (SI-12, MP-06): Set a time limit for stored card numbers and delete them by machine (3.2.1). Erase the security code, the PIN and the full track after authorisation, even if they were encrypted (3.3.1). Give refunds, loyalty and analytics a token in place of the number. For repeat payments, let your provider keep the number and hold its token. Shred paper, and destroy or wipe media that held card data.",
+      "Isolate the card systems (SC-07, CM-02, CM-06): Refuse all traffic and allow a short list, with a reason for each line. Put web servers in a zone of their own, so that nothing on the internet speaks to the token vault. Treat Wi-Fi as outside the segment, and look for unknown access points every three months (11.2.1). Build each system from a hardened standard, change every default password and remove what isn't used. In the cloud, the Council's 2024 guidance on modern networks explains how scope works with containers and zero trust.",
+      "Encrypt or tokenise stored card numbers, and protect the keys (SC-28, SC-12, SC-13, AC-05): Make stored numbers unreadable with strong encryption or tokens (3.5.1). Encrypting the whole disk no longer counts on a server (3.5.1.2), because the disk is open whenever the server runs. Make tokens at random, so that nobody can work the number out from one. A token service you run yourself is in scope, and so is every system that can turn a token back into a number, so keep that list short. Keep keys in a hardware security module, away from the data. Where people handle a key in the clear, two must take part and neither may know it all (3.7.6). Show staff only the digits that identify the bank and the last four, unless their job needs more (3.4.1). List every algorithm and certificate in use and have a plan for changing them (12.3.3), a duty the Council repeated in December 2026.",
       "Encrypt card data in transit (SC-08, IA-03, IA-09): Use current TLS wherever a card number crosses a network, inside your own as well as outside. Check the certificate at both ends. Never send a full number by email or chat. In shops, choose a point-to-point encryption product that the Council has listed. The terminal encrypts the card, only the provider can decrypt it, and most of the shop's systems leave the scope.",
       "Control the scripts on the payment page (SC-18, SI-07, SI-10): Keep a list of every script on the page with the reason for each, approve it, and check that it is what you approved (6.4.3). Compare the page as a browser receives it with the page you published, at least weekly, and alert on a difference (11.6.1). Put an automated defence in front of public web applications (6.4.2). If you hand payment to a provider, how you do it matters. A full redirect leaves you with least to do. A provider's frame inside your page means showing that your page is safe from script attacks. A form of your own that posts to the provider keeps most of this section in scope.",
       "Single access route (IA-02, IA-05, MA-04, AC-17): Everyone who enters the card systems uses a second factor, from inside the network as well as from outside (8.4.2). Send all administration through one gateway that records what was done. Give each person an account of their own, and keep system accounts out of people's hands, with their passwords out of code and scripts (8.6.2). A passkey or hardware key resists phishing, which a code sent by text doesn't. SP-033 shows how.",
@@ -629,7 +645,7 @@
       "Shop Wi-Fi for customers has no path to the terminals"
     ],
     "Payment Processor": [
-      "The card vault is the only system that can decrypt, and it answers four services by name",
+      "The token vault is the only system that can decrypt, and it answers four services by name",
       "Main keys live in hardware security modules in two places, and each ceremony needs three key holders",
       "The segmentation is tested every six months by people from outside the team that built it",
       "Administrators work from a gateway that records the session, and each has a hardware key"
@@ -692,6 +708,11 @@
       "title": "PCI SSC: Point-to-Point Encryption",
       "url": "https://www.pcisecuritystandards.org/standards/point-to-point-encryption-p2pe/",
       "note": "The standard for terminals that encrypt inside the device, and the list of products that meet it."
+    },
+    {
+      "title": "PCI SSC: PCI DSS Tokenization Guidelines",
+      "url": "https://listings.pcisecuritystandards.org/documents/Tokenization_Guidelines_Info_Supplement.pdf",
+      "note": "What a token takes out of scope, and why the token service itself stays in. From 2011, before PCI DSS v4."
     },
     {
       "title": "OSA: PCI DSS v4.0.1 mapped to NIST SP 800-53",
@@ -1284,12 +1305,13 @@
     {
       "id": "T-PC-001",
       "name": "Stored card numbers are stolen",
-      "description": "An attacker copies the card database, or an old backup of it. The numbers are unreadable without a key held in other hardware, old ones have been deleted, and only the vault can ask for one in the clear.",
+      "description": "An attacker copies the card database, or an old backup of it. The numbers are unreadable without a key held in other hardware, old ones have been deleted, and every other database holds tokens, which are worth nothing outside your systems.",
       "at": "vault",
       "steps": [
         "less",
         "store",
-        "keys"
+        "keys",
+        "token"
       ],
       "mitigatedBy": [
         "SC-28",
@@ -1308,6 +1330,36 @@
         {
           "catalogue": "mitre-attack",
           "id": "T1005"
+        }
+      ]
+    },
+    {
+      "id": "T-PC-017",
+      "name": "Tokens are turned back into card numbers",
+      "description": "An attacker takes over a service that may ask the vault for card numbers, and asks for them one by one. The vault answers a short list of callers, each proves who it is, and a run of requests above the usual rate is stopped and raises an alert.",
+      "at": "vault",
+      "steps": [
+        "token",
+        "log",
+        "read"
+      ],
+      "mitigatedBy": [
+        "AC-06",
+        "IA-09",
+        "AU-02",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A caller on the list can still take what its limit allows. Keep the list short, and the limits close to normal use.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
         }
       ]
     },

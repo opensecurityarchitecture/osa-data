@@ -2,9 +2,12 @@
 """
 Check every pattern against the rules a pattern has to meet.
 
-The schema checks a pattern's form. This checks that its parts agree: that a
-threat names controls the pattern lists, that a critical control has a threat
-behind it, that the text names the controls in the list.
+The schema checks a pattern's fields. This checks two things more. Its parts
+agree: a threat names controls the pattern lists, a critical control has a
+threat behind it, the text names the controls in the list. And it has the form
+the library took in December 2026: a model with a test for every step, the
+lengths readers are used to, plain words, and a place in the Capability
+Landscape. The new-pattern skill says how to write one.
 
 Older patterns do not meet every rule yet. scripts/pattern_open_items.json
 lists each gap, and the list only gets shorter:
@@ -17,8 +20,9 @@ A finding that is right as it stands, such as a word in the name of a standard,
 goes under "kept" in the same file, with the reason.
 
 With --base <commit> it also compares each pattern with that commit, and fails
-when what a reader sees has changed and dateModified has not. CI passes the
-commit the pull request starts from.
+when what a reader sees has changed and dateModified has not, when a new pattern
+is not a draft, or when a pattern leaves draft with no reviewer besides its
+authors. CI passes the commit the pull request starts from.
 
 Run it alone (python3 scripts/check_patterns.py) or through validate_json.py.
 It needs the standard library only.
@@ -39,6 +43,7 @@ CONTROLS = ROOT / "data" / "controls"
 OPEN_ITEMS = Path(__file__).parent / "pattern_open_items.json"
 RESERVED = PATTERNS / "_reserved.json"
 ABBREVIATIONS = ROOT / "data" / "abbreviations.json"
+ICONS = ROOT / "data" / "icons.json"
 
 # SP-000 is the style guide and SP-999 tests the page's rendering. Nobody applies a deprecated pattern
 SKIP_IDS = {"SP-000", "SP-999"}
@@ -54,6 +59,27 @@ ABBREVIATION = re.compile(r"\b(?!IDs?\b)[A-Za-z]*[A-Z]{2,}[A-Za-z0-9]*\b")
 VAGUE = re.compile(r"\b(?:it|its|them|they|this|these|those)\b", re.I)
 SECTIONS = ("description", "keyControlAreas", "assumptions", "typicalChallenges",
             "indications", "contraIndications", "threatResistance")
+
+# The areas of the Capability Landscape on the patterns page. A pattern's metadata.classification names
+# one, and that gives it its place there. The website's src/lib/capability-areas.mjs has the same names
+AREAS = (
+    "Governance, Risk & Compliance", "Human & Organisational Security", "Supply Chain & Third-Party Risk",
+    "Identity & Access Management", "Device & Endpoint Trust", "Network & Infrastructure Security",
+    "Application & API Security", "Data & Information Protection", "Cloud & Platform Security",
+    "AI & Agentic Security", "Threat Detection & Security Operations", "Incident Response & Resilience",
+)
+FOUNDERS = {"Aurelius", "Vinylwasp", "Spinoza", "Vitruvius"}
+
+# How much a pattern holds, from the 56 there were in December 2026: fewest and most
+SIZES = {"controls": (25, 50), "threats": (10, 18), "references": (8, 20), "zones": (3, 5), "steps": (8, 16), "actors": (4, 10)}
+WORDS = {"description": (230, 450), "keyControlAreas": (700, 1450), "assumptions": (30, 110), "typicalChallenges": (50, 140),
+         "indications": (30, 100), "contraIndications": (30, 120), "threatResistance": (50, 130)}
+LONGEST_SENTENCE = 45
+# Words and marks that OSA's texts leave out (website CLAUDE.md, "Words on the page")
+UNWANTED = re.compile(
+    r"[\u2013\u2014]| -- |\b(?:honestly|crown jewels?|leverag\w*|robust\w*|seamless\w*|holistic\w*|crucial\w*|delv(?:e|es|ing)|"
+    r"game.chang\w*|silver bullet|weakest link|cornerstone|paramount|ever-evolving|empower\w*|not just|not only|"
+    r"more than just|cutting.edge|state.of.the.art|best.in.class|utili[sz]\w*)\b", re.I)
 
 # What each rule asks for, in the words a failed check prints
 RULES = {
@@ -73,13 +99,31 @@ RULES = {
     "references": "at least five references, each with a title, an https address and a note",
     "plain-text": "the text holds no HTML",
     "british-spelling": "the text is in British English",
+    "area": "metadata.classification names one of the twelve areas of the Capability Landscape (AREAS in check_patterns.py)",
+    "size": "a pattern has the size its readers are used to (SIZES in check_patterns.py)",
+    "length": "each section has the length its readers are used to (WORDS in check_patterns.py)",
+    "control-fields": "every control says what it does (functions), who starts with it (tier) and what it takes (effort)",
+    "text-names-controls": "every control is named in a key control area",
+    "threat-status": "every threat says whether the pattern stops it (status)",
+    "related-boundaries": "relatedPatternBoundaries says for each related pattern, and for no other, where the hand-over is",
+    "patterns-in-use": "the pattern names no archived pattern",
+    "plain-words": "the text leaves out dashes and the words OSA avoids",
+    "sentence-length": f"no sentence has more than {LONGEST_SENTENCE} words",
+    "addresses": "the page is at /patterns/ and the drawing under /images/drawn/",
+    "dates": "datePublished and dateModified are days, in that order, and release is the month of the second",
+    "authors": "an author is a founder, by alias",
+    "model": "the pattern has a model, from which the website draws its pictures",
+    "model-tests": "every step has a test, and the test says what to expect",
+    "model-parts": "every part does something: it takes part in a step, answers for a control, or is or carries another part",
+    "model-icons": "every icon is one the website has (data/icons.json)",
+    "model-tile": "at least four steps carry a critical control, for the four on the pattern's tile",
     "model-links": "the model's steps join components it has, in zones it has, and name controls the pattern lists",
     "model-has-critical": "every critical control acts at a step of the model",
-    "model-boundaries": "a step between two zones names a control that proves who is calling and one that encrypts the link",
+    "model-boundaries": "a step between two zones, unless it is from one person to another, names a control that proves who is calling and one that encrypts the link",
     "model-owners": "every control has one actor in the model who answers for it",
     "model-map": "the map gives every part one place, keeps each zone in a block of its own, and one zone is the protected one",
     "model-routes": "each route the pattern names holds: every path of steps between its two places goes through the part it names",
-    "model-headings": "a step's heading names what it acts on, with no 'it' or 'them'",
+    "model-headings": "a step's heading names the action and what it acts on, with no 'it' or 'them', and no 'the' or 'a' to begin",
     "model-see": "a step points to a pattern that is in use, other than its own",
     "model-abbreviations": "every abbreviation in the model's technical lines is spelled out in data/abbreviations.json",
 }
@@ -101,6 +145,10 @@ def texts(value):
             yield from texts(item)
 
 
+def is_summary(line: str) -> bool:
+    return 30 <= len(line) <= 80 and not line.endswith(".")
+
+
 def controls_in(value) -> set:
     return {f"{family}-{int(number):02d}" for text in texts(value) for family, number in CONTROL_ID.findall(text)}
 
@@ -120,8 +168,19 @@ def spelled_out() -> frozenset:
 
 
 @functools.cache
+def icons() -> frozenset:
+    return frozenset(json.loads(ICONS.read_text(encoding="utf-8"))["icons"])
+
+
+@functools.cache
 def in_use() -> frozenset:
     return frozenset(load_patterns())
+
+
+@functools.cache
+def archived() -> frozenset:
+    entries = json.loads((PATTERNS / "_manifest.json").read_text(encoding="utf-8"))["patterns"]
+    return frozenset(entry["id"] for entry in entries if entry.get("status") == "deprecated")
 
 
 def findings(pattern: dict, withdrawn: set) -> dict:
@@ -134,9 +193,8 @@ def findings(pattern: dict, withdrawn: set) -> dict:
     threats = pattern.get("threats", [])
     mitigating = {cid for t in threats for cid in t.get("mitigatedBy", [])}
 
-    line = pattern.get("summary", "")
-    if not 30 <= len(line) <= 80 or line.endswith("."):
-        found["summary"].add(f"{len(line)} characters")
+    if not is_summary(pattern.get("summary", "")):
+        found["summary"].add(f"{len(pattern.get('summary', ''))} characters")
     found["sections"] |= {s for s in SECTIONS if not content.get(s)}
     if not controls:
         found["controls-listed"].add("none")
@@ -175,8 +233,71 @@ def findings(pattern: dict, withdrawn: set) -> dict:
     found["plain-text"] |= {tag.split()[0].strip("</>") for text in texts(prose) for tag in HTML.findall(text)}
     found["british-spelling"] |= {word.lower() for text in texts([prose, pattern.get("examples", {})])
                                   for word in AMERICAN.findall(HTML.sub(" ", text))}
+    found.update(form_findings(pattern))
     found.update(model_findings(pattern))
     return {rule: items for rule, items in found.items() if items}
+
+
+def words(value) -> int:
+    return sum(len(text.split()) for text in texts(value))
+
+
+def outside(sizes: dict, limits: dict) -> set:
+    return {f"{name}: {sizes[name]}, and the limits are {low} and {high}" for name, (low, high) in limits.items()
+            if not low <= sizes[name] <= high}
+
+
+def form_findings(pattern: dict) -> dict:
+    """The items in one pattern that miss the form the library took in December 2026."""
+    found = collections.defaultdict(set)
+    content, about = pattern.get("content", {}), pattern.get("metadata", {})
+    controls, threats = pattern.get("controls", []), pattern.get("threats", [])
+    related, boundaries = set(pattern.get("relatedPatterns", [])), pattern.get("relatedPatternBoundaries") or {}
+    model = pattern.get("architecture") or {}
+
+    if about.get("classification") not in AREAS:
+        found["area"].add(str(about.get("classification")))
+    sizes = {"controls": len(controls), "threats": len(threats), "references": len(pattern.get("references", []))}
+    if model:
+        sizes |= {"zones": len(model["zones"]), "steps": len(model["flows"]), "actors": sum("role" in c for c in model["components"])}
+    else:
+        found["model"].add("none")
+    found["size"] |= outside(sizes, {name: limits for name, limits in SIZES.items() if name in sizes})
+    found["length"] |= outside({s: words(content.get(s, "")) for s in WORDS}, WORDS)
+
+    found["control-fields"] |= {f"{c['id']} {field}" for c in controls for field in ("functions", "tier", "effort") if not c.get(field)}
+    found["text-names-controls"] |= {c["id"] for c in controls} - controls_in(content.get("keyControlAreas", []))
+    found["threat-status"] |= {t.get("id", "no id") for t in threats if not t.get("status")}
+    found["related-boundaries"] |= {i for i in related ^ set(boundaries)} | {i for i in related if not boundaries.get(i)}
+
+    # What a reader reads, without the names and addresses of other people's documents
+    told = {key: value for key, value in pattern.items()
+            if key not in ("$schema", "id", "slug", "url", "metadata", "references", "relatedPatternNames", "archimateView")}
+    lines = [*texts(told)]
+    found["patterns-in-use"] |= {i for text in [*lines, *related] for i in re.findall(r"\bSP-\d{3}\b", text)} & archived()
+    found["plain-words"] |= {match.lower() for text in lines for match in UNWANTED.findall(text)}
+    found["sentence-length"] |= {f"{len(s.split())} words: {' '.join(s.split()[:8])} ..." for text in lines
+                                 for s in re.split(r"(?<=[.!?])\s+|\n+", text) if len(s.split()) > LONGEST_SENTENCE}
+
+    page, drawing = pattern.get("url", ""), pattern.get("diagram", {}).get("svg", "")
+    if page not in {f"https://www.opensecurityarchitecture.org/patterns/{name}" for name in (pattern["id"].lower(), pattern.get("slug"))}:
+        found["addresses"].add(page or "no url")
+    if not re.fullmatch(r"/images/drawn/[A-Za-z0-9_-]+\.svg", drawing):
+        found["addresses"].add(drawing or "no diagram.svg")
+    first, last = (str(about.get(key, "")) for key in ("datePublished", "dateModified"))
+    if not (is_day(first) and is_day(last) and first <= last):
+        found["dates"].add(f"{first or 'no date'} and {last or 'no date'}")
+    elif about.get("release") != f"{last[2:4]}.{last[5:7]}":
+        found["dates"].add(f"release {about.get('release')}, changed {last}")
+    found["authors"] |= set(about.get("authors") or ["none"]) - FOUNDERS
+    return found
+
+
+def is_day(text: str) -> bool:
+    try:
+        return datetime.date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        return False
 
 
 def model_findings(pattern: dict) -> dict:
@@ -190,6 +311,8 @@ def model_findings(pattern: dict) -> dict:
     zone_of = {c["id"]: c["zone"] for c in model["components"]}
     controls = pattern.get("controls", [])
     listed = {c["id"] for c in controls}
+    critical = {c["id"] for c in controls if c.get("emphasis") == "critical"}
+    people = {c["id"] for c in model["components"] if "role" in c}
     at_a_step = set()
     ids = collections.Counter([*zones, *(c["id"] for c in model["components"]), *(f["id"] for f in model["flows"])])
     found["model-links"] |= {f"{i} is used twice" for i, n in ids.items() if n > 1}
@@ -203,16 +326,23 @@ def model_findings(pattern: dict) -> dict:
         found["model-links"] |= {f"{flow['id']}: {cid} is not listed" for cid in acting - listed}
         if (phases or flow.get("phase")) and flow.get("phase") not in phases:
             found["model-links"].add(f"{flow['id']}: no phase {flow.get('phase')}")
-        if zone_of.get(ends[0]) != zone_of.get(ends[1]) and not (acting & PROVES_WHO and acting & ENCRYPTS):
+        if zone_of.get(ends[0]) != zone_of.get(ends[1]) and not set(ends) <= people and not (acting & PROVES_WHO and acting & ENCRYPTS):
             found["model-boundaries"].add(flow["id"])
-    found["model-has-critical"] |= {c["id"] for c in controls if c.get("emphasis") == "critical"} - at_a_step
+    found["model-has-critical"] |= critical - at_a_step
+    if sum(bool(critical & set(flow["controls"])) for flow in model["flows"]) < 4:
+        found["model-tile"].add("fewer than four")
+    found["model-tests"] |= {f["id"] for f in model["flows"] if "expect" not in f.get("test", "").lower()}
+    busy = {f[end] for f in model["flows"] for end in ("from", "to")} | {c["runsOn"] for c in model["components"] if "runsOn" in c}
+    found["model-parts"] |= {c["id"] for c in model["components"] if c["id"] not in busy and not {"answersFor", "partOf", "runsOn"} & set(c)}
+    found["model-icons"] |= {x["icon"] for part in ("zones", "components", "flows") for x in model[part] if "icon" in x} - icons()
     owned = collections.Counter(cid for c in model["components"] for cid in c.get("answersFor", []))
     found["model-owners"] |= {f"nobody answers for {cid}" for cid in listed - set(owned)}
     found["model-owners"] |= {f"{n} actors answer for {cid}" for cid, n in owned.items() if n > 1}
     found["model-owners"] |= {f"{cid} is not listed" for cid in set(owned) - listed}
     found["model-map"] |= map_problems(model)
     found["model-routes"] |= route_problems(model)
-    found["model-headings"] |= {f"{f['id']}: {f['does']}" for f in model["flows"] if VAGUE.search(f.get("does", ""))}
+    found["model-headings"] |= {f"{f['id']}: {f['does']}" for f in model["flows"]
+                                if VAGUE.search(f.get("does", "")) or re.match(r"(?:The|A|An|And|Or|Then)\b", f.get("does", ""))}
     found["model-see"] |= {f"{f['id']}: {f['see']}" for f in model["flows"]
                            if "see" in f and (f["see"] == pattern["id"] or f["see"] not in in_use())}
     lines = " ".join([*(f.get(k, "") for f in model["flows"] for k in ("note", "test")), *(z.get("trust", "") for z in model["zones"])])
@@ -328,9 +458,10 @@ def compare(found: dict, record: dict) -> tuple:
 
 
 def what_a_reader_sees(pattern: dict) -> dict:
-    """The pattern without its date, the names sync_nist.py writes, and its line on the pattern list."""
+    """The pattern without its date, its area, the names sync_nist.py writes, and its line on the pattern list."""
     copy = json.loads(json.dumps(pattern))
-    copy.get("metadata", {}).pop("dateModified", None)
+    for field in ("dateModified", "classification"):
+        copy.get("metadata", {}).pop(field, None)
     for control in copy.get("controls", []):
         control.pop("name", None)
     copy.pop("relatedPatternNames", None)
@@ -352,16 +483,30 @@ def date_problem(before: dict, after: dict, today: datetime.date):
     return None
 
 
-def date_checks(base: str) -> list:
+def status_problem(before, after: dict):
+    """Why this pattern may not have the status it has, or None. `before` is None for a new pattern."""
+    about = after.get("metadata", {})
+    if about.get("status") == "draft" or (before and before.get("metadata", {}).get("status") != "draft"):
+        return None
+    if before is None:
+        return f"a new pattern is a draft until somebody besides its authors has reviewed it, and this one is {about.get('status')}"
+    if set(about.get("reviewers") or []) - set(about.get("authors") or []):
+        return None
+    return "leaves draft, and metadata.reviewers names nobody besides its authors"
+
+
+def changes_since(base: str) -> list:
+    """What is wrong with how each pattern has changed since a commit."""
+    def git(*words):
+        return subprocess.run(["git", "-C", str(ROOT), *words], capture_output=True, text=True, check=True).stdout
+
+    # By number, so that a file with a new name is still the same pattern
+    files = {Path(line).name[:6]: line for line in git("ls-tree", "--name-only", base, "data/patterns/").splitlines()}
     problems = []
     for pid, pattern in load_patterns().items():
-        path = next(PATTERNS.glob(f"{pid}-*.json"))
-        shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{base}:{path.relative_to(ROOT)}"],
-                               capture_output=True, text=True)
-        if shown.returncode == 0:  # a new pattern has nothing to compare with
-            problem = date_problem(json.loads(shown.stdout), pattern, datetime.date.today())
-            if problem:
-                problems.append(f"{pid}: {problem}")
+        before = json.loads(git("show", f"{base}:{files[pid]}")) if pid in files else None
+        found = [status_problem(before, pattern), before and date_problem(before, pattern, datetime.date.today())]
+        problems += [f"{pid}: {problem}" for problem in found if problem]
     return problems
 
 
@@ -370,8 +515,12 @@ def read_record() -> dict:
 
 
 def number_problems(ids, reserved: dict) -> list:
-    """A pattern whose number is still on the reserved list: taken twice, or left on it."""
-    return [f"{pid}: {reserved[pid]} reserved this number in data/patterns/_reserved.json. If this is their pattern, "
+    """A pattern whose number is still on the reserved list: taken twice, or left on it. And an entry the website can't show."""
+    unfit = [f"{pid}: its entry in data/patterns/_reserved.json needs a founder's alias in `by`, a title, a summary of 30 to 80 "
+             "characters with no full stop, and one of the twelve areas" for pid, entry in sorted(reserved.items())
+             if entry.get("by") not in FOUNDERS or not entry.get("title") or entry.get("area") not in AREAS
+             or not is_summary(entry.get("summary", ""))]
+    return unfit + [f"{pid}: {reserved[pid]['by']} reserved this number in data/patterns/_reserved.json. If this is their pattern, "
             "remove the line. If not, take the next free number" for pid in sorted(set(ids) & set(reserved))]
 
 
@@ -417,7 +566,7 @@ def main() -> None:
     base = arguments[1] if len(arguments) == 2 and arguments[0] == "--base" else None
     if arguments and base is None:
         sys.exit("Usage: check_patterns.py [--prune | --base <commit>]")
-    problems = check() + (date_checks(base) if base else [])
+    problems = check() + (changes_since(base) if base else [])
     for line in problems:
         print(f"  FAIL: {line}")
     print(f"  {len(load_patterns())} patterns checked against {len(RULES)} rules, {len(problems)} problems. {summary()}")

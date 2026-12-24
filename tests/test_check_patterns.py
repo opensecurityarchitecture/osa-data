@@ -35,6 +35,11 @@ MODEL = {
 }
 
 
+# The rules on the form the library took in December 2026
+FORM = {"area", "size", "length", "control-fields", "text-names-controls", "threat-status", "related-boundaries", "patterns-in-use",
+        "plain-words", "sentence-length", "addresses", "dates", "authors", "model", "model-tests", "model-parts", "model-icons", "model-tile"}
+
+
 def changed(**paths):
     pattern = copy.deepcopy(GOOD)
     pattern.update(paths)
@@ -43,7 +48,8 @@ def changed(**paths):
 
 class Rules(unittest.TestCase):
     def found(self, pattern, withdrawn=frozenset()):
-        return rules.findings(pattern, set(withdrawn))
+        """What the rules on agreement find. GOOD is too small for the rules on form, which class Form tests."""
+        return {rule: items for rule, items in rules.findings(pattern, set(withdrawn)).items() if rule not in FORM}
 
     def test_a_sound_pattern_has_no_findings(self):
         self.assertEqual(self.found(GOOD), {})
@@ -111,6 +117,9 @@ class Rules(unittest.TestCase):
         self.assertEqual(found(flows=[{**call, "controls": ["AC-02", "SC-08"]}, record]), {"model-boundaries": {"call"}})
         self.assertEqual(found(flows=[{**call, "controls": ["AC-02", "IA-02"]}, record]), {"model-boundaries": {"call"}})
         self.assertEqual(found(flows=[{**call, "controls": ["IA-02", "SC-08"]}, record]), {"model-has-critical": {"AC-02"}})
+        # One person asking another in the next zone is no connection to prove or encrypt
+        self.assertEqual(found(components=[{**MODEL["components"][0], "role": "employee"}, {**MODEL["components"][1], "role": "manager"}, MODEL["components"][2]],
+                               flows=[{**call, "controls": ["AC-02"]}, record]), {})
         self.assertEqual(found(flows=[call, {**record, "controls": ["IR-04"]}]), {"model-links": {"record: IR-04 is not listed"}})
         self.assertEqual(found(flows=[call, {**record, "phase": "later"}]), {"model-links": {"record: no phase later"}})
         self.assertEqual(found(flows=[call, {**record, "to": "gone"}])["model-links"], {"record: no component gone"})
@@ -123,7 +132,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(found(components=[{**caller, "answersFor": ["AC-02"]}, service, owner]), {"model-owners": {"2 actors answer for AC-02"}})
         self.assertEqual(found(components=[{**caller, "answersFor": ["IR-04"]}, service, owner]), {"model-owners": {"IR-04 is not listed"}})
         self.assertEqual(found(flows=[{**call, "see": "SP-029", "note": "TLS 1.2+, SBOMs matched, AU-02 on"}, record]), {})
-        self.assertEqual(found(flows=[{**call, "does": "Cut it off"}, record]), {"model-headings": {"call: Cut it off"}})
+        for heading in ("Cut it off", "The single route"):
+            self.assertEqual(found(flows=[{**call, "does": heading}, record]), {"model-headings": {f"call: {heading}"}})
         for see in ("SP-900", "SP-004", "SP-998"):  # itself, one merged into another, one that isn't there
             self.assertEqual(found(flows=[{**call, "see": see}, record]), {"model-see": {f"call: {see}"}})
         self.assertEqual(found(flows=[{**call, "note": "Signed by the QZX"}, {**record, "test": "Ask WQY"}]),
@@ -154,7 +164,115 @@ class Rules(unittest.TestCase):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
         elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-routes", "model-headings", "model-see", "model-abbreviations"}
-        self.assertEqual(set(cases) | elsewhere, set(rules.RULES), "every rule has a case here")
+        self.assertEqual(set(cases) | elsewhere | FORM, set(rules.RULES), "every rule has a case here or in class Form")
+
+
+class Form(unittest.TestCase):
+    """A real pattern, broken one way at a time. Until 24 December 2026 most of these faults passed."""
+
+    def setUp(self):
+        self.pattern = copy.deepcopy(rules.load_patterns()["SP-056"])
+        self.model = self.pattern["architecture"]
+        self.sound = self.found()
+
+    def found(self):
+        return {rule: items for rule, items in rules.findings(self.pattern, rules.withdrawn_controls()).items() if rule in FORM}
+
+    def expect(self, rule, *items):
+        self.assertEqual(self.found().get(rule, set()) - self.sound.get(rule, set()), set(items))
+
+    def test_the_pattern_is_sound_as_it_stands(self):
+        accepted = rules.read_record()["kept"].get("SP-056", {})
+        self.assertEqual(self.sound, {rule: set(items) for rule, items in accepted.items() if rule in FORM})
+
+    def test_no_model(self):
+        del self.pattern["architecture"]
+        self.expect("model", "none")
+
+    def test_a_step_without_a_test_or_with_one_that_expects_nothing(self):
+        first, second = self.model["flows"][:2]
+        del first["test"]
+        second["test"] = "Try the step and see."
+        self.expect("model-tests", first["id"], second["id"])
+
+    def test_an_icon_the_website_does_not_have(self):
+        self.model["flows"][0]["icon"] = "osa_unicorn"
+        self.model["zones"][0]["icon"] = "osa_dragon"
+        self.expect("model-icons", "osa_unicorn", "osa_dragon")
+
+    def test_a_part_with_nothing_to_do(self):
+        self.model["components"].append({"id": "spare", "zone": self.model["zones"][0]["id"]})
+        self.expect("model-parts", "spare")
+
+    def test_too_few_steps_with_a_critical_control(self):
+        critical = {c["id"] for c in self.pattern["controls"] if c["emphasis"] == "critical"}
+        for flow in self.model["flows"][3:]:
+            flow["controls"] = [c for c in flow["controls"] if c not in critical]
+        self.expect("model-tile", "fewer than four")
+
+    def test_size(self):
+        self.model["flows"] = self.model["flows"][:7]
+        self.pattern["threats"] = self.pattern["threats"][:9]
+        self.expect("size", "steps: 7, and the limits are 8 and 16", "threats: 9, and the limits are 10 and 18")
+
+    def test_length_and_sentences(self):
+        self.pattern["content"]["assumptions"] = "The vault " + "and the backup server " * 28 + "work."
+        self.expect("length", "assumptions: 115, and the limits are 30 and 110")
+        self.expect("sentence-length", "115 words: The vault and the backup server and the ...")
+
+    def test_controls(self):
+        first, second = self.pattern["controls"][:2]
+        del first["tier"], first["functions"]
+        self.expect("control-fields", f"{first['id']} tier", f"{first['id']} functions")
+        areas = self.pattern["content"]["keyControlAreas"]
+        self.pattern["content"]["keyControlAreas"] = [area.replace(second["id"], "") for area in areas]
+        self.expect("text-names-controls", second["id"])
+
+    def test_a_threat_without_a_status(self):
+        del self.pattern["threats"][0]["status"]
+        self.expect("threat-status", self.pattern["threats"][0]["id"])
+
+    def test_related_patterns(self):
+        first = self.pattern["relatedPatterns"][0]
+        del self.pattern["relatedPatternBoundaries"][first]
+        self.pattern["relatedPatternBoundaries"]["SP-001"] = "A pattern that is not in the list."
+        self.pattern["legend"] += " See SP-004."
+        self.expect("related-boundaries", first, "SP-001")
+        self.expect("patterns-in-use", "SP-004")
+
+    def test_words(self):
+        self.pattern["legend"] += " A robust vault \u2014 and not just that."
+        self.expect("plain-words", "robust", "\u2014", "not just")
+
+    def test_addresses_dates_area_and_authors(self):
+        about = self.pattern["metadata"]
+        self.pattern["diagram"]["svg"] = "/images/sp-056.svg"
+        about.update(datePublished="December", classification="Infrastructure", authors=["Claude"])
+        self.expect("addresses", "/images/sp-056.svg")
+        self.expect("dates", f"December and {about['dateModified']}")
+        self.expect("area", "Infrastructure")
+        self.expect("authors", "Claude")
+        about.update(datePublished="2026-01-05", dateModified="2026-01-06", release="25.12")
+        self.expect("dates", "release 25.12, changed 2026-01-06")
+
+
+class Status(unittest.TestCase):
+    @staticmethod
+    def pattern(status, *reviewers):
+        return {"metadata": {"status": status, "authors": ["Vitruvius", "Spinoza"], "reviewers": list(reviewers)}}
+
+    def test_a_new_pattern_is_a_draft(self):
+        self.assertIsNone(rules.status_problem(None, self.pattern("draft")))
+        self.assertIn("a new pattern is a draft", rules.status_problem(None, self.pattern("active", "Aurelius")))
+
+    def test_leaving_draft_takes_a_reviewer_besides_the_authors(self):
+        draft = self.pattern("draft")
+        self.assertIsNone(rules.status_problem(draft, self.pattern("active", "Aurelius")))
+        for reviewers in ((), ("Spinoza",)):
+            self.assertIn("leaves draft", rules.status_problem(draft, self.pattern("active", *reviewers)))
+
+    def test_a_pattern_that_was_never_a_draft_is_left_alone(self):
+        self.assertIsNone(rules.status_problem(self.pattern("active"), self.pattern("published")))
 
 
 class OpenItems(unittest.TestCase):
@@ -183,8 +301,11 @@ class OpenItems(unittest.TestCase):
 
 class Numbers(unittest.TestCase):
     def test_a_reserved_number_is_taken(self):
-        self.assertEqual(rules.number_problems(["SP-001", "SP-900"], {"SP-901": "Aurelius"}), [])
-        self.assertIn("Aurelius", rules.number_problems(["SP-900"], {"SP-900": "Aurelius"})[0])
+        entry = {"by": "Aurelius", "title": "A Thing", "summary": GOOD["summary"], "area": rules.AREAS[0]}
+        self.assertEqual(rules.number_problems(["SP-001", "SP-900"], {"SP-901": entry}), [])
+        self.assertIn("Aurelius reserved", rules.number_problems(["SP-900"], {"SP-900": entry})[0])
+        for wrong in ({"by": "Claude"}, {"title": ""}, {"summary": "Short."}, {"area": "Elsewhere"}):
+            self.assertIn("its entry", rules.number_problems([], {"SP-901": {**entry, **wrong}})[0])
 
 
 class Dates(unittest.TestCase):

@@ -3,412 +3,1557 @@
   "id": "SP-046",
   "slug": "external-attack-surface-management",
   "title": "External Attack Surface Management",
-  "description": "Comprehensive pattern for discovering, monitoring, and managing an organisation's internet-facing digital assets. Covers automated asset discovery, DNS and domain hygiene, continuous exposure assessment, cloud and API surface management, certificate lifecycle, third-party surface monitoring, risk-based remediation, and programme governance. Aligns with NCSC Active Cyber Defence 2.0 and addresses the fundamental premise that you cannot protect what you cannot see. Maps 28 NIST 800-53 controls across asset management, risk assessment, boundary protection, and continuous monitoring domains.",
+  "description": "Security architecture for seeing your organisation from the internet as an attacker does, and closing what shouldn't be there. Covers finding domains, addresses, certificates, cloud accounts, APIs and leaked sign-ins, confirming who owns each one, getting authority before a test, and proving from outside that a finding is closed. Maps 38 NIST 800-53 controls to the steps where they act. Use it for any organisation that has grown past a handful of internet-facing systems.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-046",
   "metadata": {
-    "release": "2.0",
+    "release": "26.12",
     "status": "active",
     "type": "pattern",
     "classification": "Risk Management & Monitoring",
     "datePublished": "2026-02-13",
-    "dateModified": "2026-12-23",
+    "dateModified": "2026-12-24",
     "authors": [
       "Spinoza",
       "Vitruvius"
     ],
-    "provenance": "Developed following the UK NCSC's Active Cyber Defence 2.0 programme, which trialled ten commercial EASM products against UK public sector infrastructure and published a buyer's guide for organisational adoption. Informed by the reality that modern attack surfaces extend far beyond the network perimeter: cloud resources, shadow IT, acquired company infrastructure, third-party integrations, and forgotten test environments create exposure that traditional vulnerability scanning cannot discover. The NCSC's retirement of Web Check and Mail Check services by March 2026 signals the maturation of commercial EASM and the expectation that organisations will adopt these capabilities independently."
+    "provenance": "Developed from the UK NCSC's Active Cyber Defence 2.0 work on external attack surface management and its buyer's guide of September 2025. The NCSC retired its own Web Check and Mail Check services on 31 March 2026 and recommended commercial products in their place. Rebuilt as a model in December 2026 against the NCSC's buyer's guide, the CA/Browser Forum's Baseline Requirements 2.3.2, NIST SP 800-81 Rev. 3 and the Computer Misuse Act 1990.",
+    "reviewers": []
   },
   "diagram": {
-    "svg": "/images/sp-046-external-attack-surface-management.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-046-external-attack-surface-management.svg"
   },
-  "content": {
-    "description": "Every organisation has an external attack surface: the totality of internet-facing assets, services, and information that an adversary can discover and potentially exploit. This surface is far larger than most organisations believe. It includes not just the web servers and email gateways that the security team manages, but the test environment that a developer spun up eighteen months ago and forgot about, the subdomain that still points to a deprovisioned cloud service, the API endpoint that was never documented, the TLS certificate that expired last Tuesday, and the S3 bucket that a contractor configured as public during a proof of concept.\n\nExternal Attack Surface Management (EASM) is the discipline of continuously discovering, inventorying, analysing, and remediating this exposure from the outside in -- adopting the attacker's perspective rather than relying on internal asset registers that are invariably incomplete. The premise is simple: you cannot protect what you cannot see. Internal asset inventories capture what was intentionally deployed; EASM discovers what actually exists.\n\nThe discipline operates on a continuous cycle. Discovery uses DNS enumeration, certificate transparency logs, port scanning, web crawling, cloud resource enumeration, and OSINT techniques to identify every internet-facing asset associated with the organisation. Classification determines what each asset is, who owns it, and whether it should be exposed. Analysis assesses the security posture of each asset: software versions, TLS configuration, open ports, default credentials, information leakage, and known vulnerabilities. Prioritisation ranks exposures by risk: a publicly accessible database server with default credentials on a production domain is a different risk to an expired certificate on an internal documentation site. Remediation closes the gaps through patching, reconfiguration, decommissioning, or access restriction.\n\nThe UK National Cyber Security Centre's Active Cyber Defence 2.0 programme has validated this approach at national scale, trialling ten commercial EASM products against UK public sector infrastructure and publishing a buyer's guide for organisational adoption. The NCSC's decision to retire its own Web Check and Mail Check services reflects the market's maturation: EASM is no longer a niche capability but a baseline expectation for any organisation serious about managing its risk.\n\nThis pattern addresses EASM as a security programme, not a tool procurement exercise. Tools are necessary but insufficient -- the value lies in the governance, processes, and integration that turn continuous discovery into continuous improvement.",
-    "keyControlAreas": [
-      "Asset Discovery and Continuous Inventory (CM-08, CM-13, PM-05, RA-09): The foundation of EASM is knowing what you have. CM-08 (System Component Inventory) requires a complete, accurate, and continuously updated inventory of all internet-facing assets -- but the critical insight is that the inventory must be built from the outside in, not the inside out. Traditional asset registers reflect intended deployments; EASM discovery reveals actual exposure. The inventory must cover: domains and subdomains (including wildcard DNS), IP address ranges (owned and cloud-allocated), cloud resources across all providers (compute, storage, databases, serverless functions), APIs and webhooks, email infrastructure, VPN endpoints, remote access gateways, and any other internet-reachable service. CM-13 (Data Action Mapping) maps data flows across the external surface: which assets process, store, or transmit sensitive data, and which are internet-facing purely for availability. PM-05 (System Inventory) maintains the authoritative register at programme level -- reconciling EASM discovery results against the approved inventory to identify unauthorised assets (shadow IT), orphaned assets (no known owner), and drift (assets that have changed from their approved configuration). RA-09 (Criticality Analysis) classifies each discovered asset by business criticality: crown jewel systems that would cause significant harm if compromised versus low-value assets where the risk of exposure is tolerable. Discovery must run continuously, not quarterly -- the attack surface changes every time someone deploys a cloud resource, registers a subdomain, or exposes a new API.",
-      "DNS and Domain Hygiene (SC-20, CM-02, CM-03): DNS is the front door of the attack surface and the most common source of EASM findings. SC-20 (Secure Name/Address Resolution Service) governs DNS security: DNSSEC deployment to prevent DNS spoofing, monitoring of certificate transparency logs for rogue certificate issuance against your domains, and continuous enumeration of subdomains to detect new entries that may indicate shadow IT or compromise. The most critical DNS risk is subdomain takeover: when a DNS record points to a cloud service (Azure, AWS, GitHub Pages, Heroku) that has been deprovisioned, an attacker can claim that service and serve content under your domain. This is trivially exploitable and gives the attacker a trusted position for phishing, cookie theft, and credential harvesting. CM-02 (Baseline Configuration) establishes the approved DNS configuration: which domains are registered, which subdomains should exist, which DNS providers are authorised, and what records are expected. Any deviation from baseline triggers investigation. CM-03 (Configuration Change Control) ensures DNS changes go through a controlled process: subdomain creation, DNS record modification, and domain registration changes must be logged and approved. Monitor domain registration expiry dates -- lapsed domains can be re-registered by attackers. Monitor for typosquatting and lookalike domains that could be used for phishing campaigns. DMARC, SPF, and DKIM records must be monitored continuously -- misconfiguration enables email spoofing and degrades trust in the organisation's communications.",
-      "Continuous Vulnerability and Exposure Assessment (RA-05, CA-07, SI-04, RA-03): EASM goes beyond traditional vulnerability scanning by assessing the full spectrum of external exposure. RA-05 (Vulnerability Monitoring and Scanning) provides the baseline: regular scanning of all internet-facing assets for known vulnerabilities, misconfigurations, and deprecated software. But EASM assessment is broader: it includes detecting exposed administrative interfaces (login pages, management consoles, phpMyAdmin, Kubernetes dashboards), default credentials on internet-facing services, information leakage through HTTP headers (server version strings, framework identifiers), verbose error pages that reveal internal paths and stack traces, directory listings that expose file structures, and metadata in public documents (author names, internal paths, software versions). CA-07 (Continuous Monitoring) ensures assessment is not a point-in-time exercise but a continuous process: the external surface must be re-assessed at least daily for critical assets and weekly for the full estate. SI-04 (System Monitoring) extends to monitoring for changes in the external surface: new open ports, new services, changed TLS configurations, and newly published content that was not there yesterday. RA-03 (Risk Assessment) frames each finding in business context: a critical vulnerability on an internet-facing production database is a different risk to the same vulnerability on an internal documentation server that happens to be reachable from the internet. Not all findings are equal; not all require immediate remediation.",
-      "Cloud and API Surface Management (AC-20, SA-09, SC-07, AC-17): Cloud environments are where attack surface sprawl is worst. AC-20 (Use of External Systems) governs connections to cloud platforms -- every cloud account, subscription, and project must be enumerated and monitored for internet-facing resources. The most common cloud EASM findings are: publicly accessible storage (S3 buckets, Azure Blobs, GCP Cloud Storage) containing sensitive data, exposed cloud databases (RDS, CosmosDB) with default or weak authentication, Kubernetes dashboards and Docker registries accessible without authentication, serverless function URLs exposed to the internet, and cloud management APIs accessible from outside the corporate network. SA-09 (External System Services) extends to SaaS applications: every SaaS tool adopted by the organisation creates external surface through SSO integrations, API connections, and data sharing. SC-07 (Boundary Protection) is challenged by cloud architectures where the traditional network perimeter dissolves -- the boundary is now identity and policy, not firewalls. EASM must monitor the effective boundary: what is actually reachable from the internet regardless of where it is hosted. AC-17 (Remote Access) covers the VPN endpoints, jump servers, and remote desktop gateways that are necessarily internet-facing and therefore part of the attack surface. API sprawl is a growing concern: organisations expose REST APIs, GraphQL endpoints, and webhooks that may not appear in any asset register but are discoverable through enumeration. Every API endpoint is an attack surface entry point.",
-      "Certificate and TLS Lifecycle Management (SC-23, SC-20, IA-09): TLS certificates are both a security control and an attack surface. SC-23 (Session Authenticity) requires valid, correctly configured TLS on all internet-facing services -- but EASM reveals the gap between intention and reality: expired certificates causing browser warnings that train users to click through security prompts, certificates issued for internal hostnames that reveal infrastructure details, wildcard certificates that may be shared across trust boundaries, and weak cipher configurations that enable downgrade attacks. SC-20 (Secure Name/Address Resolution) includes monitoring certificate transparency logs: every certificate issued for your domains appears in public CT logs, and monitoring these logs detects rogue or unexpected certificate issuance that may indicate domain compromise or unauthorised services. IA-09 (Service Identification and Authentication) ensures that services authenticating to each other across the internet use strong, current certificates with proper chain validation. Maintain a complete certificate inventory: every certificate associated with every domain, including certificates on cloud services, CDNs, load balancers, and third-party platforms hosting content under your domains. Set alerting thresholds: certificates expiring within 30 days trigger renewal, certificates with weak keys or deprecated signature algorithms trigger replacement. Automated certificate management (ACME/Let's Encrypt) reduces expiry risk but must be monitored to ensure renewal processes are functioning.",
-      "Third-Party and Supply Chain Surface (SA-09, SA-04, PM-16): Your attack surface does not end at your boundary. SA-09 (External System Services) extends EASM to third-party services: hosting providers, CDN vendors, SaaS platforms, and managed service providers all contribute to your effective attack surface. When a third party hosts content or services under your domain, their security posture is your security posture. SA-04 (Acquisition Process) requires EASM considerations in vendor selection: does the vendor practice good security hygiene on the infrastructure that will serve your customers? Can you monitor the security posture of services hosted on your behalf? Include EASM-derived security requirements in vendor contracts. PM-16 (Threat Awareness Program) integrates external threat intelligence with EASM: monitoring dark web marketplaces for leaked credentials associated with your domains, tracking threat actor interest in your industry and infrastructure, and correlating EASM findings with known exploitation campaigns. Supply chain EASM also covers open-source dependencies in internet-facing applications: SBOMs (Software Bills of Materials) for web applications, API services, and public-facing platforms enable rapid assessment when a new library vulnerability is disclosed. The SolarWinds, Log4j, and MOVEit incidents demonstrated that supply chain compromise often manifests as external surface exposure.",
-      "Remediation Prioritisation and Response (RA-07, SI-02, IR-04, SI-05): EASM generates findings at scale; the challenge is prioritising remediation effectively. RA-07 (Risk Response) defines the remediation framework: critical findings on internet-facing assets blocked within minutes and fixed within hours, other updates to internet-facing services within 5 days as the NCSC advises, and the rest within 14 days -- but these SLAs must be calibrated to actual exploitability, not just CVSS scores. A medium-severity vulnerability on an internet-facing asset with no authentication may be more urgent than a critical vulnerability on an internal system behind a VPN. SI-02 (Flaw Remediation) covers the actual fix: patching, reconfiguration, access restriction, or decommissioning. The most effective EASM remediation is often the simplest: remove the asset from the internet. If it does not need to be internet-facing, make it internal. SI-05 (Security Alerts, Advisories, and Directives) integrates EASM with vulnerability intelligence: when a new zero-day is published, immediately cross-reference against the EASM inventory to identify exposed instances. IR-04 (Incident Handling) is triggered when EASM discovers evidence of active compromise: defaced pages, cryptominer scripts, command-and-control beacons, or data exfiltration indicators on internet-facing assets. EASM-discovered findings should feed directly into the vulnerability management programme (SP-038) and security monitoring (SP-031) rather than operating as a separate remediation stream.",
-      "EASM Programme Governance and Metrics (CA-02, PM-14, AU-02, AU-12, CM-11): EASM is a programme, not a tool. CA-02 (Control Assessments) evaluates EASM effectiveness: is discovery complete (what percentage of known assets does the tool find?), are findings accurate (what is the false positive rate?), and is remediation timely (what percentage of findings are resolved within SLA?). PM-14 (Testing, Training, and Monitoring) validates the programme through red team exercises: commission external penetration testers to discover assets and compare their findings against the EASM platform's inventory -- the gap reveals blind spots. AU-02 (Event Logging) and AU-12 (Audit Record Generation) require that all EASM discovery, analysis, and remediation actions are logged: what was found, when, what action was taken, by whom, and whether it was resolved. CM-11 (User-Installed Software) addresses shadow IT: software and services deployed by users or departments outside IT governance that create external exposure. EASM governance metrics should include: total discovered assets versus approved inventory (delta indicates shadow IT), mean time to discover new assets, mean time to remediate findings by severity, coverage percentage (what proportion of the external surface is monitored), and trend analysis (is the unmanaged surface growing or shrinking). Report metrics to the CISO monthly and to the board quarterly. EASM is not a project with an end date -- it is a continuous capability that must be funded, staffed, and measured like any other security function."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "security",
+        "name": "Security services",
+        "trust": "Confidential: lists every weakness",
+        "icon": "osa_server_monitor"
+      },
+      {
+        "id": "exposed",
+        "name": "Exposed systems",
+        "trust": "Reachable from any internet address",
+        "icon": "osa_server_web",
+        "protected": true
+      },
+      {
+        "id": "names",
+        "name": "Domains and certificates",
+        "trust": "Third-party accounts that control names",
+        "icon": "osa_dns"
+      },
+      {
+        "id": "public",
+        "name": "Public sources",
+        "trust": "Open to everyone, attackers included",
+        "icon": "osa_globe"
+      }
     ],
-    "assumptions": "The organisation has internet-facing assets including web applications, email services, APIs, and cloud resources. A vulnerability management programme exists or is being established (see SP-038). DNS administration is performed by the organisation or a managed provider. The organisation has cloud deployments across one or more providers. Budget exists for commercial EASM tooling -- the NCSC buyer's guide provides selection criteria. A security operations capability exists to consume and act on EASM findings (see SP-031). The organisation understands its domain portfolio and registered IP ranges as a starting point for discovery seed configuration.",
-    "typicalChallenges": "The most common challenge is the volume of findings: initial EASM discovery typically reveals far more internet-facing assets than the organisation knew about, and the backlog of findings can overwhelm remediation capacity. False positives consume analyst time -- EASM tools that report every open port without context generate noise. Asset ownership is often unclear: discovered assets may belong to departments, acquired companies, or long-departed employees, and nobody wants to take responsibility for remediating them. Cloud environments are particularly challenging: developers can create internet-facing resources in minutes, faster than EASM can discover them. Multi-cloud and hybrid environments multiply the discovery challenge. Third-party hosted services under your domains are visible to EASM but may not be within your remediation control. Legacy infrastructure that cannot be patched or reconfigured but must remain internet-facing requires compensating controls. EASM tool sprawl: organisations may end up with overlapping tools from different vendors covering different parts of the surface. Integration with existing security tools (SIEM, SOAR, vulnerability scanners, CMDB) requires effort to avoid duplicate findings and conflicting priorities.",
-    "indications": "Every organisation with internet-facing assets should practice some form of EASM. It is particularly critical for: organisations that have grown through acquisition (inherited infrastructure is a major source of unknown exposure), organisations with significant cloud deployments across multiple providers, regulated industries where external exposure creates compliance risk (financial services, healthcare, government), organisations that have experienced breaches originating from unknown or forgotten internet-facing assets, enterprises with decentralised IT where business units deploy their own cloud resources, organisations with large domain portfolios (hundreds of domains and subdomains), and any organisation subject to the UK NCSC's Active Cyber Defence programme or equivalent national cyber security frameworks.",
-    "contraIndications": "Very small organisations with a handful of well-understood internet-facing services (a single website, an email service) may not justify commercial EASM tooling -- manual monitoring with free tools (Shodan, crt.sh, SecurityTrails) may suffice. Organisations with no internet-facing assets (air-gapped environments) have no external attack surface to manage. However, even organisations that believe they have no internet presence should verify that assumption through at least one baseline discovery scan.",
-    "threatResistance": "External Attack Surface Management directly counters the reconnaissance phase of the attack lifecycle -- the phase where adversaries discover your exposed assets, often using the same techniques as EASM tools. Subdomain takeover is prevented through continuous DNS monitoring that detects dangling records before an attacker can claim them (SC-20, CM-02). Shadow IT exposure is discovered and remediated before adversaries find it, closing the gap between what the organisation thinks is exposed and what actually is (CM-08, CM-11). Cloud resource misconfiguration -- the source of some of the most damaging data breaches of the past decade -- is detected through continuous cloud surface enumeration that catches public storage, exposed databases, and open management interfaces (AC-20, SC-07). Expired certificates and weak TLS configurations that enable interception are detected and remediated before they can be exploited (SC-23). Supply chain surface exposure is monitored to detect when third-party security failures create risk for your organisation (SA-09, PM-16). The fundamental principle: if you discover your exposure before the attacker does, you can fix it before it is exploited."
+    "components": [
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Accountable for the scope of discovery, and authorises each active test in writing.",
+        "answersFor": [
+          "CA-02",
+          "CA-07",
+          "PL-04",
+          "PM-05",
+          "RA-03",
+          "SA-04"
+        ]
+      },
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for each exposed system in their name: justifies it, fixes it or removes it.",
+        "answersFor": [
+          "AC-14",
+          "AC-22",
+          "CM-07",
+          "RA-07",
+          "RA-09",
+          "SA-09",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Operates the domains, DNS records, certificates and gateways, and removes a record before its resource.",
+        "answersFor": [
+          "AC-06",
+          "AC-17",
+          "CM-03",
+          "CM-05",
+          "CM-06",
+          "SC-07",
+          "SC-08",
+          "SC-17",
+          "SC-20",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Makes every API check its caller, and keeps internal details out of error messages.",
+        "answersFor": [
+          "AC-03",
+          "IA-09",
+          "SI-11"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Runs the exposure platform, investigates new exposures and starts the response to a leak.",
+        "answersFor": [
+          "AU-06",
+          "AU-13",
+          "CM-08",
+          "IR-04",
+          "PM-16",
+          "RA-05",
+          "SC-28",
+          "SI-04",
+          "SI-05"
+        ]
+      },
+      {
+        "id": "identity-administrator",
+        "name": "Identity Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Revokes leaked credentials, ends their sessions and enforces the second factor.",
+        "answersFor": [
+          "AC-02",
+          "IA-02",
+          "IA-05"
+        ]
+      },
+      {
+        "id": "platform",
+        "name": "Exposure platform",
+        "zone": "security",
+        "kind": "system",
+        "icon": "osa_radar",
+        "description": "Finds what you have on the internet, records who owns it and checks it from outside."
+      },
+      {
+        "id": "discovery",
+        "name": "Discovery",
+        "zone": "security",
+        "kind": "service",
+        "icon": "osa_search",
+        "description": "Reads public records and your own cloud accounts for names and addresses.",
+        "partOf": "platform"
+      },
+      {
+        "id": "register",
+        "name": "Exposure register",
+        "zone": "security",
+        "kind": "database",
+        "icon": "osa_checklist",
+        "description": "One entry for each name and address, with its owner, the proof and the authority to test.",
+        "partOf": "platform"
+      },
+      {
+        "id": "scanner",
+        "name": "Outside scanner",
+        "zone": "security",
+        "kind": "service",
+        "icon": "osa_scan",
+        "description": "Tests only the entries that have an owner and a current authority.",
+        "partOf": "platform"
+      },
+      {
+        "id": "findings",
+        "name": "Findings platform",
+        "zone": "security",
+        "kind": "service",
+        "icon": "osa_dashboard",
+        "description": "The queue that SP-038 runs: ranks each finding, sets its due time and tracks the fix."
+      },
+      {
+        "id": "sign-in",
+        "name": "Sign-in service",
+        "zone": "security",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Holds the accounts, and ends their sessions and tokens."
+      },
+      {
+        "id": "systems",
+        "name": "Internet-facing systems",
+        "zone": "exposed",
+        "kind": "system",
+        "icon": "osa_server_web",
+        "description": "Everything of yours that answers on the internet, wherever it is hosted."
+      },
+      {
+        "id": "sites",
+        "name": "Sites and servers",
+        "zone": "exposed",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "Websites, mail and file transfer servers, test systems included.",
+        "partOf": "systems"
+      },
+      {
+        "id": "apis",
+        "name": "APIs",
+        "zone": "exposed",
+        "kind": "service",
+        "icon": "osa_api",
+        "description": "Interfaces that programs call, including old versions.",
+        "partOf": "systems"
+      },
+      {
+        "id": "access",
+        "name": "Remote access gateways",
+        "zone": "exposed",
+        "kind": "service",
+        "icon": "osa_vpn",
+        "description": "VPN gateways, remote desktops and management pages.",
+        "partOf": "systems"
+      },
+      {
+        "id": "hosted",
+        "name": "Supplier-run services",
+        "zone": "exposed",
+        "kind": "service",
+        "icon": "osa_supplier",
+        "description": "Services under your name that a supplier operates.",
+        "partOf": "systems"
+      },
+      {
+        "id": "cloud-accounts",
+        "name": "Cloud accounts",
+        "zone": "exposed",
+        "kind": "system",
+        "icon": "osa_cloud",
+        "description": "Every account, subscription and project that can open something to the internet."
+      },
+      {
+        "id": "registrar",
+        "name": "Domain registrar",
+        "zone": "names",
+        "kind": "service",
+        "icon": "osa_ledger",
+        "description": "Holds the registration of each domain name. Whoever controls this account controls the name."
+      },
+      {
+        "id": "dns",
+        "name": "DNS service",
+        "zone": "names",
+        "kind": "service",
+        "icon": "osa_dns",
+        "description": "Publishes the records that say where each name leads."
+      },
+      {
+        "id": "authority",
+        "name": "Certificate authority",
+        "zone": "names",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "Issues certificates to whoever shows control of the name."
+      },
+      {
+        "id": "public-records",
+        "name": "Public records",
+        "zone": "public",
+        "kind": "data-asset",
+        "icon": "osa_log",
+        "description": "Certificate logs, DNS answers, registration data and scan databases."
+      },
+      {
+        "id": "leak-sources",
+        "name": "Public code and breach data",
+        "zone": "public",
+        "kind": "data-asset",
+        "icon": "osa_code",
+        "description": "Places where your passwords and keys turn up after a mistake or a theft."
+      }
+    ],
+    "map": [
+      "public-records leak-sources . authority dns registrar",
+      ". . cloud-accounts systems systems .",
+      "findings platform platform . sign-in .",
+      "security-operations security-manager developer service-owner identity-administrator platform-engineer"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "find",
+        "name": "Find and confirm"
+      },
+      {
+        "id": "check",
+        "name": "Check from outside"
+      },
+      {
+        "id": "act",
+        "name": "Close and prove"
+      }
+    ],
+    "flows": [
+      {
+        "id": "accounts",
+        "phase": "set",
+        "from": "platform-engineer",
+        "to": "registrar",
+        "does": "Protect the domain accounts",
+        "note": "Each account found gets SP-061's controls; registry lock read back over RDAP",
+        "test": "Read the RDAP record of each main name. Expect server locks on update, transfer and deletion.",
+        "see": "SP-061",
+        "icon": "osa_padlock",
+        "controls": [
+          "IA-02",
+          "AC-02",
+          "AC-06",
+          "CM-05",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "issuers",
+        "phase": "set",
+        "from": "platform-engineer",
+        "to": "dns",
+        "does": "Restrict certificate issuers",
+        "note": "CAA and DNSSEC, as built in SP-061, on every domain and every parked name",
+        "test": "Look up CAA and DNSSEC for every domain in the register. Expect both on each one, parked names included.",
+        "see": "SP-061",
+        "icon": "osa_policy",
+        "controls": [
+          "SC-17",
+          "SC-20",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "renew",
+        "phase": "set",
+        "from": "systems",
+        "to": "authority",
+        "does": "Renew certificates automatically",
+        "note": "ACME with renewal information (RFC 9773); alert at a third of the life left",
+        "test": "Block renewal on a test site. Expect an alert once a third of the certificate's life is left.",
+        "see": "SP-057",
+        "icon": "osa_certificate",
+        "controls": [
+          "SC-17",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "search",
+        "phase": "find",
+        "from": "platform",
+        "to": "public-records",
+        "does": "Search the public records",
+        "note": "CT logs, DNS, registration and scan data over HTTPS; targets not contacted",
+        "test": "Publish a test name with a certificate and tell nobody. Expect it in the register within a day.",
+        "icon": "osa_search",
+        "controls": [
+          "CM-08",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "cloud",
+        "phase": "find",
+        "from": "platform",
+        "to": "cloud-accounts",
+        "does": "List what each cloud exposes",
+        "note": "Read-only role per account, settings only: addresses, storage, functions, DNS",
+        "test": "Open a public storage bucket in a test account. Expect it in the register by the next day.",
+        "see": "SP-011",
+        "icon": "osa_cloud",
+        "controls": [
+          "CM-08",
+          "PM-05",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "owner",
+        "phase": "find",
+        "from": "service-owner",
+        "to": "platform",
+        "does": "Confirm who owns each system",
+        "note": "Proof from registrar, cloud account or contract, dated; none means no test",
+        "test": "Pick five entries in the register. Expect a named owner and dated proof of ownership for each.",
+        "icon": "osa_checklist",
+        "controls": [
+          "CM-08",
+          "PM-05",
+          "RA-09",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "authorise",
+        "phase": "find",
+        "from": "security-manager",
+        "to": "platform",
+        "does": "Authorise the active tests",
+        "note": "Signed scope: targets, methods, end date and the supplier's consent",
+        "test": "Add an address with no owner to the scan list. Expect the scanner to skip it and report it.",
+        "see": "SP-035",
+        "icon": "osa_approval",
+        "controls": [
+          "CA-02",
+          "PL-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "scan",
+        "phase": "check",
+        "from": "platform",
+        "to": "systems",
+        "does": "Check for exposure from outside",
+        "note": "Owner rechecked, then ports, certificates, versions, storage; daily, fixed IPs",
+        "test": "Open a database port on a test server. Expect a finding with its address and owner by the next day.",
+        "see": "SP-038",
+        "icon": "osa_radar",
+        "controls": [
+          "RA-05",
+          "CA-07",
+          "CM-06",
+          "AC-22",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "anonymous",
+        "phase": "check",
+        "from": "platform",
+        "to": "systems",
+        "does": "Call each API without a sign-in",
+        "note": "GET only, no token; routes from the OpenAPI file and crawling; 401 expected",
+        "test": "Request ten routes with no token. Expect 401 from each one that isn't registered as public.",
+        "see": "SP-030",
+        "icon": "osa_api",
+        "controls": [
+          "AC-03",
+          "AC-14",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "leaks",
+        "phase": "check",
+        "from": "platform",
+        "to": "leak-sources",
+        "does": "Search for leaked credentials",
+        "note": "Public code and breach notices for verified domains; no sign-in attempted",
+        "test": "Put a decoy key in a public repository. Expect an alert within an hour, and no sign-in with the key by your own tools.",
+        "icon": "osa_search",
+        "controls": [
+          "AU-13",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "check",
+        "from": "platform",
+        "to": "security-operations",
+        "does": "Investigate each new exposure",
+        "note": "Alert on a new name, port, certificate or leak, with owner and first-seen time",
+        "test": "Order a certificate for a test name outside the usual process. Expect an analyst to ask about it that day.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "SI-04",
+          "IR-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "revoke",
+        "phase": "act",
+        "from": "identity-administrator",
+        "to": "sign-in",
+        "does": "Revoke the leaked credential",
+        "note": "Disable or replace, end sessions and tokens, check sign-ins since the leak",
+        "test": "Report a test account's password as leaked. Expect the password, sessions and tokens to stop working.",
+        "see": "SP-036",
+        "icon": "osa_key",
+        "controls": [
+          "IA-05",
+          "AC-02",
+          "AU-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "handover",
+        "phase": "act",
+        "from": "platform",
+        "to": "findings",
+        "does": "Hand over each finding",
+        "note": "Asset, owner, exposure, evidence and a repeatable outside test, sent by API",
+        "test": "Follow one finding to its ticket. Expect an owner, the evidence, the test and a due time from SP-038.",
+        "see": "SP-038",
+        "icon": "osa_link",
+        "controls": [
+          "RA-07",
+          "RA-03",
+          "SI-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "record",
+        "phase": "act",
+        "from": "platform-engineer",
+        "to": "dns",
+        "does": "Remove the DNS record first",
+        "note": "CNAME, A or NS deleted before its resource; daily check for records left behind",
+        "test": "Delete a test site on a spare domain and leave its record. Expect a finding with an owner by the next day.",
+        "see": "SP-061",
+        "icon": "osa_dns",
+        "controls": [
+          "CM-03",
+          "CM-08",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "remove",
+        "phase": "act",
+        "from": "service-owner",
+        "to": "systems",
+        "does": "Remove what isn't needed",
+        "note": "Service stopped or port closed; management pages moved behind the gateway",
+        "test": "Ask why five open ports are open. Expect a current reason and owner for each, or a closed port.",
+        "see": "SP-016",
+        "icon": "osa_disposal",
+        "controls": [
+          "CM-07",
+          "SA-22",
+          "AC-17",
+          "SC-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "prove",
+        "phase": "act",
+        "from": "platform",
+        "to": "systems",
+        "does": "Prove the closure from outside",
+        "note": "Same test repeated from the internet; the finding closes on the result",
+        "test": "Mark a finding as fixed while the port is still open. Expect the next check to reopen it.",
+        "icon": "osa_test",
+        "controls": [
+          "RA-05",
+          "CA-07",
+          "IA-09",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps protect the accounts behind your names and certificates. The next find what you expose, confirm the owner and give authority to test. The checks then run from outside, and the last steps close each exposure and prove it. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Your organisation has more on the internet than its asset list says. A test site from an old project still answers. A name still leads to a cloud service you gave up. A supplier runs a page under your domain, and a developer's key sits in a public repository. An attacker finds these with public records and a scanner. This pattern has you look in the same way, first, and close what shouldn't be there.\n\nFinding a system is the easier half. The harder half is deciding whether it is yours, who answers for it and whether you may test it. So the pattern works in a fixed order. It reads public records and your own cloud accounts, and sends nothing to a system that may be someone else's. It confirms the owner. It gets written authority. Then it tests.\n\nThree accounts matter more than any server: your registrar, your DNS provider and your certificate authority. Whoever controls one of them can send your visitors elsewhere or obtain a certificate in your name. SP-061 says how to protect them. This pattern finds the accounts and names that were left out, and checks the protection from outside.\n\nThe best fix for an exposed system is often to remove it. If it has to stay, the finding goes to its owner through the process in SP-038, which sets every fix time. A leaked credential is revoked at once, whether or not anybody has used it. Each finding closes when the same test, run again from the internet, no longer finds the exposure.\n\nBuild from SP-061 Internet Edge, which protects the names and sites you know about. Check from this pattern, which looks for all the others and tests the result from the internet.",
+    "keyControlAreas": [
+      "Protect the domain accounts (IA-02, AC-02, AC-06, CM-05): SP-061 sets the protection: one registrar, hardware keys, a second approver and a registry lock. Here you find every registrar and DNS account it has to cover, including those an agency or an acquired company opened. Move their names to the protected registrar and close the old accounts. Then check from outside. A domain's public registration record (RDAP) lists its locks. For a name under registry lock, expect serverUpdateProhibited, serverTransferProhibited and serverDeleteProhibited. Some country registries offer neither, so ask the registrar about those names.",
+      "Restrict certificate issuers (SC-17, SC-20): SP-061 builds the CAA records and signs the zones. Check that every domain in the register has both. On a domain you don't use, the CAA record should allow no authority. From 15 March 2027 every public authority has to honour a CAA record that names your account with it (RFC 8657). Since March 2026 they have to validate DNSSEC signatures too, so a forged answer in a signed zone fails.",
+      "Renew certificates automatically (SC-17, SC-08): A public certificate issued today lasts 200 days at most. The limit falls to 100 days on 15 March 2027 and to 47 days on 15 March 2029. SP-057 sets up the renewal with ACME, and the authority can say when to renew (RFC 9773). Alert when a third of the life is left. Check from outside the certificate each service presents, because a renewed file that nobody loaded still expires. SP-040 chooses the algorithms.",
+      "Find everything you expose (CM-08, PM-05, PM-16): Start with the domains, addresses, brands and company names you know. Search certificate logs, DNS and scan databases for more. Read every cloud account through a read-only role, since cloud addresses change faster than a scan can follow. Ask finance who pays hosting companies and registrars. Take storage names from your own accounts, since a guessed name may be someone else's. Compare the result with your asset list each week. Watch for new domains that imitate yours, and ask the registrar or the host to take down the harmful ones.",
+      "Confirm who owns each system (CM-08, PM-05, RA-09): Record a named owner for each entry, and the proof: the registrar's record, the cloud account or a contract. Note how much depends on the system. An entry that nobody claims goes to the security manager, who finds an owner. Close the system only when the proof shows it is yours. Check the proof again just before each test. A cloud address that was yours last week can belong to a stranger today.",
+      "Authorise the active tests (CA-02, PL-04): Treat anything your tools send to a system as a test: a port scan, a request to an API, a check for a flaw, a sign-in. Test only an entry with proof of ownership and a signed scope that is still in date. The company that owns the system signs. Where a supplier runs it, get the supplier's written consent too, and follow the cloud provider's testing rules. If a test reaches a system or data outside the scope, stop, copy nothing and tell the security manager. In the UK, section 1 of the Computer Misuse Act 1990 makes it an offence to try to reach a program or data when you know you have no permission. An attempt that fails still counts. Under section 17, consent has to come from someone entitled to control the access. The Act gives security testers no defence. Never sign in with a credential you have found, even to see whether it works. SP-035 covers the rules of engagement and the law in the EU and the US. Ask your lawyer about others.",
+      "Check for exposure from outside (RA-05, CA-07, CM-06, AC-22, SI-11): Check daily for open ports, expired certificates, old versions, public storage and sign-in pages. Use fixed addresses that your monitoring team knows. Look at what a visitor can read too, such as error pages that show internal paths and documents published by mistake. Compare each system with its approved settings. The owner tests for default passwords from inside.",
+      "Call each API without a sign-in (AC-03, IA-09, AC-14): Request every route that reads data, with no token. Record a reason for each route that is public on purpose. If a private record comes back, stop at the first one, note the route and the status, and keep none of the data. Test the routes that write or delete on a test copy, because an open one would change live data. Include old versions and forgotten host names. SP-030 fixes the API, and SP-032 covers its tokens.",
+      "Search for leaked credentials (AU-13): Search public code for your domain names, host names and key formats. Use a breach notice service that first verifies that a domain is yours, and then names the accounts in it that appear in known breaches. Check each password that a customer sets against a published list of leaked ones, sending only the first characters of its hash. Buy no stolen data. Breach records are personal data, so keep only what identifies the account. Some tools send a found key to its issuer to see whether it is live. Decide in advance whether to allow that.",
+      "Revoke the leaked credential (IA-05, AC-02, AU-06): Revoke first and investigate second. For staff, disable the account and end its sessions and tokens. If malware took the password, rebuild the computer before you set a new one, or that is stolen too. Look for a second factor or mail rule the attacker added. For a customer, end the sessions, require a new password, and explain why through the contact details you already hold. For a service key, disable the key, issue a new one and change every secret the old one could read. SP-057 covers that case. Then read the sign-in records from the day of the leak. A sign-in you can't explain is an incident, and SP-036 takes over.",
+      "Investigate each new exposure (SI-04, IR-04, SI-05): Alert on a new name, an open port or a certificate you didn't order. When a serious flaw is announced, search the register for the product. Treat a defaced page or a taken-over name as an incident.",
+      "Hand over each finding and prove the closure (RA-07, RA-03, SI-02, RA-05, CA-07): Send the asset, owner, evidence and outside test to the findings platform. SP-038 ranks the finding and sets the fix time. Say that anyone on the internet can reach the system. Keep one queue, so that no finding has two due times. When the owner reports the fix, run the same test again from the internet and close the finding on that result.",
+      "Remove the DNS record first (CM-03, CM-08): SP-061 has you delete a record before you give up the service behind it. Otherwise a stranger can claim the abandoned name or address and publish under your domain. To find the records left behind, compare every CNAME, address and name server record daily with what your accounts hold. A record that leads to something you gave up is a finding, and deleting the record closes it.",
+      "Remove what isn't needed (CM-07, SC-07, AC-17, SA-22): Ask of every exposed system whether the internet needs it. If not, switch it off or move it inside. Put management pages and remote desktops behind the access gateway in SP-037. Replace gateways, firewalls and routers that their maker no longer supports, as CISA ordered US federal agencies to do in February 2026.",
+      "Include your suppliers (SA-09, SA-04, SC-28): List the services that suppliers run under your name, and put the duty to fix findings into the contract. SP-042 covers the contract. The supplier of your exposure platform holds a list of your weaknesses, so ask how it encrypts your data, who can read it and when it is deleted."
+    ],
+    "assumptions": "You have domains, public addresses, cloud accounts and suppliers, and no complete list of them. Someone can speak for each part of the organisation when a system turns up. You run a process for fixing flaws. Attackers scan the whole internet all the time and read the same public records as you. Some of what you find will belong to somebody else.",
+    "typicalChallenges": "The first search finds far more than anyone expected, and nobody claims half of it. An acquired company's domains sit in the personal account of someone who left. A supplier refuses permission to scan, or takes weeks to answer. The tool reports systems that were never yours, and analysts stop reading its alerts. Teams delete a cloud service and forget its DNS record. A certificate renews and the server keeps presenting the old one. An owner closes the ticket and the port stays open.",
+    "indications": "Use this pattern when you have more domains, cloud accounts or suppliers than one person can keep in mind. It matters most after a merger, where business units buy their own cloud services, and where many old sites and campaigns share your domain. It suits an organisation that lost the NCSC's Web Check or Mail Check in March 2026.",
+    "contraIndications": "A small organisation with one website and hosted email can do most of this by hand. Turn on the second factor at the registrar, list your DNS records, subscribe to a certificate log alert and check the list every quarter. Fix the basics in SP-038 first if findings already wait for months, because a new source of findings adds to the queue. This pattern sees only what the internet can see. It won't show an intruder who is already inside, or a poisoned software update.",
+    "threatResistance": "The pattern removes the easy ways in: the forgotten server, the abandoned DNS record, the open storage bucket and the leaked key that still works. It makes your domain accounts hard to steal, and shows you a certificate you didn't order. Some risk remains. An attacker may find a new exposure before your next check. A flaw nobody knows of shows up in no scan. A country's domain registry can be compromised, and you can only detect the result.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Flaws are ranked, fixed and tracked in one queue.",
+        "pattern": "SP-038"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a plan, a leader and a way to reach them.",
+        "pattern": "SP-036"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone with the authority to sign has agreed to approve active tests.",
+        "pattern": "SP-035"
+      },
+      {
+        "kind": "environment",
+        "statement": "You know which cloud providers, registrars and DNS providers you pay."
+      }
+    ]
   },
   "examples": {
-    "Asset Discovery and Inventory": [
-      "Configure EASM tool with seed domains, IP ranges, and cloud account identifiers; initial discovery reveals 2,400 internet-facing assets against an approved inventory of 800 -- the delta of 1,600 unknown assets triggers a 90-day remediation programme",
-      "Establish weekly reconciliation between EASM discovery results and the CMDB; new assets discovered by EASM but not in the CMDB are flagged as shadow IT and assigned to the relevant business unit for review within 5 business days",
-      "Post-acquisition infrastructure audit: EASM scan of acquired company's domain portfolio discovers 47 active subdomains, 12 with critical vulnerabilities, 3 pointing to deprovisioned services vulnerable to takeover"
+    "Company After a Merger": [
+      "The search of public records starts from the acquired company's brands. Scans wait until the purchase closes and that company signs the scope",
+      "Domains turn up at four registrars and move to the group's own, under the protection in SP-061",
+      "Three records lead to cloud services that no longer exist, and are deleted first",
+      "Systems that nobody claims, and that the records show are the group's, are switched off after a written warning"
     ],
-    "DNS and Domain Hygiene": [
-      "Deploy certificate transparency log monitoring for all registered domains; receive alerts within 1 hour of any certificate issuance, enabling immediate investigation of unexpected certificates",
-      "Weekly subdomain enumeration identifies 3 CNAME records pointing to decommissioned Azure App Service instances; DNS records removed within 4 hours to prevent subdomain takeover",
-      "Implement DMARC at p=reject for all primary domains after 6-month monitoring period; monitor DMARC aggregate reports to detect spoofing attempts"
+    "University": [
+      "Departments run their own sites, so each one names an owner before its addresses join the scan list",
+      "Student projects get a separate domain, away from staff sign-in",
+      "The scanner skips the addresses of a partner institute until its written consent arrives",
+      "A weekly page shows each department its own open exposures"
     ],
-    "Continuous Assessment and Remediation": [
-      "EASM platform detects publicly accessible Kibana dashboard on a development subdomain with no authentication; asset quarantined behind VPN within 2 hours of discovery, developer team notified",
-      "Cross-reference EASM asset inventory against new Log4Shell-class vulnerability disclosure; identify 14 internet-facing services running affected version within 30 minutes, prioritise patching by business criticality",
-      "Monthly EASM metrics report to CISO: 94% of critical findings remediated within 24-hour SLA, mean time to discover new assets reduced from 72 hours to 4 hours, shadow IT count reduced 60% year-over-year"
+    "Software Company": [
+      "A key pushed to a public repository raises an alert, and is revoked before anyone checks whether it was used",
+      "The build fails when a change deletes a cloud service and leaves its DNS record",
+      "A test calls every API route without a token after each release",
+      "The monthly report shows open exposures by owner and age, against the fix times in SP-038"
     ],
-    "Cloud and Third-Party Surface": [
-      "Enumerate all cloud storage resources across AWS, Azure, and GCP accounts; discover 7 publicly accessible S3 buckets containing customer data, access restricted within 1 hour",
-      "Third-party hosting review: EASM scan of vendor-hosted marketing microsite discovers outdated WordPress with 3 critical CVEs served under primary domain; vendor given 48-hour remediation SLA",
-      "API discovery identifies 23 undocumented REST endpoints on production domains; 8 require authentication that was never implemented, remediated by adding API gateway authentication layer"
+    "Small Charity": [
+      "One afternoon goes on the registrar: a hardware key each for two people and a list of domains",
+      "The web host renews the certificates, and a certificate log monitor sends an email when one is issued",
+      "An old donation page is closed because the new provider replaced it",
+      "The list of names and addresses is checked every quarter"
     ],
     "Developing Areas": [
-      "Cloud ephemeral surfaces: Containers, serverless functions, and auto-scaling groups create attack surface that exists for minutes or hours. Traditional EASM tools scan on fixed intervals (daily or weekly), leaving a gap between scan cadence and infrastructure lifespan. Organisations with heavy Kubernetes or Lambda usage find that 20-40% of their external surface is transient and invisible to periodic scanning. Continuous API-driven discovery from cloud provider event streams (CloudTrail, Activity Log) is emerging but not yet standard in commercial EASM products.",
-      "API discovery automation: Enumerating REST and GraphQL endpoints from the outside is fundamentally harder than discovering web servers or open ports. APIs do not announce themselves through DNS records or certificate transparency logs. Crawling, traffic analysis, and documentation scraping (Swagger/OpenAPI files left exposed) are the primary discovery methods, but coverage is incomplete. API sprawl -- particularly internal APIs accidentally exposed through misconfigured API gateways -- remains a significant blind spot in most EASM programmes.",
-      "Attribution and ownership: Discovering assets is the easy part; attributing them to business owners is where most programmes stall. M&A remnants running on legacy infrastructure, shadow IT deployed by marketing teams on personal cloud accounts, and partner-hosted services under shared domains all resist automated ownership mapping. Manual triage of discovered-but-unowned assets consumes 40-60% of EASM operational effort in large enterprises. Graph-based approaches linking assets to identity, billing, and CMDB data are promising but early.",
-      "National-scale EASM: The NCSC Active Cyber Defence 2.0 programme is pioneering EASM at country level -- scanning and monitoring the external surface of an entire nation's critical infrastructure. The challenges are qualitatively different from single-organisation EASM: jurisdictional boundaries, consent models, false positive management at scale, and the political sensitivity of government scanning private infrastructure. This is genuinely novel territory with no established playbook.",
-      "Supply chain surface mapping: Your attack surface includes your CDN, your DNS provider, your SaaS vendors, and their dependencies. The MOVEit, SolarWinds, and Okta incidents demonstrated that compromise often manifests through third-party external surface rather than direct attack. Mapping transitive exposure through supply chain relationships is early-stage: most EASM tools can assess direct vendor surfaces but not nth-party dependencies. Standardised supply chain surface disclosure (analogous to SBOMs for software) does not yet exist.",
-      "Metrics and measurement: Unlike vulnerability management (which has CVSS) or compliance (which has audit pass/fail), EASM lacks an industry-standard measurement framework. Organisations struggle to answer 'what does good look like?' for attack surface reduction. Proposed metrics -- total exposed assets over time, mean time to discover, mean time to remediate, shadow IT ratio -- are useful but not standardised. Benchmarking across organisations is nearly impossible because discovery scope and methodology vary widely between tools and programmes."
+      "Certificates are getting shorter. Let's Encrypt plans to move its default from 90 to 64 days on 10 February 2027, ahead of the Forum's limit of 100 days in March. By March 2029 an authority may rely on its check of your domain for only 10 days, so the check has to be automatic too.",
+      "The UK plans to change the law on testing. In its National Cyber Action Plan of 9 December 2026 the government says it will reform the Computer Misuse Act and create a defence for the cybersecurity industry. The plan gives no date for either. The Act on legislation.gov.uk held no such defence on 24 December 2026, so written consent is still what you rely on.",
+      "Attackers have gone above the registrar. In autumn 2026 they compromised the registries for .gh, .sl and .as, and obtained certificates for well-known names. A CAA record can't stop that while the attacker controls the DNS. Certificate logs show it, so watch them for every domain, including parked and regional ones.",
+      "Abandoned addresses are now claimed as well as abandoned names. Researchers reported in November 2026 that they had taken over five US Treasury subdomains, by requesting cloud addresses until they received ones that old records still pointed to. AWS has offered storage names tied to your own account since March 2026, which closes that route for buckets created that way.",
+      "Tools look for your secrets beyond your own repositories. GitHub's public monitoring reports secrets that members of your enterprise, or people with your verified email domains, leak anywhere in its public repositories. It needs GitHub Enterprise Cloud with Secret Protection or Advanced Security."
     ]
   },
   "references": [
     {
-      "title": "NCSC: External Attack Surface Management Buyer's Guide",
+      "title": "NCSC: External attack surface management (EASM) buyer's guide",
       "url": "https://www.ncsc.gov.uk/guidance/external-attack-surface-management-buyers-guide",
-      "note": "Comprehensive guidance from the UK NCSC on selecting and implementing commercial EASM products. Covers required capabilities, evaluation criteria, and integration considerations."
+      "note": "What these products do, what to ask a supplier, and why active checks need extra permission. September 2025."
     },
     {
-      "title": "NCSC: Active Cyber Defence 2.0 — EASM Trials",
-      "url": "https://www.ncsc.gov.uk/blog-post/active-cyber-defence-2-insights-easm-trials",
-      "note": "Insights from the NCSC's trial of ten commercial EASM products against UK public sector infrastructure. Key findings on discovery effectiveness, false positive rates, and operational considerations."
+      "title": "NCSC: Managing Public Domain Names",
+      "url": "https://www.ncsc.gov.uk/guidance/managing-public-domain-names",
+      "note": "How to choose a registrar, protect the account and lock a name."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. Configuration Management (CM), Risk Assessment (RA), and System and Communications Protection (SC) families are primary."
+      "title": "NIST SP 800-81 Rev. 3: Secure Domain Name System (DNS) Deployment Guide",
+      "url": "https://csrc.nist.gov/pubs/sp/800/81/r3/final",
+      "note": "How to run DNS securely and sign zones. March 2026."
     },
     {
-      "title": "CISA: Binding Operational Directive 23-01 — Asset Visibility and Vulnerability Detection",
-      "url": "https://www.cisa.gov/news-events/directives/binding-operational-directive-23-01",
-      "note": "US CISA directive requiring federal agencies to maintain comprehensive asset inventories and perform vulnerability enumeration on internet-facing assets. Reflects the regulatory expectation for EASM capabilities."
+      "title": "AWS: Threat tactic spotlight, subdomain takeover",
+      "url": "https://aws.amazon.com/blogs/security/threat-tactic-spotlight-subdomain-takeover/",
+      "note": "How a takeover works step by step, which services are open to it, and how to find such records. June 2026."
     },
     {
-      "title": "OWASP: Attack Surface Analysis Cheat Sheet",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Attack_Surface_Analysis_Cheat_Sheet.html",
-      "note": "OWASP guidance on understanding and reducing the attack surface. Provides a framework for categorising attack surface components including network, software, and human elements."
+      "title": "CA/Browser Forum: Baseline Requirements for TLS Server Certificates",
+      "url": "https://cabforum.org/working-groups/server/baseline-requirements/requirements/",
+      "note": "The rules for public certificate authorities. Section 6.3.2 holds the limits of 200, 100 and 47 days, and section 4.2.2 the rules on CAA records."
     },
     {
-      "title": "MITRE ATT&CK: Reconnaissance Tactics (TA0043)",
-      "url": "https://attack.mitre.org/tactics/TA0043/",
-      "note": "Catalogue of reconnaissance techniques used by adversaries to discover targets. EASM tools use many of the same techniques defensively — understanding the attacker's methodology informs what to monitor."
+      "title": "ICANN: EPP Status Codes",
+      "url": "https://www.icann.org/resources/pages/epp-status-codes-2014-06-16-en",
+      "note": "What each lock in a domain's registration record means, so that you can check a registry lock from outside."
     },
     {
-      "title": "Certificate Transparency: Monitoring and Auditing",
-      "url": "https://certificate.transparency.dev/",
-      "note": "Public logs of TLS certificate issuance. Monitoring CT logs is a core EASM capability for detecting rogue certificates, unauthorised services, and shadow IT."
+      "title": "Have I Been Pwned: API documentation",
+      "url": "https://haveibeenpwned.com/API/v3",
+      "note": "How to prove that a domain is yours and list its breached accounts, and how to check a password by part of its hash."
     },
     {
-      "title": "Gartner: External Attack Surface Management Market Guide",
-      "url": "https://www.gartner.com/reviews/market/external-attack-surface-management",
-      "note": "Market landscape for EASM solutions including Censys, CyCognito, Mandiant (Google), Palo Alto (Cortex Xpanse), Microsoft Defender EASM, and Randori (IBM). Useful for vendor evaluation."
+      "title": "RFC 9773: ACME Renewal Information (ARI) Extension",
+      "url": "https://www.rfc-editor.org/info/rfc9773",
+      "note": "How a certificate authority tells your software when to renew. June 2025."
+    },
+    {
+      "title": "Computer Misuse Act 1990",
+      "url": "https://www.legislation.gov.uk/ukpga/1990/18/contents",
+      "note": "The UK law on unauthorised access. Section 1 is the offence, and section 17 says when access is unauthorised and whose consent counts."
+    },
+    {
+      "title": "UK National Cyber Action Plan, December 2026",
+      "url": "https://www.gov.uk/government/publications/national-cyber-action-plan/national-cyber-action-plan-html",
+      "note": "The government's commitment to reform that Act and to create a defence for the cybersecurity industry."
+    },
+    {
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "Requires a change of password when there is evidence that it has been compromised."
+    },
+    {
+      "title": "Google: Chrome's Response to Recent ccTLD Registry Hijacks",
+      "url": "https://blog.google/security/chromes-response-to-recent-cctld-registry-hijacks/",
+      "note": "What happened to .gh, .sl and .as, and why to watch certificate logs for every domain. October 2026."
+    },
+    {
+      "title": "CISA and FBI: CL0P Exploits CVE-2023-34362, MOVEit Vulnerability",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a",
+      "note": "How internet-facing file transfer servers were attacked in May 2023 through a flaw nobody knew of."
+    },
+    {
+      "title": "CISA: BOD 26-02, Mitigating Risk From End-of-Support Edge Devices",
+      "url": "https://www.cisa.gov/news-events/directives/bod-26-02-mitigating-risk-end-support-edge-devices",
+      "note": "The order to US federal agencies to remove unsupported devices from the edge of their networks. February 2026."
     }
   ],
   "relatedPatterns": [
-    "SP-029",
-    "SP-031",
+    "SP-061",
     "SP-038",
+    "SP-035",
+    "SP-036",
+    "SP-011",
+    "SP-016",
     "SP-030",
-    "SP-036"
+    "SP-032",
+    "SP-057",
+    "SP-040",
+    "SP-020",
+    "SP-042",
+    "SP-031"
   ],
   "relatedPatternNames": [
-    "Zero Trust Architecture",
-    "Security Monitoring and Response",
+    "Internet Edge",
     "Vulnerability Management and Patching",
+    "Offensive Security Testing",
+    "Incident Response",
+    "Cloud Computing Pattern",
+    "DMZ Module",
     "API Security",
-    "Incident Response"
+    "Modern Authentication",
+    "Workload Identity, Secrets and Certificates",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "Email Transport Layer Security (TLS) Pattern",
+    "Third Party Risk Management",
+    "Security Monitoring and Response"
   ],
-  "threats": [
-    {
-      "id": "T-EASM-001",
-      "name": "Subdomain takeover via dangling DNS records pointing to deprovisioned cloud services",
-      "mitigatedBy": [
-        "SC-20",
-        "CM-02",
-        "CM-03",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-EASM-002",
-      "name": "Shadow IT exposure — unknown internet-facing assets deployed outside change management",
-      "mitigatedBy": [
-        "CM-08",
-        "CM-11",
-        "PM-05",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-EASM-003",
-      "name": "Cloud resource misconfiguration exposing sensitive data publicly (open storage, databases, APIs)",
-      "mitigatedBy": [
-        "AC-20",
-        "SC-07",
-        "CM-02",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-EASM-004",
-      "name": "Expired or misconfigured TLS certificates enabling interception or service disruption",
-      "mitigatedBy": [
-        "SC-23",
-        "SC-20",
-        "IA-09",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-EASM-005",
-      "name": "Orphaned services running unpatched software with known exploitable vulnerabilities",
-      "mitigatedBy": [
-        "RA-05",
-        "SI-02",
-        "CM-08",
-        "RA-09"
-      ]
-    },
-    {
-      "id": "T-EASM-006",
-      "name": "API sprawl exposing undocumented or unsecured endpoints to the internet",
-      "mitigatedBy": [
-        "CM-08",
-        "AC-17",
-        "SC-07",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-EASM-007",
-      "name": "Credential leakage discovered on public repositories, paste sites, or dark web markets",
-      "mitigatedBy": [
-        "PM-16",
-        "SI-05",
-        "IR-04",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-EASM-008",
-      "name": "Supply chain surface exposure through compromised or misconfigured third-party services",
-      "mitigatedBy": [
-        "SA-09",
-        "SA-04",
-        "PM-16",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-EASM-009",
-      "name": "Phishing infrastructure using lookalike domains or hijacked subdomains of the organisation",
-      "mitigatedBy": [
-        "SC-20",
-        "PM-16",
-        "IR-04",
-        "CM-02"
-      ]
-    },
-    {
-      "id": "T-EASM-010",
-      "name": "Information leakage through HTTP headers, error pages, DNS records, and document metadata",
-      "mitigatedBy": [
-        "SI-04",
-        "RA-05",
-        "CM-02",
-        "AU-12"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-061": "SP-061 sets the rules for registrar locks, CAA records, DNS records and the edge, and you build from it. This pattern finds the names it missed, and checks each one from outside.",
+    "SP-038": "SP-038 ranks each finding, sets the fix time and tracks the fix. This pattern supplies the finding and the outside test that closes it.",
+    "SP-035": "SP-035 covers authorised testing, its rules of engagement and the law. This pattern gives it the list of what you own, and applies the same rule to every scan.",
+    "SP-036": "SP-036 runs the incident when a leaked credential or a name has been used. This pattern detects the leak and has the credential revoked.",
+    "SP-011": "SP-011 sets the rules that stop a cloud account from exposing data. This pattern shows what slipped through, and the accounts nobody told you about.",
+    "SP-016": "SP-016 registers each service you publish through your own network. This pattern looks wider, at every address and cloud account.",
+    "SP-030": "SP-030 designs and protects APIs. This pattern finds the ones missing from its inventory and calls them without a sign-in.",
+    "SP-032": "SP-032 covers the tokens that callers present. This pattern checks that an API asks for one.",
+    "SP-057": "SP-057 renews certificates, searches your own code for secrets and cuts off a leaked service key. This pattern checks the certificates from outside and searches public places.",
+    "SP-040": "SP-040 chooses the algorithms and plans the move to quantum-safe ones. This pattern lists the public certificates that move has to cover.",
+    "SP-020": "SP-020 protects the domains that send and receive mail. This pattern finds the domains you had forgotten.",
+    "SP-042": "SP-042 assesses suppliers and agrees contracts with them. This pattern shows what they expose under your name.",
+    "SP-031": "SP-031 runs the monitoring. This pattern sends it alerts about new names, ports, certificates and leaks."
+  },
   "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-14",
+      "name": "Permitted Actions Without Identification or Authentication",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
     {
       "id": "AC-17",
       "name": "Remote Access",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-20",
-      "name": "Use of External Systems",
+      "id": "AC-22",
+      "name": "Publicly Accessible Content",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AU-02",
-      "name": "Event Logging",
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AU-12",
-      "name": "Audit Record Generation",
+      "id": "AU-13",
+      "name": "Monitoring for Information Disclosure",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "CA-02",
       "name": "Control Assessments",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "critical"
-    },
-    {
-      "id": "CM-02",
-      "name": "Baseline Configuration",
-      "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-08",
       "name": "System Component Inventory",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "CM-11",
-      "name": "User-installed Software",
-      "family": "CM",
-      "emphasis": "important"
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "CM-13",
-      "name": "Data Action Mapping",
-      "family": "CM",
-      "emphasis": "standard"
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-09",
       "name": "Service Identification and Authentication",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PL-04",
+      "name": "Rules of Behavior",
+      "family": "PL",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PM-05",
       "name": "System Inventory",
       "family": "PM",
-      "emphasis": "critical"
-    },
-    {
-      "id": "PM-14",
-      "name": "Testing, Training, and Monitoring",
-      "family": "PM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "PM-16",
       "name": "Threat Awareness Program",
       "family": "PM",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "RA-07",
       "name": "Risk Response",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-09",
       "name": "Criticality Analysis",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SA-04",
       "name": "Acquisition Process",
       "family": "SA",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SA-09",
       "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-20",
       "name": "Secure Name/Address Resolution Service (Authoritative Source)",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SC-23",
-      "name": "Session Authenticity",
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-02",
       "name": "Flaw Remediation",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-05",
       "name": "Security Alerts, Advisories, and Directives",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-11",
+      "name": "Error Handling",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "AC": 2,
+    "AC": 6,
     "AU": 2,
     "CA": 2,
     "CM": 5,
-    "IA": 1,
+    "IA": 3,
     "IR": 1,
-    "PM": 3,
+    "PL": 1,
+    "PM": 2,
     "RA": 4,
-    "SA": 2,
-    "SC": 3,
-    "SI": 3
-  }
+    "SA": 3,
+    "SC": 5,
+    "SI": 4
+  },
+  "threats": [
+    {
+      "id": "T-EASM-011",
+      "name": "The registrar or DNS account is taken over",
+      "description": "An attacker phishes an administrator or persuades the registrar's support desk, and then controls every name in the account. A hardware key resists the phishing, a second person approves each change, and a registry lock holds the names even if the account is lost.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-02",
+        "AC-06",
+        "CM-05",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The registrar or the registry can itself be compromised. An outside check of your records then shows you the change.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-001",
+      "name": "An old DNS record is taken over",
+      "description": "A team deletes a cloud service and leaves the record that points to it. An attacker claims the same name or address and publishes under your domain, with a valid certificate. You delete the record before the service, in one change, and a daily check looks for records that lead to nothing you own.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-08",
+        "CA-07",
+        "CM-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A record in a zone you don't know about stays open until discovery finds the zone.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.001"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-012",
+      "name": "An attacker obtains a certificate in your name",
+      "description": "Someone who can briefly alter your DNS answers or your traffic passes an authority's check and gets a valid certificate. A CAA record tied to your account narrows who can order one, DNSSEC protects the lookup, and an alert follows each certificate you didn't order.",
+      "mitigatedBy": [
+        "SC-17",
+        "SC-20",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A CAA record can't help while the attacker controls your DNS. You then depend on the log alert and on revoking the certificate.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1588.004"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-004",
+      "name": "A certificate expires and the service stops",
+      "description": "Nobody renews a certificate, or the server keeps presenting the old one. Visitors see a warning, and programs that call the service fail. A machine renews each certificate, and an outside check reads the one in use and alerts while a third of its life is left.",
+      "mitigatedBy": [
+        "SC-17",
+        "CA-07",
+        "SC-08"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-EASM-002",
+      "name": "A forgotten system stays on the internet",
+      "description": "A test site or a campaign page outlives its project, and nobody patches it. Discovery finds it in public records or a cloud account, the register asks for an owner, and a system without one is closed.",
+      "mitigatedBy": [
+        "CM-08",
+        "PM-05",
+        "CM-07",
+        "CA-07",
+        "RA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A system with no link to your names, addresses or accounts can escape every search.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-003",
+      "name": "Storage or a database is open to anyone",
+      "description": "One setting makes a storage bucket or a database public, and automated searches soon find it. The daily check reads your cloud accounts and tries the address from outside, and the owner closes it or records why the content is public.",
+      "mitigatedBy": [
+        "CM-06",
+        "CM-07",
+        "AC-03",
+        "AC-22",
+        "RA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Data copied before the check found it can't be recovered. SP-011 has the rule that stops the setting being changed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-005",
+      "name": "A known flaw on an exposed system is used",
+      "description": "The flaw is published, and attackers soon scan the internet for the product. The register shows where you run it, the daily scan confirms the version, and the finding goes to SP-038 for a fix or a block.",
+      "mitigatedBy": [
+        "RA-05",
+        "SI-05",
+        "SI-02",
+        "RA-03",
+        "CM-08",
+        "SA-22"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Attackers sometimes use a flaw before anyone publishes it. Fewer exposed systems is the main defence.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-013",
+      "name": "A management page or gateway is attacked",
+      "description": "Remote desktops, VPN gateways and device login pages take password guesses and new exploits all day. Management pages move off the internet, what stays asks for a second factor, and devices without support are replaced.",
+      "mitigatedBy": [
+        "AC-17",
+        "SC-07",
+        "CM-07",
+        "IA-02",
+        "SA-22",
+        "SI-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The access gateway itself has to stay exposed, so its flaws are fixed first.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-006",
+      "name": "An API answers without a sign-in",
+      "description": "An old version or an unlisted route returns customer records to anyone who asks. The test requests each route that reads data with no token, and each one that answers is either registered as public or fixed.",
+      "mitigatedBy": [
+        "AC-03",
+        "IA-09",
+        "AC-14",
+        "CM-08",
+        "RA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The test finds an API with no sign-in. It doesn't find one that returns another customer's record after a valid sign-in, which SP-030 covers.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-007",
+      "name": "A leaked credential is used to sign in",
+      "description": "A key in a public repository, or a password taken by malware from someone's home computer, opens a real account. A search of public code and breach data finds it, the credential and its sessions are revoked at once, and the sign-in records show whether it was used.",
+      "mitigatedBy": [
+        "AU-13",
+        "IA-05",
+        "AC-02",
+        "AU-06",
+        "IA-02",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Much stolen data is sold privately and never appears where you can look. A second factor covers the passwords you don't hear about.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1589.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-008",
+      "name": "A supplier's system under your name is attacked",
+      "description": "A supplier's file transfer server holds your data and faces the internet. In May 2023 criminals attacked MOVEit Transfer servers in this way. The register shows which suppliers run such a system, the contract says who fixes it and how fast, and you ask each one the day a flaw appears.",
+      "mitigatedBy": [
+        "SA-09",
+        "SA-04",
+        "CM-08",
+        "SI-05",
+        "RA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The MOVEit flaw was used before anyone knew of it. An outside list tells you whom to call, and can't stop the first attack.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-009",
+      "name": "A lookalike domain imitates you",
+      "description": "An attacker registers a name close to yours and copies your sign-in page. Certificate logs and new registrations show such names early, and a takedown request goes to the registrar and the host.",
+      "mitigatedBy": [
+        "PM-16",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You control neither the name nor the speed of the takedown. A sign-in that resists phishing protects your own staff.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1583.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-010",
+      "name": "Public pages and files reveal internal details",
+      "description": "An error page shows a path and a version, and a published document names people and servers. An attacker uses both to plan. Error messages say no more than a visitor needs, and public content is reviewed before and after it goes up.",
+      "mitigatedBy": [
+        "SI-11",
+        "AC-22",
+        "CM-06",
+        "RA-05"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1592.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1594"
+        }
+      ]
+    },
+    {
+      "id": "T-EASM-014",
+      "name": "A test or a found credential breaks the law",
+      "description": "An analyst scans an address that belongs to a former supplier, or tries a leaked password to see whether it works. Both can be crimes, even when the attempt fails. Only entries with a confirmed owner and a signed scope are tested, and the staff rules forbid any sign-in with a found credential.",
+      "mitigatedBy": [
+        "CA-02",
+        "PL-04",
+        "CM-08",
+        "PM-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Ownership of a cloud address can change between the proof and the scan. Check it again just before each run."
+    },
+    {
+      "id": "T-EASM-015",
+      "name": "A finding is closed while the exposure remains",
+      "description": "The owner closes the ticket, the port is still open, and the next person to find it is an attacker. The same outside test runs again, and only its result closes the finding.",
+      "mitigatedBy": [
+        "RA-07",
+        "RA-05",
+        "CA-07",
+        "RA-03"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-EASM-016",
+      "name": "The list of your weaknesses is stolen",
+      "description": "The exposure platform, or the company that runs it, holds a map of everything an attacker would look for. Few people can read it, each uses a second factor, the data is encrypted, and the contract says when it is deleted.",
+      "mitigatedBy": [
+        "SA-09",
+        "SA-04",
+        "AC-06",
+        "IA-02",
+        "SC-28"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A supplier's own breach is outside your control. Keep credentials and full evidence out of its platform."
+    }
+  ]
 }

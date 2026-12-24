@@ -3,471 +3,1665 @@
   "id": "SP-037",
   "slug": "privileged-user-management",
   "title": "Privileged User Management",
-  "description": "Comprehensive privileged access management pattern covering credential vaulting, just-in-time access, session recording, standing privilege elimination, and break-glass procedures. Addresses the full lifecycle of privileged accounts from provisioning through monitoring to decommissioning, with emphasis on reducing the attack surface created by administrative access. Maps 33 NIST 800-53 controls across identity governance, credential management, access control, and monitoring domains.",
+  "description": "How administrators, engineers and suppliers get, use and lose powerful access to systems. Covers the request and approval, access that ends after set hours, the separate workstation, the recorded session, the password vault, tiers of administration, emergency accounts and the quarterly review. Maps 45 NIST 800-53 controls to the steps where they act. Use it for any organisation whose systems have administrators, on its own premises, in the cloud or in SaaS.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-037",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Identity and Access Management",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-07",
-    "dateModified": "2026-02-13",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from implementing privileged access management across financial market infrastructure where a single compromised admin account could impact exchange operations, clearing systems, or settlement processes. Informed by deploying CyberArk and equivalent solutions at scale, building just-in-time access models that satisfied regulatory scrutiny, and by the painful reality that most serious breaches trace back to compromised privileged credentials."
+    "provenance": "Derived from implementing privileged access management across financial market infrastructure, where one compromised administrator account could affect exchange operations, clearing or settlement. Informed by running a commercial vault and session broker at scale, and by building time-limited access that satisfied regulators. Rebuilt as a model in December 2026 against NIST SP 800-53 Rev. 5, the NCSC's guidance on system administration and privileged access workstations, and Microsoft's and AWS's guidance on tiers and emergency accounts."
   },
   "diagram": {
-    "svg": "/images/sp-037-privileged-user-management.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-037-privileged-user-management.svg"
   },
-  "content": {
-    "description": "Privileged User Management is the discipline of controlling, monitoring, and securing the accounts and credentials that have elevated access to systems, infrastructure, and data. Privileged accounts -- domain administrators, root accounts, database DBAs, cloud IAM roles, service accounts with broad permissions, and emergency break-glass credentials -- represent the most consequential access in any environment. A compromised standard user account is a problem; a compromised privileged account is a catastrophe.\n\nThe core challenge is that privileged access is both essential and dangerous. Systems must be administered, databases must be maintained, infrastructure must be configured, and emergencies must be handled. But every standing privileged account is an attack surface: a target for credential theft, a vector for lateral movement, and a tool for an adversary who has already gained initial access. The goal of privileged user management is not to eliminate privileged access -- that would be operationally impossible -- but to minimise its scope, duration, and exposure while maintaining full accountability for every privileged action.\n\nModern privileged access management (PAM) operates on several principles. First, credential vaulting: privileged credentials are stored in a hardened vault, never on endpoints or in scripts, and are rotated automatically after every use. Second, just-in-time (JIT) access: privileged access is granted on demand, for a specific scope and duration, and automatically revoked when the task is complete or the time window expires. Third, zero standing privileges (ZSP): the aspiration that no human or service account has permanent administrative access; all elevated access is ephemeral and auditable. Fourth, session isolation and recording: privileged sessions are brokered through a jump server or proxy that isolates the admin session from the endpoint, records all actions, and can terminate sessions in real time. Fifth, break-glass procedures: emergency access mechanisms that bypass normal approval workflows but generate maximum alerting and require post-use review.\n\nThe pattern applies across all infrastructure tiers: on-premises Active Directory and Unix/Linux systems, cloud IAM (AWS, Azure, GCP), SaaS platforms, databases, network devices, and operational technology. Each tier has specific challenges -- cloud IAM roles can be assumed programmatically, service accounts often have broader permissions than any human, and OT environments may have shared credentials on devices that cannot integrate with modern PAM tools -- but the principles remain constant: vault credentials, limit scope, limit duration, record everything, alert on anomalies.",
-    "keyControlAreas": [
-      "Credential Vaulting and Lifecycle Management (IA-05, AC-02, CM-03, SC-28, IA-04): The credential vault is the foundation of PAM. IA-05 governs authenticator management: privileged passwords stored in an enterprise vault (CyberArk, HashiCorp Vault, Delinea, BeyondTrust), encrypted at rest and in transit, with automatic rotation after every checkout or on a scheduled basis. No privileged credential should exist in plaintext: not in scripts, not in configuration files, not in documentation, not on sticky notes. AC-02 manages the privileged account inventory: every privileged account must be discovered, classified (human admin, service account, application account, emergency account), and assigned an owner. Discovery scanning must run continuously to detect new privileged accounts, privilege escalation, and shadow admin accounts. CM-03 controls configuration changes to the vault itself: vault configuration changes require dual approval, are logged, and are tested before deployment. SC-28 protects credentials at rest: vault storage uses HSM-backed encryption, master keys are split across multiple custodians, and backup vaults are equally protected. IA-04 manages the identifier lifecycle: privileged accounts are created through a formal request process, reviewed regularly, and disabled immediately when no longer required. Service accounts are the hardest to manage -- they proliferate, their owners leave, and their passwords are embedded in configurations that nobody wants to touch.",
-      "Just-In-Time Access and Zero Standing Privileges (AC-02, AC-06, AC-17, PE-03, CM-05): Just-in-time access transforms privileged access from a permanent state to a temporary event. AC-02 enables dynamic account provisioning: admin rights are added to a user's existing account (or a dedicated admin account is checked out) only when a specific task requires them, and removed automatically when the task is complete or the time window expires. AC-06 enforces least privilege: JIT requests must specify the scope (which systems, which actions, which data) and the duration (minimum necessary, not 'until I'm done'). AC-17 governs remote privileged access: administrative access through VPN, bastion hosts, or cloud consoles uses the same JIT model -- no standing remote admin access. PE-03 extends physical access controls to privileged environments: data centre access, console access, and out-of-band management access follow the same JIT principles. CM-05 restricts access to production configuration changes: changes require privileged access obtained through the JIT workflow, linking every change to an approved request. Zero standing privileges is the target state: no human account has permanent administrative rights. This is achievable for many systems (cloud IAM, modern AD, database access) but challenging for some legacy systems and all break-glass scenarios. Track the ratio of standing-to-JIT privileges as a maturity metric.",
-      "Session Brokering, Isolation, and Recording (AC-17, AU-02, AU-12, SI-04, AC-03): Privileged sessions must be isolated and recorded. AC-17 manages remote access sessions through a PAM proxy or jump server: administrators do not connect directly to target systems but through a brokered session that the PAM platform controls. AU-02 defines which privileged session events must be logged: every command entered, every file accessed, every configuration change, every database query. AU-12 generates the audit records: full session recording (video-style replay for RDP/VNC, command-level logging for SSH) stored immutably with the session metadata including who, when, why (linked to the access request), and from where. SI-04 monitors privileged sessions in real time: anomaly detection on command patterns, alerting on high-risk actions (adding users to admin groups, modifying security configurations, accessing crown jewel data), and the ability to terminate sessions immediately when policy violations are detected. AC-03 enforces command filtering: restricting which commands can be executed even within an approved privileged session, preventing accidental or deliberate actions outside the approved scope. Session recording serves three purposes: deterrence (admins behave differently when recorded), investigation (full timeline when incidents occur), and compliance (demonstrable evidence of privileged access controls for auditors).",
-      "Service Account and Application Credential Management (IA-05, AC-02, SA-04, CM-02, SC-12): Service accounts are the largest and least-managed privileged attack surface. IA-05 applies to service account credentials: passwords must be vaulted, rotated automatically, and never embedded in source code or configuration files. Application credentials should use short-lived tokens (OAuth client credentials, cloud IAM role assumption) rather than long-lived passwords wherever possible. AC-02 requires a complete inventory of service accounts with documented owners, purposes, and the systems they access. Every service account must have a human owner who is accountable for its use and who reviews its continued necessity. SA-04 addresses service account credentials in the acquisition process: new applications must be designed to retrieve credentials from the vault at runtime rather than storing them in configuration files. CM-02 establishes baseline configurations for service accounts: minimum required permissions, restricted logon types (service logon only, no interactive logon), and network restrictions limiting where the account can authenticate from. SC-12 governs cryptographic key management for service-to-service authentication: API keys, TLS certificates, and signing keys follow the same vault-and-rotate model as passwords. The most dangerous service accounts are those with domain admin or cloud admin equivalent permissions that were created years ago and whose original purpose is forgotten.",
-      "Break-Glass and Emergency Access (AC-02, AU-02, IR-04, PM-14, AC-06): Emergency access must work when everything else has failed. AC-02 defines break-glass account management: pre-provisioned emergency accounts stored in the vault with credentials sealed in a dual-custody process (two people required to retrieve). Break-glass accounts must work when the primary PAM platform is unavailable -- this means local accounts on critical systems, pre-positioned credentials on offline media, or hardware tokens in a physical safe. AU-02 ensures break-glass access generates maximum audit trail: alerts to the SOC, notifications to the CISO and security team, automatic creation of an incident ticket that requires review within 24 hours. IR-04 integrates break-glass access with incident response: break-glass credentials may be needed during a security incident precisely when the PAM platform is a target. PM-14 tests break-glass procedures regularly: quarterly tests that validate credentials work, alerts fire, and the post-use review process functions. AC-06 limits break-glass scope: even emergency accounts should not be global admin -- create tier-specific break-glass accounts (domain admin, cloud admin, network admin) rather than a single god account. Break-glass is a paradox: it must be easy enough to use in an emergency but controlled enough that it cannot be abused. The solution is ease of use combined with maximum visibility.",
-      "Privileged Access Governance and Reviews (AC-02, CA-02, AU-06, PM-12, AC-06): Governance ensures the PAM programme remains effective over time. AC-02 mandates regular access reviews: quarterly certification of all privileged accounts (human and service), with explicit re-approval or revocation. Reviews must cover: is the account still needed, does it still need this level of access, is the owner still appropriate, when was it last used. CA-02 assesses the effectiveness of PAM controls: are vault policies being followed, is JIT adoption increasing, what percentage of privileged access is still standing. AU-06 analyses privileged access audit records: trending privileged session frequency, identifying accounts that are checked out but never used (suggesting over-provisioning), detecting anomalous access patterns (admin access at unusual hours, from unusual locations, to unusual systems). PM-12 monitors the insider threat indicators that privileged access amplifies: data exfiltration by DBAs, configuration sabotage by disgruntled admins, and privilege abuse during notice periods. AC-06 enforces privilege separation: no single account should be able to both configure security controls and suppress the audit trail. The dual-admin principle ensures that critical privileged actions require two authorised individuals. Governance metrics should include: percentage of privileged access that is JIT vs standing, average privileged session duration, vault coverage (percentage of privileged accounts managed by PAM), and orphaned account count.",
-      "Cloud and Hybrid Privileged Access (AC-02, AC-17, SA-09, SC-07, IA-02): Cloud environments introduce distinct privileged access challenges. AC-02 manages cloud IAM roles: AWS root accounts locked with MFA and hardware tokens, Azure Global Admin similarly secured, GCP organisation admin roles assigned to break-glass accounts only. Cloud IAM allows programmatic privilege assumption that has no on-premises equivalent -- a compromised developer workstation with cached cloud credentials can assume admin roles instantly. AC-17 governs remote access to cloud management planes: cloud console access through the PAM broker, CLI access using temporary credentials from the vault, and API access using short-lived tokens. SA-09 manages third-party cloud services: SaaS platforms with admin consoles require the same PAM discipline as infrastructure -- vaulted credentials, JIT where supported, session recording where possible. SC-07 protects the boundary between cloud management planes and the corporate network: cloud admin access should not be possible from any endpoint, only from hardened privileged access workstations (PAWs). IA-02 enforces strong authentication for cloud privileged access: phishing-resistant MFA (FIDO2/passkeys) for all cloud admin access, with conditional access policies that restrict admin operations to compliant devices from known networks. Hybrid environments are the hardest: on-premises AD synced to Azure AD creates privilege escalation paths where cloud compromise leads to on-premises compromise and vice versa."
+  "architecture": {
+    "zones": [
+      {
+        "id": "oversight",
+        "name": "Approval and oversight",
+        "trust": "FIDO2 sign-in, no self-approval",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "administration",
+        "name": "Administration",
+        "trust": "Separate accounts, dedicated devices",
+        "icon": "osa_user_privileged"
+      },
+      {
+        "id": "platform",
+        "name": "Access platform",
+        "trust": "Tier 0: can open every system",
+        "icon": "osa_server_gateway",
+        "protected": true
+      },
+      {
+        "id": "systems",
+        "name": "Managed systems",
+        "trust": "Admin ports open to the broker only",
+        "icon": "osa_server"
+      },
+      {
+        "id": "stores",
+        "name": "Independent stores",
+        "trust": "Work without the access platform",
+        "icon": "osa_log"
+      }
     ],
-    "assumptions": "The organisation has an identity management capability that can enumerate and classify accounts (see SP-010). A credential vaulting solution is deployed or budgeted for. Network architecture supports session brokering through jump servers or PAM proxies. Systems support the concept of individual accountability -- shared admin credentials are being eliminated. Change management processes exist to link privileged access to approved changes. Security monitoring is in place to consume and alert on privileged access events (see SP-031). Management understands that PAM introduces operational friction by design and supports the trade-off.",
-    "typicalChallenges": "The most common challenge is cultural resistance: administrators who have had root or domain admin credentials for years resist having them vaulted and requiring checkout. Service account management is where PAM projects stall: thousands of service accounts with embedded credentials in legacy applications that nobody understands. Password rotation breaks things -- applications with hardcoded credentials fail when the vault rotates their password, requiring application remediation before onboarding. Legacy systems that do not support API-driven credential injection require manual or wrapper-based approaches. Cloud IAM adds complexity with multiple identity planes (AWS IAM, Azure AD, GCP IAM) each requiring different integration approaches. Operational Technology environments often have shared credentials on devices that cannot be integrated with PAM. JIT access creates latency: administrators must request and wait for access rather than connecting immediately, which meets resistance for incident response scenarios (hence break-glass). PAM platform availability becomes a single point of failure: if the vault is down, nobody can administer anything, making vault high availability and break-glass procedures essential. Vendor sprawl: many organisations end up with multiple PAM solutions across different technology tiers, creating management and coverage gaps.",
-    "indications": "This pattern applies to every organisation with systems that have administrative or root-level access -- which is every organisation. It is particularly critical for: organisations with regulatory obligations around privileged access (financial services, healthcare, government), environments where privileged access abuse could cause significant financial or operational harm (trading systems, payment systems, critical infrastructure), organisations that have experienced breaches involving compromised privileged credentials, environments with large numbers of administrative accounts (Active Directory, cloud IAM, database servers), organisations with significant outsourcing where third-party administrators need privileged access, any organisation implementing or operating Zero Trust Architecture (SP-029) where privileged access is a key control plane.",
-    "contraIndications": "There are no contraindications for privileged access management -- the question is one of scale and sophistication. Very small organisations (under 20 staff) may implement PAM through procedural controls (documented shared credential management, dual-custody for admin passwords) rather than deploying enterprise PAM tooling. Environments with very few systems may not justify the cost of a commercial PAM platform, but should still vault credentials using password managers and enforce MFA on all admin access. Organisations should not attempt to implement full ZSP in a single phase -- start with credential vaulting for the highest-risk accounts, then expand to JIT, then session recording, then ZSP as maturity grows.",
-    "threatResistance": "Privileged User Management directly addresses the most impactful attack techniques. Credential theft via pass-the-hash and Kerberoasting is mitigated by credential vaulting with automatic rotation that ensures stolen hashes expire before they can be exploited (IA-05, AC-02). Lateral movement using compromised admin credentials is limited by JIT access that ensures privileged credentials exist only during approved windows (AC-02, AC-06). Living-off-the-land attacks that abuse legitimate admin tools are detected through session recording and command monitoring that flags anomalous administrative behaviour (AU-12, SI-04). Privilege escalation through misconfigured cloud IAM roles is prevented by continuous discovery and access reviews that identify over-permissioned roles (AC-02, CA-02). Insider threat from privileged users is deterred by session recording and detected by behavioural analytics on privileged access patterns (AU-06, PM-12). Service account compromise -- one of the most common initial access vectors for advanced attackers -- is mitigated by vaulting service account credentials, rotating them automatically, and restricting their network and logon scope (IA-05, CM-02). The fundamental principle: if an attacker cannot obtain a privileged credential, cannot use it without detection, and cannot persist with it because it rotates, the value of compromising any single account is dramatically reduced."
+    "components": [
+      {
+        "id": "system-owner",
+        "name": "Service Owner",
+        "zone": "oversight",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Approves each request for a system they own, and confirms every administrator of it each quarter.",
+        "answersFor": [
+          "AC-03",
+          "AC-06",
+          "CM-05"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "oversight",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors administrators' sessions, ends suspicious ones and reviews each emergency use.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-05",
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "AU-14",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "oversight",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Sets the rules for powerful access, tests that they work and agrees the terms with suppliers.",
+        "answersFor": [
+          "AC-05",
+          "AT-03",
+          "CA-02",
+          "CP-04",
+          "IA-08",
+          "MA-04",
+          "PL-04",
+          "PM-12",
+          "PS-07",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "administration",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Makes approved changes from a separate workstation, and answers for each of them.",
+        "answersFor": [
+          "CM-06",
+          "CM-07",
+          "IA-03"
+        ]
+      },
+      {
+        "id": "access-admin",
+        "name": "Access Administrator",
+        "zone": "administration",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Runs the request service, the vault and the broker, and has no access to the recordings.",
+        "answersFor": [
+          "AC-02",
+          "AC-12",
+          "AC-17",
+          "CM-03",
+          "CP-02",
+          "CP-09",
+          "CP-10",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "IA-11",
+          "PS-04",
+          "RA-05",
+          "SC-07",
+          "SC-08",
+          "SC-28",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "supplier-engineer",
+        "name": "Supplier Engineer",
+        "zone": "administration",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Repairs one system for one support case, under the terms in the supplier's contract."
+      },
+      {
+        "id": "workstation",
+        "name": "Administrator workstation",
+        "zone": "administration",
+        "kind": "system",
+        "icon": "osa_desktop",
+        "description": "A separate computer used for administration alone, with no email or web browsing."
+      },
+      {
+        "id": "request-service",
+        "name": "Request service",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "Takes each request, checks it against the rules, asks the approvers and keeps the end time."
+      },
+      {
+        "id": "vault",
+        "name": "Password vault",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_safe",
+        "description": "Holds administrators' passwords and keys, encrypted, and changes a password after each use."
+      },
+      {
+        "id": "broker",
+        "name": "Session broker",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "Opens every administrator's session, enters the password, records what happens and can end it."
+      },
+      {
+        "id": "managed",
+        "name": "Systems in three tiers",
+        "zone": "systems",
+        "kind": "system",
+        "icon": "osa_server",
+        "description": "Everything that has an administrator, grouped by the harm a stolen account could do."
+      },
+      {
+        "id": "tier-0",
+        "name": "Tier 0: identity, control",
+        "zone": "systems",
+        "kind": "system",
+        "icon": "osa_server_identity",
+        "description": "Whatever can give access to other systems: the identity platform, the cloud organisation, hypervisors, backup and device management.",
+        "partOf": "managed"
+      },
+      {
+        "id": "tier-1",
+        "name": "Tier 1: servers, cloud, data",
+        "zone": "systems",
+        "kind": "system",
+        "icon": "osa_server_database",
+        "description": "Servers, databases, applications, network equipment and cloud accounts.",
+        "partOf": "managed"
+      },
+      {
+        "id": "tier-2",
+        "name": "Tier 2: staff devices",
+        "zone": "systems",
+        "kind": "system",
+        "icon": "osa_laptop",
+        "description": "Laptops, phones and the other devices that staff use for email and the web.",
+        "partOf": "managed"
+      },
+      {
+        "id": "key-custodian",
+        "name": "Key Custodian",
+        "zone": "stores",
+        "kind": "actor",
+        "role": "key-custodian",
+        "description": "Keeps the emergency keys and the recovery key shares, and never opens a safe alone.",
+        "answersFor": [
+          "CP-13",
+          "PE-03",
+          "SC-12"
+        ]
+      },
+      {
+        "id": "recordings",
+        "name": "Recording store",
+        "zone": "stores",
+        "kind": "service",
+        "icon": "osa_video",
+        "description": "Keeps the recordings and event records where the people recorded can't open or delete them."
+      },
+      {
+        "id": "emergency-accounts",
+        "name": "Emergency accounts",
+        "zone": "stores",
+        "kind": "data-asset",
+        "icon": "osa_hardware_token",
+        "description": "Two for each critical platform, each with a hardware key in its own safe. They need neither single sign-on nor the broker."
+      }
+    ],
+    "routes": [
+      {
+        "from": "administration",
+        "to": "systems",
+        "through": "broker"
+      }
+    ],
+    "map": [
+      "system-owner security-manager security-operations recordings emergency-accounts key-custodian",
+      "request-service vault broker managed managed managed",
+      ". access-admin supplier-engineer . . .",
+      "administrator workstation . . . ."
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "grant",
+        "name": "Grant access"
+      },
+      {
+        "id": "work",
+        "name": "Work in a session"
+      },
+      {
+        "id": "check",
+        "name": "Check and revoke"
+      },
+      {
+        "id": "fail",
+        "name": "Handle a platform failure"
+      }
+    ],
+    "flows": [
+      {
+        "id": "protect",
+        "phase": "set",
+        "from": "access-admin",
+        "to": "vault",
+        "does": "Protect the access platform",
+        "note": "FIDO2 sign-in; two-person change; HSM master key; urgent fixes in hours",
+        "test": "As one administrator, export every password, then add an approver. Expect both to be refused, and an alert.",
+        "see": "SP-038",
+        "icon": "osa_chip",
+        "controls": [
+          "AC-05",
+          "CM-03",
+          "SC-12",
+          "SC-28",
+          "SI-02",
+          "RA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "tiers",
+        "phase": "set",
+        "from": "managed",
+        "to": "managed",
+        "does": "Separate administration by tier",
+        "note": "Tier 0 accounts refused on tiers 1 and 2; admin ports open to the broker only",
+        "test": "Use a tier 0 account on a staff laptop, on a server and in the cloud console from that laptop. Expect three refusals, and an alert.",
+        "icon": "osa_firewall",
+        "controls": [
+          "AC-06",
+          "AC-03",
+          "SC-07",
+          "CM-06"
+        ]
+      },
+      {
+        "id": "device",
+        "phase": "set",
+        "from": "administrator",
+        "to": "workstation",
+        "does": "Use a separate workstation",
+        "note": "No email or browsing; allowlisted software; device key in the TPM",
+        "test": "Open webmail and an unlisted program on the workstation. Expect both to be blocked.",
+        "icon": "osa_desktop",
+        "controls": [
+          "CM-07",
+          "CM-06",
+          "IA-02"
+        ]
+      },
+      {
+        "id": "request",
+        "phase": "grant",
+        "from": "workstation",
+        "to": "request-service",
+        "does": "Request access for one task",
+        "note": "Fresh FIDO2 sign-in, device certificate; ticket, system, role and hours",
+        "test": "Send a request from an ordinary laptop, then one with a closed ticket. Expect a refusal each time.",
+        "icon": "osa_window",
+        "controls": [
+          "IA-11",
+          "IA-02",
+          "IA-03",
+          "AC-06",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "grant",
+        "from": "system-owner",
+        "to": "request-service",
+        "does": "Approve the request",
+        "note": "Owner approves; two approvers at tier 0; listed routine tasks pass on a ticket",
+        "test": "Approve your own request, then give a tier 0 request one approval. Expect neither to open access.",
+        "icon": "osa_approval",
+        "controls": [
+          "AC-05",
+          "CM-05",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "grant",
+        "phase": "grant",
+        "from": "request-service",
+        "to": "vault",
+        "does": "Grant access for set hours",
+        "note": "1 hour at tier 0, 4 hours elsewhere; FIDO2 key to renew; right removed at end",
+        "test": "Keep a test session open past its end time. Expect it to close, and the right to be gone from the system.",
+        "icon": "osa_clock",
+        "controls": [
+          "AC-02",
+          "AC-12",
+          "IA-09"
+        ]
+      },
+      {
+        "id": "session",
+        "phase": "work",
+        "from": "workstation",
+        "to": "broker",
+        "does": "Single access route",
+        "note": "FIDO2 sign-in and device certificate over TLS 1.2+; SSH or RDP on to one system",
+        "test": "From the workstation, connect straight to a server's SSH and RDP ports. Expect both to refuse.",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "AC-17",
+          "MA-04",
+          "SC-07",
+          "IA-02",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "supplier",
+        "phase": "work",
+        "from": "supplier-engineer",
+        "to": "broker",
+        "does": "Admit a supplier for one case",
+        "note": "Named engineer, FIDO2 key, one system, set hours; an employee opens and watches",
+        "test": "Have a supplier sign in with no open case. Expect no session. Open a case, and expect one system only.",
+        "see": "SP-042",
+        "icon": "osa_supplier",
+        "controls": [
+          "MA-04",
+          "PS-07",
+          "IA-08",
+          "AC-17",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "password",
+        "phase": "work",
+        "from": "vault",
+        "to": "broker",
+        "does": "Keep the password off the device",
+        "note": "Short-lived certificate, or a password the broker enters and then changes",
+        "test": "During a session, search the workstation's memory for the password. Expect nothing, and a new one afterwards.",
+        "icon": "osa_safe",
+        "controls": [
+          "IA-05",
+          "IA-09",
+          "SC-28"
+        ]
+      },
+      {
+        "id": "change",
+        "phase": "work",
+        "from": "broker",
+        "to": "managed",
+        "does": "Make the approved change",
+        "note": "Named account or SSH certificate; second person for tier 0 trust, keys and roles",
+        "test": "Pick five recent changes. Expect a ticket, an approver, a named person and a recording for each.",
+        "icon": "osa_user_blue_sysadmin",
+        "controls": [
+          "CM-05",
+          "AC-05",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "record",
+        "phase": "work",
+        "from": "broker",
+        "to": "recordings",
+        "does": "Store the recording separately",
+        "note": "Screen and commands sent live, encrypted, locked a year; closes on failure",
+        "test": "Block the link to the store during a session. Expect the session to close, and an alert.",
+        "icon": "osa_log",
+        "controls": [
+          "AU-14",
+          "AU-09",
+          "AU-02",
+          "AU-03",
+          "AU-05",
+          "AU-11",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "check",
+        "from": "recordings",
+        "to": "security-operations",
+        "does": "Investigate unusual sessions",
+        "note": "SIEM alert on bulk password use, new admins or no ticket; case number to view",
+        "test": "Request 20 passwords in ten minutes with a test account. Expect a block, an alert and a call from someone.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "AU-09",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "end",
+        "phase": "check",
+        "from": "security-operations",
+        "to": "broker",
+        "does": "End a suspicious session",
+        "note": "Session closed, grant withdrawn, account disabled; within 5 minutes of the alert",
+        "test": "Mark a test session as hostile. Expect it to close within five minutes, and no new session for that account.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "AC-12",
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "review",
+        "phase": "check",
+        "from": "system-owner",
+        "to": "request-service",
+        "does": "Review access every quarter",
+        "note": "Daily scan for unlisted admins; owner confirms each; no answer removes the right",
+        "test": "Add a test account to an administrator group by hand. Expect an alert and its removal within a day.",
+        "see": "SP-010",
+        "icon": "osa_checklist",
+        "controls": [
+          "AC-02",
+          "CA-02",
+          "PS-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "emergency",
+        "phase": "fail",
+        "from": "emergency-accounts",
+        "to": "managed",
+        "does": "Open emergency access",
+        "note": "Two accounts per platform, FIDO2 keys in two safes; alert on use, 90-day test",
+        "test": "In a drill without single sign-on, broker or office network, use both accounts. Expect access, and an alert on a phone within minutes.",
+        "icon": "osa_key",
+        "controls": [
+          "CP-13",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "restore",
+        "phase": "fail",
+        "from": "vault",
+        "to": "vault",
+        "does": "Restore the access platform",
+        "note": "Offline copy, 3 of 5 key shares, clean servers; new passwords after an attack",
+        "test": "Rebuild the platform from the offline copy, twice a year. Expect a brokered session within your agreed time.",
+        "see": "SP-056",
+        "icon": "osa_backup",
+        "controls": [
+          "CP-02",
+          "CP-04",
+          "CP-09",
+          "CP-10",
+          "SC-12"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps protect the access platform, the tiers and the workstation. The next follow one request from approval to a recorded session. Checks, revocation and the failure of the platform come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A privileged account can change a system, read everything on it or give rights to others. Administrators, engineers and suppliers need that power to do their work, and attackers look for it first. This pattern covers how people get powerful access, use it and lose it again.\n\nFollow one change. An engineer sits at a separate workstation that has no email or web browsing. They ask for one role on one server, with a ticket and a hardware key. The server's owner approves, or a rule approves a listed routine task. The right lasts four hours at most, and the engineer renews it with the key if the approved work takes longer. The engineer works through a broker, which enters the password itself and records the session. At the end the broker closes the session and the right is removed.\n\nNobody keeps powerful rights between tasks, apart from the emergency accounts. Systems are divided into three tiers. Tier 0 holds whatever can give access to other systems, such as the identity platform, the hypervisors and the backup service. In a cloud-first company the same tiers are roles and accounts. A tier 0 account can't sign in to a lower tier, where an attacker could be waiting for it.\n\nThe access platform is in tier 0 too. Whoever controls it can open every system, so attackers treat it as the best target you have. It gets the strictest rules: two people for each change, urgent fixes within hours, and recordings kept where its administrators can't reach them. Plan for the day it stops as well. Emergency accounts work without it.\n\nThe pattern is about people. SP-057 covers service accounts and other machine credentials, SP-032 designs sign-in, and SP-010 follows each identity from joining to leaving. Many OSA patterns send their administrators here, so the limits below are OSA's recommendation for all of them. A stricter limit in your law or contract comes first.",
+    "keyControlAreas": [
+      "List every powerful account (AC-02, AC-06): Find every account that can administer something: directory groups and the groups inside them, cloud roles, local accounts, network equipment, databases and SaaS. Include people who can reset an administrator's password or edit the group. Give each account one named person, or one named owner if it's shared. Administrators have a second account for this work. A program's account with such rights belongs to the tier it controls, and no person signs in with it. SP-057 covers its password or key.",
+      "Protect the access platform (AC-05, CM-03, SC-12, SC-28, SI-02, RA-05, SA-09): A change to a rule, an approver or an integration takes two people, and bulk password requests are blocked and reported. Keep the master key in a hardware security module, with recovery shares held by several people. The vault's own account for changing passwords can open every system, so let it sign in from the vault alone. Keep the platform off the internet, behind the gateway that staff and suppliers use (SP-029), and fix it first (SP-038). If a supplier runs the platform, restrict the supplier's own keys and staff.",
+      "Separate administration by tier (AC-06, AC-03, SC-07, CM-06): Tier 0 includes the identity platform, the access platform, credential issuers, network controllers, hypervisors, backup, device management and the deployment pipeline. Give tier 0 its own workstations and broker, and refuse its accounts on the other tiers. The network admits administration from the broker and the emergency workstation, and denies the rest. In Active Directory, put administrators in Protected Users, which blocks NTLM and ends a ticket after four hours. Try a few accounts first, because lockouts happen. In the cloud, the right to grant roles, change trust or edit the organisation's policies is tier 0. Create those administrators in the cloud itself, so that a break-in at your own directory doesn't reach them, and accept them from a tier 0 workstation alone (SP-032).",
+      "Use a separate workstation (CM-07, CM-06, IA-03): Administer from a computer that has no email, chat or browsing and runs listed software only. The broker accepts registered workstations alone.",
+      "Request access for one task (IA-11, IA-02, AT-03): Each request names a ticket, a system, a role and a number of hours. Ask for the hardware key again each time. Replace a lost key in person, or after a call back and the manager's confirmation. Train approvers and the service desk to expect callers who pose as administrators.",
+      "Approve the request (AC-05, CM-05): The system's owner approves, with a deputy for nights and holidays, and nobody approves their own request. Tier 0 needs two approvers, and so does a command to every device or server at once (SP-024, SP-038). A rule may approve a listed routine task outside tier 0, if the ticket is open, assigned to that person and names the system.",
+      "Grant access for set hours (AC-02, AC-12): OSA recommends one hour at most for tier 0 and four hours elsewhere. For longer work, such as a six-hour migration, the approvers agree the whole window once. The administrator renews the right with the hardware key before each period ends, and the session stays open. Without a renewal, the platform closes the session and removes the right. Run long jobs on the server, so that a closed session doesn't stop them. Close an idle session after 15 minutes. In an outage, an administrator's session at the zero trust gateway gets no extension (SP-029).",
+      "Single access route (AC-17, MA-04, SC-07, SC-08, IA-09): Every administrator's session goes through the broker, from the office as well as from home. That includes cloud consoles and SaaS settings. Where the broker can't sit in the path, make the identity platform refuse the administrator's role outside a registered workstation (SP-032).",
+      "Admit a supplier for one case (MA-04, PS-07, IA-08): Each supplier's engineer has a named account and a hardware key. An employee opens, watches and can end the session. Access is off between cases. The supplier's computer meets the rules for your own workstations, or its engineer uses one that you provide.",
+      "Keep the password off the device (IA-05, IA-09, SC-28): Prefer a certificate that lives for minutes. Otherwise the broker enters the password, and the vault changes it after use. A new password doesn't close an open session, and a ticket or token already issued works until it expires. Tiers and separate workstations prevent the theft. Give every computer's local administrator its own password, with Windows LAPS or similar.",
+      "Store the recording separately (AU-14, AU-09, AU-02, AU-03, AU-05, AU-11, PL-04): Record the session's screen and commands, and nothing else on the workstation. Leave out hidden input, such as a typed password. If a secret still appears on the screen, change it. Send recordings live to a store that others administer, with the person, ticket, system and time. The people recorded and those who run the access platform can't open, change or delete one. Security operations open one for a case number, and each viewing is recorded. Their own sessions go to the security manager. OSA suggests deletion after a year. Earlier deletion takes two people, the security manager and a privacy or legal colleague. First assess the effect on staff, tell them, and consult their representatives where the law asks.",
+      "Investigate and end sessions (AU-06, SI-04, IR-04, PM-12): Alert on administration from outside the broker, a session with no ticket, bulk password requests, a new administrator and a stopped recording. At any hour, someone can end the session, withdraw the grant and disable the account within five minutes. Watch a sample of recordings each month. Agree with HR and legal how a suspicion about a colleague is handled (SP-062).",
+      "Review access every quarter (CA-02, PS-04, AC-02): A daily scan compares the real administrators with the list. Every three months each owner confirms who may ask for what. No answer removes the right. When someone leaves, close the administrator account within the hour (SP-010) and change every password they knew. The aim is no permanent rights, apart from the emergency accounts.",
+      "Open emergency access (CP-13, AC-02, IA-02, PE-03): Keep two emergency accounts on each platform that could lock everyone out: the identity platform, each cloud organisation, the zero trust gateway and the access platform. Each has full rights on that platform alone. At the gateway they reach a short list of systems (SP-029). They need no federation, broker or approval, and no sign-in rule may block them. Each has its own hardware key, and the keys lie in two safes. A single root user, as on AWS, has both. Active Directory alone can't check a FIDO2 key, so use a smart card or a long sealed password. Two people on call can open a safe at any hour, for a declared incident or outage. The lock, the call list and a spare administrator workstation work without the directory and the office network. Phones get an alert within minutes of a sign-in or a change to the account. OSA recommends a review of each action within 24 hours, then a new credential and seal. Test both accounts every 90 days. Any other system gets one emergency account, with its password in the vault. For tier 0, such as hypervisors and backup, seal a copy in the safe. The vault's offline copy serves the rest. Alert and review in the same way, and test a sample.",
+      "Restore the access platform (CP-02, CP-04, CP-09, CP-10): Run the broker, the vault and the recording store in two places, because a session closes when its recording stops. Agree which work can wait. Keep a daily encrypted copy offline, apart from its key shares. OSA recommends a rebuild from it twice a year, without help from the platform itself. After an attack, change every password it held (SP-036)."
+    ],
+    "assumptions": "Your organisation has systems that people administer, and a sign-in service that can ask for a hardware key. An attacker will control some staff laptops at some point, and may be a colleague. Each system has an owner who can judge a request. Someone answers alerts at any hour. Some equipment is too old to work with a broker or a certificate, and needs a stored password. Management accepts that administrators will wait a few minutes for access.",
+    "typicalChallenges": "Administrators who have held permanent rights for years see the change as distrust. Bring them into the design, and start with a fast approval. Approvers click yes to everything when requests are many, so keep routine tasks on a list. Old equipment accepts one shared password. Rights hide in nested groups and in a cloud role that can grant other roles. A forgotten program breaks when the vault changes a password it was using. The access platform needs the identity platform for sign-in, whose administrators need the access platform, so the two fail together. Emergency keys are locked away and never tested. Each cloud, database and network team brings its own tool, and gaps open between them.",
+    "indications": "Use this pattern wherever people administer systems. It matters most when one account could stop the business or expose everyone's data, or when suppliers maintain your systems. A regulator may also ask who had access. Many start after an incident with a stolen administrator account. Start with tier 0 and the emergency accounts, then servers and cloud, then the rest.",
+    "contraIndications": "A small organisation needs the same rules and fewer products. A cloud provider's own time-limited roles, a shared password manager, a dedicated laptop and two hardware keys for each administrator cover most of it. For passwords and keys that programs use, go to SP-057. For the design of sign-in, go to SP-032. For ordinary staff accounts in SaaS, go to SP-044. An industrial plant sets its own rules for who may connect and when, in SP-023.",
+    "threatResistance": "The pattern leaves an attacker little to steal: rights exist for hours, passwords stay off the workstation, and an account from one tier is refused in the next. Misuse is recorded where the person can't erase it. A failed platform still leaves a tested way into the other systems. Some risk remains. During a session, an attacker or a dishonest administrator can do whatever that grant allows. Two people can work together. A password entered on a compromised server can be copied there. An unknown flaw in the access platform could open every system at once.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Staff can sign in with a passkey or a hardware key.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "HR tells you about leavers and job changes the same day.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone answers alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "Changes are recorded in tickets that name the system and the person."
+      },
+      {
+        "kind": "environment",
+        "statement": "Each system has a named owner and a deputy."
+      }
+    ]
   },
   "examples": {
-    "Credential Vaulting and Rotation": [
-      "Onboard all 350 domain admin, enterprise admin, and service accounts to CyberArk vault with automatic 24-hour rotation",
-      "Implement API-based credential retrieval for top 20 service accounts, eliminating hardcoded passwords from application configs",
-      "Deploy vault high availability: active-active across two data centres with RPO=0, tested monthly failover",
-      "Establish dual-custody master key management: 3-of-5 key custodians required for vault recovery"
+    "Small Company": [
+      "Two administrators each have a separate account, two hardware keys and one laptop for administration",
+      "The cloud provider's time-limited roles do the work of a broker, and each administrator approves the other's requests",
+      "Two emergency accounts have a key each, one in the office safe and one in the accountant's, and a director attends when a safe is opened",
+      "Every computer has a different local administrator password"
     ],
-    "Just-In-Time Access": [
-      "Replace standing domain admin access for 45 system administrators with JIT model: request via ServiceNow, auto-approve for BAU tasks, manager-approve for sensitive systems, 4-hour maximum session",
-      "Implement Azure PIM for cloud admin roles: Global Admin, Exchange Admin, Security Admin elevated on-demand with MFA challenge",
-      "Deploy JIT database admin access: DBA requests access to specific database for specific maintenance window, auto-revoke on expiry",
-      "Achieve 85% JIT coverage across all infrastructure tiers within 12 months (baseline: 10% JIT, 90% standing)"
+    "Bank": [
+      "Tier 0 has workstations and a broker of its own, and a grant there lasts an hour",
+      "The vault runs in two data centres, and three of five custodians can restore the master key",
+      "Owners confirm access every quarter, twice as often as EU rules ask for critical systems",
+      "Security operations open a recording only with a case number, and the list of viewings goes to the security manager"
     ],
-    "Session Recording and Monitoring": [
-      "Deploy PSM (Privileged Session Manager): all RDP and SSH sessions to production systems brokered through jump servers with full session recording",
-      "Implement real-time command monitoring: alert on 'net group domain admins /add', 'rm -rf', 'DROP TABLE', and other high-risk commands",
-      "Create monthly privileged access reports for governance committee: session counts, anomalies detected, policy violations, JIT adoption trend",
-      "Integrate PAM session logs with SIEM: correlate privileged access with change tickets and alert on unlinked admin activity"
+    "Cloud Software Company": [
+      "Tier 0 is the identity platform, the cloud organisation and the deployment pipeline, and production has cloud accounts of its own",
+      "No engineer holds a permanent role in production, and a grant lasts four hours at most",
+      "Root passwords are removed from every member account, and the top account has two hardware keys in two safes, with its password sealed elsewhere",
+      "The right to grant roles needs two approvers and lasts an hour, and a console sign-in that the request service didn't start raises an alert"
     ],
-    "Break-Glass and Emergency Access": [
-      "Pre-position break-glass credentials for domain admin, AWS root, Azure Global Admin in sealed dual-custody envelopes in a physical safe, test quarterly",
-      "Configure break-glass alerts: immediate SMS to CISO and SOC lead, automatic P1 incident ticket, 24-hour mandatory review",
-      "Test break-glass during disaster recovery exercise: confirm credentials work, alerts fire, and post-use review completes within SLA",
-      "Document and drill the scenario: PAM platform unavailable during active security incident, responders need admin access immediately"
+    "Manufacturer with Suppliers": [
+      "Forty suppliers' engineers have named accounts, and all of them are off between cases",
+      "An employee opens the session, watches it and closes it when the case ends",
+      "Old machines keep one shared password, which only the broker enters",
+      "In the plant, the control room opens each session at the plant's own gateway"
     ],
     "Developing Areas": [
-      "Just-in-time access is maturing as the standard model for human privileged access, but adoption remains uneven. Cloud-native JIT (Azure PIM, AWS IAM Identity Center) covers approximately 40% of enterprise cloud admin access, while on-premises JIT through PAM platforms covers less than 25% of domain admin access. The gap is widest for network devices, databases, and legacy applications where JIT integration requires custom API development or wrapper scripts that most PAM vendors do not support out of the box.",
-      "Cloud PAM for ephemeral infrastructure is an unsolved architectural challenge. In environments where infrastructure is created and destroyed in minutes (Kubernetes pods, Lambda functions, auto-scaling groups), traditional PAM models of credential checkout and session recording do not apply. Emerging approaches include workload identity federation, short-lived certificate-based authentication, and policy-as-code access controls, but no unified PAM model spans both persistent infrastructure and ephemeral cloud-native workloads.",
-      "Zero standing privilege adoption is the stated aspiration of most PAM programmes but the operational reality of fewer than 5% of enterprises. The primary blockers are service accounts with embedded credentials in legacy applications, shared admin credentials on network devices, and break-glass requirements that inherently require pre-positioned standing access. Measuring progress toward ZSP (ratio of standing to JIT privileges) is itself an emerging practice that most PAM platforms do not natively support.",
-      "Privileged access for AI agents and autonomous service accounts is a rapidly emerging challenge with no established governance model. AI coding assistants, automated remediation bots, and orchestration platforms increasingly require elevated privileges to perform their functions, but they do not fit human-centric PAM models of checkout, approval, and session recording. The question of how to apply least privilege, accountability, and session monitoring to non-human entities operating at machine speed is largely unanswered by current PAM architectures.",
-      "Session recording analytics and anomaly detection are evolving from passive storage to active monitoring. Traditional session recording produces terabytes of video and command logs that nobody reviews unless an incident occurs. Emerging capabilities use NLP and behavioural analytics to flag anomalous commands, detect privilege abuse patterns, and alert on high-risk actions in real time. However, the false positive rates remain high and the privacy implications of analysing every administrator keystroke are creating friction with works councils and privacy regulators in the EU."
+      "Attackers go for access products directly. Between December 2024 and October 2026, CISA's catalogue of exploited flaws gained four in one maker's remote access products, and ransomware groups used one of them. Fix this kind of product first.",
+      "A sealed password is no longer enough for a cloud emergency account. Microsoft asks for a second factor from these accounts too, in its administration portals and tools. A hardware key in the safe meets the rule.",
+      "AI agents have begun to do administration. In February 2026 NIST's National Cybersecurity Center of Excellence proposed a project on their identity and authorisation. Until there is a standard, treat an agent like a supplier: its own identity, a grant for one task, a person who approves and a recording. SP-047 covers the agent.",
+      "Windows domains are leaving the old RC4 cipher, which made stolen service tickets easy to crack. On Microsoft's schedule, the updates of April 2026 make domain controllers use AES unless an account is set to RC4, and those of July remove the setting that undoes this. Look for the accounts that still use RC4.",
+      "Software can now read recordings and pick out odd commands, which helps because nobody can watch them all. It also monitors staff closely. The ICO's guidance on monitoring workers is under review after the Data (Use and Access) Act, so check the current text first."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. Access Control (AC) and Identification and Authentication (IA) families are primary."
+      "title": "NIST SP 800-53 Rev. 5: Security and Privacy Controls",
+      "url": "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final",
+      "note": "The control catalogue. Read AC-02, AC-05, AC-06, AU-09, AU-14 and CP-13 with this pattern."
     },
     {
-      "title": "CyberArk: Privileged Access Management",
-      "url": "https://www.cyberark.com/products/privileged-access-manager/",
-      "note": "Market-leading PAM platform. Reference implementation for credential vaulting, session isolation, and JIT access patterns described in this pattern."
+      "title": "NCSC: Secure system administration, use privileged access management",
+      "url": "https://www.ncsc.gov.uk/collection/secure-system-administration/use-privileged-access-management",
+      "note": "Access for a limited time and a limited purpose, ways to approve it, and what to consider if the service becomes unavailable."
     },
     {
-      "title": "NIST SP 800-63B: Digital Identity Guidelines - Authentication",
-      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
-      "note": "Authentication assurance levels and authenticator requirements. Relevant for privileged access authentication standards including MFA requirements."
+      "title": "NCSC: Secure system administration, risk manage administration using tiers",
+      "url": "https://www.ncsc.gov.uk/collection/secure-system-administration/risk-manage-administration-using-tiers",
+      "note": "How to group systems by the harm a compromise would do. It suggests four tiers, and names the access platform as a candidate for tier 0."
     },
     {
-      "title": "Microsoft: Privileged Access Strategy",
-      "url": "https://learn.microsoft.com/en-us/security/privileged-access-workstations/overview",
-      "note": "Microsoft's enterprise privileged access strategy including PAWs, tiered admin model, and Azure PIM. Practical reference for Windows/Azure environments."
+      "title": "NCSC: Principles for secure privileged access workstations (PAWs)",
+      "url": "https://www.ncsc.gov.uk/collection/principles-for-secure-paws",
+      "note": "Principles for the administrator's computer, from strategy to monitoring, with advice on suppliers' devices. March 2025."
     },
     {
-      "title": "MITRE ATT&CK: Privilege Escalation Tactics",
-      "url": "https://attack.mitre.org/tactics/TA0004/",
-      "note": "Catalogue of privilege escalation techniques used by real-world adversaries. Essential reading for understanding what PAM controls are designed to prevent."
+      "title": "Microsoft: Enterprise access model",
+      "url": "https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-access-model",
+      "note": "How the old three-tier model for Active Directory grew to cover cloud, with the control plane as the wider tier 0."
     },
     {
-      "title": "CIS Controls v8: Control 6 - Access Control Management",
-      "url": "https://www.cisecurity.org/controls/access-control-management",
-      "note": "CIS guidance on access control management including privileged access. Provides implementation groups aligned to organisational maturity."
+      "title": "Microsoft: Manage emergency access admin accounts",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access",
+      "note": "Two or more accounts with permanent rights, hardware keys, exclusion from sign-in rules, alerts and a check at least every 90 days."
     },
     {
-      "title": "HashiCorp Vault: Secrets Management",
-      "url": "https://www.hashicorp.com/products/vault",
-      "note": "Cloud-native secrets management platform. Reference implementation for dynamic secrets, short-lived credentials, and API-driven credential retrieval patterns."
+      "title": "Microsoft: Protected Users security group",
+      "url": "https://learn.microsoft.com/en-us/windows-server/security/credentials-protection-and-management/protected-users-security-group",
+      "note": "What the group blocks, the four-hour ticket limit and how to avoid locking people out."
     },
     {
-      "title": "Gartner: Privileged Access Management Magic Quadrant",
-      "url": "https://www.gartner.com/reviews/market/privileged-access-management",
-      "note": "Market landscape for PAM solutions. Useful for vendor evaluation and understanding the breadth of capability expected in enterprise PAM."
+      "title": "Microsoft: Windows LAPS overview",
+      "url": "https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-overview",
+      "note": "A different, changing local administrator password for each Windows computer."
+    },
+    {
+      "title": "AWS: Root user best practices",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+      "note": "Several hardware keys on one root user, approval by more than one person, and removal of root credentials from member accounts."
+    },
+    {
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://csrc.nist.gov/pubs/sp/800/63/b/4/final",
+      "note": "The highest assurance level needs a phishing-resistant key that can't be exported. It suggests ending idle sessions after 15 minutes."
+    },
+    {
+      "title": "CISA: Known Exploited Vulnerabilities Catalog",
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "note": "Search it for the maker of your access platform, and subscribe to the updates."
+    },
+    {
+      "title": "ICO: Monitoring workers",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/",
+      "note": "UK guidance on recording what staff do, with impact assessments and what to tell people. Under review in December 2026."
+    },
+    {
+      "title": "Delegated Regulation (EU) 2024/1774",
+      "url": "https://publications.europa.eu/resource/celex/32024R1774",
+      "note": "Article 21 gives EU financial firms their rules for privileged and emergency access, with a review every six months for systems behind critical or important functions."
+    },
+    {
+      "title": "NIST: New Concept Paper on Identity and Authority of Software Agents",
+      "url": "https://www.nist.gov/news-events/news/2026/02/new-concept-paper-identity-and-authority-software-agents",
+      "note": "The proposed project on how identity standards apply to AI agents. February 2026."
     }
   ],
   "relatedPatterns": [
     "SP-010",
+    "SP-011",
+    "SP-023",
     "SP-029",
     "SP-031",
     "SP-032",
-    "SP-033"
+    "SP-036",
+    "SP-038",
+    "SP-042",
+    "SP-044",
+    "SP-047",
+    "SP-056",
+    "SP-057",
+    "SP-062"
   ],
   "relatedPatternNames": [
     "Identity Management Pattern",
+    "Cloud Computing Pattern",
+    "Industrial Control Systems",
     "Zero Trust Architecture",
     "Security Monitoring and Response",
     "Modern Authentication",
-    "Passkey Authentication"
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "SaaS Identity Lifecycle Management",
+    "Secure Agentic AI Frameworks",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Data Loss and Insider Risk"
   ],
-  "threats": [
-    {
-      "id": "T-PUM-001",
-      "name": "Credential theft via pass-the-hash, Kerberoasting, or credential dumping",
-      "mitigatedBy": [
-        "IA-05",
-        "AC-02",
-        "SC-28",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-PUM-002",
-      "name": "Lateral movement using compromised domain admin or cloud admin credentials",
-      "mitigatedBy": [
-        "AC-02",
-        "AC-06",
-        "AC-12",
-        "AC-17",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-PUM-003",
-      "name": "Privilege escalation through misconfigured IAM roles or group membership",
-      "mitigatedBy": [
-        "AC-06",
-        "CA-02",
-        "CM-02",
-        "AC-02"
-      ]
-    },
-    {
-      "id": "T-PUM-004",
-      "name": "Service account compromise enabling persistent access to critical systems",
-      "mitigatedBy": [
-        "IA-05",
-        "CM-02",
-        "SA-04",
-        "AC-02"
-      ]
-    },
-    {
-      "id": "T-PUM-005",
-      "name": "Insider threat from privileged administrators abusing legitimate access",
-      "mitigatedBy": [
-        "AC-12",
-        "AU-03",
-        "AU-12",
-        "AU-06",
-        "PM-12",
-        "AC-05"
-      ]
-    },
-    {
-      "id": "T-PUM-006",
-      "name": "Living-off-the-land attacks using legitimate admin tools (PowerShell, WMI)",
-      "mitigatedBy": [
-        "SI-04",
-        "AU-12",
-        "AC-03",
-        "CM-07"
-      ]
-    },
-    {
-      "id": "T-PUM-007",
-      "name": "Shared credential abuse where individual accountability cannot be established",
-      "mitigatedBy": [
-        "IA-02",
-        "IA-05",
-        "AU-02",
-        "AU-03",
-        "AC-02"
-      ]
-    },
-    {
-      "id": "T-PUM-008",
-      "name": "Break-glass credential misuse for unauthorised access outside emergencies",
-      "mitigatedBy": [
-        "AU-02",
-        "AC-02",
-        "IR-04",
-        "PM-14"
-      ]
-    },
-    {
-      "id": "T-PUM-009",
-      "name": "Cloud IAM privilege escalation through role chaining or policy misconfiguration",
-      "mitigatedBy": [
-        "AC-02",
-        "AC-06",
-        "SA-09",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-PUM-010",
-      "name": "PAM platform compromise giving adversary control of all vaulted credentials",
-      "mitigatedBy": [
-        "SC-28",
-        "SC-07",
-        "IA-05",
-        "CM-03"
-      ]
-    },
-    {
-      "id": "T-PUM-011",
-      "name": "Orphaned privileged accounts remaining active after personnel departure",
-      "mitigatedBy": [
-        "AC-02",
-        "PS-04",
-        "PS-05",
-        "IA-04"
-      ]
-    },
-    {
-      "id": "T-PUM-012",
-      "name": "Hardcoded credentials in source code or configuration files exposed via repository leak",
-      "mitigatedBy": [
-        "IA-05",
-        "SA-04",
-        "CM-02",
-        "SC-28"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 follows every identity from joining to leaving. This pattern adds the second account that administrators use, and reviews it at the same interval.",
+    "SP-011": "SP-011 restricts the cloud's root accounts and sets the organisation's policies. This pattern grants the roles below them and gives the emergency rule for both.",
+    "SP-023": "SP-023 says who may connect to a plant and when. This pattern covers the supplier's session everywhere else.",
+    "SP-029": "SP-029 checks every person and device at its gateway. This pattern adds the approval, the broker and the recording for administrators.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which events and recordings to send, and who may open them.",
+    "SP-032": "SP-032 designs the sign-in and protects the identity provider. This pattern governs the people who administer it.",
+    "SP-036": "SP-036 responds to an incident, with separate accounts for its responders. This pattern ends the session and hands over the recording.",
+    "SP-038": "SP-038 sets the time limits for fixes. This pattern puts the access platform among the first systems to fix.",
+    "SP-042": "SP-042 assesses suppliers and writes the contract. This pattern controls what their engineers can reach.",
+    "SP-044": "SP-044 gives and removes access to SaaS applications. This pattern governs their administrators.",
+    "SP-047": "SP-047 limits what an AI agent may do. This pattern is for people, and asks a person to approve an agent's powerful access.",
+    "SP-056": "SP-056 keeps the copies that no administrator can delete, with keepers of its own. This pattern relies on it to rebuild the access platform.",
+    "SP-057": "SP-057 covers service accounts, keys and certificates that programs use. This pattern covers people, and says which tier a program with administrator rights belongs to.",
+    "SP-062": "SP-062 looks for misuse of data by staff. This pattern supplies the recordings of administrators."
+  },
   "controls": [
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-05",
       "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-12",
       "name": "Session Termination",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "AC-17",
       "name": "Remote Access",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-05",
+      "name": "Response to Audit Logging Process Failures",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "AU-12",
-      "name": "Audit Record Generation",
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-14",
+      "name": "Session Audit",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CA-02",
       "name": "Control Assessments",
       "family": "CA",
-      "emphasis": "important"
-    },
-    {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
-      "family": "CA",
-      "emphasis": "important"
-    },
-    {
-      "id": "CM-02",
-      "name": "Baseline Configuration",
-      "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-05",
       "name": "Access Restrictions for Change",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-07",
       "name": "Least Functionality",
       "family": "CM",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-13",
+      "name": "Alternative Security Mechanisms",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IA-04",
-      "name": "Identifier Management",
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-11",
+      "name": "Re-authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "MA-04",
+      "name": "Nonlocal Maintenance",
+      "family": "MA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
       "id": "PE-03",
       "name": "Physical Access Control",
       "family": "PE",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PL-04",
+      "name": "Rules of Behavior",
+      "family": "PL",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PM-12",
       "name": "Insider Threat Program",
       "family": "PM",
-      "emphasis": "important"
-    },
-    {
-      "id": "PM-14",
-      "name": "Testing, Training, and Monitoring",
-      "family": "PM",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
     },
     {
       "id": "PS-04",
       "name": "Personnel Termination",
       "family": "PS",
-      "emphasis": "important"
-    },
-    {
-      "id": "PS-05",
-      "name": "Personnel Transfer",
-      "family": "PS",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PS-07",
       "name": "External Personnel Security",
       "family": "PS",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "standard"
-    },
-    {
-      "id": "SA-04",
-      "name": "Acquisition Process",
-      "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-09",
       "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-28",
       "name": "Protection of Information at Rest",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
     "AC": 6,
-    "AU": 4,
-    "CA": 2,
+    "AT": 1,
+    "AU": 7,
+    "CA": 1,
     "CM": 4,
-    "IA": 3,
+    "CP": 5,
+    "IA": 6,
     "IR": 1,
+    "MA": 1,
     "PE": 1,
-    "PM": 2,
-    "PS": 3,
+    "PL": 1,
+    "PM": 1,
+    "PS": 2,
     "RA": 1,
-    "SA": 2,
-    "SC": 3,
-    "SI": 1
-  }
+    "SA": 1,
+    "SC": 4,
+    "SI": 2
+  },
+  "threats": [
+    {
+      "id": "T-PUM-001",
+      "name": "An administrator's password or ticket is stolen",
+      "description": "Malware copies a password, a hash or a ticket from a computer's memory and uses it within minutes. The broker keeps the secret off the workstation, and tier 0 accounts are refused on the lower tiers where malware is likeliest. A new password after each use ends later misuse of the old one.",
+      "mitigatedBy": [
+        "IA-05",
+        "AC-06",
+        "AC-03",
+        "CM-06",
+        "CM-07",
+        "SC-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A password entered on a compromised server can be copied there, and a ticket already issued works until it expires.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.003"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-002",
+      "name": "A stolen administrator account opens many systems",
+      "description": "An attacker signs in as an administrator and moves from server to server. No account has rights between tasks, and each request needs a hardware key on a registered workstation. A grant covers one system, and only the broker can reach the administration ports.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-11",
+        "IA-03",
+        "IA-09",
+        "AC-02",
+        "AC-06",
+        "AC-12",
+        "AC-17",
+        "MA-04",
+        "SC-07",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until a grant ends, an attacker who has it can do whatever it allows.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-013",
+      "name": "An attacker takes over a live session from the device",
+      "description": "Malware on an ordinary laptop has no need of the password, because it can type into the session the administrator has opened. Sessions start only from a workstation with no email, browsing or unlisted software. Idle sessions close after 15 minutes, and unusual commands raise an alert.",
+      "mitigatedBy": [
+        "CM-07",
+        "CM-06",
+        "IA-03",
+        "AC-12",
+        "AC-17",
+        "AU-14",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in the workstation itself can still be used. The recording and the alerts show it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1563"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-010",
+      "name": "An attacker takes over the access platform",
+      "description": "An unpatched broker, a stolen administrator's session or a supplier's own key gives the attacker every stored password. The platform is off the internet and among the first to be fixed. Changes need two people with hardware keys, the master key can't be exported, and bulk password requests are blocked and reported.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-05",
+        "SC-12",
+        "SC-28",
+        "RA-05",
+        "SI-02",
+        "SC-07",
+        "CM-03",
+        "AU-09",
+        "SA-09",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw that nobody knows of, or an attack on the platform's supplier, can still open every system. Emergency accounts and a rebuild with new passwords follow.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1555.005"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-014",
+      "name": "The access platform is down when it's needed",
+      "description": "Ransomware, a fault or an expired certificate stops the broker or the identity platform, and nobody can administer anything. The access platform runs in two places, emergency accounts need neither service, and the team has rebuilt the platform from an offline copy.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-04",
+        "CP-09",
+        "CP-10",
+        "CP-13",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An intruder who controls a platform can remove its emergency accounts, and they are no help while its provider is down or its servers are encrypted. Each other system's own account still works until the platform is rebuilt.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1489"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1531"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-008",
+      "name": "Emergency access is used without an emergency",
+      "description": "Someone opens the safe to avoid a slow approval, or steals a key. Two people open a safe, and every sign-in raises an alert within minutes. Security operations review each action within 24 hours, and the sign-in is reset.",
+      "mitigatedBy": [
+        "CP-13",
+        "PE-03",
+        "AC-02",
+        "AC-05",
+        "AU-06",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until someone answers the alert, the account has full rights on its platform.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-015",
+      "name": "Someone poses as an administrator to get access",
+      "description": "A caller claims to have lost a key, or an attacker sends requests until a tired approver accepts one. The service desk replaces an administrator's key in person or after a call back. The approver sees the ticket and the reason, and tier 0 needs a second approver.",
+      "mitigatedBy": [
+        "AT-03",
+        "AC-05",
+        "IA-05",
+        "IA-11",
+        "CM-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An approver who believes a convincing ticket can still say yes.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1621"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-016",
+      "name": "A supplier's access is misused",
+      "description": "An attacker takes over a supplier's account, or a supplier's engineer looks beyond the case. The account is off between cases. An employee opens each session for one system, watches it and can end it, and the session is recorded.",
+      "mitigatedBy": [
+        "MA-04",
+        "PS-07",
+        "IA-08",
+        "AC-12",
+        "AC-17",
+        "AU-14",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A supplier's compromised computer can still act inside a session that you approved.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-005",
+      "name": "An administrator misuses approved access",
+      "description": "A person with a valid ticket copies data, plants a hidden account or damages a system. The grant covers one system, the riskiest changes need a second person, and the recording is out of the administrator's reach. A person looks at a sample of sessions as well as at the alerts.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-06",
+        "CM-05",
+        "AU-14",
+        "AU-09",
+        "AU-06",
+        "PM-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Within a grant the damage can be quick, and two people can work together.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1136"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-017",
+      "name": "Recordings are read, changed or deleted",
+      "description": "A recording can show customers' data, and an administrator may want to remove a mistake from it. The people recorded and the platform's administrators can't open the store. Each viewing needs a case number and is itself recorded, and early deletion takes two people. A session ends when its recording stops.",
+      "mitigatedBy": [
+        "AU-09",
+        "AU-14",
+        "AU-11",
+        "AU-05",
+        "AC-03",
+        "AC-05",
+        "PL-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone with a valid case can see more than the case needs, including a secret that appeared on the screen.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-003",
+      "name": "A group or role gives more rights than intended",
+      "description": "An ordinary account can edit a group, a policy or a reset right that leads to an administrator's rights. The daily scan follows groups inside groups, a new administrator raises an alert, and owners confirm every name each quarter.",
+      "mitigatedBy": [
+        "AC-02",
+        "AC-06",
+        "CA-02",
+        "CM-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An indirect route that the scan doesn't know stays hidden until a test finds it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.007"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1484.001"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-009",
+      "name": "A cloud role is used to gain a higher one",
+      "description": "An engineer's cloud role can attach a policy or take on another role, and a few steps later it controls the organisation. The right to grant roles is tier 0, lasts an hour and needs two approvers. The organisation's policies refuse such a change from any other role.",
+      "mitigatedBy": [
+        "AC-06",
+        "AC-05",
+        "AC-03",
+        "CM-06",
+        "SA-09",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Cloud providers add permissions often, and a new one may open another route.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1548.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-006",
+      "name": "Ordinary administration tools hide an attack",
+      "description": "An intruder uses PowerShell, remote management or a cloud's run-command service, as administrators do every day. Administration from anywhere but the broker is blocked, and a session with no ticket raises an alert.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-17",
+        "IA-09",
+        "CM-07",
+        "AU-02",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Commands that look like normal work can pass unnoticed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1047"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1651"
+        }
+      ]
+    },
+    {
+      "id": "T-PUM-007",
+      "name": "A shared account hides who did the work",
+      "description": "Five people know the root password, and the log says only that root did it. People sign in to the broker as themselves, one person at a time uses a shared account, and the record ties the session to a name and a ticket.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "AU-02",
+        "AU-03",
+        "AU-14",
+        "AC-02"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-PUM-011",
+      "name": "A leaver keeps a powerful account",
+      "description": "An engineer leaves, and a local account or a password they knew still works. No personal account has permanent rights. HR's notice closes the account within the hour, every password the person knew is changed, and the daily scan finds accounts that aren't on the list.",
+      "mitigatedBy": [
+        "PS-04",
+        "AC-02",
+        "CA-02",
+        "IA-05"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.003"
+        }
+      ]
+    }
+  ]
 }

@@ -1,402 +1,1551 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-027",
   "slug": "secure-llm-usage",
   "title": "Secure LLM Usage",
-  "description": "Security architecture for integrating large language models (LLMs) into enterprise environments. Covers prompt injection and jailbreaking defences, output validation, provider security, privacy inference attacks on fine-tuned models, model extraction, and LLM interaction audit. For AI agents and agentic frameworks, see SP-047. For enterprise AI governance, see SP-045.",
+  "description": "Security architecture for applications and staff that send text to a large language model (LLM) and use what comes back, whether you buy the model as a service or run it yourself. Covers the data each model may receive, search with the user's own rights, safe handling of model output, human approval, limits on use and cost, and logs. Maps 44 NIST 800-53 controls to the steps where they act. Use it if you build or buy an application that calls a language model, and use SP-060 to build the shared platform behind it.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-027",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Operations",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-06",
-    "dateModified": "2026-02-22",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Refocused from Secure AI Integration (covering agents and LLMs) to Secure LLM Usage (model-layer risks only). Agent and agentic framework security has been consolidated in SP-047. LLM-specific threats added: jailbreaking, model extraction, and privacy inference attacks on fine-tuned models. Content derived from OWASP LLM Top 10, NIST AI 100-2, MITRE ATLAS, and direct operational experience of LLM integration security."
+    "provenance": "Refocused from Secure AI Integration (covering agents and LLMs) to Secure LLM Usage (model-layer risks only). Agent and agentic framework security has been consolidated in SP-047. LLM-specific threats added: jailbreaking, model extraction, and privacy inference attacks on fine-tuned models. Content derived from OWASP LLM Top 10, NIST AI 100-2, MITRE ATLAS, and direct operational experience of LLM integration security. Rebuilt as a model in December 2026 against the OWASP Top 10 for LLM Applications 2026, NIST AI 600-1 and AI 100-2 E2025, MITRE ATLAS 2026.12, the NCSC's advice on prompt injection, the EU AI Act as amended by Regulation (EU) 2026/1744, the GDPR, the UK GDPR's Articles 22A to 22D, and four providers' own pages on data retention."
   },
   "diagram": {
-    "svg": "/images/sp-027-secure-ai-integration.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-027-secure-ai-integration.svg"
   },
-  "content": {
-    "description": "Large language models introduce fundamentally new security risks compared to traditional software components. A conventional application receives structured inputs, processes them through deterministic logic, and returns predictable outputs. An LLM receives natural language that cannot be formally validated, reasons through processes that are opaque to the caller, and produces outputs that are probabilistic and non-deterministic. These properties — not the power of the model, but the nature of its inputs and outputs — define the LLM security problem.\n\nThis pattern covers the model layer: the security risks that exist whenever an organisation uses an LLM, regardless of whether it is accessed via a chat interface, called through an API, used as the foundation for an agent, or fine-tuned on enterprise data. The threats addressed here — prompt injection, jailbreaking, hallucination, provider-side data exposure, privacy inference attacks on training data, and model extraction — are properties of the LLM interaction itself.\n\nScope: this pattern addresses the LLM model layer. For security architecture of AI agents that take autonomous actions, invoke tools, and orchestrate sub-agents, see SP-047 (Secure Agentic AI Frameworks). For the enterprise governance management system — training data governance, bias, transparency, and impact assessment — see SP-045 (AI Governance and Responsible AI). Reading order for enterprise AI security: SP-027 (LLM layer) → SP-047 (agent/framework layer) → SP-045 (governance layer).",
-    "keyControlAreas": [
-      "Data Classification for LLM Contexts (AC-04, PT-02, PT-03, SC-04): Every piece of data entering an LLM prompt or conversation context must be classified. Context windows create implicit data aggregation risk: individually innocuous data points may become sensitive in combination. Implement tiered context policies: public data flows freely, internal data requires justification, confidential data requires explicit approval, and restricted data (credentials, PII, regulated data) must never enter a context window without technical controls ensuring it cannot be persisted or exfiltrated. Information remnance (SC-04) is a specific risk: data shared with an LLM provider may persist in provider-side logs, training pipelines, or session caches beyond the user's awareness. PT-02 and PT-03 ensure lawful authority exists before personal data enters a context window, satisfying GDPR and equivalent privacy law obligations.",
-      "Prompt Security (SI-10, SI-03, SC-07): Prompt injection is the SQL injection of the AI era — an attacker who controls input content can subvert the LLM's intended behaviour. Direct injection attempts to override system instructions via user-supplied text. Indirect injection embeds malicious instructions in content the LLM fetches or processes: tool outputs, web pages, documents, PDFs, even image metadata. Defence requires strict separation between system instructions and user or retrieved content; output validation before the LLM's parsed data drives any action; content sanitisation for external content; and boundary protection (SC-07) between the LLM's context and untrusted content sources. System prompts should be treated as security policy: protect them from extraction and override, and never assume the LLM will enforce their constraints without application-level controls.",
-      "Jailbreaking and Safety Feature Bypass (SI-10, AC-03, SA-11): Jailbreaking refers to adversarial prompts that circumvent the LLM's built-in safety constraints — role-play scenarios ('pretend you are an AI without restrictions'), hypothetical framing, encoding tricks, and many-shot prompting that gradually shifts the model's response pattern. In enterprise contexts, safety features protect both ethical use and business policy enforcement: a safety bypass that produces harmful content also indicates a policy enforcement failure. Controls: red-team LLM safety boundaries as part of pre-deployment security testing (SA-11) to characterise the model's actual safety envelope; deploy application-layer guardrails that complement but do not solely rely on model-level safety mechanisms; monitor for anomalous prompt patterns indicative of jailbreak attempts; treat the model's built-in safety constraints as a baseline that must be reinforced by application-layer access enforcement (AC-03), not as a complete solution.",
-      "Output Validation and Hallucination Risk (SI-10, CA-07, SA-11): LLMs hallucinate — they produce plausible-sounding but factually incorrect outputs with apparent confidence. The security implications are direct: an AI-generated firewall rule that misinterprets the requirement, a compliance check citing a non-existent regulation, a vulnerability report fabricating CVE details, or infrastructure-as-code with a subtle misconfiguration. Controls: define output verification requirements scaled to the decision stakes (lower for informational output, mandatory human review for configuration changes, policy decisions, or security findings); never use LLM output as the sole authority for security decisions; implement continuous monitoring (CA-07) of LLM output quality with anomaly detection for output pattern shifts that may indicate model degradation or adversarial manipulation; include hallucination boundary testing in developer security testing (SA-11) for any LLM-integrated application.",
-      "Provider Security and Data Residency (SA-09, SA-04, PT-02): LLM providers are critical third-party dependencies. Assess provider security posture: SOC 2 Type II reports, data processing agreements (DPAs), breach notification commitments, and subprocessor chains. Data residency requirements must be met through regional API endpoint selection where providers offer it. Request explicit opt-out from training on your prompts and completions; seek zero data retention agreements for sensitive workloads. For fine-tuning and RAG scenarios, confirm that uploaded data is not used to improve the base model without consent. Evaluate provider concentration risk: if enterprise security tooling, code review, and infrastructure management all depend on a single model provider, a provider outage or compromise has cascading impact. SA-04 acquisition controls apply at the point of provider onboarding and annual review.",
-      "Privacy Inference Attacks on Fine-Tuned Models (PT-02, PT-03, RA-08): When an LLM is fine-tuned on enterprise data, two privacy attacks become relevant. Membership inference: an adversary queries the model in patterns designed to probabilistically determine whether a specific individual's data was in the training set — creating GDPR liability if data was processed without lawful basis or consent. Model inversion: systematic querying to reconstruct examples from the training data, potentially exposing PII, source code, or confidential content. Enterprise relevance: these attacks apply whenever fine-tuning uses customer records, employee data, proprietary documents, or any personally identifiable information. Mitigations: differential privacy techniques in fine-tuning pipelines, strict data minimisation before fine-tuning (only use data necessary and with clear lawful basis), careful review of fine-tuning datasets against these attack vectors. RA-08 (Privacy Impact Assessments) must be conducted before fine-tuning on any personal data, with membership inference risk explicitly identified as a privacy harm vector.",
-      "Model Extraction and System Prompt Protection (SR-02, SA-09, AU-02): Model extraction is systematic API querying designed to approximate or replicate a fine-tuned proprietary model — stealing the intellectual property and competitive advantage embedded in the fine-tuning investment. For organisations with proprietary fine-tuned models, rate limiting, query pattern monitoring (AU-02), and API key scoping are the primary defences. System prompt extraction — inferring or eliciting the system prompt through adversarial queries — leaks business logic, constraint definitions, and the organisation's AI configuration. Treat system prompts as security policy documents: classify them at the same level as the business logic they encode, never include them in logs or error messages, and implement application-layer controls to prevent their disclosure. SR-02 (Supply Chain Risk Management) covers the model itself as a supply chain dependency — pin model versions and test security-relevant behaviours after provider updates.",
-      "Audit of LLM Interactions (AU-02, AU-03, AU-06, CA-07): Log every LLM interaction with sufficient detail for forensic reconstruction: the initiating identity, the model and version used, the system prompt identifier (not content — the reference, to avoid logging sensitive prompts in plaintext), a hash of the user prompt, the response or a hash of it, and the timestamp. For tool-augmented or agentic use, also log what tool invocations were triggered by LLM outputs. Enable anomaly detection (CA-07) for interaction patterns: unusual prompt volumes, queries to topics outside normal usage, or output patterns inconsistent with the model's typical behaviour. Audit records (AU-03) must support attribution of LLM-assisted decisions to the human who initiated the session, maintaining accountability even when the model does the drafting. Retain audit logs independently of the LLM provider."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "content",
+        "name": "Outside content",
+        "trust": "Untrusted: may contain instructions",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "app",
+        "name": "Your application",
+        "trust": "Handles model output as untrusted input",
+        "icon": "osa_server_web",
+        "protected": true
+      },
+      {
+        "id": "access",
+        "name": "Model access",
+        "trust": "Single route from application to model",
+        "icon": "osa_server_gateway"
+      },
+      {
+        "id": "providers",
+        "name": "Model providers",
+        "trust": "Third party: retention set by contract",
+        "icon": "osa_cloud"
+      }
     ],
-    "assumptions": "Organisations access LLMs via cloud API services (Anthropic, OpenAI, Google, Azure OpenAI) over TLS-protected network connections. The pattern covers any use of LLMs: direct API integration, embedded enterprise products (Microsoft 365 Copilot, GitHub Copilot, Gemini for Workspace), and fine-tuned models on enterprise data. Some organisations additionally deploy open-weight models (Llama, Mistral) self-hosted on-premises, where provider-side risks shift but model-layer risks remain. The security risks addressed here apply at the model interaction layer regardless of whether the LLM underlies a chat interface, an application, or an agent. For security of AI agents that take autonomous actions and invoke tools, see SP-047 (Secure Agentic AI Frameworks). Model capabilities and the associated attack surface are advancing rapidly — this pattern should be reviewed quarterly.",
-    "typicalChallenges": "Prompt injection defence maturity remains at the equivalent of early SQL injection — the vulnerability class is well-understood but reliable systematic defences do not exist. No framework equivalent to parameterised queries has emerged for prompt injection, and mitigations (input/output filtering, canary tokens, instruction hierarchy) reduce risk but can be bypassed by determined attackers. Provider-side data handling is contractually constrained but practically opaque: what providers log, retain, and potentially use for training is difficult to audit independently. Privacy inference attacks on fine-tuned models (membership inference, model inversion) require ML engineering competence to assess and mitigate that most security teams have not yet developed. Output validation is inherently difficult — there is no deterministic way to verify LLM output correctness, and human review of high-volume LLM output at scale is impractical. Jailbreak techniques evolve continuously as researchers and attackers discover new ways to probe model safety constraints — defences effective today may fail after model updates. Provider lock-in grows as fine-tuned models and proprietary system prompts become tied to specific provider APIs.",
-    "indications": "Organisation uses LLMs via API or embedded enterprise products (Microsoft 365 Copilot, GitHub Copilot, Gemini for Workspace) for business-sensitive tasks including data processing, analysis, or decision support. LLMs are integrated into enterprise applications as a component. Organisation has or is planning to fine-tune LLMs on enterprise data including customer records, employee data, or proprietary content. LLMs are used in security tooling: AI-assisted SIEM analysis, AI-augmented code review, AI-based threat intelligence. Employees use consumer LLM tools for work purposes, introducing enterprise data into provider-side systems.",
-    "contraIndications": "Organisation has no AI integration plans and no employee exposure to LLM tools in any operational capacity. AI usage is strictly limited to isolated, air-gapped, non-sensitive tasks with no enterprise data input. Note: this contra-indication is increasingly rare — even organisations that do not formally deploy LLMs may have employees using AI tools informally, and many enterprise SaaS products now embed LLMs by default.",
-    "threatResistance": "Prompt injection — direct (system prompt override via user input) and indirect (malicious instructions embedded in fetched content, documents, or tool outputs) — addressed through strict instruction/data separation, output validation before LLM-parsed data drives any action, and boundary protection preventing untrusted content from reaching the system prompt context. Jailbreaking and safety feature bypass defended through adversarial pre-deployment testing that characterises the model's actual safety envelope, application-layer guardrails that complement model-level safety, and anomaly monitoring for adversarial prompt patterns. Hallucination-driven misconfiguration mitigated by output verification requirements scaled to decision stakes and mandatory human review for security-critical outputs — never using LLM output as the sole authority for security decisions. Provider-side data exposure addressed through DPAs, training opt-out agreements, zero data retention where required, and data classification controls governing what enters context windows. Privacy inference attacks on fine-tuned models (membership inference, model inversion) mitigated through privacy impact assessments before fine-tuning, differential privacy in training pipelines, and strict data minimisation in fine-tuning datasets. Model extraction and system prompt leakage addressed through rate limiting, query pattern monitoring, and treating system prompts as classified security policy documents. AI-amplified social engineering addressed through awareness training calibrated to the scale and sophistication of AI-generated phishing and pretexting."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for each approved use of a model: its purpose, its provider and who approves the results.",
+        "answersFor": [
+          "AC-05",
+          "AC-20",
+          "AT-02",
+          "CM-08",
+          "CP-02",
+          "RA-03",
+          "SA-04",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "privacy-officer",
+        "name": "Privacy Officer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Accountable for the impact assessment, the lawful basis and how long prompts and logs are kept.",
+        "answersFor": [
+          "PT-02",
+          "PT-03",
+          "RA-08",
+          "SI-12",
+          "SI-19"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds the application, its search and its output checks, and tests them with attacks.",
+        "answersFor": [
+          "AC-03",
+          "AC-06",
+          "SA-08",
+          "SA-11",
+          "SC-04",
+          "SI-10",
+          "SI-15"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Operates the gateway and the self-hosted model: routes, keys, quotas, versions and patches.",
+        "answersFor": [
+          "AC-04",
+          "CM-02",
+          "CM-03",
+          "IA-02",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "SC-05",
+          "SC-06",
+          "SC-07",
+          "SC-08",
+          "SC-28",
+          "SI-02",
+          "SI-03",
+          "SI-07",
+          "SR-04"
+        ]
+      },
+      {
+        "id": "employee",
+        "name": "Employee",
+        "zone": "people",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Asks questions and checks the answers, and is accountable for each colleague's result they approve."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Controls who reads the log, investigates alerts and leads the response when a use goes wrong.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "IR-04",
+          "IR-06",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "outside-text",
+        "name": "Emails, files and web pages",
+        "zone": "content",
+        "kind": "data-asset",
+        "icon": "osa_document",
+        "description": "Text written by people you don't control, which the application adds to a prompt."
+      },
+      {
+        "id": "application",
+        "name": "Application",
+        "zone": "app",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "Builds the prompt, sends it to the gateway and decides what happens with the answer."
+      },
+      {
+        "id": "prompt-builder",
+        "name": "Prompt builder",
+        "zone": "app",
+        "kind": "service",
+        "icon": "osa_function",
+        "description": "Joins your instructions, the question and the source text, and records where each piece came from.",
+        "partOf": "application"
+      },
+      {
+        "id": "output-handler",
+        "name": "Output handler",
+        "zone": "app",
+        "kind": "service",
+        "icon": "osa_filter",
+        "description": "Encodes or validates each answer for the place it goes to next.",
+        "partOf": "application"
+      },
+      {
+        "id": "documents",
+        "name": "Document search",
+        "zone": "app",
+        "kind": "service",
+        "icon": "osa_search",
+        "description": "Finds passages in your own documents, and returns only those the person asking may read."
+      },
+      {
+        "id": "receiver",
+        "name": "Receiving systems",
+        "zone": "app",
+        "kind": "service",
+        "icon": "osa_server_database",
+        "description": "The databases, scripts and records that take the model's output as their input."
+      },
+      {
+        "id": "gateway",
+        "name": "Model gateway",
+        "zone": "access",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "Checks each prompt and answer, holds the providers' keys, applies the quotas and writes the log."
+      },
+      {
+        "id": "own-model",
+        "name": "Self-hosted model",
+        "zone": "access",
+        "kind": "service",
+        "icon": "osa_ai_model",
+        "description": "A model you run yourself, for data that no provider may receive."
+      },
+      {
+        "id": "log-store",
+        "name": "Interaction log",
+        "zone": "access",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Holds the full record of each exchange, encrypted, for a short time and for a few readers."
+      },
+      {
+        "id": "provider",
+        "name": "Model provider",
+        "zone": "providers",
+        "kind": "service",
+        "icon": "osa_ai_model",
+        "description": "Runs a model as a service, and may keep your prompts for a time under its terms."
+      }
+    ],
+    "routes": [
+      {
+        "from": "app",
+        "to": "providers",
+        "through": "gateway"
+      }
+    ],
+    "map": [
+      "documents receiver outside-text provider . .",
+      "application application gateway gateway log-store own-model",
+      "employee developer owner platform-engineer security-operations privacy-officer"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "ask",
+        "name": "Build and send the prompt"
+      },
+      {
+        "id": "use",
+        "name": "Use the answer"
+      },
+      {
+        "id": "run",
+        "name": "Monitor and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "approve",
+        "phase": "set",
+        "from": "owner",
+        "to": "owner",
+        "does": "Approve each use of a model",
+        "note": "Owner, data class, decision type and terms recorded; DPIA for personal data",
+        "test": "Pick three keys in use at the gateway. Expect an owner, a data class, agreed terms and a DPIA decision for each.",
+        "see": "SP-045",
+        "icon": "osa_approval",
+        "controls": [
+          "RA-03",
+          "RA-08",
+          "CM-08",
+          "SA-04",
+          "PT-02"
+        ]
+      },
+      {
+        "id": "routes",
+        "phase": "set",
+        "from": "platform-engineer",
+        "to": "gateway",
+        "does": "Set a route for each data class",
+        "note": "Allow-list per use: data class, region, retention terms, pinned model version",
+        "test": "Send a test file marked Restricted on a route for Internal data. Expect a refusal and a log entry.",
+        "see": "SP-013",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-04",
+          "CM-02",
+          "SA-09",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "test",
+        "phase": "set",
+        "from": "developer",
+        "to": "application",
+        "does": "Test with attacks before release",
+        "note": "Injection, link payload and access cases; rerun per prompt or model change",
+        "test": "Change the prompt in a test copy and skip the attack cases. Expect the release to stop.",
+        "see": "SP-035",
+        "icon": "osa_test",
+        "controls": [
+          "SA-11",
+          "CM-03",
+          "SA-08",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "ask",
+        "phase": "ask",
+        "from": "employee",
+        "to": "application",
+        "does": "Submit a question",
+        "note": "SSO with MFA; user's identity kept with the request; input length capped",
+        "test": "Ask without signing in, then send a question above the length limit. Expect both to be refused.",
+        "see": "SP-032",
+        "icon": "osa_chat",
+        "controls": [
+          "IA-02",
+          "AC-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "outside",
+        "phase": "ask",
+        "from": "outside-text",
+        "to": "application",
+        "does": "Mark outside text as untrusted",
+        "note": "Source verified (DMARC, TLS) and recorded; hidden text stripped; text delimited",
+        "test": "Email a page with white-on-white instructions to a test user. Expect the text stripped and the source on record.",
+        "icon": "osa_filter",
+        "controls": [
+          "SI-10",
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "search",
+        "phase": "ask",
+        "from": "application",
+        "to": "documents",
+        "does": "Search with the user's rights",
+        "note": "Token exchange carries the user's identity; ACL filter inside the index query",
+        "test": "Ask about a colleague's file, then one you lost access to two days ago. Expect no trace of either in the prompt, answer or cache.",
+        "see": "SP-060",
+        "icon": "osa_search",
+        "controls": [
+          "AC-03",
+          "AC-06",
+          "SC-04"
+        ]
+      },
+      {
+        "id": "send",
+        "phase": "ask",
+        "from": "application",
+        "to": "gateway",
+        "does": "Send only the data needed",
+        "note": "Class and secrets checked, identifiers masked; token and spend quota per user",
+        "test": "Send a prompt with a fake API key, then pass a test user's quota. Expect both to be blocked, with an alert.",
+        "icon": "osa_masked_data",
+        "controls": [
+          "AC-04",
+          "SI-19",
+          "SC-05",
+          "SC-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "call",
+        "phase": "ask",
+        "from": "gateway",
+        "to": "provider",
+        "does": "Call the approved provider",
+        "note": "Key read from the secrets store; approved region; no other egress to a model",
+        "test": "Call the provider's API from the application server. Expect the network to refuse the connection.",
+        "see": "SP-042",
+        "icon": "osa_cloud",
+        "controls": [
+          "SA-09",
+          "IA-05",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "own",
+        "phase": "ask",
+        "from": "gateway",
+        "to": "own-model",
+        "does": "Keep restricted data in-house",
+        "note": "Class decides the route; SHA-256 of model file checked at load; no egress",
+        "test": "Change one byte in a copy of the model file and load it, then connect out from the server. Expect both to be refused.",
+        "see": "SP-060",
+        "icon": "osa_ai_model",
+        "controls": [
+          "SI-07",
+          "SR-04",
+          "SI-03",
+          "SC-07",
+          "AC-04"
+        ]
+      },
+      {
+        "id": "screen",
+        "phase": "use",
+        "from": "gateway",
+        "to": "application",
+        "does": "Screen the answer",
+        "note": "DLP scan for secrets and personal data; model version attached to the answer",
+        "test": "Put a fake card number in a test document and ask for it. Expect it masked in the answer, with a log entry.",
+        "see": "SP-060",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SI-15",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "show",
+        "phase": "use",
+        "from": "application",
+        "to": "employee",
+        "does": "Display the answer safely",
+        "note": "HTML encoded, raw HTML off; CSP limits images to own site; full link shown",
+        "test": "Have a test answer include a script tag and an image on another site. Expect plain text and no request to that site.",
+        "see": "SP-008",
+        "icon": "osa_window",
+        "controls": [
+          "SI-15",
+          "SC-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "confirm",
+        "phase": "use",
+        "from": "employee",
+        "to": "application",
+        "does": "Approve high-impact results",
+        "note": "Requester can't approve; sources shown; name, time and reason logged",
+        "test": "Approve your own request, then have a colleague reject it. Expect a refusal, then no change in the receiving system.",
+        "see": "SP-045",
+        "icon": "osa_approval",
+        "controls": [
+          "AC-05",
+          "AU-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "validate",
+        "phase": "use",
+        "from": "application",
+        "to": "receiver",
+        "does": "Validate output before use",
+        "note": "SQL parameters, read-only if model writes SQL; no shell; JSON schema and ranges",
+        "test": "Make the model return an SQL delete command as a customer's name. Expect it stored as text and no rows deleted.",
+        "icon": "osa_checklist",
+        "controls": [
+          "SI-10",
+          "AC-06"
+        ]
+      },
+      {
+        "id": "record",
+        "phase": "run",
+        "from": "gateway",
+        "to": "log-store",
+        "does": "Log prompts, sources and answers",
+        "note": "Full prompt, document IDs, user, answer; encrypted; 30 days recommended",
+        "test": "Rebuild last week's test answer from the log alone. Then open the log as a developer. Expect success, then a refusal.",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-03",
+          "AU-09",
+          "AU-11",
+          "SC-28",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "watch",
+        "phase": "run",
+        "from": "log-store",
+        "to": "security-operations",
+        "does": "Investigate unusual use",
+        "note": "Alerts on quota breach, blocked link, injection match and unusual volume",
+        "test": "Send twenty known injection prompts from a test account. Expect an open alert naming the account the same day.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "disable",
+        "phase": "run",
+        "from": "security-operations",
+        "to": "gateway",
+        "does": "Disable the affected use",
+        "note": "One route closed, its key rotated; log searched for everyone affected",
+        "test": "Close one test route. Expect its calls to fail, other uses to run, and a list of the people who received its answers.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IR-06",
+          "IA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram shows one question from start to finish. Each column is a place, and what the pattern assumes about it is under its name. The first steps approve the use, set the gateway's routes and test the application. SP-060 shows how to build the gateway, the search and the log. The next build a prompt from the question, outside text and your own documents, and send it to a provider or to a model you run. The answer comes back through the gateway, and the application checks it before a person or another system uses it. Logging and the response to misuse come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "This pattern is for any application, or member of staff, that sends text to a language model and uses what comes back. You may buy the model as a service or run it yourself. Confidential data can reach a model that shouldn't have it. The answer can be wrong, or written by an attacker. Requests can run up a large bill.\n\nA model reads your instructions and your data as one stream of text. It can't reliably tell them apart, so a sentence in an email can act as an instruction. The NCSC says that this may never be fully fixed. No filter stops this reliably. Assume that the model will sometimes obey the attacker, and rely on limits outside the model that still hold when it does.\n\nFour measures do most of the work. One gateway carries every prompt from your applications, and checks the data, the quota and the route. Search runs with the rights of the person asking, so the model never receives a document that person may not read. The application treats each answer as untrusted input, whether it goes to a screen, a database or a script. A person who didn't ask for it approves any result with a serious effect.\n\nThe gateway keeps a full record of each exchange for a short time. Without the prompt and the text that was retrieved, nobody can find out what an attack did. With them, the log is one of your most sensitive stores, so it's encrypted and open to few people.\n\nThis pattern and SP-060 both show a gateway, a document search and a log. Open SP-060 to build or run them for several applications. Stay here to decide what one application may send, whose rights it searches with, and what it does with the answer. SP-047 covers agents that act through tools. SP-045 decides which uses of AI are acceptable. SP-048 covers attackers who use AI against you.",
+    "keyControlAreas": [
+      "Approve each use of a model (CM-08, RA-03, AC-20, AT-02): Keep a register with one entry per use. Record its owner, data class, model, the people affected, and what happens with the answer. Include assistants built into software you've bought. Your gateway doesn't see their traffic, so apply the same rules in the product's settings. Give staff an approved assistant, and tell them which data they may put in it. SP-062 covers staff who use a tool you haven't approved.",
+      "Assess personal data and decisions about people (RA-08, PT-02, PT-03): Settle the purpose and lawful basis first. GDPR Article 35 requires an impact assessment when the risk to people is likely to be high. Article 22 gives people the right not to be subject to a decision made by machine alone, if it has a legal or similarly significant effect, with exceptions for contract, law and explicit consent. In the UK, Articles 22A to 22D have replaced it since 5 February 2026. They allow more of these decisions, but the person must be told and can comment, contest the decision and reach a human. Special category data keeps stricter conditions.",
+      "Set a route for each data class (AC-04, CM-02, SC-07, SI-19): Give each approved use a route at the gateway, with its data class, model, version and region, and refuse the rest. Mask names and numbers that the task doesn't need. Block connections from your servers straight to a provider. Approve a failover provider for the same data before you add it. Send the most sensitive class to a model you run.",
+      "Choose and change the provider (SA-04, SA-09, CP-02): Read the terms for the exact product, model and feature. Business terms commonly rule out training on your prompts unless you agree. Prompts may still be kept to detect abuse, often for 30 days, and some of the most capable models require it unless you qualify for an exception. Agree training, retention, region, sub-processors, breach notice, and notice before a model is withdrawn. SP-042 runs the supplier review. Test a second provider.",
+      "Search with the user's rights (AC-03, AC-06, SC-04): Search as the person asking, and have the index apply each document's permissions inside the query. Once a passage is in the prompt, that person can draw it out. SP-060 copies permissions into the index beside each passage, and sets how soon a change must reach it. Your application keeps copies too. Tie each cached answer to one person or one set of rights, and let it expire within the same time. Check the rights to the sources again when someone reopens a saved conversation. A bought assistant finds everything its user can open, so correct over-shared folders first.",
+      "Limit what injected text can do (SI-10, SA-08): Record the source of outside text, strip hidden characters, mark where it begins and ends, and screen it for known attacks. This stops simple attacks. A determined attacker gets through. The limits that hold are outside the model. While a model reads a stranger's text, give the request only the rights you'd give the stranger. If the task needs private data as well, assume the text reaches all of it, and block every route out: no remote images, no unlisted links, no automatic sending. Treat the rest of that conversation, and any memory saved from it, as outside text. Put no secret in the system prompt, and enforce its rules in code.",
+      "Limit requests and spending (SC-05, SC-06, IA-02, IA-08): Set a quota of tokens, requests and money for each user, application and use, and cap the length of input and output. Have staff and customers sign in, and give anonymous visitors a small quota. Alert at part of the budget and stop at the ceiling. The same limits slow anyone who tries to copy your tuned model.",
+      "Protect the providers' keys (IA-05, IA-09, SC-08, SI-02): Only the gateway holds a provider's key, and it reads the key from the secrets store that SP-057 describes. Give each application, agent and environment a key of its own with a limit, and rotate it. Applications sign in over TLS with an identity of their own. SP-060 isolates the gateway, and SP-038 sets the fix times. Block prompts that contain a password, and replace any secret that was sent.",
+      "Display the answer safely (SI-15, SC-07): On a page, encode HTML and allow a small part of Markdown. Set a Content Security Policy that loads images, styles and frames from your own site alone, because an image address can carry a customer's data out as the page opens. The policy doesn't stop a click, so link only to listed sites and show the full address. In email and chat, send plain text and switch link previews off.",
+      "Validate output before use (SI-10, AC-06): Treat the answer as input from a stranger. In SQL, pass values as parameters. If the model writes the query itself, parameters don't help: use a read-only account that sees only the user's rows, with time and row limits. For a script, choose the command from a fixed list and pass each value as a separate argument, with no shell. For another system, check the schema, then each value: its range, that the record exists, and that this user may change it. Give a second model the answer as outside text. SP-012 covers generated code.",
+      "Approve high-impact results (AC-05, AU-03): List the results that need a person before they take effect, such as decisions about people, payments, legal text and security settings. The person who asked can't be the one who approves. Show the reviewer the sources, and give them time and the authority to reject. Record who decided and why. SP-045 sets the rules for oversight.",
+      "Test with attacks before release (SA-11, CM-03): Keep one set of questions with known answers, and one set of attacks: hidden instructions, jailbreaks, and requests for other people's documents. Run each case several times, because answers vary. Write hostile answers yourself and feed them to the output checks, which must hold whatever the model does. Repeat when the model, prompt, source or filter changes, and weekly if the provider doesn't let you fix the version. SP-035 plans independent tests.",
+      "Verify a model you run yourself (SI-07, SR-04, SI-03): SP-060 scans, approves and stores model files. Load only a safetensors file whose SHA-256 hash matches the approved one, because the older pickle format can run code. A scan can't find planted behaviour. In a 2025 study (arXiv 2510.07192), 250 planted documents compromised models of every size tested. Approve the source of all training data, and run your attack set on the tuned model. A tuned model can repeat its training data, so give it the same class, and prefer search for personal data that you may have to delete.",
+      "Log prompts, sources and answers (AU-02, AU-09, AU-11, SC-28, SI-12): Record the user, model version, what the filters did, the full prompt with the retrieved text, the document IDs and the answer. Encrypt the log with its own key, limit it to named investigators, and record each reading. OSA recommends 30 days for the full text and a year for the rest. These are our figures. Keep the record of a decision about a person for longer, as SP-045 sets out. The EU AI Act asks for at least six months in high-risk systems (Article 26). Hashes and IDs alone are safer, but can't show what an injection said.",
+      "Investigate and disable a use (AU-06, SI-04, IR-04, IR-06): Alert on quota breaches, blocked links, injection matches, and a user who retrieves far more documents than colleagues do. Close the affected route. Then find who received the affected answers and which data left, and correct the decisions that relied on them. SP-036 runs the incident and the reports to authorities."
+    ],
+    "assumptions": "Your applications reach a model over an API, and you can change how they do it. Your data has classes, and your documents have permissions that are mostly right. Some prompts will contain text from strangers. Providers change models, prices and terms at short notice. A bought assistant gives you settings and logs, but no place for a gateway of your own.",
+    "typicalChallenges": "Teams have already put provider keys in their code, and moving them to a gateway takes months. Document permissions are looser than anyone thought, and the first assistant shows it. Filters for injection block real questions and miss new attacks. The provider updates a model and a prompt that worked last week stops working. Reviewers approve everything once the answers are usually right. Privacy teams want short logs, and investigators want long ones. Terms on retention differ between two features of the same product.",
+    "indications": "Use this pattern when an application of yours calls a language model, or when staff use an approved chat assistant for work. Use it when you switch on an assistant inside your office software, and when you tune or run a model yourself. It suits summaries, drafting, search over your own documents, data extraction, classification and customer chat.",
+    "contraIndications": "If the model can call tools, change records or spend money, use SP-047 for those actions as well. To build or run a gateway, a document index or a model store that several teams share, use SP-060, and use this pattern for each application on it. For staff who use tools you haven't approved, start with SP-062. A system that can't tolerate a wrong or manipulated answer, and has no person or fixed check behind it, is a poor use of a language model.",
+    "threatResistance": "The pattern keeps data on approved routes, stops an answer from running as code, blocks the usual ways to send data out through a page, and caps the bill. Prompt injection remains. It will sometimes change an answer and mislead the person who reads it. The limits that still hold are the user's own rights, a page that loads nothing from outside, and a person or a fixed check before any serious result. A person can still approve a wrong answer. A provider's handling of your data rests on its contract. Hidden behaviour in a model may pass every test.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Your data has classes, and each class has rules.",
+        "pattern": "SP-013"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff and services have an identity of their own.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Keys and passwords are kept in a secrets store.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone decides which uses of AI are acceptable.",
+        "pattern": "SP-045"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone investigates alerts.",
+        "pattern": "SP-031"
+      }
+    ]
   },
   "examples": {
-    "Chat and completion APIs": [
-      "OpenAI GPT-4o and Claude API called from enterprise applications for text analysis, summarisation, and structured data extraction",
-      "Google Gemini API for document processing pipelines with enterprise data residency requirements",
-      "Azure OpenAI Service for regulated-industry deployments with data residency, DPA, and zero-retention configurations"
+    "Support Desk Assistant": [
+      "Drafts replies from the customer's email and the product manual, and a support adviser sends them",
+      "The email is marked as outside text, and the request has no access to other customers' records",
+      "The reply page shows text only, with links written out in full",
+      "Each adviser has a daily quota, and the log keeps the full exchange for 30 days"
     ],
-    "Embedded LLMs in enterprise productivity tools": [
-      "Microsoft 365 Copilot integrated across Word, Excel, Outlook, and Teams — where data classification controls govern what the LLM context can access",
-      "Google Gemini for Workspace embedded in Docs, Gmail, and Meet",
-      "GitHub Copilot for code assistance — where system prompt protection and output validation apply to AI-suggested code"
+    "Assistant in Office Software": [
+      "The product calls its own model, so the rules are set in its administration page",
+      "Folders open to the whole company were closed before the first user started",
+      "Web search and add-ons are off until each has been approved",
+      "Its activity log goes to the same security team as the gateway's"
     ],
-    "Fine-tuned models on enterprise data": [
-      "Domain-adapted models fine-tuned on proprietary legal, financial, or medical corpora — requiring privacy impact assessment and membership inference risk analysis",
-      "Custom LLMs trained on enterprise customer support history — where GDPR lawful basis and data minimisation must be established before training data selection",
-      "Code generation models fine-tuned on internal codebases — where model extraction risk applies to the embedded IP"
+    "Loan Application Summary": [
+      "The model extracts figures from bank statements into a fixed schema, and rejects go to a person",
+      "A lending officer sees the statement beside the summary and makes the decision",
+      "The impact assessment was finished before the first real application was processed",
+      "The decision record holds the figures, the officer's name and the reason, and outlasts the prompt log"
     ],
-    "LLMs in security tooling": [
-      "AI-assisted SIEM analysis: LLMs summarising alert clusters and suggesting triage priorities — where output validation prevents hallucinated threat escalations from driving incorrect responses",
-      "AI-augmented code review tools identifying security anti-patterns — where hallucination testing is part of tool validation",
-      "LLM-based threat intelligence: summarisation, indicator extraction, and report generation — where provider data retention agreements cover potentially sensitive intelligence content"
+    "Self-Hosted Model in a Hospital": [
+      "Clinical letters go only to a model on the hospital's own servers",
+      "The model file is in safetensors format, and its hash is checked each time the server starts",
+      "The server has no route to the internet",
+      "The system drafts each summary, and a clinician reads and signs it before it joins the patient's record"
     ],
     "Developing Areas": [
-      "Jailbreak research and defence maturity: jailbreaking techniques are catalogued by researchers (role-play, many-shot, encoding, context manipulation) but defences remain reactive rather than systematic. The community is debating whether model-level training mitigations or application-layer policy engines are the more durable solution. No consensus has formed on standardised adversarial testing scope or pass/fail criteria for LLM safety assessments.",
-      "Privacy inference attack tooling: membership inference and model inversion attack toolkits (LiRA, MI-BENCH) are maturing as research tools but are not yet routinely used in enterprise security assessments. The gap between academic attack capability and enterprise defensive awareness is significant — organisations fine-tuning on personal data may be exposed to GDPR liability risks they have not assessed.",
-      "EU AI Act Article 50 (synthetic content disclosure): the obligation to disclose AI involvement in content generation creates downstream security implications for phishing detection, forensic attribution, and content authenticity verification. The technical implementation of disclosure (watermarking, provenance metadata) is unresolved and the enforcement ecosystem is not yet mature.",
-      "NIST AI 100-2 and adversarial ML standardisation: NIST's Adversarial Machine Learning taxonomy provides the most structured framework for LLM attack classification, but enterprise implementation guidance translating the taxonomy into specific testing requirements and control baselines is still developing."
+      "OWASP published the 2026 edition of its Top 10 for LLM Applications in August 2026, and used a record of real incidents for the first time. Excessive agency rose to third and unbounded consumption to sixth. System prompt leakage became hidden context exposure.",
+      "NIST published two draft control overlays for AI systems on 11 December 2026: an overview, IR 8605, and one for predictive systems, IR 8605A. Volumes for generative systems and agents are planned for 2027. Since an executive order of 29 September 2026, NIST writes super intelligence, or SI, in place of AI.",
+      "The EU moved the dates for high-risk systems in its AI Act in July 2026. Rules for the high-risk uses in Annex III start on 2 December 2027, and those for AI in regulated products on 2 August 2028. The duty to tell people that they are talking to an AI system has applied since 2 August 2026.",
+      "Providers have begun to limit zero retention on their most capable models. They want to detect misuse, and some offer ways to do so without a person reading the prompts. Microsoft's opt-out from its abuse monitoring won't cover models released from 15 January 2027. Check the terms again for each new model.",
+      "Researchers are testing designs in which the model that reads outside text can't see private data or choose the next step. They work for narrow tasks. A general assistant that reads anything and helps with everything has no such design yet."
     ]
   },
   "references": [
     {
-      "title": "OWASP Top 10 for Large Language Model Applications",
-      "url": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
-      "note": "Comprehensive taxonomy of LLM-specific vulnerabilities including prompt injection, insecure output handling, training data poisoning, model denial of service, and supply chain vulnerabilities. Essential baseline for LLM application security assessment."
+      "title": "OWASP GenAI LLM Top 10 2026",
+      "url": "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/",
+      "note": "The current list of risks for applications that use a language model, published in August 2026, with mitigations and links to NIST and MITRE ATLAS."
     },
     {
-      "title": "NIST AI 100-1: AI Risk Management Framework",
-      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
-      "note": "Voluntary framework for managing AI risks across the AI lifecycle. Maps well to enterprise governance structures and provides the Govern-Map-Measure-Manage functions as an organising structure for LLM risk management."
+      "title": "NIST AI 600-1: Generative Artificial Intelligence Profile",
+      "url": "https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence",
+      "note": "The risks that generative AI adds or increases, and suggested actions under the AI Risk Management Framework. July 2024."
     },
     {
-      "title": "NIST AI 100-2: Adversarial Machine Learning — A Taxonomy and Terminology of Attacks and Mitigations",
+      "title": "NIST AI 100-2 E2025: Adversarial Machine Learning, a Taxonomy and Terminology of Attacks and Mitigations",
       "url": "https://csrc.nist.gov/pubs/ai/100/2/e2025/final",
-      "note": "NIST's structured taxonomy of adversarial attacks against AI systems including evasion, poisoning, privacy attacks (membership inference, model inversion), and abuse attacks. Provides the authoritative classification framework for LLM-specific threats including those addressed in this pattern."
+      "note": "Defines direct and indirect prompt injection, poisoning, and the attacks that recover training data or copy a model."
     },
     {
-      "title": "MITRE ATLAS — Adversarial Threat Landscape for AI Systems",
+      "title": "NIST: SP 800-53 Control Overlays for Super Intelligence Systems (formerly COSAiS)",
+      "url": "https://csrc.nist.gov/projects/cosis",
+      "note": "NIST's work on selecting SP 800-53 controls for AI, with the drafts of December 2026 and the plan for generative systems."
+    },
+    {
+      "title": "NCSC: Prompt injection is not SQL injection (it may be worse)",
+      "url": "https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection",
+      "note": "Why a model can't separate instructions from data, and why to limit the consequences through design."
+    },
+    {
+      "title": "MITRE ATLAS",
       "url": "https://atlas.mitre.org/",
-      "note": "Knowledge base of adversary tactics and techniques against AI systems, modelled on ATT&CK. Provides structured threat intelligence for AI-specific attacks including prompt injection, model extraction, and membership inference."
+      "note": "Attack techniques against AI systems, including LLM Prompt Injection, LLM Response Rendering, Cost Harvesting and Unsafe AI Artifacts, with case studies."
     },
     {
-      "title": "ISO/IEC 42001:2023 — AI Management System",
-      "url": "https://www.iso.org/standard/81230.html",
-      "note": "International standard for establishing, implementing, and improving an AI management system. Provides the certifiable governance framework that complements this pattern's technical controls."
+      "title": "AI Act Service Desk: Article 113, Entry into force and application",
+      "url": "https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-113",
+      "note": "The dates on which each part of the EU AI Act applies, with the changes of July 2026 marked."
     },
     {
-      "title": "NCSC Guidelines for Secure AI System Development",
-      "url": "https://www.ncsc.gov.uk/collection/guidelines-secure-ai-system-development",
-      "note": "UK National Cyber Security Centre guidance covering secure design, development, deployment, and maintenance of AI systems. Co-signed by agencies from 18 countries. Addresses supply chain, monitoring, and secure-by-default principles for LLM integrations."
+      "title": "Regulation (EU) 2016/679 (GDPR), Articles 22 and 35",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/3e485e15-11bd-11e6-ba9a-01aa75ed71a1/language-en",
+      "note": "Article 22 covers decisions made by machine alone. Article 35 says when an impact assessment is required."
     },
     {
-      "title": "EU General Data Protection Regulation — Article 22 (Automated Decision-Making)",
-      "url": "https://gdpr-info.eu/art-22-gdpr/",
-      "note": "Article 22 establishes rights around automated individual decision-making. Relevant to LLM usage where model outputs influence decisions about individuals. Also the legal basis for privacy impact assessment requirements when fine-tuning on personal data."
+      "title": "UK GDPR, Article 22A: Automated processing and significant decisions",
+      "url": "https://www.legislation.gov.uk/eur/2016/679/article/22A",
+      "note": "The first of the four articles that replaced Article 22 in the UK on 5 February 2026. Articles 22B to 22D follow it."
     },
     {
-      "title": "EU AI Act (Regulation 2024/1689)",
-      "url": "https://artificialintelligenceact.eu/",
-      "note": "European regulatory framework with risk-based classification of AI systems. Article 50 establishes synthetic content disclosure obligations. High-risk AI systems involving LLMs face conformity assessments and transparency requirements."
+      "title": "Hugging Face: Pickle Scanning",
+      "url": "https://huggingface.co/docs/hub/security-pickle",
+      "note": "How a model file can run code when it's loaded, and why the safetensors format was made."
     },
     {
-      "title": "NIST SP 800-218A — Secure Software Development Practices for Generative AI",
-      "url": "https://csrc.nist.gov/pubs/sp/800/218/a/final",
-      "note": "Extension of the SSDF specifically addressing generative AI, covering training data integrity, model validation, and AI-specific development practices."
+      "title": "Anthropic: API and data retention",
+      "url": "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention",
+      "note": "One provider's terms: what is kept, for how long, and the models and features with rules of their own."
+    },
+    {
+      "title": "Google Cloud: Gemini platform and zero data retention",
+      "url": "https://docs.cloud.google.com/gemini/platform/resources/zero-data-retention",
+      "note": "One provider's terms: training, logging for abuse, and the settings needed for zero retention."
+    },
+    {
+      "title": "Microsoft: Data, privacy, and security for Foundry Models sold by Azure",
+      "url": "https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/openai/data-privacy",
+      "note": "One provider's terms: training, abuse monitoring, and where data is processed and stored."
+    },
+    {
+      "title": "OpenAI: Data controls in the OpenAI platform",
+      "url": "https://developers.openai.com/api/docs/guides/your-data",
+      "note": "One provider's terms: training, abuse monitoring logs, and retention for each endpoint."
     }
   ],
   "relatedPatterns": [
-    "SP-047",
-    "SP-045",
+    "SP-012",
     "SP-013",
-    "SP-025"
+    "SP-035",
+    "SP-036",
+    "SP-042",
+    "SP-045",
+    "SP-047",
+    "SP-048",
+    "SP-049",
+    "SP-057",
+    "SP-060",
+    "SP-062"
   ],
   "relatedPatternNames": [
-    "Secure Agentic AI Frameworks",
-    "AI Governance and Responsible AI",
+    "Secure Software Development Lifecycle",
     "Data Security Pattern",
-    "Advanced Monitoring and Detection"
+    "Offensive Security Testing",
+    "Incident Response",
+    "Third Party Risk Management",
+    "AI Governance and Responsible AI",
+    "Secure Agentic AI Frameworks",
+    "Offensive AI and Deepfake Defence",
+    "AI in Security Operations",
+    "Workload Identity, Secrets and Certificates",
+    "AI Models and Knowledge Platform",
+    "Data Loss and Insider Risk"
   ],
-  "threats": [
-    {
-      "id": "T-AI-001",
-      "name": "Direct Prompt Injection",
-      "mitigatedBy": [
-        "SI-10",
-        "SC-07",
-        "AC-03"
-      ]
-    },
-    {
-      "id": "T-AI-002",
-      "name": "Indirect Prompt Injection (via tool outputs, fetched content)",
-      "mitigatedBy": [
-        "SI-10",
-        "SI-03",
-        "SC-07",
-        "AC-04"
-      ]
-    },
-    {
-      "id": "T-AI-003",
-      "name": "Data Exfiltration via Context Window",
-      "mitigatedBy": [
-        "AC-04",
-        "SC-07",
-        "PT-02",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-AI-004",
-      "name": "Credential Exposure in Conversation Context",
-      "mitigatedBy": [
-        "IA-05",
-        "SC-12",
-        "SC-04",
-        "AU-03"
-      ]
-    },
-    {
-      "id": "T-AI-010",
-      "name": "AI-Amplified Social Engineering",
-      "mitigatedBy": [
-        "AT-02",
-        "AT-03",
-        "SI-04",
-        "IR-04"
-      ]
-    },
-    {
-      "id": "T-AI-011",
-      "name": "Hallucination Leading to Security Misconfiguration",
-      "mitigatedBy": [
-        "SI-10",
-        "CA-02",
-        "SA-11",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-AI-012",
-      "name": "Provider-Side Data Retention and Logging",
-      "mitigatedBy": [
-        "SA-09",
-        "PT-02",
-        "PT-03",
-        "PS-07"
-      ]
-    },
-    {
-      "id": "T-AI-013",
-      "name": "Jailbreaking / Safety Feature Bypass",
-      "mitigatedBy": [
-        "SI-10",
-        "SA-11",
-        "AC-03"
-      ]
-    },
-    {
-      "id": "T-AI-014",
-      "name": "Model Extraction via Systematic API Querying",
-      "mitigatedBy": [
-        "SR-02",
-        "SA-09",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-AI-015",
-      "name": "Membership Inference Attack on Fine-Tuned Model",
-      "mitigatedBy": [
-        "PT-02",
-        "RA-08",
-        "PT-03"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-012": "SP-012 covers who reviews and approves the code a model writes. This pattern covers the model's use and what you may send to one.",
+    "SP-013": "SP-013 sets the data classes and owns data loss prevention. This pattern says which class may go to which model.",
+    "SP-035": "SP-035 plans and runs independent tests. This pattern lists the attacks that suit a language model.",
+    "SP-036": "SP-036 runs the incident. This pattern supplies the log and the way to close one use.",
+    "SP-042": "SP-042 reviews suppliers. This pattern adds the terms to ask of a model provider.",
+    "SP-045": "SP-045 decides which uses of AI are acceptable and who oversees them. This pattern builds an approved use safely.",
+    "SP-047": "SP-047 covers agents that act through tools, and agents that nobody registered. This pattern covers a model that answers.",
+    "SP-048": "SP-048 deals with AI that others use against you. This pattern secures the models you use.",
+    "SP-049": "SP-049 covers AI in the security team's own work. This pattern gives the rules that any such application starts from.",
+    "SP-057": "SP-057 gives services an identity and keeps secrets. This pattern relies on it for the providers' keys.",
+    "SP-060": "SP-060 builds and runs the shared gateway, document index and model store. This pattern covers each application that uses them: what it may send, and what it does with the answer.",
+    "SP-062": "SP-062 covers staff who put company data into tools you haven't approved. This pattern makes the approved one safe to use."
+  },
   "controls": [
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-20",
+      "name": "Use of External Systems",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "important"
-    },
-    {
-      "id": "AT-03",
-      "name": "Role-based Training",
-      "family": "AT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CA-02",
-      "name": "Control Assessments",
-      "family": "CA",
-      "emphasis": "important"
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
-      "family": "CA",
-      "emphasis": "critical"
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "PS-07",
-      "name": "External Personnel Security",
-      "family": "PS",
-      "emphasis": "important"
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PT-02",
       "name": "Authority to Process Personally Identifiable Information",
       "family": "PT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PT-03",
       "name": "Personally Identifiable Information Processing Purposes",
       "family": "PT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-08",
       "name": "Privacy Impact Assessments",
       "family": "RA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-04",
       "name": "Acquisition Process",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SA-08",
       "name": "Security and Privacy Engineering Principles",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "SA-09",
       "name": "External System Services",
       "family": "SA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-11",
       "name": "Developer Testing and Evaluation",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-04",
       "name": "Information in Shared System Resources",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-06",
+      "name": "Resource Availability",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SC-12",
-      "name": "Cryptographic Key Establishment and Management",
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-03",
       "name": "Malicious Code Protection",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SI-10",
       "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SR-02",
-      "name": "Supply Chain Risk Management Plan",
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-15",
+      "name": "Information Output Filtering",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-19",
+      "name": "De-identification",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SR-04",
+      "name": "Provenance",
       "family": "SR",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 2,
-    "AT": 2,
-    "AU": 3,
-    "CA": 2,
-    "IA": 1,
-    "IR": 1,
-    "PS": 1,
+    "AC": 5,
+    "AT": 1,
+    "AU": 5,
+    "CM": 3,
+    "CP": 1,
+    "IA": 4,
+    "IR": 2,
     "PT": 2,
-    "RA": 1,
+    "RA": 2,
     "SA": 4,
-    "SC": 3,
-    "SI": 3,
+    "SC": 6,
+    "SI": 8,
     "SR": 1
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-AI-001",
+      "name": "A user's prompt overrides the instructions",
+      "description": "A user types text that makes the model ignore its rules or its safety training, which is called jailbreaking. The rules that matter are enforced in code, the request has only that user's rights, answers are screened, and known attacks raise an alert.",
+      "mitigatedBy": [
+        "AC-03",
+        "SA-08",
+        "SI-10",
+        "SI-15",
+        "SA-11",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "New wording gets past filters. The user can then get answers you'd rather not give, from data they could already see.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1699"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-002",
+      "name": "Hidden instructions in outside text steer the model",
+      "description": "An email, a web page or a file holds a sentence meant for the model, and the application adds it to a prompt. Screening stops some of these. When one succeeds, the request still has narrow rights, the page loads nothing from outside, and a person or a fixed check accepts any serious result.",
+      "mitigatedBy": [
+        "SI-10",
+        "SA-08",
+        "AC-06",
+        "AC-05",
+        "SI-15",
+        "SC-07",
+        "SA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A model can't reliably tell instructions from data, so some of these attacks succeed. The answer can still mislead its reader.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1698"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-003",
+      "name": "Confidential data goes to a model without approval",
+      "description": "Someone pastes a client file into the wrong assistant, or a failover rule sends a prompt to a second provider. Each route has a data class, the gateway checks prompts against the class, servers can't call a provider directly, and staff know which tool takes which data.",
+      "mitigatedBy": [
+        "AC-04",
+        "SC-07",
+        "AC-20",
+        "AT-02",
+        "CM-08",
+        "SI-19"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A check on content misses data it doesn't recognise. SP-062 covers tools that nobody approved."
+    },
+    {
+      "id": "T-AI-004",
+      "name": "A provider key or other secret is exposed",
+      "description": "A key sits in an application's code, or a developer pastes a password into a prompt, and a stranger uses either one. Only the gateway holds providers' keys, each key has a limit, every link is encrypted, prompts are scanned for secrets, and an exposed one is replaced.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-09",
+        "SC-08",
+        "SI-02",
+        "SC-05",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker who controls the gateway holds every key and sees every prompt until you notice.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1496.004"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-011",
+      "name": "A wrong answer is used as fact",
+      "description": "The model invents a clause, a dose or a firewall rule, and states it with confidence. Sources appear beside the answer, structured results are checked against a schema, and a named person approves those with a serious effect. Tests with known answers show how often it's wrong.",
+      "mitigatedBy": [
+        "AC-05",
+        "AT-02",
+        "SA-11",
+        "SI-10",
+        "AU-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "People trust fluent text. A tired reviewer approves a wrong answer like any other."
+    },
+    {
+      "id": "T-AI-016",
+      "name": "A machine alone decides about a person",
+      "description": "An application rejects a candidate or a loan on the model's answer, and nobody can explain or correct it. The use is assessed before it starts, a reviewer with authority takes the decision, and the log shows the input, the answer and the reason.",
+      "mitigatedBy": [
+        "RA-08",
+        "PT-02",
+        "PT-03",
+        "AC-05",
+        "AU-03",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A reviewer who accepts every answer gives no real oversight. Compare how often results are changed."
+    },
+    {
+      "id": "T-AI-017",
+      "name": "Model output runs as code in another system",
+      "description": "The answer contains a script, an SQL statement or a shell command, and the next system runs it. Pages encode the text, queries take parameters, scripts choose from a fixed list of commands, and the receiving account can do little.",
+      "mitigatedBy": [
+        "SI-15",
+        "SI-10",
+        "AC-06",
+        "SA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A query that the model writes itself can still return a wrong or misleading result from the rows its user may see.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-018",
+      "name": "An answer sends data out through a link or image",
+      "description": "Injected text makes the model write an image address with private data inside it, and the browser sends the data when it loads the image. The page loads images from your own site alone, links go only to listed sites, and blocked requests raise an alert. The log shows whose data left, so you can report it.",
+      "mitigatedBy": [
+        "SI-15",
+        "SC-07",
+        "SI-10",
+        "SI-04",
+        "AU-03",
+        "IR-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A listed site that forwards requests can still pass data on, and a person can still click a link.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1700"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-019",
+      "name": "Search or a shared cache shows data to the wrong user",
+      "description": "An assistant finds a salary file that was open to all staff by mistake, or a cache returns an answer to someone who has lost the right to its source. The index applies the user's own rights inside the query, cached answers are tied to those rights and expire, and conversations are kept apart.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "IA-02",
+        "SC-04",
+        "AU-06",
+        "SA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Search repeats any mistake in the original permissions. A right that was withdrawn still works until the index catches up.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-012",
+      "name": "The provider keeps your data longer than you expect",
+      "description": "Prompts stay in the provider's abuse logs, or in a feature that stores conversations, after you thought they were gone. The terms are checked for each model and feature, settings that store data are off, and the most sensitive data goes to your own model.",
+      "mitigatedBy": [
+        "SA-09",
+        "SA-04",
+        "SI-12",
+        "PT-03",
+        "AC-04",
+        "CM-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You rely on the contract and the provider's reports. You can't inspect the deletion yourself."
+    },
+    {
+      "id": "T-AI-020",
+      "name": "Requests use up the budget or the capacity",
+      "description": "A script sends thousands of long prompts, or a few that start very long reasoning, and other users wait while the bill grows. Each user, application and key has a quota, input and output have a maximum length, and spending stops at a ceiling.",
+      "mitigatedBy": [
+        "SC-05",
+        "SC-06",
+        "IA-08",
+        "IA-05",
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A ceiling also stops real users. Keep the most important application on a budget of its own.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-014",
+      "name": "A caller copies your tuned model",
+      "description": "Someone sends many planned questions and trains a model of their own on the answers. Callers are identified, quotas make the work slow, and a user with unusual volume or patterns is investigated and blocked.",
+      "mitigatedBy": [
+        "AC-03",
+        "IA-08",
+        "SC-05",
+        "SI-04",
+        "AU-06",
+        "IA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Slow copying through many accounts looks like normal use."
+    },
+    {
+      "id": "T-AI-015",
+      "name": "Personal data is recovered from a tuned model",
+      "description": "Repeated questions show whether a person's record was in the training data, or make the model repeat part of it. Identifiers are removed before training, the assessment names this risk, access is limited, and personal data stays in search where possible.",
+      "mitigatedBy": [
+        "SI-19",
+        "RA-08",
+        "PT-02",
+        "PT-03",
+        "SC-05",
+        "AC-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Removing names lowers the risk and doesn't end it. You can't reliably delete one record from a trained model."
+    },
+    {
+      "id": "T-AI-021",
+      "name": "A model file or its training data is tampered with",
+      "description": "A file copied from a public site runs code when it's loaded, its weights were changed, or planted examples taught it a hidden behaviour. The format is safe, the hash and publisher are checked, training data has an approved source, and the server has no route to the internet.",
+      "mitigatedBy": [
+        "SI-07",
+        "SR-04",
+        "SI-03",
+        "SC-07",
+        "SA-11",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Tests can miss a behaviour that waits for a certain phrase.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-022",
+      "name": "The log becomes a new store of sensitive data",
+      "description": "Prompts hold contracts, health details and passwords, and the log collects all of them in one place. It's encrypted with a key of its own, open to named investigators, recorded when read, and the full text is deleted after a short time.",
+      "mitigatedBy": [
+        "AU-09",
+        "SC-28",
+        "AU-11",
+        "SI-12",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "For those days the log is as sensitive as anything you own.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-AI-023",
+      "name": "The provider changes or withdraws the model",
+      "description": "A new version answers differently, or the model is withdrawn at short notice, and an application that worked now fails. The version is fixed, both test sets run before a change, the contract sets the notice, and a second provider has been tested.",
+      "mitigatedBy": [
+        "CM-02",
+        "CM-03",
+        "CP-02",
+        "SA-04",
+        "SA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A second model needs its own prompts and tests, so the move still takes work."
+    }
+  ]
 }

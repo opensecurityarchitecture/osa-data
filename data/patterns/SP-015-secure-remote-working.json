@@ -3,386 +3,1677 @@
   "id": "SP-015",
   "slug": "secure-remote-working",
   "title": "Secure Remote Working",
-  "description": "Comprehensive remote and hybrid working security pattern covering endpoint hardening, ZTNA and VPN architectures, BYOD and corporate device management, split tunnelling, endpoint compliance verification, home network security considerations, collaboration platform security, and data loss prevention for distributed workforces. Addresses the post-pandemic reality where the corporate perimeter is the device, not the network. Maps 25 NIST 800-53 controls across endpoint, network, identity, and data protection domains.",
+  "description": "Security architecture for people who work at home, in a hotel or at a client's office, on a company laptop or a device of their own. Covers the device, the untrusted network, the gateway they come in through, what they can reach, the room they work in, a lost device and work abroad. Treats the remote access gateway as an internet-facing target. Maps 42 NIST 800-53 controls to the steps where they act. For any organisation whose staff reach internal systems from outside.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-015",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Endpoint and Access Security",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-07",
-    "dateModified": "2026-12-23",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from securing remote access for financial market infrastructure operations teams where trading, clearing, and surveillance systems must be accessible from home environments without compromising the security posture that regulators expect. Informed by the rapid pivot to remote working during 2020 and the subsequent realisation that hybrid working is permanent, requiring architecture that treats every endpoint as untrusted regardless of location."
+    "provenance": "First written for financial market infrastructure, where the teams that run trading, clearing and surveillance systems had to work from home under the same rules as in the office. It drew on the rapid move to remote working in 2020 and on the hybrid working that followed. Rebuilt as a model in December 2026 against NIST SP 800-46 Rev. 2, the NCSC's guidance on VPNs, personal devices and zero trust network access, joint guidance from CISA and its partners on network access, and the directives and advice of CISA and the NCSC on remote access gateways under attack. It now takes in SP-007, the Wireless Public Hotspot Pattern, and answers for people on any network that you don't run."
   },
   "diagram": {
-    "svg": "/images/sp-015-secure-remote-working.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-015-secure-remote-working.svg"
   },
-  "content": {
-    "description": "Secure Remote Working addresses the security architecture for a workforce that operates from locations outside the traditional corporate perimeter -- home offices, co-working spaces, client sites, and in transit. The original SP-015 concept of 'consumer devices for enterprise environments' has evolved into a broader challenge: securing the entire distributed working model where the corporate network boundary is no longer the primary trust boundary.\n\nThe fundamental shift is architectural. In the traditional model, the network perimeter defined trust: devices inside the firewall were trusted, devices outside were not. Remote working eliminates this distinction. A corporate laptop on a home WiFi network is simultaneously inside the enterprise (logically, via VPN or ZTNA) and outside it (physically, on an untrusted network shared with IoT devices, gaming consoles, and family members' personal devices). The security architecture must treat every device as potentially compromised and every network as hostile, regardless of whether the user is in the office, at home, or in a coffee shop.\n\nThree device models exist, each with different security profiles. Corporate-managed devices (the gold standard) are fully controlled: MDM-enrolled, encrypted, patched, endpoint-protected, and compliant-checked before every access. BYOD (bring your own device) introduces personal devices that cannot be fully managed: the organisation can control the corporate workspace (containerisation, managed apps) but not the underlying device. Contractor/third-party devices are the highest risk: unknown device posture, unknown network, and limited ability to enforce controls. Each model requires different architectural approaches, and most organisations operate all three simultaneously.\n\nModern remote access has two architectural paradigms. Traditional VPN creates a network tunnel that extends the corporate network to the remote device -- simple to understand but architecturally flawed because it places a potentially compromised device directly on the corporate network. Zero Trust Network Access (ZTNA) brokers access to specific applications based on identity, device compliance, and contextual signals, without ever placing the device on the corporate network. ZTNA is the target architecture for most organisations, but the migration from VPN to ZTNA is incremental -- many organisations operate both in parallel during transition.\n\nRemote working security extends beyond network access. Endpoint hardening ensures devices are encrypted, patched, and protected. Collaboration platform security addresses the data that flows through Teams, Slack, Zoom, and email when people work from home. Data loss prevention prevents sensitive data from leaking through personal cloud storage, personal email, or screen captures. Physical security addresses the reality that corporate devices are now in uncontrolled physical environments -- unlocked laptops in shared households, confidential calls overheard in co-working spaces, screens visible in public places. The pattern must address all of these dimensions.",
-    "keyControlAreas": [
-      "Remote Access Architecture: VPN and ZTNA (AC-17, SC-07, SC-08, SC-12, IA-02): Remote access is the foundation. AC-17 governs remote access methods: authorised remote access technologies, connection requirements, and usage restrictions. Traditional VPN (IPsec or SSL/TLS) creates an encrypted tunnel from the device to the corporate network gateway. ZTNA (Zscaler, Cloudflare Access, Microsoft Entra Private Access) brokers per-application access based on identity and device posture, never exposing the corporate network. SC-07 enforces boundary protection: VPN split tunnelling decisions (full tunnel for security but impacts performance; split tunnel for performance but reduces visibility), ZTNA application segmentation, and firewall rules that restrict remote device access to only required services. SC-08 protects transmission confidentiality: all remote access uses encrypted tunnels (TLS 1.3, IPsec, WireGuard), with certificate-based authentication preferred over pre-shared keys. SC-12 manages cryptographic keys: VPN certificates, ZTNA trust certificates, and device identity certificates issued from a managed PKI. IA-02 authenticates remote users: phishing-resistant MFA (FIDO2/passkeys preferred) for all remote access, with conditional access policies that evaluate device compliance, location risk, and user risk signals before granting access.",
-      "Endpoint Hardening and Device Management (CM-02, CM-06, SC-28, SI-03, CM-08): The device is the new perimeter. CM-02 establishes baseline configurations for remote endpoints: full disk encryption (BitLocker, FileVault), host firewall enabled, screen lock timeout, USB device restrictions, and local admin rights removed. CM-06 enforces configuration settings through MDM (Intune, Jamf, Workspace ONE): compliance policies that verify encryption, OS version, patch level, and security agent presence before granting access. SC-28 protects information at rest: full disk encryption ensures data is protected if devices are lost or stolen -- the most common physical security risk for remote workers. SI-03 provides malicious code protection: EDR agents (CrowdStrike, SentinelOne, Microsoft Defender for Endpoint) on all managed endpoints, with cloud-based management that works regardless of network location. CM-08 maintains the system component inventory: every device that accesses corporate resources must be enrolled, tracked, and subject to lifecycle management including secure wipe at end of life or employee departure. Unmanaged devices should only access corporate resources through virtual desktop infrastructure (VDI) or browser-based application delivery, never through direct network access.",
-      "BYOD and Device Compliance (AC-19, CM-06, AC-20, SC-28, PE-17): BYOD requires architectural compromise. AC-19 controls access from mobile and personal devices: containerisation (Intune App Protection, Samsung Knox, Android Enterprise) that creates a managed corporate workspace on an unmanaged device, with data separation between personal and corporate. CM-06 enforces minimum device requirements: OS version, encryption enabled, no jailbreak/root, screen lock enabled, verified through device compliance checks at every access attempt. AC-20 governs use of external systems: personal devices accessing corporate resources must meet defined security baselines, with reduced access scope compared to fully managed devices (for example, email and collaboration but not access to sensitive systems). SC-28 protects corporate data on personal devices: app-level encryption for corporate data, remote wipe capability limited to corporate container only (not the entire personal device), and policies preventing copy/paste from corporate apps to personal apps. PE-17 addresses the alternate work site: guidance for home office physical security including screen privacy, device storage when not in use, and secure disposal of printed materials.",
-      "Network Security and Split Tunnelling (SC-07, AC-04, SC-08, SI-04, AC-17): Network decisions have cascading security implications. SC-07 defines the split tunnelling policy: full tunnel routes all traffic through the corporate gateway (maximum visibility and control, but impacts performance for cloud services and video conferencing); split tunnel routes only corporate-destined traffic through the gateway (better performance, but internet traffic bypasses corporate security controls); cloud-intelligent split tunnel routes traffic to sanctioned cloud services directly while tunnelling everything else (the modern compromise). AC-04 enforces information flow: DNS filtering and web proxy for remote devices (Zscaler, Netskope, Cloudflare Gateway) regardless of tunnel configuration, ensuring that security controls apply to all internet access from corporate devices. SC-08 protects data in transit: encrypted DNS (DoH/DoT), certificate pinning for corporate applications, and HSTS enforcement. SI-04 monitors remote endpoints: EDR telemetry and DNS query logs provide visibility into device behaviour regardless of network location -- essential when traffic doesn't traverse the corporate network. AC-17 restricts remote access: geo-blocking for remote access from high-risk countries, impossible-travel detection, and time-based access restrictions for sensitive systems.",
-      "Collaboration Platform Security (AC-22, SC-07, AU-02, SC-28, AC-04): Collaboration tools are the primary data channel for remote workers. AC-22 controls publicly accessible content: preventing accidental sharing of internal documents via public Teams/Slack channels, restricting external guest access to collaboration platforms, and applying data classification labels to shared content. SC-07 protects platform boundaries: federation controls (which external domains can communicate with internal Teams/Slack), meeting security (waiting rooms, lobby controls, recording notifications), and file sharing restrictions. AU-02 logs collaboration platform activity: message and file access auditing for compliance and investigation, meeting attendance records, and external sharing events. SC-28 protects collaboration data at rest: platform-level encryption (customer-managed keys where available), data residency controls for regulated data, and retention policies aligned with records management requirements. AC-04 controls information flow through collaboration platforms: DLP policies that detect and block sharing of sensitive data (credit card numbers, personal data, confidential classifications) through chat, file sharing, and meeting recordings.",
-      "Data Loss Prevention for Remote Workers (AC-04, MP-02, SC-28, SI-04, AC-19): Data leaves the building with the worker. AC-04 enforces DLP policies: endpoint DLP that monitors and controls data movement to USB drives, personal cloud storage, personal email, and print. Cloud DLP (Microsoft Purview, Netskope, Zscaler) that monitors data flowing through sanctioned and unsanctioned cloud services. MP-02 controls media access: USB storage restrictions (block, read-only, or encrypt-only), Bluetooth file transfer controls, and printer restrictions on remote devices. SC-28 protects data at rest on remote devices: encrypted local storage, time-limited offline access to sensitive documents, and automatic cache clearing for classified materials. SI-04 monitors for data exfiltration: anomaly detection on file download volumes, large email attachments to personal addresses, and unusual cloud storage synchronisation patterns. AC-19 restricts data access from personal devices: preventing download of sensitive documents to BYOD devices, enforcing view-only access for classified materials, and watermarking documents accessed from unmanaged devices.",
-      "Identity and Conditional Access (IA-02, AC-02, IA-05, CA-07, AC-06): Identity is the control plane for remote access. IA-02 authenticates remote users with phishing-resistant MFA: FIDO2 security keys or passkeys for high-value access, authenticator apps as minimum standard, SMS deprecated. Conditional access evaluates multiple signals: device compliance (is the device managed, encrypted, patched?), location (known network vs unknown, domestic vs international), user risk (sign-in risk score from identity protection), and application sensitivity (standard apps vs crown jewels). AC-02 manages accounts for remote access: dedicated admin accounts that cannot be used remotely (privileged access from PAWs only), service account restrictions, and contractor account lifecycle management. IA-05 manages authenticators: certificate-based device authentication (the device proves its identity, not just the user), token binding to prevent credential theft replay, and passwordless authentication roadmap. CA-07 provides continuous monitoring: session risk re-evaluation during long sessions, step-up authentication when risk signals change, and automatic session termination when device compliance lapses. AC-06 enforces least privilege: remote workers get access to the applications they need, not the entire network -- ZTNA's fundamental advantage over VPN."
+  "architecture": {
+    "zones": [
+      {
+        "id": "support",
+        "name": "Support teams",
+        "trust": "Named accounts, managed devices, MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "room",
+        "name": "Remote workplace",
+        "trust": "No control of the room or the visitors",
+        "icon": "osa_home"
+      },
+      {
+        "id": "network",
+        "name": "Untrusted network",
+        "trust": "Assume that the router is hostile",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "edge",
+        "name": "Internet-facing gateway",
+        "trust": "Scanned and attacked at every hour",
+        "icon": "osa_server_gateway"
+      },
+      {
+        "id": "inside",
+        "name": "Internal systems",
+        "trust": "Connections from the gateway only",
+        "icon": "osa_server_application",
+        "protected": true
+      }
     ],
-    "assumptions": "The organisation has an identity provider capable of conditional access policies (Azure AD/Entra ID, Okta, or equivalent). MDM capability exists or is being deployed for corporate devices. Internet connectivity is available at remote locations (not always guaranteed -- consider offline access requirements). HR policies support remote and hybrid working. Budget exists for remote access infrastructure (VPN/ZTNA, MDM, endpoint protection). Users have been trained on remote working security expectations.",
-    "typicalChallenges": "The biggest challenge is user experience versus security: every additional security control (MFA prompts, VPN reconnection, compliance checks that block access) generates friction that users try to circumvent. Over-engineered security for remote access drives shadow IT -- users find unsanctioned ways to access what they need. BYOD programmes struggle with the boundary between corporate control and personal privacy: employees resist MDM on personal devices, particularly full device management. Split tunnelling decisions are politically charged: security teams want full tunnel for visibility, users want split tunnel for performance, and the right answer depends on the organisation's cloud adoption posture. Home network security is largely uncontrollable: corporate devices share networks with compromised IoT devices, family members' unpatched machines, and default-password routers. Endpoint compliance checking creates a chicken-and-egg problem: the device must connect to check compliance, but shouldn't connect if non-compliant. VPN to ZTNA migration is complex and lengthy: applications must be onboarded individually, and the transition period requires operating both architectures simultaneously. Printing and physical document security at home is difficult to enforce and easy to forget.",
-    "indications": "This pattern applies to every organisation with remote or hybrid workers -- which is now the majority. It is particularly critical for: financial services firms where regulators expect equivalent security controls regardless of work location, organisations processing sensitive personal data where GDPR breach risks increase with remote access, healthcare organisations accessing patient records remotely, legal and professional services firms handling confidential client materials, government organisations with classification requirements, any organisation that experienced security incidents during the 2020 rapid remote working deployment and needs to mature their architecture, and organisations migrating from VPN to ZTNA.",
-    "contraIndications": "Organisations where all work is performed on-premises with no remote access requirements do not need this pattern -- but such organisations are increasingly rare. Very small organisations (under 10 staff) may implement remote security through simpler means: managed laptops with full disk encryption, cloud-based identity with MFA, and cloud-native applications that don't require VPN -- essentially achieving ZTNA-like outcomes without formal ZTNA infrastructure. Organisations with extremely sensitive environments (classified government, air-gapped OT) may prohibit remote access entirely rather than architect security controls around it.",
-    "threatResistance": "Secure Remote Working addresses the expanded attack surface of distributed workforces. Credential phishing targeting remote workers is mitigated by phishing-resistant MFA (FIDO2/passkeys) and conditional access that detects anomalous sign-in patterns (IA-02, CA-07). Device theft or loss is mitigated by full disk encryption, remote wipe capability, and session tokens that expire without device compliance verification (SC-28, CM-06, AC-19). Man-in-the-middle attacks on untrusted networks are mitigated by encrypted tunnels, certificate-based authentication, and HSTS enforcement (SC-08, SC-12, AC-17). Data exfiltration through personal devices or cloud storage is mitigated by DLP policies, container separation on BYOD, and monitoring of data movement patterns (AC-04, AC-19, SI-04). Lateral movement from compromised remote endpoints is limited by ZTNA architecture that never places remote devices on the corporate network, combined with micro-segmentation of application access (SC-07, AC-06). Home network attacks (ARP poisoning, DNS hijacking, IoT-based lateral movement) are mitigated by endpoint isolation controls, encrypted DNS, and endpoint protection that operates independently of network security (SI-03, SC-08). Insider threat from remote workers is addressed through session monitoring, DLP, and behavioural analytics that detect anomalous data access patterns regardless of user location (SI-04, AU-02, AC-04)."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "support",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for remote access: who may use it, from where, on which devices, and how work continues without it.",
+        "answersFor": [
+          "AC-06",
+          "AC-17",
+          "AC-20",
+          "AT-02",
+          "CA-08",
+          "CP-02",
+          "PE-17",
+          "PL-04"
+        ]
+      },
+      {
+        "id": "identity-admin",
+        "name": "Identity Administrator",
+        "zone": "support",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Accountable for how each person signs in, how long a session lasts and how a lost sign-in method is replaced.",
+        "answersFor": [
+          "AC-02",
+          "AC-12",
+          "IA-02",
+          "IA-05",
+          "IA-12",
+          "SC-23"
+        ]
+      },
+      {
+        "id": "gateway-admin",
+        "name": "Gateway Administrator",
+        "zone": "support",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Configures, patches, rebuilds and replaces the gateway, and answers for every account and secret on it.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "CM-07",
+          "CP-10",
+          "IA-09",
+          "RA-05",
+          "SA-22",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-13",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "device-admin",
+        "name": "Device Administrator",
+        "zone": "support",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Builds, updates and lists the laptops, and issues the certificate that each one connects with.",
+        "answersFor": [
+          "AC-11",
+          "AC-19",
+          "CM-02",
+          "CM-06",
+          "CM-08",
+          "IA-03",
+          "SC-28",
+          "SI-03"
+        ]
+      },
+      {
+        "id": "service-desk",
+        "name": "Service Desk",
+        "zone": "support",
+        "kind": "actor",
+        "role": "service-desk",
+        "description": "Answers loss reports at any hour, checks who is calling, and disconnects and erases the device.",
+        "answersFor": [
+          "IR-06",
+          "MP-06"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "support",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors the gateway and the sign-ins, and leads the response when a laptop or the gateway is compromised.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "IR-04",
+          "SI-04",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "device-management",
+        "name": "Device management",
+        "zone": "support",
+        "kind": "service",
+        "icon": "osa_checklist",
+        "description": "Builds and updates each laptop, holds the inventory and the certificates, and sends the lock and erase commands."
+      },
+      {
+        "id": "monitoring",
+        "name": "Security monitoring",
+        "zone": "support",
+        "kind": "service",
+        "icon": "osa_server_monitor",
+        "description": "Receives the gateway's logs and the laptops' alerts, and holds the approved build to compare with."
+      },
+      {
+        "id": "worker",
+        "name": "Remote Worker",
+        "zone": "room",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Works in an approved place on an approved device, and reports a loss at once."
+      },
+      {
+        "id": "laptop",
+        "name": "Managed laptop",
+        "zone": "room",
+        "kind": "system",
+        "icon": "osa_laptop",
+        "description": "Built and updated by your organisation, with an encrypted disk and a certificate of its own."
+      },
+      {
+        "id": "device-firewall",
+        "name": "Device firewall",
+        "zone": "room",
+        "kind": "service",
+        "icon": "osa_firewall",
+        "description": "Refuses connections from the local network, and any traffic that leaves outside the tunnel.",
+        "partOf": "laptop"
+      },
+      {
+        "id": "tunnel-client",
+        "name": "Always-on tunnel client",
+        "zone": "room",
+        "kind": "service",
+        "icon": "osa_vpn",
+        "description": "Starts the tunnel by itself on every network. The user can't switch it off.",
+        "partOf": "laptop"
+      },
+      {
+        "id": "unmanaged",
+        "name": "Unmanaged computer",
+        "zone": "room",
+        "kind": "system",
+        "icon": "osa_desktop",
+        "description": "A computer that you don't manage, such as the employee's own or a contractor's."
+      },
+      {
+        "id": "local-network",
+        "name": "Home, hotel or client Wi-Fi",
+        "zone": "network",
+        "kind": "network",
+        "icon": "osa_wireless_network",
+        "description": "The router, the other devices on it and the internet behind it. Somebody else runs all of them."
+      },
+      {
+        "id": "gateway",
+        "name": "Remote access gateway",
+        "zone": "edge",
+        "kind": "system",
+        "icon": "osa_server_gateway",
+        "description": "The one place where remote workers come in. It holds secrets that open internal systems."
+      },
+      {
+        "id": "application-access",
+        "name": "Per-application access",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_shield_check",
+        "description": "Opens one application at a time for one person and device. SP-029 designs it.",
+        "partOf": "gateway"
+      },
+      {
+        "id": "vpn",
+        "name": "VPN for older protocols",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_vpn",
+        "description": "Carries what the per-application service can't, to listed addresses and ports.",
+        "partOf": "gateway"
+      },
+      {
+        "id": "browser-workspace",
+        "name": "Browser workspace",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_window",
+        "description": "Runs the work session on your side, on a host of its own, and sends an unmanaged computer pictures of it.",
+        "partOf": "gateway"
+      },
+      {
+        "id": "applications",
+        "name": "Internal applications",
+        "zone": "inside",
+        "kind": "system",
+        "icon": "osa_server_application",
+        "description": "The systems and files that staff use, which aren't open to the internet."
+      }
+    ],
+    "routes": [
+      {
+        "from": "room",
+        "to": "inside",
+        "through": "gateway"
+      }
+    ],
+    "map": [
+      ". . unmanaged . applications applications",
+      "worker laptop laptop local-network gateway gateway",
+      "service-desk device-management . gateway-admin security-operations monitoring",
+      "identity-admin device-admin owner . . ."
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "work",
+        "name": "Connect and work"
+      },
+      {
+        "id": "run",
+        "name": "Operate the gateway"
+      },
+      {
+        "id": "bad",
+        "name": "Respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "rules",
+        "phase": "set",
+        "from": "owner",
+        "to": "owner",
+        "does": "Decide who may work where",
+        "note": "Approved places and countries; three device types, each with its own access",
+        "test": "Ask whether a contractor may open payroll abroad on their own laptop. Expect one written rule that answers it.",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-17",
+          "AC-20",
+          "AC-19",
+          "PE-17",
+          "PL-04"
+        ]
+      },
+      {
+        "id": "build",
+        "phase": "set",
+        "from": "device-management",
+        "to": "laptop",
+        "does": "Prepare and update the laptop",
+        "note": "SP-001 build, start-up PIN, certificate key in the TPM; updates need no tunnel",
+        "test": "Keep a test laptop off the tunnel for two weeks. Expect current updates and a daily health report.",
+        "see": "SP-001",
+        "icon": "osa_laptop",
+        "controls": [
+          "CM-02",
+          "CM-06",
+          "CM-08",
+          "SC-28",
+          "SI-02",
+          "SI-03",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "reduce",
+        "phase": "set",
+        "from": "gateway-admin",
+        "to": "gateway",
+        "does": "Reduce the exposed services",
+        "note": "Listed ports only; admin page off the internet; named accounts with passkeys",
+        "test": "Scan the gateway from the internet, then open its admin page. Expect the listed ports only, and no page.",
+        "see": "SP-037",
+        "icon": "osa_filter",
+        "controls": [
+          "CM-07",
+          "SC-07",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "shield",
+        "phase": "work",
+        "from": "laptop",
+        "to": "laptop",
+        "does": "Block the local network",
+        "note": "All inbound refused; only DHCP, DNS and the portal helper before the tunnel",
+        "test": "Join a test hotspot with a sign-in page and scan the laptop. Expect that page to open, no other site, and no open port.",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "CM-06",
+          "CM-07"
+        ]
+      },
+      {
+        "id": "tunnel",
+        "phase": "work",
+        "from": "laptop",
+        "to": "local-network",
+        "does": "Start the encrypted tunnel",
+        "note": "Always on, IKEv2/IPsec or TLS 1.3; firewall drops all traffic outside the tunnel",
+        "test": "Break the tunnel. Then offer a route by DHCP option 121. Expect no work traffic outside the tunnel either time.",
+        "icon": "osa_vpn",
+        "controls": [
+          "SC-08",
+          "SC-13",
+          "IA-03",
+          "AC-17",
+          "AC-04"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "work",
+        "from": "local-network",
+        "to": "gateway",
+        "does": "Check the device, then the user",
+        "note": "Tunnel: certificate and health report, then a passkey. Browser: passkey only",
+        "test": "Use a valid passkey on a computer with no certificate. Expect the tunnel to be refused, and only the browser offered.",
+        "see": "SP-029",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-03",
+          "IA-02",
+          "AC-17",
+          "CM-06",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "work",
+        "from": "gateway",
+        "to": "applications",
+        "does": "Open only permitted applications",
+        "note": "Rule per application by role and device; VPN limited to listed ports",
+        "test": "Scan the internal network from a connected laptop. Expect answers from your permitted applications only.",
+        "see": "SP-029",
+        "icon": "osa_link",
+        "controls": [
+          "AC-03",
+          "AC-06",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "browser",
+        "phase": "work",
+        "from": "unmanaged",
+        "to": "local-network",
+        "does": "Work in a browser only",
+        "note": "Passkey over TLS 1.3 to a remote session; no download, copy, print or tunnel",
+        "test": "From your own computer, try to download a file, then to start the tunnel. Expect both to be refused.",
+        "icon": "osa_window",
+        "controls": [
+          "AC-20",
+          "AC-04",
+          "AC-12",
+          "SC-23",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "private",
+        "phase": "work",
+        "from": "worker",
+        "to": "laptop",
+        "does": "Protect the screen and papers",
+        "note": "5-minute lock, screen filter, headset; papers returned to the office to destroy",
+        "test": "Visit three shared offices where staff work. Expect locked screens, no papers left out and no audible calls.",
+        "icon": "osa_privacy",
+        "controls": [
+          "PE-17",
+          "AC-11",
+          "MP-06"
+        ]
+      },
+      {
+        "id": "travel",
+        "phase": "work",
+        "from": "device-management",
+        "to": "laptop",
+        "does": "Lend a clean laptop for travel",
+        "note": "High-risk trips: files for the trip only, off at borders, rebuilt on return",
+        "test": "Take the last three high-risk trips. Expect a loan laptop for each, and a rebuild before its next use.",
+        "icon": "osa_globe",
+        "controls": [
+          "CM-02",
+          "MP-06",
+          "SC-28",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "patch",
+        "phase": "run",
+        "from": "gateway-admin",
+        "to": "gateway",
+        "does": "Fix the gateway first",
+        "note": "First in SP-038; every session ended and intrusion check made after each fix",
+        "test": "Take the gateway's last serious flaw. Expect a fix inside SP-038's time and a record of the intrusion check.",
+        "see": "SP-038",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "RA-05",
+          "SA-22",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "compare",
+        "phase": "run",
+        "from": "gateway",
+        "to": "monitoring",
+        "does": "Detect a changed gateway",
+        "note": "Logs streamed; files, accounts and settings compared daily with approved copy",
+        "test": "Add an administrator and a start-up script to a test gateway. Expect an alert for each within a day.",
+        "see": "SP-031",
+        "icon": "osa_scan",
+        "controls": [
+          "SI-07",
+          "AU-02",
+          "AU-09",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "watch",
+        "phase": "run",
+        "from": "monitoring",
+        "to": "security-operations",
+        "does": "Investigate unusual sign-ins",
+        "note": "Compared with the person's usual device, network, country, hours and volume",
+        "test": "Sign in with one test account from two countries in an hour. Expect an analyst's question the same day.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "bad",
+        "from": "worker",
+        "to": "service-desk",
+        "does": "Report the loss immediately",
+        "note": "Phone or web form at any hour; basic check to disconnect, full proof to erase",
+        "test": "Report a test laptop lost on a Sunday night. Expect an answer, and its access ended during the call.",
+        "see": "SP-036",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-06",
+          "AT-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "disconnect",
+        "phase": "bad",
+        "from": "service-desk",
+        "to": "device-management",
+        "does": "Disconnect and erase the laptop",
+        "note": "Certificate revoked, sessions and tokens ended; disk key erased at next contact",
+        "test": "Report a test laptop lost while it is in use. Expect the session to end in five minutes, then an empty disk.",
+        "see": "SP-036",
+        "icon": "osa_disposal",
+        "controls": [
+          "IR-04",
+          "AC-12",
+          "MP-06",
+          "IA-03"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "gateway",
+        "does": "Isolate the compromised gateway",
+        "note": "Unplugged from network, power on; secrets revoked, memory copied, then rebuilt",
+        "test": "Disconnect the gateway in an exercise. Expect its accounts disabled and critical staff working by the second route in the agreed time.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "CP-02",
+          "CP-10",
+          "IA-05",
+          "SC-12",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "Each box is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set the rules, prepare the laptop and reduce what the gateway exposes. The next follow a remote worker from the hotel's network to one application, then cover the room and a trip abroad. The steps between the gateway and the support teams keep it patched and detect a change to it. The last ones respond to a lost laptop and a compromised gateway. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "People work at home, in hotels and at clients' offices, on networks and in rooms that you don't control. This pattern protects your internal systems and files while they do. It covers the device, the network it joins, the gateway it comes in through, what it can open and the room around it. It also covers the day a laptop is lost, and work abroad.\n\nGive the local network no trust. The router may belong to an attacker, and so may any device beside yours. The laptop refuses connections from the local network and starts an encrypted tunnel before any work begins. The checks are the same at home, in a hotel and in your own office, and a familiar network earns nothing.\n\nThe gateway needs as much care as the laptops. It faces the whole internet, holds secrets that open internal systems, and is a common way in for ransomware groups and state attackers. In October 2026 attackers used unknown flaws to take over a fully updated VPN appliance, then searched the directory for passwords and disk recovery keys. So expose little, fix the gateway before anything else, and compare it with its approved copy.\n\nBe ready to work without the gateway. OSA recommends a second route of a different make for critical staff, updated like the first and closed to the internet until you need it. If that is too much for you, move the few systems that can't wait to a cloud service, or plan to do that work in the office.\n\nOpen applications one at a time. A VPN that opens the whole network gives a stolen laptop the whole network too. This pattern protects the laptop, the place and the gateway. SP-029 designs the decisions behind the gateway: who may open which application, for how long, and how recent the health report must be. Use both, and keep a small VPN for what can't move yet. If your staff use cloud services only, you may need no gateway at all.\n\nOne rule covers every device. Work files stay where you manage the storage: on a managed device, or in a work area or app that you manage on a personal phone or tablet. Every other device gets a browser session and stores nothing.",
+    "keyControlAreas": [
+      "Decide who may work where (AC-17, PE-17, PL-04): Write down the kinds of remote access you allow, for whom, and from which places and countries. Say what each place needs, such as a door that closes and a locked drawer. At a client's office, follow their rules as well as your own. Staff sign the rules, and you review them yearly.",
+      "Choose access by device (AC-20, AC-19, AC-04, AC-12): There are three types. A managed device connects through the tunnel and opens what its user's role permits. A personal phone or tablet with a managed work area (SP-024) opens mail, calendar and everyday files in work apps, with a tunnel for those apps alone. Any other device, such as a contractor's laptop or a personal computer, gets the browser workspace. It opens your least sensitive applications, blocks download, copy and print, and ends each day. It needs no installation, so it works on a laptop that a contractor's employer controls. Files come in through a scanned upload. Lend a managed laptop to someone who needs more. Nobody works on a public computer.",
+      "Prepare and update the laptop (CM-02, CM-06, CM-08, SI-03, SI-02, IA-03, SC-28): SP-001 sets the build: encryption, malware protection, user rights and updates. Updates and health reports travel over the internet, so a laptop that has been away for a month is still current. The device certificate's key stays in the TPM, or in a Mac's Secure Enclave, so nobody can copy it. Every Windows laptop that leaves the office asks for a start-up PIN. Set it to hibernate, because a sleeping laptop wakes without that PIN.",
+      "Reduce the exposed services (CM-07, SC-07, AC-02, IA-02): Turn off every feature of the gateway that you don't use. Run the browser workspace on a separate host, so that a flaw in a web page doesn't open the VPN. Open the management page from the administrators' network only. Give each administrator a named account with a passkey, and remove default and shared ones. The gateway's directory account reads names and groups only: never local administrator passwords or disk recovery keys. A service where your connector calls out needs no open port on your side (SP-029). Treat its provider as a supplier (SP-042).",
+      "Block the local network (SC-07, CM-06, CM-07): The device firewall refuses everything inbound. File sharing, name lookups on the local network and automatic joining of open networks are off. Hotels often show a sign-in page first (a captive portal). Open it in the system's portal helper, start the tunnel, then allow the rest. Nobody should have to switch the tunnel off. A phone's own mobile connection avoids the page, so make it the first choice.",
+      "Start the encrypted tunnel (SC-08, SC-13, AC-17, AC-04): Start it automatically, and block all traffic when it drops. The NCSC recommends IPsec. Some hotels block it, so try the phone's connection first, and keep TLS 1.3 as the second choice. Send all traffic through the tunnel by default. Allow a split tunnel (SC-07(7)) only for named services that check the device at sign-in, such as video calls. Set the DNS resolver by policy, in the tunnel and outside it. Have testers attack it every year (CA-08) with a false sign-in page and a false DHCP route.",
+      "Check the device, then the user (IA-03, IA-02, IA-05, SC-23): The tunnel starts only with the device certificate. Next come the health report and a passkey (SP-033). SP-029 sets how old a report may be and how long a session lasts. The browser workspace asks for the passkey alone, so give contractors a security key. A false page can pass on a code from an app or a text, so accept neither. Tie the session to the device where the application supports it. When someone loses their passkey abroad, follow SP-048: a callback, then the manager. If the registered phone is gone too, repeat the identity check.",
+      "Open only permitted applications (AC-03, AC-06, SC-07, IA-09): Write one rule per application, by role and device type. Applications accept connections from the gateway alone, and check its certificate. Limit the VPN to listed addresses and ports, each with an end date. Check cloud services at their own sign-in, with the same device rule. Administrators who work remotely use the hardened laptop, short-term rights and recorded sessions of SP-037.",
+      "Protect the screen and papers (PE-17, AC-11, MP-06, AT-02): OSA recommends a lock after five minutes, and staff lock the screen before they stand up. Use a screen filter in public, and a headset for calls. Bring confidential papers back to the office to be destroyed. Teach travellers to spot a false hotel network or sign-in page, and to keep the service desk's number on paper.",
+      "Lend a clean laptop for travel (CM-02, MP-06, SC-28): Keep a list of countries where the risk is high, and ask legal and HR before someone works abroad for long. Tax, export and data laws can apply, and China licenses VPNs. For a high-risk trip, lend a laptop with only the files for that trip (CM-02(7)). Switch it off at borders and keep it with you. If an officer takes it away, stop using it and call. Rebuild it on return.",
+      "Fix the gateway first (SI-02, RA-05, SA-22): SP-038 ranks the gateway first and sets the times. Subscribe to the maker's notices, scan it from outside every day, and name who may disconnect it at night. After each fix, restart it as the maker says and end every session, because a stolen session outlives the fix. The flaw may have been used before you fixed it, so look for signs of intrusion each time. Replace a gateway before its maker ends support.",
+      "Detect a changed gateway (SI-07, AU-02, AU-09, AU-06, SI-04): Stream the logs to a store the gateway can't alter, and alert when they stop. OSA recommends a daily comparison of the software, accounts, settings and scheduled jobs with the approved copy. A compromised gateway can give false answers, so use a virtual gateway's disk snapshot where you can. Alert when the gateway connects to a new address inside. The maker's integrity check may miss an attacker who works in memory. Buy a gateway whose memory and disk you can copy.",
+      "Report the loss immediately (IR-06, IR-04, AC-12, MP-06): One number answers at any hour, and nobody is blamed for a false alarm. The desk first revokes the certificate and ends every session and token. An erase works only when the laptop next connects, so encryption is the main protection. Security operations isolates a laptop with malware over the internet and sends a replacement. SP-036 leads the case and decides who must be told.",
+      "Isolate the compromised gateway (IR-04, CP-02, CP-10, SC-12, IA-05): Act on an exploited flaw with no fix, or a change that nobody can explain. A fix alone doesn't remove an attacker. First, disconnect the gateway from the internet and your network, and keep the power on, because evidence is lost with the memory. Second, disable its directory account and revoke its sessions, certificates and keys. Third, copy the memory, disk and logs. Fourth, search the systems it could reach. Fifth, rebuild it from the maker's image, and check the old settings before you load them. An attacker can survive a factory reset, so replace the hardware if the maker can't show that yours is clean. Last, issue new secrets and reset every password that passed through it. Practise yearly.",
+      "Verify who receives the laptop (IA-12, AC-06): Some applicants use a stolen identity, and a helper keeps the laptop online in the right country. Check a new employee's identity (SP-010) before you send the laptop, and send it to the address you checked. Block remote control tools, and alert on a new device that acts as a screen, keyboard and mouse."
+    ],
+    "assumptions": "You have one sign-in service that supports passkeys, and a service that manages laptops over the internet. Your organisation allows remote work, and some of the systems people need aren't open to the internet. Homes, hotels and clients' offices have connections that you can't inspect or repair. Attackers scan every gateway on the internet and learn of new flaws as soon as you do.",
+    "typicalChallenges": "The hotel's sign-in page won't open, so someone switches the tunnel off and leaves it off. The gateway is patched late because every remote worker is disconnected during the update. Nobody knows which rights its directory account has. A VPN bought for forty people in 2020 now opens the whole network to everyone. Senior staff ask for exceptions for their own tablets. Old applications hold up the move to access by application, and the time it takes depends on how many you have and which protocols they use. A lost laptop is reported on Monday, after a weekend of looking for it.",
+    "indications": "Use this pattern when staff or contractors reach internal systems from home, hotels, shared offices or a client's site. It suits you if your VPN opens too much or your gateway is due for replacement. It also helps if your people travel to countries of concern, or work on devices of their own.",
+    "contraIndications": "If your staff use cloud services only, leave out the gateway: use managed laptops, passkeys and a device check at each service's sign-in. A small firm can start there, and then needs no second route. Phones and tablets need SP-024 as well. For your own office Wi-Fi use SP-006, and for control systems in a plant use SP-023. Material with a government classification is out of scope on every device type here, and needs your government's own rules. If a system must never be reached from outside, keep it in a building and don't connect it.",
+    "threatResistance": "The pattern makes a hostile network of little use to an attacker, limits a stolen laptop to encrypted data, and gives a stolen password nowhere to work. It keeps a compromised laptop to the applications its user may open. Some risk remains. A new flaw in the gateway can be used before a fix exists, and a skilled attacker may hide on it. Someone can photograph a screen in a room you don't control. A person who is tricked or pressed can still give access away.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Laptops are built, listed and updated to one standard.",
+        "pattern": "SP-001"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff sign in with passkeys, and a lost one is replaced only after a check.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Serious flaws are found and fixed within set times.",
+        "pattern": "SP-038"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a plan, a leader and a way to reach them at night.",
+        "pattern": "SP-036"
+      },
+      {
+        "kind": "environment",
+        "statement": "A named person may disconnect the remote access gateway without asking first."
+      }
+    ]
   },
   "examples": {
-    "ZTNA Migration": [
-      "Deploy Cloudflare Access/Zscaler Private Access for top 20 internal applications: identity-aware proxy, device compliance check, per-app access policies",
-      "Migrate from full-tunnel VPN to ZTNA over 6 months: application-by-application onboarding, VPN as fallback, decommission VPN when 95% migrated",
-      "Implement conditional access: require compliant device + MFA for all remote access, block legacy authentication protocols, enforce location-based policies",
-      "Deploy always-on ZTNA client: replaces VPN client, transparent to users, automatically routes traffic based on destination"
+    "Working From Home": [
+      "The laptop starts its tunnel before the employee signs in, and ignores the printer and television next to it",
+      "Video calls go direct, to one named service that checks the device at sign-in",
+      "Payroll opens on the managed laptop, and the employee's own computer gets a browser session with the staff handbook and timesheets",
+      "Papers stay in a locked drawer and go back to the office each month"
     ],
-    "Endpoint Hardening": [
-      "Configure Intune compliance policies: BitLocker required, Windows 11 minimum, patch level within 7 days, Defender for Endpoint active, firewall enabled",
-      "Deploy FileVault enforcement on macOS fleet via Jamf: recovery key escrowed, compliance verification every 4 hours, block access on non-compliance",
-      "Implement USB storage controls: block removable storage by default, exception process for approved encrypted USB devices, audit all USB connections",
-      "Establish secure build pipeline for remote laptops: automated OS deployment, pre-configured security settings, zero-touch enrolment for new devices"
+    "Consultant at a Client's Office": [
+      "The consultant uses their phone's mobile connection, because the client's guest network blocks the tunnel",
+      "The client's documents stay in the client's own system, and nothing is copied to the consultant's laptop",
+      "The laptop is locked and taken along to every meeting",
+      "Calls about other clients wait for a private room"
     ],
-    "BYOD Programme": [
-      "Deploy Intune App Protection for iOS/Android: corporate email and Teams in managed container, prevent copy/paste to personal apps, selective wipe on offboarding",
-      "Establish BYOD acceptable use policy: minimum OS version, screen lock required, no jailbreak, consent to limited management, corporate data stays in container",
-      "Deploy virtual desktop infrastructure (AVD/Citrix) for contractors: no data on device, session recording for sensitive environments, auto-disconnect on idle",
-      "Implement tiered access by device type: corporate device gets full access, BYOD gets email/Teams/SharePoint, unmanaged device gets browser-only via VDI"
+    "Trip to a High-Risk Country": [
+      "Security approves the trip two weeks ahead and lends a laptop and a phone",
+      "The laptop holds one presentation and opens mail and calendar only",
+      "Border officers take it away for twenty minutes, so the traveller stops using it and calls the service desk",
+      "The certificate is revoked, and the laptop is examined and rebuilt"
     ],
-    "Data Loss Prevention": [
-      "Deploy Microsoft Purview DLP: detect credit card numbers and personal data in email/Teams/SharePoint, block external sharing of Confidential-labelled documents",
-      "Implement endpoint DLP: alert on bulk file copy to USB/cloud storage, block upload of sensitive files to personal OneDrive/Google Drive/Dropbox",
-      "Configure sensitivity labels: auto-label documents containing PII, enforce encryption on Confidential labels, restrict sharing to internal recipients",
-      "Monitor data exfiltration indicators: unusual download volumes, large email attachments to personal addresses, printing spikes before employee departure"
+    "Gateway Flaw Under Attack": [
+      "The maker's notice arrives at 02:00, and the person on call disconnects the gateway at 02:20 and leaves its power on",
+      "Critical staff use the second route from 07:00, and cloud services work as usual",
+      "The logs show an unknown sign-in from three days before, so the team disables the gateway's accounts, copies its memory and searches the systems behind it",
+      "The gateway is rebuilt from the maker's image, and reopens with new certificates, passwords and keys"
     ],
     "Developing Areas": [
-      "SASE (Secure Access Service Edge) convergence is the dominant architectural trend for remote working security, combining ZTNA, CASB, SWG, and SD-WAN into a unified cloud-delivered service. However, most vendor offerings are still assemblages of acquired products rather than natively integrated platforms. Organisations deploying SASE report inconsistent policy enforcement between components, separate management consoles for different functions, and integration gaps that require manual workarounds. True single-pass architecture where all security functions inspect traffic once is the stated goal but not yet the reality for most vendors.",
-      "VPN-less zero trust network access is the target architecture for most organisations, but the migration path from legacy VPN is proving longer and more complex than anticipated. Applications must be individually onboarded to ZTNA, legacy protocols (SMB file shares, thick client applications, RDP) often lack native ZTNA support, and the learning curve for identity-aware access policies is steep. Most organisations are operating VPN and ZTNA in parallel for 18-36 months during transition, doubling the operational burden and creating policy inconsistencies between the two access methods.",
-      "Remote endpoint posture attestation before resource access is becoming a standard capability in conditional access platforms, but the depth and reliability of posture checks vary significantly. Surface-level checks (OS version, encryption enabled, AV present) are straightforward, but meaningful posture assessment -- verifying that EDR is actively protecting rather than just installed, confirming that OS security features like Secure Boot and HVCI are operational, and detecting jailbroken mobile devices that spoof compliance -- requires deep device integration that is inconsistent across platforms and MDM vendors.",
-      "Home network security represents an uncontrolled threat surface that corporate security architectures must accept rather than solve. Consumer routers with default credentials, unpatched IoT devices, and family members' compromised machines share the same network as corporate endpoints. While endpoint isolation features (Windows Defender Firewall public profile, macOS stealth mode) provide some protection, the reality is that corporate devices on home networks are exposed to local network attacks that would be blocked by enterprise network security controls. Emerging approaches include DNS-layer protection (Cisco Umbrella, Cloudflare Gateway) that extends to the home environment, but comprehensive home network security guidance for employees remains an unsettled area of policy and technology."
+      "VPNs built on TLS are losing support. Norway's security authority asked organisations to replace them with IPsec by the end of 2025, and Fortinet removed the tunnel mode of its SSL VPN from FortiOS 7.6.3. Check your maker's plans before you renew.",
+      "Attackers now hide behind other people's home routers. The NCSC and partners said in April 2026 that groups linked to China send their traffic through hijacked routers, and that it comes out near the target. A sign-in from the right country therefore proves less than it did.",
+      "Sessions are starting to be tied to the device. Chrome 146 brought Device Bound Session Credentials to Windows in April 2026, so a copied cookie soon stops working. Each website has to add support.",
+      "False employees remain a risk of remote hiring. The FBI said in October 2026 that North Korean workers now spread laptops over more homes with fewer in each, and that no single sign identifies them.",
+      "NIST's guide to telework, SP 800-46, dates from 2016. NIST asked for comments on a third revision in 2020, and Revision 2 is still the current one. Read it with the NCSC's zero trust network access guidance of May 2026."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-46 Rev 2: Guide to Enterprise Telework and Remote Access Security",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-46/rev-2/final",
-      "note": "NIST's comprehensive guide to securing telework. Covers remote access technologies, endpoint security, and policy considerations."
+      "title": "NIST SP 800-46 Rev. 2: Guide to Enterprise Telework, Remote Access, and Bring Your Own Device (BYOD) Security",
+      "url": "https://csrc.nist.gov/pubs/sp/800/46/r2/final",
+      "note": "Compares the kinds of remote access and what each exposes. July 2016 and still the current version, so read it with the newer sources here."
     },
     {
-      "title": "NIST SP 800-207: Zero Trust Architecture",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-207/final",
-      "note": "The foundational document for Zero Trust Architecture. Defines the principles that underpin ZTNA as the successor to VPN-based remote access."
+      "title": "NCSC: Virtual Private Networks",
+      "url": "https://www.ncsc.gov.uk/collection/device-security-guidance/infrastructure/virtual-private-networks",
+      "note": "Recommends IPsec, device certificates and a forced tunnel, and explains split tunnels and hotel sign-in pages."
     },
     {
-      "title": "Microsoft: Zero Trust Deployment Guide",
-      "url": "https://learn.microsoft.com/en-us/security/zero-trust/",
-      "note": "Practical Zero Trust implementation guidance for Microsoft environments including Entra ID conditional access, Intune compliance, and Microsoft Tunnel."
+      "title": "NCSC: ZTNA anti-patterns",
+      "url": "https://www.ncsc.gov.uk/collection/zero-trust/zero-trust-network-access-ztna/ztna-anti-patterns",
+      "note": "Four designs to avoid when you replace a VPN, such as a new service that still opens the whole network."
     },
     {
-      "title": "CIS Controls v8: Control 12 - Network Infrastructure Management",
-      "url": "https://www.cisecurity.org/controls/network-infrastructure-management",
-      "note": "CIS guidance on network security controls relevant to remote access architecture."
+      "title": "NCSC: Bring your own device",
+      "url": "https://www.ncsc.gov.uk/collection/device-security-guidance/bring-your-own-device",
+      "note": "Five actions for personal devices, from the policy to the technical controls."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. Access Control (AC) and System and Communications Protection (SC) families are primary."
+      "title": "CISA and partners: Modern Approaches to Network Access Security",
+      "url": "https://www.cisa.gov/resources-tools/resources/modern-approaches-network-access-security",
+      "note": "Explains the risks of traditional VPNs, and the case for zero trust and security service edge (SSE) products. June 2024."
     },
     {
-      "title": "Gartner: Security Service Edge (SSE) Magic Quadrant",
-      "url": "https://www.gartner.com/reviews/market/security-service-edge",
-      "note": "Market landscape for ZTNA, CASB, and SWG solutions. Useful for evaluating vendors that deliver the remote access security stack."
+      "title": "NCSC: Making forensic observability the norm for network devices",
+      "url": "https://www.ncsc.gov.uk/blogs/making-forensic-observability-the-norm-for-network-devices",
+      "note": "What to ask for when you buy a gateway, so that you can investigate one after an attack. July 2026."
+    },
+    {
+      "title": "CISA: Newly Exploited Vulnerabilities in Ivanti Connect Secure",
+      "url": "https://www.cisa.gov/news-events/alerts/2026/10/13/cisa-urges-patching-newly-exploited-vulnerabilities-ivanti-connect-secure",
+      "note": "A real case from October 2026: why the integrity check may miss the attacker, and the steps to rebuild and replace secrets."
+    },
+    {
+      "title": "NCSC: Advice following global targeting of Fortinet firewalls and VPN gateways",
+      "url": "https://www.ncsc.gov.uk/news/advice-following-global-targeting-of-fortinet-firewalls-and-vpn-gateways",
+      "note": "The steps for a gateway you suspect, in order: isolate, report, keep the evidence, reset, then check what it could reach."
+    },
+    {
+      "title": "CISA and partners: Threat Actors Exploit Multiple Vulnerabilities in Ivanti Connect Secure and Policy Secure Gateways (AA24-060B)",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-060b",
+      "note": "CISA's tests of how an attacker stays on a gateway after a factory reset and passes its integrity check. February 2024."
+    },
+    {
+      "title": "CISA ED 25-03: Identify and Mitigate Potential Compromise of Cisco Devices",
+      "url": "https://www.cisa.gov/news-events/directives/ed-25-03-identify-and-mitigate-potential-compromise-cisco-devices",
+      "note": "Says that the fix doesn't always remove the attacker, and that a compromised gateway is disconnected with its power on. Updated in April 2026."
+    },
+    {
+      "title": "NCSC: Defending against China-nexus covert networks of compromised devices",
+      "url": "https://www.ncsc.gov.uk/news/defending-against-china-nexus-covert-networks-of-compromised-devices",
+      "note": "How attackers use hijacked home routers, and what to look for in your VPN's connections. April 2026."
+    },
+    {
+      "title": "Canadian Centre for Cyber Security: Mobile devices and business travellers (ITSAP.00.087)",
+      "url": "https://www.cyber.gc.ca/en/guidance/mobile-devices-and-business-travellers-itsap00087",
+      "note": "A short checklist for travellers, with what to do differently on a high-risk trip."
+    },
+    {
+      "title": "FBI IC3: North Korean IT Workers Expanding Use of Facilitators, Broadening Recruitment",
+      "url": "https://www.ic3.gov/PSA/2026/PSA261013",
+      "note": "Signs that a company laptop is being operated by someone else, and the layers of checks that help. October 2026."
+    },
+    {
+      "title": "Leviathan Security: TunnelVision (CVE-2024-3661)",
+      "url": "https://www.leviathansecurity.com/blog/tunnelvision",
+      "note": "How a hostile network moves traffic out of a VPN while it still shows as connected. Use it to write the tunnel test."
     }
   ],
   "relatedPatterns": [
+    "SP-001",
+    "SP-003",
     "SP-006",
-    "SP-007",
-    "SP-017",
+    "SP-010",
+    "SP-021",
+    "SP-024",
     "SP-029",
-    "SP-032"
+    "SP-031",
+    "SP-033",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-048",
+    "SP-061",
+    "SP-062"
   ],
   "relatedPatternNames": [
+    "Client Module",
+    "Privacy Mobile Device Pattern",
     "Wireless Private Network Pattern",
-    "Wireless Public Hotspot Pattern",
-    "Secure Network Zone Module",
+    "Identity Management Pattern",
+    "Realtime Collaboration Pattern",
+    "iPhone Pattern",
     "Zero Trust Architecture",
-    "Modern Authentication"
+    "Security Monitoring and Response",
+    "Passkey Authentication",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Offensive AI and Deepfake Defence",
+    "Internet Edge",
+    "Data Loss and Insider Risk"
   ],
-  "threats": [
-    {
-      "id": "T-RW-001",
-      "name": "Credential phishing targeting remote workers on unmanaged networks",
-      "mitigatedBy": [
-        "IA-02",
-        "CA-07",
-        "AT-02",
-        "SC-08"
-      ]
-    },
-    {
-      "id": "T-RW-002",
-      "name": "Device theft or loss exposing corporate data stored locally",
-      "mitigatedBy": [
-        "SC-28",
-        "CM-06",
-        "AC-19",
-        "MP-06"
-      ]
-    },
-    {
-      "id": "T-RW-003",
-      "name": "Man-in-the-middle attacks on untrusted WiFi networks",
-      "mitigatedBy": [
-        "SC-08",
-        "SC-12",
-        "AC-17",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-RW-004",
-      "name": "Data exfiltration through personal devices or unsanctioned cloud storage",
-      "mitigatedBy": [
-        "AC-04",
-        "AC-19",
-        "SI-04",
-        "MP-02"
-      ]
-    },
-    {
-      "id": "T-RW-005",
-      "name": "Lateral movement from compromised remote endpoint into corporate network via VPN",
-      "mitigatedBy": [
-        "SC-07",
-        "AC-06",
-        "AC-17",
-        "SI-03"
-      ]
-    },
-    {
-      "id": "T-RW-006",
-      "name": "Home network compromise spreading to corporate device via IoT or family devices",
-      "mitigatedBy": [
-        "SI-03",
-        "CM-02",
-        "SC-07",
-        "CM-06"
-      ]
-    },
-    {
-      "id": "T-RW-007",
-      "name": "Shadow IT adoption due to overly restrictive remote access controls",
-      "mitigatedBy": [
-        "AC-20",
-        "SI-04",
-        "AC-04",
-        "PM-14"
-      ]
-    },
-    {
-      "id": "T-RW-008",
-      "name": "Unauthorised access from non-compliant or jailbroken personal devices",
-      "mitigatedBy": [
-        "CM-06",
-        "AC-19",
-        "IA-02",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-RW-009",
-      "name": "Confidential information exposure through screen sharing, printing, or physical observation",
-      "mitigatedBy": [
-        "PE-17",
-        "AC-04",
-        "SC-28",
-        "AT-02"
-      ]
-    },
-    {
-      "id": "T-RW-010",
-      "name": "VPN credential compromise providing full network access to attacker",
-      "mitigatedBy": [
-        "IA-02",
-        "SC-07",
-        "AC-17",
-        "SI-04"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-001": "SP-001 builds and maintains the laptop. This pattern adds what the laptop needs away from the office.",
+    "SP-003": "SP-003 protects customers' data and staff privacy on phones. This pattern covers the connection that work apps use from outside.",
+    "SP-006": "SP-006 covers the Wi-Fi you run. This pattern protects staff on networks that other people run. Both give the network no trust.",
+    "SP-010": "SP-010 checks new employees. This pattern sends the laptop only after that check.",
+    "SP-021": "SP-021 protects meetings, chat and shared files. This pattern covers the device and the connection they are used on.",
+    "SP-024": "SP-024 prepares phones and tablets, company-owned or personal. This pattern uses its work area as one of the three device types.",
+    "SP-029": "SP-029 designs access by application, and sets the limits for sessions, health reports and outages. This pattern covers the laptop, the place, the VPN that remains and the gateway as a target.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which events on the gateway and which sign-ins need an alert.",
+    "SP-033": "SP-033 rolls out passkeys. This pattern asks for one after the device certificate.",
+    "SP-036": "SP-036 leads any incident. This pattern gives the first actions for a lost laptop and a compromised gateway.",
+    "SP-037": "SP-037 controls administrators and the laptops they use. This pattern lets them work remotely on the same terms.",
+    "SP-038": "SP-038 ranks flaws and sets the times to fix them. This pattern puts the gateway first and says how to work without it.",
+    "SP-042": "SP-042 manages suppliers. Use it for a provider who runs your gateway as a service.",
+    "SP-048": "SP-048 tests whether a caller to the service desk is genuine. This pattern uses its reset when someone loses a passkey abroad.",
+    "SP-061": "SP-061 protects the services that the public reaches. This pattern keeps systems for staff alone off the internet.",
+    "SP-062": "SP-062 stops data from leaving with the people who may use it. This pattern limits what each device can store."
+  },
   "controls": [
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-11",
+      "name": "Device Lock",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-12",
+      "name": "Session Termination",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "AC-17",
       "name": "Remote Access",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-19",
       "name": "Access Control for Mobile Devices",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-20",
       "name": "Use of External Systems",
       "family": "AC",
-      "emphasis": "important"
-    },
-    {
-      "id": "AC-22",
-      "name": "Publicly Accessible Content",
-      "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-02",
       "name": "Baseline Configuration",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-06",
       "name": "Configuration Settings",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-08",
       "name": "System Component Inventory",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "MP-02",
-      "name": "Media Access",
-      "family": "MP",
-      "emphasis": "important"
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-12",
+      "name": "Identity Proofing",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "MP-06",
       "name": "Media Sanitization",
       "family": "MP",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PE-17",
       "name": "Alternate Work Site",
       "family": "PE",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "PM-14",
-      "name": "Testing, Training, and Monitoring",
-      "family": "PM",
-      "emphasis": "standard"
+      "id": "PL-04",
+      "name": "Rules of Behavior",
+      "family": "PL",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
     },
     {
       "id": "SC-28",
       "name": "Protection of Information at Rest",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-03",
       "name": "Malicious Code Protection",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 7,
+    "AC": 9,
     "AT": 1,
-    "AU": 1,
+    "AU": 3,
     "CA": 1,
-    "CM": 3,
-    "IA": 2,
-    "MP": 2,
+    "CM": 4,
+    "CP": 2,
+    "IA": 5,
+    "IR": 2,
+    "MP": 1,
     "PE": 1,
-    "PM": 1,
-    "SC": 4,
-    "SI": 2
-  }
+    "PL": 1,
+    "RA": 1,
+    "SA": 1,
+    "SC": 6,
+    "SI": 4
+  },
+  "threats": [
+    {
+      "id": "T-RW-001",
+      "name": "A remote worker's password is stolen",
+      "description": "A phishing page, a false hotel sign-in page or an old breach gives the attacker a working password. The tunnel needs the laptop's own certificate, so it won't start on another computer. Everyone signs in with a passkey, which answers only the real site, so a false page collects nothing of use.",
+      "mitigatedBy": [
+        "IA-03",
+        "IA-02",
+        "AC-17",
+        "IA-05",
+        "AC-02",
+        "AT-02",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Older systems behind the gateway may still take a password. A stolen one works there for an attacker who is already inside.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-002",
+      "name": "A laptop is lost or stolen",
+      "description": "A laptop is left on a train or taken from a car, and the thief has hours before anyone calls. The disk is encrypted and asks for a PIN at start-up, the screen locks after five minutes, and the desk ends all access during the call. The erase follows when the laptop next connects.",
+      "mitigatedBy": [
+        "SC-28",
+        "AC-11",
+        "IR-06",
+        "IR-04",
+        "AC-12",
+        "MP-06",
+        "IA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A laptop taken while someone is signed in stays open until the lock or the call, and one asleep has its disk key in memory. People report late when they expect blame."
+    },
+    {
+      "id": "T-RW-003",
+      "name": "Traffic is read or redirected on a hostile network",
+      "description": "The attacker runs a hotspot with the hotel's name, answers DNS falsely, or sends a route that draws traffic out of the tunnel. All work traffic is encrypted to a gateway that the laptop knows by certificate, and the device firewall drops any packet outside the tunnel. A yearly test tries each trick.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "SC-07",
+        "AC-17",
+        "AC-04",
+        "CM-06",
+        "CA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The owner of the router can still block the tunnel, and can see when it is used and which gateway it goes to.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-004",
+      "name": "Work files end up on personal devices or accounts",
+      "description": "Someone sends a file to a private address, saves it to a home computer or copies it to a USB stick to finish at night. An unmanaged computer gets a browser session that blocks download, copy and print. Files stay on managed devices, and a sudden rise in downloads raises an alert.",
+      "mitigatedBy": [
+        "AC-20",
+        "AC-04",
+        "AC-03",
+        "PL-04",
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A screen can be photographed, and malware on an unmanaged computer can record what it shows. SP-062 covers people who take data on purpose.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1052.001"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-005",
+      "name": "A compromised laptop reaches internal systems",
+      "description": "Malware on a remote laptop uses the open tunnel to scan and attack servers. The gateway opens listed applications only, so the scan finds little. Malware protection reports over the internet, and security operations isolates the laptop wherever it is.",
+      "mitigatedBy": [
+        "AC-06",
+        "SC-07",
+        "AC-03",
+        "SI-03",
+        "SI-04",
+        "IR-04",
+        "CM-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until it is isolated, the attacker can do in each application what the laptop's user may do.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1046"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-006",
+      "name": "A device on the same network attacks the laptop",
+      "description": "An infected television at home or a stranger in the same hotel looks for open services on the laptop, or answers its name lookups to collect password hashes. The device firewall refuses everything inbound, those lookups are off, and the laptop gets its updates wherever it is.",
+      "mitigatedBy": [
+        "SC-07",
+        "CM-06",
+        "CM-07",
+        "SI-02",
+        "SI-03"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1046"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.001"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-007",
+      "name": "Staff bypass the tunnel or the approved tools",
+      "description": "The hotel's page won't open or a file is too large to send, so a person switches the tunnel off or uses a private account. Users can't switch the client off, the sign-in page has a route of its own, and a phone's connection is the first choice. The rules say why, and the desk answers from any time zone.",
+      "mitigatedBy": [
+        "CM-06",
+        "AC-17",
+        "AC-20",
+        "PL-04",
+        "AT-02",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "On a device you don't manage, you see none of this. A quick, working route does more than a ban."
+    },
+    {
+      "id": "T-RW-008",
+      "name": "An unknown or outdated device connects",
+      "description": "A home computer, or a laptop that has missed a month of updates, joins with a valid sign-in. The gateway asks for a certificate that can't leave its TPM, then a recent health report. A laptop that falls short gets its updates over the internet, and is let in when it is current.",
+      "mitigatedBy": [
+        "IA-03",
+        "CM-06",
+        "CM-08",
+        "AC-19",
+        "AC-20",
+        "SI-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Malware that controls a laptop can also send a false health report.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-009",
+      "name": "Screens, calls or papers are seen by others",
+      "description": "A passenger reads the screen, a flatmate hears the call, or a printed contract goes into the household recycling. The rules name the places for confidential work, the screen locks and has a filter, and papers come back to the office. Travellers practise what to do.",
+      "mitigatedBy": [
+        "PE-17",
+        "AC-11",
+        "MP-06",
+        "AT-02",
+        "PL-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You can't inspect every home, and a photograph takes a second."
+    },
+    {
+      "id": "T-RW-011",
+      "name": "Attackers exploit a flaw in the gateway",
+      "description": "The gateway answers everyone on the internet, and a flaw in it gives the attacker your internal network without a password. Ransomware groups use this often. Unused features are off, the management page is out of reach, fixes come first in SP-038's ranking, and an exploited flaw with no fix means that the gateway goes offline.",
+      "mitigatedBy": [
+        "CM-07",
+        "SC-07",
+        "SI-02",
+        "RA-05",
+        "SA-22",
+        "AC-02",
+        "AC-06",
+        "IR-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Attackers sometimes use a flaw before the maker knows of it. Little exposed and few rights on the gateway limit what they gain.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-012",
+      "name": "A repaired gateway still belongs to the attacker",
+      "description": "The attacker leaves an account, a web page or altered firmware on the gateway before you install the fix, and keeps access through updates and restarts. Logs go to a store the gateway can't change, and a daily comparison finds what was added. When in doubt you disconnect it, revoke the secrets it held, rebuild it and issue new ones.",
+      "mitigatedBy": [
+        "SI-07",
+        "AU-02",
+        "AU-09",
+        "SI-04",
+        "IR-04",
+        "CP-10",
+        "IA-05",
+        "SC-12",
+        "IA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker who works only in memory can pass the maker's integrity check, and one in the firmware can survive a reset, so some gateways have to be replaced. Copied secrets work until you revoke them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1542.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1505.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1601.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1554"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-013",
+      "name": "A stolen session replaces the sign-in",
+      "description": "Malware on a computer copies the browser's session cookie, or a flaw in the gateway leaks one, and the attacker continues the session with no passkey. Internal applications open only through a tunnel with a device certificate. Browser sessions for unmanaged computers end daily and reach the least sensitive applications, and every session ends when the gateway is fixed.",
+      "mitigatedBy": [
+        "SC-23",
+        "AC-12",
+        "IA-03",
+        "AC-20",
+        "SI-03",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Most web applications don't yet tie a session to a device. A copied cookie works until the session ends.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1555.003"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-014",
+      "name": "The service desk is deceived into a reset",
+      "description": "A caller claims to be a colleague abroad with a lost phone, and asks for a new sign-in method. The desk follows SP-048: the manager sees the employee or calls a number already known, and a caller whose registered phone is gone repeats the identity check. A new passkey opens the tunnel only from a laptop that has a certificate, and the employee is told of the change by every other contact.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-03",
+        "AT-02",
+        "AU-06",
+        "AC-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A manager in a hurry may confirm a false request.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.005"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-015",
+      "name": "A false employee receives a company laptop",
+      "description": "Someone hired under a stolen identity has the laptop sent to a helper's home. They operate it from another country with a remote control tool, or a device that acts as its keyboard and screen. The identity is checked before the laptop is sent, remote control tools are blocked, and unusual devices and hours raise an alert.",
+      "mitigatedBy": [
+        "IA-12",
+        "CM-07",
+        "AC-06",
+        "SI-04",
+        "AU-06",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Each sign alone is weak and may point at a genuine colleague, and the helper's address is in the right country.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1219"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1219.003"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-016",
+      "name": "Remote work stops when the gateway is offline",
+      "description": "A flood of traffic, a failed update or your own decision to isolate it takes the gateway away from everyone at once. Cloud services and laptop updates don't depend on it. Critical staff have a second route, or their systems run in a cloud service, and the gateway can be rebuilt from a stored configuration.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-10"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Everyone else waits for the applications inside. Without a practised plan, people hesitate to disconnect a gateway that is under attack.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1498"
+        }
+      ]
+    },
+    {
+      "id": "T-RW-017",
+      "name": "A laptop is searched or altered abroad",
+      "description": "At a border or in a hotel room, someone copies the disk, asks for the passcode or fits something to the laptop. The traveller carries a loan laptop with the files for one trip, switched off so that the disk is locked, and it is rebuilt on return.",
+      "mitigatedBy": [
+        "CM-02",
+        "SC-28",
+        "MP-06",
+        "PE-17",
+        "IR-06",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An officer may have the legal power to demand the passcode or keep the laptop. What isn't on the laptop can't be read."
+    }
+  ]
 }

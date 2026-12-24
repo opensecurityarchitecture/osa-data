@@ -1,412 +1,1653 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-016",
   "slug": "dmz-module",
   "joomla_id": 286,
   "title": "DMZ Module",
-  "description": "Security architecture for designing and operating a demilitarized zone (DMZ) network segment. Covers multi-tier firewall topologies, bastion host hardening, traffic inspection, DNS security, intrusion detection, audit logging, and the controlled exposure of services to untrusted networks.",
+  "description": "Security architecture for designing and operating a demilitarized zone (DMZ) network segment. Covers its external and internal boundaries, what may stand in it, how traffic passes through in each direction, how it is administered, and what to do when a server in it is compromised. Maps 38 NIST 800-53 controls to the steps where they act. Use it on your own premises or in a cloud network, wherever something of yours has to accept connections from a network you don't control.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-016",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Network & Communications",
     "status": "published",
     "type": "module",
     "datePublished": "2010-07-31",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 against CISA's network hardening guidance, CISA directives BOD 23-02 and BOD 26-02, NCSC guidance on perimeter products, operational technology and zero trust, and the network documentation of AWS and Microsoft Azure."
   },
   "diagram": {
-    "svg": "/images/patterns/08_02_Module_016_01_DMZ.svg",
-    "png": "/images/OSA_images/patterns/08_02_Module_016_01_DMZ.png"
+    "svg": "/images/drawn/08_02_Module_016_01_DMZ.svg"
   },
-  "content": {
-    "description": "The DMZ (Demilitarized Zone) is the foundational network security architecture pattern for any organisation that exposes services to untrusted networks. It creates a controlled buffer zone between the trusted internal network and the hostile internet, ensuring that no direct communication path exists between external attackers and internal systems. Every inbound connection terminates in the DMZ, where it is inspected, validated, and proxied before any interaction with internal resources occurs.\n\nThe classic DMZ architecture uses a multi-tier firewall topology. An external firewall faces the internet and permits only specific, tightly scoped traffic into the DMZ segment. An internal firewall separates the DMZ from the trusted network and enforces even more restrictive rules -- typically allowing only specific application-layer connections initiated by DMZ services toward defined internal targets. The critical design principle is that there must be absolutely no direct traffic path from the internet to the internal network. All traffic must be broken, inspected, and re-originated at the DMZ tier.\n\nWithin the DMZ, bastion hosts serve as hardened intermediary systems. These include web application frontends (reverse proxies, load balancers), mail relay servers, DNS resolvers, VPN concentrators, and content inspection services (antivirus scanning, web application firewalls). Each bastion host runs a minimal, hardened operating system configuration with only the services strictly required for its function. Attack surface reduction through least functionality is paramount -- every unnecessary service, port, protocol, and software package increases the risk of compromise.\n\nModern DMZ architectures must also account for encrypted traffic inspection. As TLS adoption has become near-universal, the ability to inspect traffic content for malicious payloads requires TLS termination or interception at the DMZ boundary. This introduces its own security considerations around certificate management, key protection, and the privacy implications of decrypting user traffic. Organisations must balance the security benefit of content inspection against regulatory and privacy constraints.\n\nComprehensive audit logging and monitoring are essential for DMZ operations. The DMZ is the most attacked segment of any network, and the ability to detect, investigate, and respond to incidents depends entirely on the quality and completeness of audit data. Every connection, every authentication attempt, every firewall rule hit, and every IDS/IPS alert must be logged, timestamped, and forwarded to a secure, centralised logging infrastructure that resides outside the DMZ itself.",
-    "keyControlAreas": [
-      "Information Flow and Access Control (AC-04, AC-06, AC-07, AC-12): These controls define what traffic can traverse the DMZ and how sessions are managed. Information flow enforcement (AC-04) is the most critical control for this pattern -- it governs the firewall rulesets that determine which traffic is permitted between network zones. Rules must be default-deny, permitting only explicitly authorised flows. Least privilege (AC-06) applies to both administrative access to DMZ systems and to the services exposed through them -- each system should run with minimum required permissions. Unsuccessful login attempts (AC-07) must trigger lockout and alerting on all DMZ-facing authentication services to resist brute-force attacks. Session termination (AC-12) ensures idle sessions are closed to prevent session hijacking and resource exhaustion. Implementation guidance: maintain a documented network flow matrix, review firewall rules quarterly, and automate rule validation against the approved flow policy.",
-      "Comprehensive Audit and Logging (AU-02, AU-03, AU-04, AU-05, AU-06, AU-07, AU-08, AU-09, AU-10, AU-11): The DMZ generates the highest volume and most security-critical audit data in the network. Auditable events (AU-02) must include all connection attempts (successful and failed), authentication events, firewall rule matches, IDS/IPS alerts, and administrative actions. Content of audit records (AU-03) must capture source/destination addresses, ports, protocols, timestamps, user identifiers, and action taken. Audit storage capacity (AU-04) must be sized for the high volume of DMZ traffic -- capacity exhaustion that stops logging is a critical vulnerability. Response to audit processing failures (AU-05) must ensure that logging failures generate immediate alerts and that systems fail securely rather than continuing to operate without audit. Audit monitoring and analysis (AU-06) and report generation (AU-07) enable real-time and forensic investigation of DMZ security events. Timestamps (AU-08) must be synchronised via NTP to enable correlation across systems. Protection of audit information (AU-09) requires that logs be forwarded to a secured collection point outside the DMZ where they cannot be tampered with by an attacker who compromises a DMZ host. Non-repudiation (AU-10) and audit record retention (AU-11) support forensic investigation and regulatory compliance.",
-      "System Hardening and Vulnerability Management (CM-07, RA-05, SI-07): DMZ systems are the most exposed in the network and must be hardened aggressively. Least functionality (CM-07) mandates that each DMZ host runs only the software and services strictly required for its function -- no development tools, no unnecessary network services, no default accounts, no sample applications. Vulnerability scanning (RA-05) must be performed frequently against DMZ systems (weekly or continuous), as they are the first targets for exploit attempts. Newly disclosed vulnerabilities in DMZ-facing services require expedited patching, often within hours rather than the standard patch cycle. Software and information integrity (SI-07) ensures that DMZ systems can detect unauthorised modifications to executables, configuration files, and critical data -- file integrity monitoring is essential on all DMZ hosts.",
-      "Malicious Content and Intrusion Detection (SI-03, SI-04, SI-08, SI-06): The DMZ is where malicious content entering the network should be detected and blocked. Malicious code protection (SI-03) requires antivirus and anti-malware scanning on all DMZ services that handle file transfers, email, or web content. Information system monitoring (SI-04) includes network-based intrusion detection/prevention systems (IDS/IPS) deployed at strategic points: between the internet and the DMZ, and between the DMZ and the internal network. This layered placement enables detection of both external attack attempts and lateral movement from compromised DMZ hosts. Spam protection (SI-08) is implemented on DMZ mail relay services. Security functionality verification (SI-06) provides ongoing assurance that security controls on DMZ systems are operating as intended -- automated health checks should verify firewall states, IDS signatures, and antivirus definitions regularly.",
-      "DNS Security (SC-20, SC-21, SC-22): DNS is a critical service in the DMZ and a frequent attack target. Authoritative DNS services (SC-20) exposed in the DMZ must be hardened, rate-limited, and protected against zone transfer attacks, DNS amplification, and cache poisoning. Recursive resolvers (SC-21) used by DMZ hosts for outbound resolution must validate responses (DNSSEC) and be isolated from authoritative services. Architecture and provisioning for DNS (SC-22) requires split-horizon DNS where external-facing and internal DNS namespaces are separated, preventing information disclosure about internal network topology. DNS logs should feed into the SIEM for detection of DNS tunnelling and command-and-control communication.",
-      "Network Resilience and Session Security (SC-05, SC-10, SC-23, CA-03): The DMZ must withstand denial-of-service attacks and maintain session integrity. DoS protection (SC-05) requires rate limiting, SYN flood protection, and ideally upstream DDoS mitigation services for internet-facing services. Network disconnect (SC-10) ensures sessions that exceed time limits or exhibit anomalous behaviour are terminated. Session authenticity (SC-23) protects against session hijacking and replay attacks on DMZ-hosted web applications and VPN services. Information system connections (CA-03) documents and authorises all connections between the DMZ and other network segments, ensuring every flow is known, approved, and monitored.",
-      "Security Assessment and Remediation (CA-04, CA-05, SI-05): DMZ security posture must be continuously assessed and improved. Security certification (CA-04) provides formal evaluation of DMZ architecture and configuration against security requirements before deployment and after significant changes. Plan of action and milestones (CA-05) tracks identified weaknesses and remediation timelines -- DMZ findings should receive accelerated remediation priority. Security alerts and advisories (SI-05) ensure the operations team receives and acts on vendor security advisories, CERT notifications, and threat intelligence relevant to DMZ technologies. Organisations should subscribe to advisory feeds for every technology deployed in the DMZ."
+  "architecture": {
+    "zones": [
+      {
+        "id": "outside",
+        "name": "Untrusted network",
+        "trust": "Any source, treated as hostile",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "dmz",
+        "name": "DMZ",
+        "trust": "Separate subnet, assumed compromised",
+        "icon": "osa_firewall"
+      },
+      {
+        "id": "internal",
+        "name": "Internal network",
+        "trust": "No direct route to or from the internet",
+        "icon": "osa_site-head-office",
+        "protected": true
+      },
+      {
+        "id": "management",
+        "name": "Management network",
+        "trust": "No internet route; DMZ sends logs only",
+        "icon": "osa_server_gateway"
+      },
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      }
     ],
-    "assumptions": "The organisation operates a network environment that connects to one or more untrusted networks, typically the internet. A multi-tier firewall architecture is available or planned, with physically or logically separate firewall instances for the external and internal DMZ boundaries. Encryption should be used for sensitive traffic; it may be necessary to break the session at the gateway (bastion host) to inspect traffic depending on content monitoring requirements. Skilled firewall administrators and security engineers are available to implement and maintain the hardened configuration. The organisation has or will establish a centralised logging and monitoring capability to consume DMZ audit data. Network segmentation principles are understood and supported by the network infrastructure.",
-    "typicalChallenges": "Skilled firewall administrators are essential to ensure that firewall rules do not contain errors that create security holes -- rule complexity grows over time and accumulated legacy rules are a common source of vulnerabilities. Skilled security and server engineers are needed to implement and maintain hardened builds for gateway and bastion host systems. Remodelling an existing flat or poorly segmented environment into a proper DMZ architecture is significantly more difficult than building from scratch. The recommended approach for remodelling is: first, isolate in the DMZ those services with an intermediate role (web frontends, antivirus servers, content inspection servers, SSL VPN portals, captive portals); second, plan traffic rules on the firewall layer to route only a very restricted set of services, especially concerning traffic from the DMZ to the internal network and from the internet to the DMZ, ensuring absolutely no direct traffic from the internal network to the internet; third, optionally add intrusion prevention systems at two strategic points -- in front of server networks for defence in depth and data isolation, and between the internal network and DMZ to contain propagation of worms and fast-spreading zero-day attacks. Managing encrypted traffic inspection at scale introduces certificate management complexity and privacy considerations. Cloud and hybrid architectures complicate traditional DMZ models, requiring adaptation of the pattern to virtual network constructs, cloud-native firewalls, and zero-trust network access approaches.",
-    "indications": "Any organisation with a secure computing environment that connects to untrusted networks. Organisations hosting internet-facing services (web applications, email, VPN, APIs). Environments requiring regulatory compliance that mandates network segmentation (PCI DSS, SWIFT CSP). Organisations with multiple security zones requiring controlled traffic flow between trust levels. Any environment where internal systems must be protected from direct exposure to internet-sourced threats.",
-    "contraIndications": "Single-user environments such as home users without server infrastructure. Very small organisations that consume only cloud-hosted SaaS services and have no on-premises servers or internet-facing infrastructure. Environments that have fully adopted zero-trust network access models where traditional perimeter-based DMZ concepts are replaced by identity-based micro-segmentation -- though even in these cases, the underlying principles of traffic inspection and zone separation remain relevant.",
-    "threatResistance": "Denial-of-service attacks targeting internet-facing services, including volumetric DDoS, application-layer floods, and protocol exploitation. Network-based attacks including port scanning, service enumeration, and exploitation of vulnerabilities in exposed services. Web application attacks such as SQL injection, cross-site scripting, and remote code execution targeting DMZ-hosted applications. Lateral movement from compromised DMZ hosts into the internal network. DNS-based attacks including cache poisoning, DNS tunnelling for command-and-control, and DNS amplification attacks. Malware delivery through web traffic, email attachments, or file transfer services hosted in the DMZ. Session hijacking and man-in-the-middle attacks against DMZ-hosted services. Brute-force and credential-stuffing attacks against authentication services exposed through the DMZ. Unauthorised network access through misconfigured firewall rules or undocumented network flows."
+    "components": [
+      {
+        "id": "visitor",
+        "name": "Visitor",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "visitors",
+        "description": "Uses a published service from a network you don't control."
+      },
+      {
+        "id": "site",
+        "name": "External site",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_globe",
+        "description": "A destination that an internal system is allowed to reach, such as an update server or a supplier's API."
+      },
+      {
+        "id": "outer",
+        "name": "External firewall",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_firewall",
+        "description": "Admits traffic to published services only, and lets only the outbound servers connect out."
+      },
+      {
+        "id": "servers",
+        "name": "Published servers",
+        "zone": "dmz",
+        "kind": "system",
+        "icon": "osa_server",
+        "description": "Servers that accept connections from outside. Each one ends the connection, checks what it carries and opens a new one."
+      },
+      {
+        "id": "reverse-proxy",
+        "name": "Reverse proxy",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_server_proxy",
+        "description": "Receives web and API requests, ends TLS and forwards valid requests to one internal application.",
+        "partOf": "servers"
+      },
+      {
+        "id": "mail-relay",
+        "name": "Inbound mail",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_server_mail",
+        "description": "Receives mail from outside, scans it and passes it to the internal mail system.",
+        "partOf": "servers"
+      },
+      {
+        "id": "dns-server",
+        "name": "Public DNS",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_dns",
+        "description": "Answers for your public names only. It holds no internal names.",
+        "partOf": "servers"
+      },
+      {
+        "id": "vpn-gateway",
+        "name": "VPN gateway",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_vpn",
+        "description": "Ends remote access sessions. Its users still pass the internal firewall.",
+        "partOf": "servers"
+      },
+      {
+        "id": "outbound",
+        "name": "Outbound servers",
+        "zone": "dmz",
+        "kind": "system",
+        "icon": "osa_server_gateway",
+        "description": "The only route by which internal systems reach the internet, for the web, for name lookups and for mail."
+      },
+      {
+        "id": "web-proxy",
+        "name": "Web proxy",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_server_proxy",
+        "description": "Compares each destination with the policy for the device or user that asks, and makes the connection for them.",
+        "partOf": "outbound"
+      },
+      {
+        "id": "resolver",
+        "name": "DNS resolver",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_dns",
+        "description": "Looks up external names, checks the signatures on the answers and refuses blocked domains.",
+        "partOf": "outbound"
+      },
+      {
+        "id": "mail-sender",
+        "name": "Outbound mail",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_server_mail",
+        "description": "Sends mail for the internal mail system and accepts mail from nowhere else.",
+        "partOf": "outbound"
+      },
+      {
+        "id": "inner",
+        "name": "Internal firewall",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_firewall",
+        "description": "Lets a named server in the DMZ reach a named internal application, on one port."
+      },
+      {
+        "id": "application",
+        "name": "Internal application",
+        "zone": "internal",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "Does the work behind a published service, and holds or reaches the data."
+      },
+      {
+        "id": "client",
+        "name": "Internal computer",
+        "zone": "internal",
+        "kind": "system",
+        "icon": "osa_laptop",
+        "description": "A workstation or a server that needs something from the internet."
+      },
+      {
+        "id": "gateway",
+        "name": "Administration gateway",
+        "zone": "management",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "The only route by which anyone administers a firewall or a server in the DMZ."
+      },
+      {
+        "id": "logs",
+        "name": "Log store",
+        "zone": "management",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Receives records from the DMZ on one port, and keeps them where no DMZ account can change them."
+      },
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for each published service: why it is exposed, to whom, and until when.",
+        "answersFor": [
+          "CA-03",
+          "CM-08"
+        ]
+      },
+      {
+        "id": "architect",
+        "name": "Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Designs the two boundaries and approves every rule that crosses them.",
+        "answersFor": [
+          "AC-04",
+          "CM-03",
+          "SC-07",
+          "SC-22"
+        ]
+      },
+      {
+        "id": "network-administrator",
+        "name": "Network Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Operates the firewalls, the VPN gateway, the outbound servers and the administration gateway, and replaces each before support ends.",
+        "answersFor": [
+          "AC-02",
+          "AC-07",
+          "AC-17",
+          "CM-06",
+          "IA-02",
+          "IA-03",
+          "IA-05",
+          "SA-22",
+          "SC-05",
+          "SC-08",
+          "SC-21"
+        ]
+      },
+      {
+        "id": "server-administrator",
+        "name": "Server Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds, patches and rebuilds the servers in the DMZ, and manages their keys.",
+        "answersFor": [
+          "AC-06",
+          "CM-02",
+          "CM-07",
+          "CP-10",
+          "IA-09",
+          "SC-12",
+          "SI-02",
+          "SI-03",
+          "SI-07",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Scans and monitors the DMZ, checks its firewall rules against the approved ones, and leads the response to a compromised server.",
+        "answersFor": [
+          "AU-02",
+          "AU-05",
+          "AU-06",
+          "AU-08",
+          "AU-09",
+          "CA-07",
+          "IR-04",
+          "RA-05",
+          "SI-04",
+          "SI-05"
+        ]
+      },
+      {
+        "id": "tester",
+        "name": "Pen Tester",
+        "zone": "people",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Tests both boundaries, from outside and from a server in the DMZ.",
+        "answersFor": [
+          "CA-08"
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "from": "outside",
+        "to": "internal",
+        "through": "servers"
+      },
+      {
+        "from": "internal",
+        "to": "outside",
+        "through": "outbound"
+      },
+      {
+        "from": "people",
+        "to": "dmz",
+        "through": "gateway"
+      }
+    ],
+    "map": [
+      "site . visitor . . .",
+      "outer outer outer outer . .",
+      "outbound servers servers servers logs .",
+      "inner inner inner inner gateway .",
+      "client . application . . .",
+      "owner architect tester server-administrator network-administrator security-operations"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "in",
+        "name": "Handle inbound traffic"
+      },
+      {
+        "id": "out",
+        "name": "Handle outbound traffic"
+      },
+      {
+        "id": "run",
+        "name": "Operate and maintain"
+      },
+      {
+        "id": "bad",
+        "name": "Respond to a compromise"
+      }
+    ],
+    "flows": [
+      {
+        "id": "register",
+        "phase": "set",
+        "from": "owner",
+        "to": "architect",
+        "does": "Register each published service",
+        "note": "Owner, data, both ends, ports, review date; approved before any rule opens",
+        "test": "Scan all your public addresses, TCP and UDP. Expect every open port to match a register entry with a current owner.",
+        "see": "SP-046",
+        "icon": "osa_checklist",
+        "controls": [
+          "CA-03",
+          "CM-08"
+        ]
+      },
+      {
+        "id": "deny",
+        "phase": "set",
+        "from": "outer",
+        "to": "outer",
+        "does": "Deny all traffic by default",
+        "note": "Both firewalls, IPv4 and IPv6: default deny in and out; rules by host and port",
+        "test": "From outside and from a DMZ server, try ports that no rule names, over IPv4 and IPv6. Expect no reply and logged drops.",
+        "see": "SP-017",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "CM-06",
+          "CM-03"
+        ]
+      },
+      {
+        "id": "admit",
+        "phase": "in",
+        "from": "visitor",
+        "to": "outer",
+        "does": "Admit published services only",
+        "note": "Listed hosts and ports only, such as 443 with TLS 1.2+; per-source limits",
+        "test": "Run an agreed load test from one source. Expect the limit to act on that source while others are still served.",
+        "see": "SP-061",
+        "icon": "osa_filter",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "SI-04",
+          "SC-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "in",
+        "from": "outer",
+        "to": "servers",
+        "does": "Check each request",
+        "note": "TLS ends at the proxy; size, syntax and path checked; files and mail scanned",
+        "test": "Send a malformed request and upload the EICAR test file. Expect both refused, and neither in the application's log.",
+        "see": "SP-008",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SI-10",
+          "SI-03",
+          "SC-12"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "in",
+        "from": "servers",
+        "to": "inner",
+        "does": "Open one internal connection",
+        "note": "New TLS session; the rule names one source, one destination and one port",
+        "test": "From the reverse proxy, try remote desktop and file sharing on the application's server. Expect drops and an alert.",
+        "icon": "osa_link",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "identify",
+        "phase": "in",
+        "from": "inner",
+        "to": "application",
+        "does": "Identify the calling server",
+        "note": "Mutual TLS: the application accepts the proxy's certificate and no other",
+        "test": "Connect to the application from an internal computer without the proxy's certificate. Expect a refused connection.",
+        "icon": "osa_certificate",
+        "controls": [
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "request",
+        "phase": "out",
+        "from": "client",
+        "to": "inner",
+        "does": "Request an external site",
+        "note": "No default route to the internet; device certificate and TLS to the proxy",
+        "test": "Remove the proxy setting, then open an external site by name and by address. Expect both to fail.",
+        "icon": "osa_window",
+        "controls": [
+          "IA-03",
+          "SC-08",
+          "SC-07"
+        ]
+      },
+      {
+        "id": "allow",
+        "phase": "out",
+        "from": "inner",
+        "to": "outbound",
+        "does": "Allow approved destinations only",
+        "note": "Domain list by source; DNSSEC checked on lookups; decrypted downloads scanned",
+        "test": "From an internal server, request an unlisted domain, then query a public DNS server. Expect both refused and logged.",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-04",
+          "SI-03",
+          "SC-21",
+          "SC-22"
+        ]
+      },
+      {
+        "id": "block",
+        "phase": "out",
+        "from": "outbound",
+        "to": "outer",
+        "does": "Block other outbound traffic",
+        "note": "Only the outbound servers may connect out, each on its own ports",
+        "test": "From the reverse proxy, open a website and query a public DNS server. Expect two drops and two alerts.",
+        "icon": "osa_filter",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "leave",
+        "phase": "out",
+        "from": "outer",
+        "to": "site",
+        "does": "Connect to the approved site",
+        "note": "TLS 1.2+; the proxy, or the client if not decrypted, checks the certificate",
+        "test": "Request a site with an expired certificate, once decrypted at the proxy and once not. Expect no page either time.",
+        "icon": "osa_globe",
+        "controls": [
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "signin",
+        "phase": "run",
+        "from": "network-administrator",
+        "to": "gateway",
+        "does": "Single access route",
+        "note": "Phishing-resistant MFA, named administrator account, recorded session",
+        "test": "Open a firewall's management page from the internet, the DMZ and the office network. Expect no reply.",
+        "see": "SP-037",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "AC-17",
+          "AC-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "harden",
+        "phase": "run",
+        "from": "gateway",
+        "to": "servers",
+        "does": "Harden and patch each server",
+        "note": "CIS Benchmark build, one role each; signed updates pushed, urgent ones in hours",
+        "test": "Take the last serious flaw in an exposed product. Expect a block within minutes and a fix within hours, both recorded.",
+        "see": "SP-038",
+        "icon": "osa_server",
+        "controls": [
+          "CM-07",
+          "SI-02",
+          "CM-02",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "log",
+        "phase": "run",
+        "from": "servers",
+        "to": "logs",
+        "does": "Send logs out of the DMZ",
+        "note": "Syslog over TLS (RFC 5425), local buffer; no read or delete from the DMZ",
+        "test": "Stop log forwarding on one server. Expect an alert in minutes, the service still up, and the buffered records after a restart.",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-09",
+          "AU-05",
+          "AU-08",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "watch",
+        "phase": "run",
+        "from": "logs",
+        "to": "security-operations",
+        "does": "Investigate unusual activity",
+        "note": "Alert on any new connection from a DMZ server, and any rule change",
+        "test": "Start an outbound connection from a published server. Expect an alert within minutes and a case with a named analyst.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "bad",
+        "from": "gateway",
+        "to": "inner",
+        "does": "Isolate the compromised server",
+        "note": "Block rule on both firewalls, open sessions ended; memory and disk copied",
+        "test": "Rehearse on one server with a session open. Expect that session to end within minutes, and other services to keep running.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "AC-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "rebuild",
+        "phase": "bad",
+        "from": "servers",
+        "to": "servers",
+        "does": "Rebuild from a clean image",
+        "note": "Redeployed from code; its keys, certificates and passwords replaced",
+        "test": "Rebuild one server in a rehearsal. Expect a new certificate, and its old key and passwords refused everywhere.",
+        "see": "SP-057",
+        "icon": "osa_backup",
+        "controls": [
+          "CP-10",
+          "SC-12",
+          "IA-05",
+          "SI-07"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, drawn from the side that starts the connection, with the controls that act there. The first steps register what is published and set both firewalls to deny. The next follow a request from outside to an internal application, then a request from inside to an external site. Administration, logging and the response to a compromised server come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "The DMZ (Demilitarized Zone) is the foundational network security architecture pattern for any organisation that exposes services to untrusted networks. It creates a controlled buffer zone between the trusted internal network and the hostile internet, ensuring that no direct communication path exists between external attackers and internal systems. Every inbound connection terminates in the DMZ, where it is inspected, validated, and proxied before any interaction with internal resources occurs.\n\nThe DMZ has two boundaries. The external firewall admits traffic to published services only. The internal firewall lets a named server in the DMZ reach a named internal application on one port. The servers between them end each connection, check what it carries and open a new one. Reverse proxies, mail relays, public DNS servers and VPN gateways belong there. Databases, directories and file shares stay inside.\n\nDecide for every connection which side may start it. Internal systems reach the internet through a web proxy, a DNS resolver and a mail relay in the DMZ, and have no direct route. A published server answers requests and starts no connection to the internet. Administration starts from a separate management network, and the DMZ can send that network its logs and nothing else.\n\nAssume that a server in the DMZ will be compromised. What the attacker gains then depends on what that server may connect to, on the passwords and keys it holds, and on the traffic it decrypts. The firewalls and VPN gateways are targets too, so patch them first and keep their management interfaces off the internet.\n\nA DMZ is still the right answer when something on your own network, in a building or in a cloud, accepts connections from people or systems you don't control. That includes web applications, partner links, remote access, and data leaving a factory network.\n\nUnder zero trust, being on a particular network gives nobody any rights. Your applications still need an entry point that the internet can reach. That entry point stands in a DMZ, yours or your provider's.\n\nNIST's guide to firewalls, SP 800-41 Rev. 1, dates from 2009 and is still the current edition. For threats to the firewalls themselves, this pattern follows CISA and NCSC guidance of 2023 to 2026.",
+    "keyControlAreas": [
+      "Register each published service (CA-03, CM-08): Keep a register of everything that crosses either boundary. Each entry names the owner, the data, both ends, the side that starts the connection, the ports, the reason and a review date. Nothing goes live without an entry, and an entry with no owner is closed. Put a server in the DMZ only if it accepts connections from outside or relays traffic.",
+      "Deny all traffic by default (SC-07, AC-04, CM-06): Set both firewalls to refuse everything, in both directions, and add rules by host, port and protocol. Cover IPv6 too, or turn it off. Drop packets from outside that claim an internal address. Two firewalls are the stronger design, though one flaw can open both if they are the same make. With one firewall and three interfaces, one flaw is enough. Give each published service its own subnet, so that traffic between services has to pass a rule.",
+      "Write the rules in a cloud network (SC-07, AC-04, SC-21): A subnet named DMZ separates nothing until you write the rules. An AWS route table starts with a route to the whole network. Azure's default rules let all subnets talk to each other and reach the internet. AWS security groups and network ACLs don't filter queries to Amazon's own resolver. A server with no internet route can still send data out in them, so filter names at the resolver. Require IMDSv2 or its equivalent. AWS's Application Load Balancer doesn't check the application's certificate, so name both ends in the security group rules.",
+      "Check each request (SI-10, SI-03, SC-12, SC-08): End TLS in the DMZ, so that the proxy can see the request. Refuse what doesn't fit the protocol, the size or the expected path, and scan files and mail. Encrypt again on the way inside. The proxy holds a private key and reads every request, which makes it a target. Keep the key in a hardware security module where you can, and give each service its own certificate. Public DNS queries arrive unencrypted, and so does mail from a sender whose server doesn't offer TLS.",
+      "Open one internal connection (AC-04, IA-09): The rule on the internal firewall names one source, one destination and one port. The application checks the proxy's certificate and accepts no other caller. Refuse remote desktop, file sharing and directory traffic from the DMZ. Where you can, let the internal side start the connection, to collect files or push out data. The internal firewall then admits nothing. Treat VPN users as external, and list the systems each group may reach. Sign them in through your identity provider with SAML or OpenID Connect, so that the gateway needs no directory account.",
+      "Route outbound traffic through the DMZ (IA-03, SC-07, SC-12): Give internal networks no default route to the internet. The proxy identifies the device or the user and compares the destination with the policy. Servers get a short list of domains. Drop UDP 443 from inside, since QUIC doesn't use the proxy. Without decryption, the proxy sees a site's name and the volume, and can't scan a download. If you decrypt staff traffic, take legal advice, tell staff and exclude banking and health sites. Decryption also gives the proxy a signing key that every internal computer trusts, so keep it in hardware.",
+      "Separate internal and external DNS (SC-22, SC-21): The public DNS server answers for your public names and refuses recursive queries. Internal names stay on internal servers. The web proxy looks up external sites itself, so most internal systems need internal names alone. Other lookups go through the resolver in the DMZ, which refuses blocked domains. Give published servers answers for listed names only. Queries can carry data out, so watch for long, random or very frequent ones to one domain.",
+      "Harden and patch each server (CM-07, CM-02, AC-06, SI-02, RA-05, SI-05): Build each server from code, to a CIS Benchmark, for one role and nothing more. Run services without administrator rights. The management network fetches updates through the web proxy, checks their signatures and sends them to the DMZ. Published servers download nothing themselves. Subscribe to the advisories for every product. OSA recommends a scan every day. When a flaw appears in anything the internet can reach, block the attack within minutes and fix it within hours.",
+      "Protect the firewalls and VPN gateways (SA-22, SI-07, CM-06): Keep an inventory with versions and support dates, and replace each device before support ends. Compare the firmware with the maker's published hash. Turn off web portals and features you don't use, and Telnet and SNMP v1 and v2. Limit what the device itself may connect to. Before you buy, ask for evidence of secure design and for logs that survive a compromise.",
+      "Single access route (IA-02, AC-17, AC-02, IA-05, AC-07): Put every management interface on a separate network that the internet, the DMZ and office computers can't reach. Block traffic between the managed systems there, or a compromised server can use that network to reach the rest. Administrators enter through one gateway, with a second factor that resists phishing. Their accounts for the DMZ work nowhere else, and DMZ servers are not members of the internal directory. Ask for a second factor on published logins, the VPN above all, and slow down repeated failures.",
+      "Send logs out of the DMZ (AU-02, AU-09, AU-05, AU-08): Record connections allowed and refused, sign-ins, administrator actions and configuration changes. Send each record at once to a store outside the DMZ, where DMZ accounts can only add. Synchronise the clocks. If the log store fails, raise an alert and buffer on the server, with room for the longest failure you plan for. OSA recommends that most services keep running. Otherwise, anyone who can break the logging can stop the service. List in advance the few that must stop, such as one that by law keeps a complete record. Treat a server that falls silent as compromised until you know why.",
+      "Investigate unusual activity (SI-04, AU-06): Place a network sensor at each boundary and one inside the DMZ. Most traffic is encrypted, so the sensors show who connects to whom, and the proxies' records show what was asked. Detection is mandatory. Automatic blocking is a choice for each service. Raise an alert for each new connection a published server starts, a new administrator account, a changed rule, and a firewall that contacts an unknown address.",
+      "Control rule changes and test both boundaries (CM-03, CA-07, CA-08): Someone other than the requester approves each rule, and a rule expires if nobody renews it. OSA recommends that you compare the running configuration with the approved one every day, and review all rules twice a year. Delete those without traffic or an owner. Then test, and again after each change of design: scan from outside, and try to reach the internal and management networks from a DMZ server.",
+      "Isolate and rebuild a compromised server (IR-04, CP-10, IA-05, SI-07): Prepare a rule on both firewalls that cuts off one server, and practise using it. A new rule can leave open sessions running, as AWS security groups and Azure do, so end those too. Block the server's way to its neighbours and to the management network. Copy the memory and the disk before you switch anything off. Search every system that server could reach. Rebuild from code, and keep the old machine as evidence. Replace every key, certificate, token and password it held. After a compromise of a firewall or a VPN gateway, treat every password that passed through it as stolen.",
+      "Limit floods (SC-05): Set limits for each source on the external firewall and the proxies, and turn on SYN flood protection. Keep the management network reachable when the link is full. A larger flood has to be stopped before it reaches you, which SP-061 covers."
+    ],
+    "assumptions": "Your organisation runs a network of its own, in a building or in a cloud, and something on it has to accept connections from outside. You control the routing between its segments. The firewalls can filter in both directions and keep track of sessions. People with the skills to manage firewall rules are available, on your staff or under contract. Someone receives the alerts.",
+    "typicalChallenges": "Rules accumulate, and nobody dares to delete one. A project puts a database in the DMZ because the application needs it. A published server joins the internal directory for convenience, and its administrator's password opens everything inside. Outbound traffic stays open because an old application needs an unknown destination. The VPN gateway can't be patched during working hours, so it waits. To convert a flat network, begin with a register of what is published. Next move the reverse proxies, mail relays and VPN gateway into the DMZ. Then close the internal boundary rule by rule, using the firewall's log to find what is still in use. Close direct outbound traffic from internal systems last.",
+    "indications": "Use this pattern when you publish a web application, an API, mail, file transfer or remote access from your own network. Use it for connections to partners, and between an office network and a factory network, where the NCSC's own worked example has a DMZ. OSA maps PCI DSS requirement 1.4, on connections between trusted and untrusted networks, mainly to SC-07 and AC-04, which act at both boundaries here. Check your design against the text of the standard.",
+    "contraIndications": "You don't need a DMZ if you publish nothing and use only cloud services. On a platform where the provider runs the network and publishes your application, spend the effort on identity and on SP-008. If only your own staff need to reach an internal application, an access proxy that checks each user and device can replace the VPN, as SP-029 describes. A connector that opens the connection to your provider's edge from inside removes the open inbound port, and its server still belongs in a segment of its own. A DMZ doesn't separate internal systems from each other. SP-017 does that.",
+    "threatResistance": "The pattern keeps an attacker who takes over a published server from reaching most of the internal network, and makes the attempt visible. It hides management interfaces from the internet, and limits what a compromised system can send out. Some risk remains. The one connection each server is allowed can itself be abused. An unknown flaw in a firewall can open a boundary. Traffic to an approved destination can carry stolen data. A flood larger than your internet link needs help from outside.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "You know every public address you own and what answers on it.",
+        "pattern": "SP-046"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators sign in through a gateway with a second factor that resists phishing.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "Servers are built from code, so that you can replace one in hours."
+      },
+      {
+        "kind": "environment",
+        "statement": "A named person can approve a firewall rule, and can refuse one."
+      }
+    ]
   },
   "examples": {
-    "Firewall and network segmentation": [
-      "Palo Alto Networks Next-Generation Firewalls with App-ID for DMZ zone enforcement",
-      "Fortinet FortiGate firewalls with virtual domains (VDOMs) for DMZ segmentation",
-      "Cisco Firepower / ASA for multi-zone DMZ architecture",
-      "AWS VPC with public/private subnets, NACLs, and security groups as cloud DMZ equivalent"
+    "Company Data Centre": [
+      "Two firewalls from different makers, with a subnet between them for each published service",
+      "The reverse proxy reaches the customer portal on one port, with a certificate at each end",
+      "Internal servers download updates through a proxy that lists eleven domains",
+      "A quarterly test starts from a DMZ server and tries to reach the directory"
     ],
-    "Intrusion detection and prevention": [
-      "Suricata open-source IDS/IPS deployed at DMZ boundary points",
-      "Snort signature-based detection for DMZ traffic analysis",
-      "CrowdStrike Falcon for DMZ host-based detection and response",
-      "Palo Alto Cortex XDR for integrated DMZ network and endpoint detection"
+    "Cloud Network": [
+      "A public subnet holds the load balancer and nothing else",
+      "The application's security group accepts connections from the load balancer's group only",
+      "Outbound traffic passes one inspected exit, and the resolver answers for listed domains only",
+      "Administrators connect through the provider's session service, so no server has an open SSH port"
     ],
-    "Reverse proxy and web application firewall": [
-      "F5 BIG-IP ASM / NGINX App Protect for web application firewalling in DMZ",
-      "Cloudflare WAF and DDoS protection as external DMZ layer",
-      "ModSecurity with OWASP Core Rule Set on Apache/NGINX reverse proxies",
-      "AWS WAF / Azure Front Door WAF for cloud-hosted DMZ services"
+    "Factory Network": [
+      "The plant pushes its readings to a copy in the DMZ, and the office reads the copy",
+      "No port on the plant side accepts a connection",
+      "For each visit by a maintenance supplier, the plant opens a session to a gateway in the DMZ",
+      "The plant can cut the DMZ off and keep producing"
     ],
-    "DNS security": [
-      "BIND with DNSSEC validation for authoritative and recursive DMZ DNS",
-      "Infoblox DNS security with threat intelligence integration",
-      "Cisco Umbrella for DNS-layer security and C2 detection",
-      "PowerDNS with response policy zones for malicious domain blocking"
+    "Small Office": [
+      "One supported firewall with three interfaces carries both rule sets",
+      "The DMZ holds a VPN gateway and one file transfer server",
+      "Mail and the website have moved to providers, so four inbound rules became two",
+      "The firewall installs security updates by itself at night"
     ],
     "Developing Areas": [
-      "The relevance of traditional DMZ architecture in cloud-first organisations is being actively debated. As workloads move to cloud providers where the perimeter is the identity layer rather than a network boundary, the classic two-firewall DMZ with bastion hosts is becoming an on-premises artefact. Cloud equivalents (public subnets with ALBs, API gateways, cloud WAFs) serve the same function but use fundamentally different implementation patterns. Organisations operating hybrid estates must maintain both traditional and cloud DMZ architectures with different tooling, skills, and operational processes -- a duplication that increases complexity and cost.",
-      "API gateways are emerging as the modern equivalent of DMZ bastion hosts, providing the inspection, authentication, and rate-limiting functions that reverse proxies and WAFs traditionally performed. However, API gateways operate at Layer 7 with richer protocol understanding (GraphQL, gRPC, WebSocket) and deeper integration with identity providers and developer platforms. The transition from network-centric DMZ thinking to API-centric boundary protection requires architectural mindset shifts that many network security teams have not yet made, and the skills required to configure API gateway security policies differ significantly from traditional firewall administration.",
-      "Micro-segmentation is challenging the zone-based model that DMZs represent. Rather than routing all traffic through defined network zones separated by firewalls, micro-segmentation applies per-workload policies that follow the application regardless of network location. In this model, the DMZ concept dissolves into granular identity-based policies applied at every workload. The practical reality is that most organisations are years away from comprehensive micro-segmentation and continue to rely on zone-based architectures, but the architectural direction suggests that the DMZ as a distinct network segment may eventually be superseded by distributed enforcement points.",
-      "East-west inspection scaling is an emerging challenge as organisations recognise that the majority of malicious traffic in modern breaches moves laterally within the network rather than crossing the traditional DMZ boundary. Deploying IDS/IPS and content inspection at the volume and speed required for internal traffic between application tiers, databases, and management systems demands purpose-built hardware or distributed software sensors that most DMZ architectures were never designed to accommodate. Vendors are responding with distributed inspection platforms, but the cost and performance implications of inspecting all internal traffic remain significant constraints."
+      "In February 2026 CISA ordered United States federal agencies to remove edge devices that their makers no longer support, within 12 to 18 months. The order binds those agencies only. Its deadlines are a useful measure for anyone else.",
+      "Encrypted Client Hello became a proposed internet standard in March 2026 (RFC 9849). It hides the name of the site from a firewall that watches the traffic. A proxy that the browser is set to use still sees the name.",
+      "Cloud defaults are changing. In API versions released after 31 March 2026, new Azure virtual networks use private subnets by default. Their servers have no outbound internet access until you configure it. Existing networks keep the old default.",
+      "In January 2026 the NCSC and partners published principles for connecting operational technology. They ask for connections that start inside the plant, and for a broker in a DMZ where someone outside needs access.",
+      "An access proxy can replace the VPN gateway for staff. The NCSC's guidance on mixed estates describes one in front of older systems that can't take part in zero trust, with a managed VPN as the other choice."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-41 Rev 1: Guidelines on Firewalls and Firewall Policy",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-41/rev-1/final",
-      "note": "NIST guidance on firewall types, architectures, and policy management. Covers DMZ design principles, firewall placement, and ruleset management."
+      "title": "NIST SP 800-41 Rev. 1: Guidelines on Firewalls and Firewall Policy",
+      "url": "https://csrc.nist.gov/pubs/sp/800/41/r1/final",
+      "note": "Firewall types, placement and policy. Published in September 2009 and still the current edition, so read it for the principles."
     },
     {
-      "title": "NIST SP 800-123: Guide to General Server Security",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-123/final",
-      "note": "Guidance on hardening servers including bastion hosts in DMZ environments. Covers OS hardening, service minimisation, and security maintenance."
+      "title": "CISA and partners: Enhanced Visibility and Hardening Guidance for Communications Infrastructure",
+      "url": "https://www.cisa.gov/resources-tools/resources/enhanced-visibility-and-hardening-guidance-communications-infrastructure",
+      "note": "Settings for network engineers: a separate management network, default deny in both directions, and public services in a DMZ."
     },
     {
-      "title": "CIS Benchmarks for Firewalls and Network Devices",
-      "url": "https://www.cisecurity.org/cis-benchmarks",
-      "note": "Detailed hardening benchmarks for Palo Alto, Cisco, Fortinet, and other firewall platforms commonly used in DMZ architectures."
+      "title": "CISA: Guidance and Strategies to Protect Network Edge Devices",
+      "url": "https://www.cisa.gov/resources-tools/resources/guidance-and-strategies-protect-network-edge-devices",
+      "note": "Links to the joint guides of February 2025 on securing firewalls, routers and VPN gateways, for managers and for practitioners."
     },
     {
-      "title": "NIST SP 800-81 Rev 3: Secure Domain Name System (DNS) Deployment Guide",
+      "title": "CISA BOD 26-02: Mitigating Risk From End-of-Support Edge Devices",
+      "url": "https://www.cisa.gov/news-events/directives/bod-26-02-mitigating-risk-end-support-edge-devices",
+      "note": "Defines an edge device and end of support, and sets a timetable for replacing old ones. Binding on United States federal civilian agencies."
+    },
+    {
+      "title": "CISA BOD 23-02: Mitigating the Risk from Internet-Exposed Management Interfaces",
+      "url": "https://www.cisa.gov/news-events/directives/binding-operational-directive-23-02",
+      "note": "Two ways to take a management interface off the internet: an isolated network, or an access check in front."
+    },
+    {
+      "title": "NCSC: Products on your perimeter considered harmful (until proven otherwise)",
+      "url": "https://www.ncsc.gov.uk/blog-post/products-on-your-perimeter",
+      "note": "Why attackers returned to firewalls, VPNs and file transfer products, and what to ask a maker before you expose one."
+    },
+    {
+      "title": "NCSC: Digital forensics and protective monitoring specifications for network devices",
+      "url": "https://www.ncsc.gov.uk/guidance/guidance-on-digital-forensics-protective-monitoring",
+      "note": "What a firewall or gateway should record and let you collect. Use it as a list of questions when you buy."
+    },
+    {
+      "title": "NCSC: Operational technology worked example, exporting data",
+      "url": "https://www.ncsc.gov.uk/collection/operational-technology/worked-examples/ot-data",
+      "note": "A complete DMZ design between a plant and the outside, with its firewalls, one-way flows, logging and isolation plan."
+    },
+    {
+      "title": "NCSC: Zero trust, building a mixed estate",
+      "url": "https://www.ncsc.gov.uk/collection/zero-trust/implementing-zt/zero-trust-building-a-mixed-estate",
+      "note": "How an access proxy or a managed VPN serves the systems that can't move to zero trust."
+    },
+    {
+      "title": "NIST SP 800-81 Rev. 3: Secure Domain Name System (DNS) Deployment Guide",
       "url": "https://csrc.nist.gov/pubs/sp/800/81/r3/final",
-      "note": "Comprehensive guidance on DNS security including DNSSEC, encrypted and protective DNS, and keeping external name servers in a DMZ separate from internal ones -- directly applicable to DMZ DNS services. Rev 3 was published in March 2026."
+      "note": "How to run each DNS role safely, for the public server and the resolver in this pattern."
     },
     {
-      "title": "PCI DSS v4.0.1 Requirement 1: Network Security Controls",
-      "url": "https://www.pcisecuritystandards.org/document_library/",
-      "note": "PCI DSS requirements for network segmentation and DMZ controls protecting cardholder data environments. Mandates DMZ for internet-facing payment services."
+      "title": "OWASP: Server-Side Request Forgery Prevention Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "note": "How to stop a published application from fetching internal addresses for an attacker, in code and on the network."
     },
     {
-      "title": "SANS Institute: Designing and Building a DMZ",
-      "url": "https://www.sans.org/white-papers/",
-      "note": "Practical SANS guidance on DMZ architecture design including multi-homed firewalls, screened subnet configurations, and common DMZ design patterns."
+      "title": "AWS: Subnet route tables",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-route-tables.html",
+      "note": "Shows the local route that connects every subnet of a VPC. Read it before you call a subnet a DMZ."
+    },
+    {
+      "title": "AWS: Control traffic to your AWS resources using security groups",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+      "note": "How AWS's main filter works, with the traffic it doesn't filter: Amazon's name service and the metadata service among others."
+    },
+    {
+      "title": "Microsoft: Azure network security groups overview",
+      "url": "https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview",
+      "note": "Lists the default rules that allow traffic between subnets and out to the internet, which a DMZ has to override."
     }
   ],
   "relatedPatterns": [
+    "SP-061",
+    "SP-008",
     "SP-017",
-    "SP-013",
-    "SP-025"
+    "SP-037",
+    "SP-029",
+    "SP-023",
+    "SP-030",
+    "SP-031",
+    "SP-036",
+    "SP-038",
+    "SP-057"
   ],
   "relatedPatternNames": [
+    "Internet Edge",
+    "Public Web Server Pattern",
     "Secure Network Zone Module",
-    "Data Security Pattern",
-    "Advanced Monitoring and Detection"
+    "Privileged User Management",
+    "Zero Trust Architecture",
+    "Industrial Control Systems",
+    "API Security",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Workload Identity, Secrets and Certificates"
   ],
-  "threats": [
-    {
-      "id": "T-DZ-001",
-      "name": "Denial of Service (Volumetric and Application-Layer)",
-      "mitigatedBy": [
-        "SC-05",
-        "SC-10",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-DZ-002",
-      "name": "Exploitation of Internet-Facing Service Vulnerabilities",
-      "mitigatedBy": [
-        "CM-07",
-        "RA-05",
-        "SI-07",
-        "SI-06"
-      ]
-    },
-    {
-      "id": "T-DZ-003",
-      "name": "Lateral Movement from Compromised DMZ Host",
-      "mitigatedBy": [
-        "AC-04",
-        "AC-06",
-        "SI-04",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-DZ-004",
-      "name": "Malware Delivery via Web or Email Through DMZ",
-      "mitigatedBy": [
-        "SI-03",
-        "SI-04",
-        "SI-08"
-      ]
-    },
-    {
-      "id": "T-DZ-005",
-      "name": "DNS Cache Poisoning and DNS Tunnelling",
-      "mitigatedBy": [
-        "SC-20",
-        "SC-21",
-        "SC-22",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-DZ-006",
-      "name": "Brute-Force and Credential Stuffing Attacks",
-      "mitigatedBy": [
-        "AC-07",
-        "AC-12",
-        "AU-02",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-DZ-007",
-      "name": "Firewall Rule Misconfiguration Allowing Bypass",
-      "mitigatedBy": [
-        "AC-04",
-        "CA-04",
-        "CA-05",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-DZ-008",
-      "name": "Session Hijacking on DMZ-Hosted Services",
-      "mitigatedBy": [
-        "SC-23",
-        "SC-10",
-        "AC-12"
-      ]
-    },
-    {
-      "id": "T-DZ-009",
-      "name": "Audit Log Tampering by Compromised DMZ Host",
-      "mitigatedBy": [
-        "AU-09",
-        "AU-05",
-        "AU-04"
-      ]
-    },
-    {
-      "id": "T-DZ-010",
-      "name": "Zero-Day Exploitation of Unpatched DMZ Services",
-      "mitigatedBy": [
-        "SI-05",
-        "RA-05",
-        "SI-04",
-        "CM-07"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-061": "SP-061 protects your names, certificates and the filtering service in front, before traffic reaches your network. This pattern starts at your external firewall.",
+    "SP-008": "SP-008 covers the web server and the application on it. This pattern covers the network segment that server stands in.",
+    "SP-017": "SP-017 shows how to build any network zone and separate internal systems from each other. This pattern is the zone between you and a network you don't control.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern says where their access enters the DMZ.",
+    "SP-029": "SP-029 checks each user and device before every access. This pattern gives its public entry point a segment of its own, and protects what can't move to it.",
+    "SP-023": "SP-023 protects a plant and its controllers. This pattern supplies the DMZ between the plant and the office.",
+    "SP-030": "SP-030 secures the API itself. Its gateway stands in this DMZ when you host it on your own network.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says what the DMZ has to report.",
+    "SP-036": "SP-036 handles any incident. This pattern adds how to isolate and rebuild a server in the DMZ.",
+    "SP-038": "SP-038 organises finding and fixing flaws. This pattern puts everything in the DMZ in its most urgent group.",
+    "SP-057": "SP-057 issues and renews certificates and keeps secrets. This pattern relies on it for the keys that DMZ servers hold."
+  },
   "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-07",
       "name": "Unsuccessful Logon Attempts",
       "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AC-12",
-      "name": "Session Termination",
+      "id": "AC-17",
+      "name": "Remote Access",
       "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
-    },
-    {
-      "id": "AU-03",
-      "name": "Content of Audit Records",
-      "family": "AU",
-      "emphasis": "important"
-    },
-    {
-      "id": "AU-04",
-      "name": "Audit Log Storage Capacity",
-      "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-05",
       "name": "Response to Audit Logging Process Failures",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "critical"
-    },
-    {
-      "id": "AU-07",
-      "name": "Audit Record Reduction and Report Generation",
-      "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-08",
       "name": "Time Stamps",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-09",
       "name": "Protection of Audit Information",
       "family": "AU",
-      "emphasis": "important"
-    },
-    {
-      "id": "AU-10",
-      "name": "Non-repudiation",
-      "family": "AU",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AU-11",
-      "name": "Audit Record Retention",
-      "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CA-03",
       "name": "Information Exchange",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "CA-04",
-      "name": "Security Certification",
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CA-05",
-      "name": "Plan of Action and Milestones",
+      "id": "CA-08",
+      "name": "Penetration Testing",
       "family": "CA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-07",
       "name": "Least Functionality",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-05",
       "name": "Denial-of-service Protection",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SC-10",
-      "name": "Network Disconnect",
+      "id": "SC-07",
+      "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SC-20",
-      "name": "Secure Name/Address Resolution Service (Authoritative Source)",
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-21",
       "name": "Secure Name/Address Resolution Service (Recursive or Caching Resolver)",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SC-22",
       "name": "Architecture and Provisioning for Name/Address Resolution Service",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SC-23",
-      "name": "Session Authenticity",
-      "family": "SC",
-      "emphasis": "standard"
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-03",
       "name": "Malicious Code Protection",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-05",
       "name": "Security Alerts, Advisories, and Directives",
       "family": "SI",
-      "emphasis": "important"
-    },
-    {
-      "id": "SI-06",
-      "name": "Security and Privacy Function Verification",
-      "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SI-08",
-      "name": "Spam Protection",
+      "id": "SI-10",
+      "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 4,
-    "AU": 10,
+    "AC": 5,
+    "AU": 5,
     "CA": 3,
-    "CM": 1,
+    "CM": 5,
+    "CP": 1,
+    "IA": 4,
+    "IR": 1,
     "RA": 1,
+    "SA": 1,
     "SC": 6,
     "SI": 6
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-DZ-002",
+      "name": "A known flaw in a published service is exploited",
+      "description": "Once a flaw is public, many attackers scan the internet for it. Each server runs one role with nothing spare, advisories and scans show what is affected, a block goes in within minutes and the fix within hours.",
+      "mitigatedBy": [
+        "CM-07",
+        "CM-02",
+        "SI-02",
+        "SI-05",
+        "RA-05",
+        "SI-10",
+        "CM-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some time always passes between the news and the block. The internal firewall limits what an attacker gains in it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1595"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-010",
+      "name": "An unknown flaw is used before a fix exists",
+      "description": "No patch exists, so the attacker gets onto a published server. Its services run without administrator rights, it may open one internal connection and none to the internet. Its first unusual connection raises an alert.",
+      "mitigatedBy": [
+        "CM-07",
+        "AC-06",
+        "SC-07",
+        "AC-04",
+        "SI-04",
+        "AU-06",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The attacker controls that one server until you isolate it, and sees the data that passes through.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-011",
+      "name": "The firewall or the VPN gateway is compromised",
+      "description": "Attackers favour these devices: they face the internet and record little. Management interfaces are off the internet, unsupported devices are replaced, flaws are fixed within hours and firmware is checked. If the external firewall or the VPN gateway is taken over, the internal firewall still limits what the attacker can reach.",
+      "mitigatedBy": [
+        "SA-22",
+        "SI-02",
+        "SI-05",
+        "CM-06",
+        "AC-17",
+        "IA-02",
+        "SC-07",
+        "SI-07",
+        "SI-04",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An unknown flaw can still be used, and two firewalls of the same make may share it. The administration gateway can change both firewalls, and SP-037 covers its protection.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1599"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1601"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-003",
+      "name": "The attacker moves from the DMZ to the internal network",
+      "description": "From a compromised server the attacker tries remote desktop, file sharing and the directory. The internal firewall refuses all of them, and each refusal raises an alert. The one allowed connection leads to an application that checks who calls and what it sends.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-04",
+        "IA-09",
+        "SI-10",
+        "SI-04",
+        "AU-06",
+        "CA-08",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The allowed connection can carry an attack on the application behind it. Test that application as if it were public.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1046"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-012",
+      "name": "A password from a DMZ server opens internal systems",
+      "description": "The attacker reads passwords from the memory or the files of a published server and tries them inside. DMZ servers are outside the internal directory, their accounts work nowhere else, and administrators enter through a gateway with a second factor.",
+      "mitigatedBy": [
+        "AC-02",
+        "AC-06",
+        "AC-17",
+        "IA-02",
+        "IA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The service credential for the one allowed connection is still there to steal. The application limits what that service may do.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-013",
+      "name": "A published server fetches internal addresses",
+      "description": "A flaw lets a visitor make the application request a URL of their choice, such as an internal page or the cloud metadata service. Input is checked against a list, the server can't reach other internal addresses, and its cloud role has few rights.",
+      "mitigatedBy": [
+        "SI-10",
+        "SC-07",
+        "AC-04",
+        "AC-06",
+        "CM-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Addresses that the server is meant to reach stay reachable. The application behind them has to check the request.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.005"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-007",
+      "name": "A firewall rule opens an unintended route",
+      "description": "A temporary rule from any to any stays for years, or a change moves a service to the wrong side. Each rule has a requester, an approver and an end date, the running configuration is compared with the approved one, and testers try the boundary from the DMZ.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-06",
+        "AC-04",
+        "CA-07",
+        "CA-08",
+        "CA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A mistake can stand until the next comparison or test."
+    },
+    {
+      "id": "T-DZ-014",
+      "name": "A forgotten service stays published",
+      "description": "A project ends, and its server keeps answering without an owner or updates. Every published service is in a register with an owner and a review date, scans of all public addresses are compared with the register, and an entry nobody claims is closed.",
+      "mitigatedBy": [
+        "CA-03",
+        "CM-08",
+        "RA-05",
+        "CM-03",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A scan covers the addresses you know. A service in a cloud account that nobody registered stays unseen until a wider search, which SP-046 covers.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-006",
+      "name": "Stolen or guessed passwords open a remote login",
+      "description": "Attackers try passwords from other breaches on the VPN and other published logins. A password alone opens no session, because a second factor is needed. Repeated failures are slowed down, and many of them raise an alert.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "AC-07",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A code that people type can be phished. A stolen session needs no password at all.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-015",
+      "name": "Keys or decrypted traffic are stolen in the DMZ",
+      "description": "The proxy holds the certificate's key and sees every request in the clear. Keys sit in hardware or a key service, each service has its own, few accounts can sign in to the proxy, and traffic is encrypted again on the way inside.",
+      "mitigatedBy": [
+        "SC-12",
+        "SC-08",
+        "AC-06",
+        "SI-07",
+        "IA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker on the proxy can read what passes while they are there. Only sensitive fields encrypted by the application itself stay hidden.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-016",
+      "name": "A compromised system sends data out",
+      "description": "Malware on an internal computer or a published server connects to its operator to take orders and send files. Neither has a direct route out. The external firewall drops what a published server starts, and the proxy refuses unknown devices and unlisted destinations and scans what it decrypts. Each refusal raises an alert.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-04",
+        "IA-03",
+        "SI-03",
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Data can leave through an approved destination, such as a file-sharing service, and a proxy that doesn't decrypt can't see that. SP-062 covers data loss.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1041"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1071.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1105"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-005",
+      "name": "DNS reveals internal names or carries data out",
+      "description": "A public DNS server that also knows internal names gives an attacker a list of targets. Data can also leave inside queries. Public and internal DNS run on separate servers. Only the resolver in the DMZ may ask outside, it refuses blocked domains, and odd queries raise an alert.",
+      "mitigatedBy": [
+        "SC-22",
+        "SC-21",
+        "SC-07",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Slow leaks through a resolver look much like normal traffic and can pass unnoticed. A cloud provider's resolver bypasses your firewall rules unless you filter it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1071.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1048"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-004",
+      "name": "Malware arrives in a message or an upload",
+      "description": "A file sent to the mail relay or an upload page carries malware meant for someone inside. The DMZ scans each file and refuses types you don't need before anything is passed on.",
+      "mitigatedBy": [
+        "SI-03",
+        "SI-10",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Scanning misses new malware and encrypted files. SP-001 covers the computer that opens the file.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.001"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-001",
+      "name": "A flood stops the published services",
+      "description": "Traffic from many sources fills the firewall's session table or keeps the proxy busy. Limits for each source, SYN protection and separate subnets keep one overloaded service from stopping the others, and the management network still works.",
+      "mitigatedBy": [
+        "SC-05",
+        "SC-07",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flood larger than your internet link has to be stopped by a provider before it arrives. SP-061 covers this.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1498"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-009",
+      "name": "Records are erased on a compromised server",
+      "description": "The attacker clears the logs, stops the logging or changes the clock. Each record has already left for a store that DMZ accounts can't read or change, and a server that falls silent raises an alert.",
+      "mitigatedBy": [
+        "AU-09",
+        "AU-02",
+        "AU-05",
+        "AU-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "What the attacker does after stopping the logging is recorded only by the firewalls and the sensors. Records still in the server's buffer can be erased.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-DZ-017",
+      "name": "The attacker returns after the clean-up",
+      "description": "Someone removes the visible malware, and a hidden web shell or a copied key lets the attacker back in. The server is rebuilt from code, everything it held is replaced, and the other systems it could reach are searched too.",
+      "mitigatedBy": [
+        "CP-10",
+        "IR-04",
+        "IA-05",
+        "SC-12",
+        "CM-02",
+        "SI-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A change hidden in a device's firmware can survive an ordinary reset. Replace the device if you suspect one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1505.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        }
+      ]
+    }
+  ]
 }

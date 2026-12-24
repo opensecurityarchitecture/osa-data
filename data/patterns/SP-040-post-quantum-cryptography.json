@@ -3,7 +3,7 @@
   "id": "SP-040",
   "slug": "post-quantum-cryptography",
   "title": "Post-Quantum Cryptography and Quantum Readiness",
-  "description": "Architecture pattern for moving an enterprise's cryptography to post-quantum algorithms. It covers crypto agility, the cryptographic inventory (CBOM), hybrid key exchange, PQC certificates and PKI, HSM readiness, phased migration and the response to a sudden cryptographic break, in line with NIST FIPS 203, 204 and 205, NIST IR 8547, CNSA 2.0, and the NCSC and EU roadmaps. Maps 28 NIST 800-53 controls, most of them in the SC, SA, SR and PM families. Use it for any estate that holds data which must stay confidential into the 2030s, and wherever a regulator has set PQC deadlines.",
+  "description": "Architecture pattern for moving an enterprise's cryptography to post-quantum algorithms. Covers what is due in weeks: hybrid key exchange and public certificate chains. Then covers what takes years: the inventory, key hardware, private certificates, code signing, suppliers and systems that can't move. Maps 41 NIST 800-53 controls to the steps of the migration. Use it if you hold data that must stay secret into the 2030s, sign software that others rely on, or have a post-quantum deadline to meet.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-040",
   "metadata": {
     "release": "26.12",
@@ -11,13 +11,13 @@
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-09",
-    "dateModified": "2026-12-03",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Tobias Christen (Aurelius) built post-quantum security expertise at Migros from 2023, winning the DigiCert Award for Quantum Readiness. This pattern captures the architectural approach to enterprise PQC migration, emphasising crypto agility as an investment protection that pays off even without Q-Day.",
+    "provenance": "Tobias Christen (Aurelius) built post-quantum security expertise at Migros from 2023, winning the DigiCert Award for Quantum Readiness. This pattern captures the architectural approach to enterprise PQC migration, emphasising crypto agility as an investment protection that pays off even without Q-Day. Rebuilt as a model in December 2026 against FIPS 203, 204 and 205, NIST IR 8547 and NIST's statement of 3 December 2026, the NCSC's timelines and TLS guidance, the BSI's December 2026 advice, the EU roadmap, RFC 10024, and the notices from Microsoft, Google, Mozilla and Apple on P-256 certificate authorities.",
     "previousVersions": [
       {
         "release": "26.02",
@@ -28,458 +28,1516 @@
     ]
   },
   "diagram": {
-    "svg": "/images/sp-040-post-quantum-cryptography.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-040-post-quantum-cryptography.svg"
   },
-  "content": {
-    "description": "Post-quantum cryptography (PQC) replaces the public-key algorithms that a cryptographically relevant quantum computer (CRQC) could break, RSA, ECDSA, ECDH, EdDSA and Diffie-Hellman, with algorithms designed to resist quantum attack. NIST published the first three standards in August 2024: ML-KEM (FIPS 203) for key encapsulation, ML-DSA (FIPS 204) for digital signatures, and SLH-DSA (FIPS 205), a hash-based signature scheme resting on conservative assumptions. FN-DSA (Falcon) and HQC, a code-based KEM that NIST chose in March 2025 as a backup to ML-KEM, are on their way to becoming standards.\n\nCryptography runs through the whole estate: TLS endpoints, VPN concentrators, PKI, SSH, code signing pipelines, HSMs, key management systems, data-at-rest encryption, IoT devices, and OT/ICS systems with 15 to 30 year lifecycles. Moving all of it takes years. The Harvest Now Decrypt Later (HNDL) threat sets the pace: adversaries record encrypted traffic today to decrypt it once a CRQC exists, so data that must stay confidential into the 2030s needs quantum-safe key exchange now.\n\nCrypto agility, the ability to change algorithms by configuration, is the prerequisite capability. It pays off before any quantum computer arrives, because it speeds the response to a broken algorithm or implementation and eases compliance as standards change. PQC is the forcing function, and crypto agility is the lasting architectural gain.\n\nThe deadlines are now firm. NIST IR 8547, final since October 2026, deprecates quantum-vulnerable public-key algorithms after 2030 and disallows them after 2035. US federal high value assets and high-impact systems must use PQC for key establishment by the end of 2030 and for signatures by the end of 2031 (OMB M-26-15). The NCSC asks UK organisations to finish discovery and a plan by 2028, their highest-priority migrations by 2031 and the whole migration by 2035. The EU's coordinated roadmap asks member states to start by the end of 2026 and to move critical infrastructure by the end of 2030.\n\nEstimates of the machine needed keep falling. In May 2025 Craig Gidney of Google Quantum AI estimated that a 2048-bit RSA key could be factored in under a week with fewer than a million noisy qubits, a twentieth of the 20 million in his 2019 estimate with Martin Ekerå. No machine of that size is known to exist. Claims of a sudden break, quantum or classical, spread quickly, so the pattern includes a response plan that tests a claim against evidence others can check and acts fast on a confirmed break.",
-    "keyControlAreas": [
-      "Cryptographic Inventory and Discovery (CM-08, PM-05, SA-04): Maintain a complete Cryptographic Bill of Materials (CBOM) covering X.509 certificates, TLS configurations, VPN transforms, SSH key types, key management systems, data-at-rest encryption, code signing, firmware signing and application-level cryptography. Use automated discovery across network traffic, host configurations, source code and cloud services. CycloneDX supports CBOM as a standard capability. Record for each item the data it protects and how long that data must stay confidential: this ranks the migration, and tells you which keys to rotate first if an algorithm breaks. The migration reaches what the inventory finds.",
-      "Crypto Agility Architecture (SC-13, SA-08, SA-17): Put an abstraction layer between applications and cryptographic implementations. Applications call generic operations (sign, encrypt, key exchange), and policy configuration selects the algorithm. Protocol negotiation in TLS 1.3, IKEv2 and SSH already works this way. Extend the model to application-layer cryptography, KMS integration and certificate management. Replace hard-coded algorithm choices, proprietary fixed-cipher protocols and non-upgradeable firmware crypto as systems are renewed.",
-      "Post-Quantum Key Exchange (SC-12, SC-13, SC-08): Deploy hybrid key exchange, combining X25519 or P-256 with ML-KEM-768, on TLS, SSH, VPN and IPsec endpoints. A hybrid session stays secure while either component holds, which protects it against quantum attack and against a flaw in the newer algorithm. NIST SP 800-227 sets out how to use KEMs, including hybrid combinations. OpenSSH 10.0 uses ML-KEM hybrid key exchange by default, and current versions of the main browsers offer X25519MLKEM768. Enable it first on load balancers, CDNs and API gateways, which carry the traffic an adversary can record. Move to TLS 1.3 wherever it is missing: the hybrid groups need it, and US federal systems must support it by 2 January 2030.",
-      "Post-Quantum Digital Signatures and PKI (SC-13, SC-17, IA-05): Prepare the PKI to issue ML-DSA and composite certificates. ML-DSA-65 is the usual signature choice, and SLH-DSA gives a hash-based alternative for roots and long-lived signatures. The IETF has published the X.509 formats: RFC 9881 for ML-DSA, RFC 9909 for SLH-DSA, RFC 9935 for ML-KEM, and RFC 10073 for composite ML-DSA, which pairs ML-DSA with RSA or ECDSA in one certificate. Re-sign long-lived documents (contracts, regulatory filings, archives) with PQC signatures well before a CRQC exists. Plan for size: an ML-DSA-65 chain adds roughly 10 KB, against about 1.5 KB for ECDSA.",
-      "HSM and Key Management Migration (SC-12, AC-06): Choose HSMs whose FIPS 140-3 validation lists the PQC algorithms you will use. Move key wrapping and key transport from RSA and ECDH to ML-KEM. For symmetric encryption, NIST IR 8547 keeps AES-128 and above approved, and CNSA 2.0 requires AES-256 for national security systems; choose AES-256 for data that must stay secret for decades. A central KMS should offer PQC key types for generation, storage and distribution, so applications take them up through configuration.",
-      "Code and Firmware Signing (SI-07, CM-14): Sign firmware, software artifacts and boot chains with PQC signatures, alongside classical ones while verifiers catch up. LMS and XMSS, the stateful hash-based schemes approved in NIST SP 800-208, are quantum-safe today and suit firmware, where the signer can keep track of state. CNSA 2.0 asks national security systems to prefer CNSA 2.0 signatures for software and firmware now and to use them exclusively by 2030. Secure boot roots of trust need crypto that a firmware update can change.",
-      "Supply Chain Cryptographic Assurance (SR-03, SR-04, SR-05, SA-04): Assess vendor PQC roadmaps: algorithm support dates, hybrid mode, the scope of FIPS 140-3 validation, firmware upgradeability and CBOM availability. Require PQC support in new procurement contracts. Embedded devices and OT/ICS systems with fixed crypto are the highest-risk part of the supply chain. Give systems that will never support PQC compensating controls, such as network segmentation and crypto gateways, and a date for replacement.",
-      "Migration Planning and Governance (PL-02, PM-01, CP-02): Run a phased migration against the deadlines that apply to you. Phase 1, to 2028: inventory, discovery and a migration plan. Phase 2, to 2031: hybrid key exchange everywhere, SSH and VPN migration, PQC firmware signing, HSM upgrades, and the highest-priority systems complete (US federal high-impact systems by the end of 2030 for key establishment and 2031 for signatures). Phase 3, to 2035: complete the PKI migration and retire quantum-vulnerable algorithms. Apply Mosca's inequality: if data shelf life plus migration time exceeds the time until a CRQC, that data is already at risk. Keep algorithms from different mathematical families (lattice, hash-based, code-based) in the plan, so one cryptanalytic result leaves the migration a way forward.",
-      "Monitoring, Compliance and Algorithm Diversity (CA-07, AU-06, SC-13): Track the share of the estate on hybrid and PQC algorithms, and progress against the deadlines that apply (NIST IR 8547, CNSA 2.0, NCSC, BSI, the EU roadmap). Verify that hybrid key exchange is active on every external endpoint, and log the negotiated groups so that a fall back to classical-only key exchange shows up. Keep algorithm diversity: ML-KEM with HQC once NIST standardises it, and ML-DSA with SLH-DSA and LMS/XMSS, so a breakthrough against one mathematical family leaves a tested alternative.",
-      "Cryptographic Break Response (IR-08, IR-04, CP-02, SC-12): Write a playbook for the day an algorithm in use is broken: RSA or elliptic curves by a quantum computer, or a PQC algorithm or its implementation by new cryptanalysis. Name who decides, and what counts as evidence: published factors or keys, a result others have reproduced, or an advisory from NIST, the NCSC or BSI. Treat a claim without such evidence as unconfirmed, and use the time to prepare. From the CBOM, rank keys and certificates by exposure and by the life of the data they protect. Stage the switch in advance: hybrid endpoints that can drop the broken component, replacement certificates ready to issue, and revocation and re-keying runs rehearsed in exercises."
+  "architecture": {
+    "zones": [
+      {
+        "id": "team",
+        "name": "Migration team",
+        "trust": "MFA; each change approved and recorded",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "outside",
+        "name": "Clients and suppliers",
+        "trust": "Untrusted network: traffic is recordable",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "services",
+        "name": "Services in migration",
+        "trust": "TLS 1.3; hybrid first, classical allowed",
+        "icon": "osa_server_application"
+      },
+      {
+        "id": "trust",
+        "name": "Keys and certificates",
+        "trust": "Keys generated in an HSM, never exported",
+        "icon": "osa_authority",
+        "protected": true
+      },
+      {
+        "id": "old",
+        "name": "Old systems",
+        "trust": "Can't be updated; one allowed route",
+        "icon": "osa_site-factory"
+      }
     ],
-    "assumptions": "The organisation uses standard cryptographic protocols (TLS, SSH, IPsec) and has a PKI infrastructure. Hardware security modules are in use for key management. The organisation has data with confidentiality requirements exceeding 10 years. Symmetric encryption (AES) is already deployed for data at rest.",
-    "typicalChallenges": "Incomplete cryptographic inventory across a heterogeneous estate. Hard-coded algorithm choices in legacy applications. OT/ICS and embedded systems with non-upgradeable firmware and 15 to 30 year lifecycles. HSM and library support for PQC that varies by product, with FIPS 140-3 validations of PQC algorithms still arriving. Larger PQC keys and signatures, which weigh on constrained devices, certificate transparency logs and bandwidth-limited channels. Deadlines that differ by jurisdiction (US federal, CNSA 2.0, NCSC, BSI, the EU roadmap), with different algorithm preferences. Claims of sudden breaks that pull attention toward hasty change.",
-    "indications": "Any organisation handling data with long-term confidentiality requirements (government, financial services, healthcare, legal, IP-intensive industries). Organisations subject to US federal requirements (OMB M-26-15, CNSA 2.0 for defence and national security systems), NCSC guidance (UK regulated entities), BSI recommendations (German and EU regulated entities) or the EU roadmap, which asks for critical infrastructure to move by the end of 2030. Organisations operating critical infrastructure with long equipment lifecycles.",
-    "contraIndications": "Organisations with exclusively short-lived data and no regulatory cryptographic requirements may defer migration planning, though crypto agility investment still provides value against classical algorithm compromises. Organisations with no asymmetric cryptography usage (extremely rare).",
-    "threatResistance": "Addresses the Harvest Now Decrypt Later threat by deploying hybrid PQC key exchange on all encrypted channels. Protects against CRQC emergence through phased algorithm migration. Crypto agility architecture provides resilience against both quantum and classical algorithm compromises. Algorithm diversity (lattice, hash-based and code-based) keeps an alternative ready if one family falls. Supply chain assurance keeps vendor dependencies from blocking the migration. A rehearsed break response turns a confirmed break into planned key rotation, and keeps an unconfirmed claim from forcing hasty change."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Migration Owner",
+        "zone": "team",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for the migration plan, its deadlines and what each supplier commits to.",
+        "answersFor": [
+          "CA-07",
+          "IA-08",
+          "PM-04",
+          "SA-04",
+          "SA-09",
+          "SA-22",
+          "SR-03",
+          "SR-06"
+        ]
+      },
+      {
+        "id": "architect",
+        "name": "Security Architect",
+        "zone": "team",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Accountable for the inventory, the approved algorithms and the order in which systems move.",
+        "answersFor": [
+          "CM-08",
+          "CM-12",
+          "CP-13",
+          "RA-03",
+          "SA-08",
+          "SA-17",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "administrators",
+        "name": "Administrator",
+        "zone": "team",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Configures and patches the endpoints, the gateway and the network around the old systems.",
+        "answersFor": [
+          "CM-03",
+          "CM-06",
+          "CM-07",
+          "IA-02",
+          "IA-03",
+          "IA-09",
+          "SC-07",
+          "SC-08",
+          "SC-23",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Accountable for how applications call cryptography, and for signing and verifying each release.",
+        "answersFor": [
+          "CM-14",
+          "SA-11",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "key-custodian",
+        "name": "Key Custodian",
+        "zone": "team",
+        "kind": "actor",
+        "role": "key-custodian",
+        "description": "Accountable for the key hardware, the certificate authorities and each key's replacement.",
+        "answersFor": [
+          "AC-05",
+          "IA-05",
+          "IA-07",
+          "SC-12",
+          "SC-17",
+          "SC-28"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "team",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors for classical sessions, checks reported breaks and leads the response.",
+        "answersFor": [
+          "AU-06",
+          "AU-12",
+          "IR-03",
+          "IR-04",
+          "IR-08",
+          "SI-04",
+          "SI-05"
+        ]
+      },
+      {
+        "id": "inventory",
+        "name": "Cryptographic inventory",
+        "zone": "team",
+        "kind": "database",
+        "icon": "osa_bill_of_materials",
+        "description": "Lists every algorithm, key and certificate, with its owner, its data and its migration date (CBOM)."
+      },
+      {
+        "id": "supplier",
+        "name": "Supplier",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Commits in the contract to a date and an algorithm for each product."
+      },
+      {
+        "id": "client",
+        "name": "Browser or partner system",
+        "zone": "outside",
+        "kind": "system",
+        "icon": "osa_window",
+        "description": "Connects over the internet, with or without post-quantum support."
+      },
+      {
+        "id": "public-ca",
+        "name": "Public certificate authority",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "Issues the certificates that browsers trust. You choose the chain, and the CA runs its own keys."
+      },
+      {
+        "id": "endpoint",
+        "name": "TLS endpoint",
+        "zone": "services",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "Ends TLS for the services behind it: a load balancer, a content delivery network or an API gateway."
+      },
+      {
+        "id": "policy",
+        "name": "Algorithm policy",
+        "zone": "services",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "The central setting that says which algorithms are preferred, allowed and refused.",
+        "partOf": "endpoint"
+      },
+      {
+        "id": "application",
+        "name": "Application",
+        "zone": "services",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "Stores data, and asks for encryption or a signature by purpose."
+      },
+      {
+        "id": "library",
+        "name": "Crypto library",
+        "zone": "services",
+        "kind": "service",
+        "icon": "osa_function",
+        "description": "Performs the cryptography, with the algorithm chosen by policy.",
+        "partOf": "application"
+      },
+      {
+        "id": "pipeline",
+        "name": "Build pipeline",
+        "zone": "services",
+        "kind": "service",
+        "icon": "osa_pipeline",
+        "description": "Builds and tests each release, and requests its signatures."
+      },
+      {
+        "id": "gateway",
+        "name": "Encryption gateway",
+        "zone": "services",
+        "kind": "service",
+        "icon": "osa_vpn",
+        "description": "The only route to the systems that can't move. Ends hybrid TLS in front of them."
+      },
+      {
+        "id": "ca",
+        "name": "Private certificate authority",
+        "zone": "trust",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "Issues certificates to your own systems, from two separate chains during the migration."
+      },
+      {
+        "id": "old-chain",
+        "name": "Old chain",
+        "zone": "trust",
+        "kind": "service",
+        "icon": "osa_certificate",
+        "description": "Issues P-384 or RSA-3072 certificates for clients that need them, until clients stop trusting it.",
+        "partOf": "ca"
+      },
+      {
+        "id": "new-chain",
+        "name": "New chain",
+        "zone": "trust",
+        "kind": "service",
+        "icon": "osa_quantum",
+        "description": "Issues ML-DSA or composite certificates to systems that can check them.",
+        "partOf": "ca"
+      },
+      {
+        "id": "keys",
+        "name": "Key service",
+        "zone": "trust",
+        "kind": "service",
+        "icon": "osa_safe",
+        "description": "Wraps and unwraps the keys that encrypt stored data."
+      },
+      {
+        "id": "signing",
+        "name": "Signing service",
+        "zone": "trust",
+        "kind": "service",
+        "icon": "osa_certificate",
+        "description": "Signs software and firmware with keys that stay in the hardware security module."
+      },
+      {
+        "id": "hsm",
+        "name": "Hardware security module",
+        "zone": "trust",
+        "kind": "service",
+        "icon": "osa_key",
+        "description": "Generates and holds the private keys, and performs the operations that use them."
+      },
+      {
+        "id": "legacy",
+        "name": "Old or embedded system",
+        "zone": "old",
+        "kind": "system",
+        "icon": "osa_ics_plc",
+        "description": "A controller, appliance or device whose cryptography can't be updated."
+      }
+    ],
+    "routes": [
+      {
+        "from": "outside",
+        "to": "old",
+        "through": "gateway"
+      }
+    ],
+    "map": [
+      "legacy gateway . pipeline signing hsm",
+      "client endpoint endpoint application keys ca",
+      "public-ca administrators inventory security-operations key-custodian developer",
+      "supplier owner architect . . ."
+    ],
+    "phases": [
+      {
+        "id": "now",
+        "name": "Do in the first weeks"
+      },
+      {
+        "id": "plan",
+        "name": "Plan the rest"
+      },
+      {
+        "id": "exchange",
+        "name": "Move old systems and stored keys"
+      },
+      {
+        "id": "sign",
+        "name": "Move certificates and signatures"
+      },
+      {
+        "id": "respond",
+        "name": "Check and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "find",
+        "phase": "now",
+        "from": "inventory",
+        "to": "endpoint",
+        "does": "Find where cryptography is used",
+        "note": "Public endpoints first, then hosts and code; scans and read-only login; CBOM",
+        "test": "Pick ten systems at random and capture their TLS and SSH handshakes. Expect every algorithm in the inventory.",
+        "icon": "osa_search",
+        "controls": [
+          "CM-08",
+          "CM-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "policy-set",
+        "phase": "now",
+        "from": "administrators",
+        "to": "endpoint",
+        "does": "Set the approved algorithms",
+        "note": "TLS 1.3; X25519MLKEM768 first, classical ECDHE as fallback; central policy",
+        "test": "Connect with OpenSSL 3.5 or later, offering every group. Expect the endpoint to choose X25519MLKEM768.",
+        "icon": "osa_policy",
+        "controls": [
+          "SC-13",
+          "CM-06",
+          "CM-03",
+          "CM-07",
+          "SA-08",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "connect",
+        "phase": "now",
+        "from": "client",
+        "to": "endpoint",
+        "does": "Agree a hybrid session key",
+        "note": "TLS 1.3 with X25519 and ML-KEM-768 (RFC 10024); server certificate checked",
+        "test": "Open a public page in a current browser and read its security details. Expect X25519MLKEM768.",
+        "icon": "osa_quantum",
+        "controls": [
+          "SC-08",
+          "SC-12",
+          "SC-13",
+          "SC-23",
+          "IA-09"
+        ]
+      },
+      {
+        "id": "renew",
+        "phase": "now",
+        "from": "endpoint",
+        "to": "public-ca",
+        "does": "Replace P-256 public chains",
+        "note": "Root and issuing CA on P-384 or RSA-3072; done by mid-February 2027; ACME",
+        "test": "Scan every public certificate chain. Expect no CA key on P-256, and no renewal that waits for a person.",
+        "see": "SP-057",
+        "icon": "osa_certificate",
+        "controls": [
+          "SC-17",
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "rank",
+        "phase": "plan",
+        "from": "architect",
+        "to": "inventory",
+        "does": "Decide what to move next",
+        "note": "Ranked by exposure, secrecy life and time to migrate; owner and date per item",
+        "test": "Pick the top five items. Expect an owner, a date and the year until which the data must stay secret.",
+        "see": "SP-013",
+        "icon": "osa_risk",
+        "controls": [
+          "RA-03",
+          "PM-04"
+        ]
+      },
+      {
+        "id": "ask",
+        "phase": "plan",
+        "from": "owner",
+        "to": "supplier",
+        "does": "Ask suppliers for dates",
+        "note": "Contract names algorithms, parameter sets, dates, FIPS 140-3 scope and CBOM",
+        "test": "Take your ten most important suppliers. Expect a written date and a list of algorithms from each.",
+        "see": "SP-042",
+        "icon": "osa_contract",
+        "controls": [
+          "SA-04",
+          "SA-09",
+          "SR-03",
+          "SR-06",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "route",
+        "phase": "exchange",
+        "from": "endpoint",
+        "to": "gateway",
+        "does": "Single route to old systems",
+        "note": "Allow list per system; hybrid TLS as far as the encryption gateway",
+        "test": "Connect to an old system from another segment, around the gateway. Expect every port to refuse.",
+        "see": "SP-017",
+        "icon": "osa_link",
+        "controls": [
+          "SC-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "exchange",
+        "from": "gateway",
+        "to": "legacy",
+        "does": "Isolate systems that can't move",
+        "note": "Classical TLS inside one segment; device certificate checked; end date set",
+        "test": "Plug a laptop into the old system's segment. Expect no access and an alert.",
+        "see": "SP-023",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "IA-03",
+          "SC-08",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "hardware",
+        "phase": "exchange",
+        "from": "key-custodian",
+        "to": "hsm",
+        "does": "Upgrade the key hardware",
+        "note": "FIPS 140-3 certificate lists ML-KEM and ML-DSA; two people, no key export",
+        "test": "Look up the module's certificate at NIST. Expect your firmware version and both algorithms on it.",
+        "icon": "osa_chip",
+        "controls": [
+          "SC-12",
+          "SC-13",
+          "IA-07",
+          "IA-02",
+          "AC-05",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "wrap",
+        "phase": "exchange",
+        "from": "application",
+        "to": "keys",
+        "does": "Re-encrypt the data keys",
+        "note": "AES-256 data keys; RSA and ECDH wrapping replaced by ML-KEM or AES-256",
+        "test": "Read the key record of last week's backup. Expect ML-KEM or AES-256 wrapping, and no copy wrapped with RSA or ECDH.",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-28",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "new-ca",
+        "phase": "sign",
+        "from": "endpoint",
+        "to": "ca",
+        "does": "Add post-quantum certificates",
+        "note": "ML-DSA-87 root, ML-DSA-65 issuing CA with own keys; composite where needed",
+        "test": "Issue a test certificate and check its chain. Expect ML-DSA at each level and no signature by the old CA.",
+        "icon": "osa_key",
+        "controls": [
+          "SC-17",
+          "SC-12",
+          "SC-13",
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sign-code",
+        "phase": "sign",
+        "from": "pipeline",
+        "to": "signing",
+        "does": "Add a post-quantum signature",
+        "note": "ML-DSA, or LMS for firmware, beside the classical signature; key in the HSM",
+        "test": "Inspect the latest release. Expect two valid signatures, one of them ML-DSA or LMS.",
+        "see": "SP-028",
+        "icon": "osa_certificate",
+        "controls": [
+          "SI-07",
+          "SA-11",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "verify",
+        "phase": "sign",
+        "from": "pipeline",
+        "to": "application",
+        "does": "Install only verified software",
+        "note": "Installer checks both signatures; rejects a missing one or an older version",
+        "test": "Remove the post-quantum signature from a test package and install it. Expect a refusal and an alert.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "CM-14",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "respond",
+        "from": "endpoint",
+        "to": "security-operations",
+        "does": "Report classical sessions",
+        "note": "Negotiated group logged per session; alert where policy requires hybrid",
+        "test": "Offer only X25519 to a service that requires hybrid. Expect a refused connection and an alert.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-12",
+          "AU-06",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "judge",
+        "phase": "respond",
+        "from": "security-operations",
+        "to": "inventory",
+        "does": "Check a reported break",
+        "note": "Published factors, a reproduced result, or a NIST, NCSC or BSI notice",
+        "test": "Give the team a false claim in an exercise. Expect a decision, its evidence and a list of affected keys that day.",
+        "see": "SP-036",
+        "icon": "osa_board",
+        "controls": [
+          "IR-04",
+          "IR-08",
+          "SI-05",
+          "CM-08"
+        ]
+      },
+      {
+        "id": "replace",
+        "phase": "respond",
+        "from": "key-custodian",
+        "to": "ca",
+        "does": "Replace the exposed keys",
+        "note": "Algorithm off by policy; reissue and revoke by exposure, timed in a drill",
+        "test": "Run the yearly drill on a test CA. Expect every certificate replaced inside the time your plan sets.",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "CP-13",
+          "IR-03",
+          "SC-12",
+          "SC-17",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first four steps are due in weeks: find the public endpoints, turn on hybrid key exchange and replace public certificate chains. The next steps take years. They rank the rest, move old systems and stored keys, then certificates and code signing. The last ones find sessions that are still classical and respond to a broken algorithm. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Post-quantum cryptography (PQC) replaces the public-key algorithms that a cryptographically relevant quantum computer (CRQC) could break, RSA, ECDSA, ECDH, EdDSA and Diffie-Hellman, with algorithms designed to resist quantum attack. NIST published the first three standards in August 2024: ML-KEM (FIPS 203) for key encapsulation, ML-DSA (FIPS 204) for digital signatures, and SLH-DSA (FIPS 205), a hash-based signature scheme resting on conservative assumptions. FN-DSA (Falcon) and HQC, a code-based KEM that NIST chose in March 2025 as a backup to ML-KEM, are on their way to becoming standards.\n\nStart with the work that is due in weeks. Turn on hybrid key exchange at public endpoints. Replace each public certificate chain that has a P-256 certificate authority (CA). Windows plans to stop trusting P-256 roots on 23 February 2027. The main browsers plan the same for any P-256 CA on 15 March 2027. The rest takes years.\n\nKey exchange and signatures carry different risks. An attacker can record traffic today and decrypt it once an attack exists (harvest now, decrypt later), so key exchange moves first. A forged signature only works from the day the attack exists. Signatures move second, but take longer, because every client has to learn the new algorithm and stop trusting the old key. A device that checks updates with a built-in key needs the new key before it ships.\n\nThis pattern shows a system in mid-migration. Clients that can use hybrid keys do. The private CA runs an old and a new chain, each release carries two signatures, and a gateway isolates the systems that will never change.\n\nThe urgency grew in December 2026. The NSA told the owners of US national security systems to speed up at once, after AI companies reported findings that affect some cryptography in use. The algorithms are unnamed, and US agencies saw no immediate and widespread threat. The BSI's concern is elliptic curves, though it calls the published attacks impractical today. NIST and the NCSC kept their confidence in ML-KEM and ML-DSA.\n\nThe NCSC asks for a plan by 2028, the priority moves by 2031 and the rest by 2035. The EU asks for critical infrastructure by the end of 2030. NIST deprecates RSA and elliptic curves after 2030, disallows them after 2035, and says a faster timeline will follow soon.",
+    "keyControlAreas": [
+      "Find where cryptography is used (CM-08, CM-12): Start with public endpoints and their certificate chains. Then cover SSH, VPNs, key stores, code signing, firmware and your own code. Record each use in a cryptographic bill of materials (CBOM), such as CycloneDX defines. Scan the network, read host settings and search source code, because each finds what the others miss. Note for each item the data it protects, its owner, and how the algorithm is changed. Start the next three steps while the inventory is still growing.",
+      "Set the approved algorithms (SC-13, CM-06, CM-03, CM-07, SA-08, SA-17): Write one short list. For key exchange, X25519MLKEM768 suits most services, and SecP384r1MLKEM1024 those with the most sensitive data. For signatures, ML-DSA-65, with ML-DSA-87 for roots. Where you still need a classical key, use P-384 or RSA-3072 and create no new 256-bit ones. TLS 1.2 has no post-quantum key exchange, so treat each TLS 1.2 endpoint as work to do. Distribute the list as configuration, through normal change control. In your own code, call the library by purpose (sign, encrypt) and let policy choose the algorithm. Remove the classical fallback from a service once its clients no longer need it.",
+      "Agree a hybrid session key (SC-08, SC-12, SC-23, IA-09): A hybrid exchange combines an elliptic curve with ML-KEM, and stays secret while either one holds. Current browsers offer it. OpenSSH uses mlkem768x25519-sha256 by default since version 10.0, and OpenSSL offers X25519MLKEM768 by default since 3.5. For IPsec, RFC 9370 lets IKEv2 combine key exchanges, and the document that adds ML-KEM awaits publication. Check every place where TLS ends: the content network, the load balancer, the inspection proxy and the server itself. Test old network equipment first, since the client's key share grows to 1,216 bytes and some devices drop a larger first message.",
+      "Replace P-256 public chains (SC-17, IA-05): Check the key of every CA in each public chain, the root included. Where one is P-256, move to a chain on P-384 or RSA-3072, even if your certificate has months to run. Windows plans to remove public P-256 roots on 23 February 2027, for every app that relies on Windows to check certificates. Chrome, Edge, Firefox and Apple plan to refuse chains with a P-256 CA from 15 March 2027, whatever the certificate's own expiry date. Your CA may revoke sooner: Google Trust Services will do so on or before that day. Apple's block also covers mail certificates. First test apps that pin a certificate and devices with a fixed list of roots, since they may know only the old chain. A site's own P-256 key keeps working, so change that one at the next renewal. Chrome leaves private roots alone. SP-057 automates renewal.",
+      "Decide what to move next (RA-03, PM-04, CA-07): Add the years the data must stay secret to the years the migration takes. If the sum reaches past the day an attack may exist, you are late already (Mosca's inequality). Put links that carry long-lived secrets first, then keys built into devices, then the rest. Give each item an owner and a date. Report progress every quarter against your deadline. US federal high value assets and high-impact systems have until the end of 2030 for key exchange and 2031 for signatures (Executive Order 14412). The BSI recommends classical key agreement on its own only until the end of 2031.",
+      "Ask suppliers for dates (SA-04, SA-09, SR-03, SR-06, IA-08): Most of your cryptography comes inside products and cloud services. Ask each supplier which algorithms and parameter sets they support in production today, when the rest arrives, what their FIPS 140-3 certificate covers and whether they provide a CBOM. Have a named person at the supplier sign in and confirm it. Put the dates in new contracts. Refuse equipment that will outlive 2030 with cryptography that can't be updated.",
+      "Isolate systems that can't move (SC-07, SA-22, IA-03): Some controllers, appliances and devices will never get new algorithms or new roots. Put an encryption gateway in front of them and end the hybrid connection there. Keep the classical link short, inside one segment, with a list of who may use it. Each of these systems gets a named owner and a replacement date. For industrial systems, follow SP-023.",
+      "Upgrade the key hardware (IA-07, IA-02, AC-05): Most later steps need a hardware security module (HSM) with post-quantum firmware, and delivery takes time, so order early. Its FIPS 140-3 certificate has to list the algorithms and the firmware version you will run. Two people take part when a root or signing key is created, and no key leaves the hardware in the clear.",
+      "Re-encrypt the data keys (SC-28): AES-256 needs no change. The weak part is the RSA or elliptic-curve key that wraps the data key. Wrap data keys with ML-KEM, or with an AES-256 key inside the HSM. Rewrite old backups that must stay secret. Keep the old wrapping key until a restore has worked with the new one, then destroy that key and the old copies.",
+      "Add post-quantum certificates (SC-17, IA-05): Build a new private chain with new keys, beside the old one. X.509 has formats for ML-DSA (RFC 9881), SLH-DSA (RFC 9909) and composite certificates that pair ML-DSA with a classical signature (RFC 10073). Chrome already accepts ML-DSA from private roots, and public chains will follow later. A client is safe from forgery only when it no longer trusts the old chain, because whoever breaks an old CA key can issue certificates in your name. Set an end date for the old root, count the clients that still need it, and then remove it from their trust stores.",
+      "Add a post-quantum signature and check it (SI-07, CM-14): Sign each release twice, with the classical algorithm and with ML-DSA. For firmware, LMS and XMSS (NIST SP 800-208) are an alternative that rests on hash functions alone. Each of their one-time keys may sign once, so keep the counter in the HSM and never restore it from a backup. Update the software that checks signatures first. A second signature protects nobody until the installer refuses a package without it, and refuses an older version that checked only one. Sign long-lived documents again before the old signature loses its value.",
+      "Test and patch the new code (SA-11, SI-02): New implementations are more likely to fail than the mathematics. Use a maintained library, checked with NIST's test vectors. Test each change against old clients, and measure handshake time on slow links: an ML-DSA-65 signature has 3,309 bytes, and an ECDSA one on P-256 has 64. Roll back by policy, one service at a time, with a date for the next attempt. SP-038 sets the times for flaws.",
+      "Report classical sessions (AU-12, AU-06, SI-04): Log the negotiated group and the certificate's algorithm for every session. Count the classical ones by client. A rise means that a change, an old device or an attacker has removed the hybrid part. Alert on any classical session where the policy requires hybrid.",
+      "Check a reported break (IR-08, IR-04, SI-05): Name in advance who decides and what counts as evidence. That can be published factors or keys, a reproduced result, or a notice from NIST, the NCSC or the BSI. Without evidence, treat the claim as open and prepare: list the affected keys from the inventory, ranked by exposure. On an official warning without details, such as the one of December 2026, bring planned work forward.",
+      "Replace the exposed keys (CP-13, IR-03): On a confirmed break, remove the algorithm by policy, then reissue and revoke in the order of the list. Keep a tested alternative from another branch of mathematics for each purpose: SLH-DSA or LMS beside ML-DSA, and the elliptic curve in the hybrid beside ML-KEM. Rehearse both cases once a year, classical and post-quantum, and time them. SP-036 leads the incident."
+    ],
+    "assumptions": "You use standard protocols such as TLS, SSH and IPsec, and run or buy certificates and key management. Some of your data has to stay secret into the 2030s. Stored data is already encrypted with AES. Most of your cryptography sits in products and cloud services that others maintain. Nobody can say when an attack on RSA or elliptic curves will work in practice, so the plan has to stand without that date.",
+    "typicalChallenges": "Nobody knows every place where cryptography is used, and the parts inside products are hardest to see. Older applications name an algorithm in their code. Some controllers and devices last for decades and can't be updated. Support in key hardware varies by product, and new FIPS 140-3 certificates take time. Larger keys and signatures cause trouble on slow links and small devices. Deadlines and preferred algorithms differ between the US, the UK and the EU. Changing a public chain in weeks can cut off old clients. A claim of a sudden break takes the team away from the plan.",
+    "indications": "Use this pattern if you hold data that must stay secret for years, such as health, legal, financial, government or design data. Use it if you make devices or software that others will trust for a decade. It also fits organisations with a set deadline: US federal agencies, suppliers to US national security systems, UK organisations that follow the NCSC, and critical infrastructure in the EU.",
+    "contraIndications": "A small organisation that uses current browsers, phones and cloud services gets most of the migration through updates. Keep those updates on, check your website's certificate chain (step 4), ask your main suppliers for their dates, and leave the rest aside. If your keys and certificates are still changed by hand, do the first four steps now and then SP-057, because this migration replaces all of them. Quantum key distribution is a different technology and outside this pattern.",
+    "threatResistance": "Hybrid key exchange protects traffic from the day you turn it on, for each client that supports it, against a recording made now and against a flaw in either algorithm. New certificates and signatures protect sign-in and software once clients stop accepting the old ones. The central policy and the rehearsed replacement shorten your response when an algorithm breaks. Some risk remains. Traffic recorded before the change stays exposed. Sessions with old clients stay classical. A system that nobody listed keeps its old cryptography.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "A named person answers for the migration, with a budget that lasts for several years."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Certificates and keys are issued and renewed by machine.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Data is classified, with the number of years it has to stay secret.",
+        "pattern": "SP-013"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security events from endpoints reach a team that reads them.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a plan, a leader and a way to reach them.",
+        "pattern": "SP-036"
+      }
+    ]
   },
   "examples": {
-    "Financial Services PQC Migration": [
-      "Phase 1: Cryptographic inventory across trading platforms, payment systems, and client-facing portals using automated discovery and CBOM generation",
-      "Phase 2: Enable X25519MLKEM768 hybrid key exchange on all external TLS endpoints (API gateways, web portals, partner connections)",
-      "Phase 3: Migrate internal PKI to hybrid certificates, upgrade HSMs to PQC-capable models, dual-sign all firmware",
-      "Phase 4: Retire classical-only algorithms, re-sign regulatory archival documents with ML-DSA"
+    "Bank": [
+      "By mid-February 2027, every public endpoint offers X25519MLKEM768 and no public chain has a P-256 CA",
+      "Links to payment partners move next, each on an agreed date with a classical fallback until then",
+      "The internal certificate authority gets an ML-DSA chain, and new servers receive a certificate from both",
+      "The board sees one figure each quarter: the share of sessions that are still classical"
     ],
-    "Government/Defence (CNSA 2.0 Compliance)": [
-      "ML-KEM-1024 and ML-DSA-87 for all National Security Systems (Level 5 security)",
-      "CNSA 2.0 signatures preferred for software and firmware now, and used exclusively by 2030",
-      "New National Security System acquisitions CNSA 2.0 compliant from January 2027",
-      "Federal high value assets and high-impact systems on PQC key establishment by the end of 2030 and PQC signatures by the end of 2031 (OMB M-26-15), and every federal system by 2035 (NSM-10)"
+    "Defence Supplier": [
+      "Products for US national security systems use ML-KEM-1024 and ML-DSA-87, as CNSA 2.0 asks",
+      "New acquisitions for those systems need CNSA 2.0 from 1 January 2027, unless the NSA grants an exception",
+      "Firmware is signed with single-tree LMS, and the counter stays in one HSM",
+      "The CBOM goes to the customer with each release"
     ],
-    "Healthcare with Long-Lived Patient Data": [
-      "Patient records stay confidential for decades, so HNDL is a present risk",
-      "Priority: encrypt all patient data channels with hybrid TLS, migrate EHR system key wrapping to ML-KEM",
-      "Medical device firmware requires PQC consideration, since many devices have 10 to 15 year lifecycles",
-      "CBOM inventory of all medical device cryptographic capabilities before next procurement cycle"
+    "Hospital": [
+      "Patient records stay sensitive for a lifetime, so links between sites and to laboratories move first",
+      "Scanners and infusion pumps with fixed cryptography sit behind an encryption gateway",
+      "Each new device contract asks for post-quantum updates and a CBOM",
+      "Backups that hold patient records are rewritten with ML-KEM key wrapping"
     ],
-    "Enterprise with Crypto Agility Focus (Migros Model)": [
-      "Build crypto agility as investment protection: benefits accrue before Q-Day through faster incident response and compliance",
-      "Centralise cryptographic configuration management, with policy-driven algorithm selection across the estate",
-      "Retain control over cryptographic configurations across all vendor products",
-      "Use certificate lifecycle management tools (DigiCert, Keyfactor, CyberArk Venafi) with PQC readiness tracking"
-    ],
-    "Responding to a Claimed Break": [
-      "A claim spreads that RSA-2048 has been broken. The crypto lead looks for published factors, a paper others can reproduce, or word from NIST, the NCSC or BSI before ordering any change",
-      "While the claim is open, the team confirms hybrid key exchange on external endpoints and lists RSA and ECC keys from the CBOM by exposure",
-      "On confirmation, the team runs the rehearsed playbook: rotate the most exposed keys first, issue PQC or composite certificates, and revoke the old ones"
+    "Device Maker": [
+      "Devices with a life of fifteen years ship with two verification keys, one classical and one LMS",
+      "The boot code can accept a new verification key, delivered in a signed update",
+      "Slow radio links are tested with the larger signatures before the design is fixed",
+      "A drill replaces the signing key on test devices every year"
     ],
     "Developing Areas": [
-      "The tooling has caught up in places since NIST's first PQC standards in August 2024. OpenSSH and the main browsers use hybrid key exchange by default, and the IETF has published X.509 formats for ML-DSA, SLH-DSA, ML-KEM and composite ML-DSA. Gaps remain in HSM validations, enterprise middleware, embedded TLS stacks, and CA products with production commitments for PQC certificates. Organisations migrating in 2026 and 2027 still do integration work that will shrink as products mature.",
-      "Composite certificates, which carry a classical and a PQC key and signature together, are the usual transitional approach for PKI. They cost size: an ML-DSA-65 certificate chain adds roughly 10 KB, against 1.5 KB for ECDSA, which weighs on TLS handshake latency, certificate transparency log storage and bandwidth-limited channels. IETF work on smaller formats for the web PKI, such as Merkle Tree Certificates, aims to cut that cost. Load balancers and API gateways must also negotiate correctly between hybrid and classical-only clients.",
-      "Crypto agility in legacy systems is the hardest practical migration challenge. Many enterprise applications have hard-coded algorithm choices, use proprietary cryptographic libraries, or depend on middleware without PQC support. The CBOM concept is sound, and discovery tooling is still maturing: automated scanning covers network protocols well, while application-layer cryptography, data-at-rest encryption settings and embedded firmware crypto need manual work.",
-      "The timeline to a CRQC remains uncertain, while published resource estimates keep falling: Gidney's 2025 estimate for RSA-2048 needs a twentieth of the qubits of his 2019 one, and the US government now asks its most sensitive systems to use PQC key establishment by the end of 2030. Mosca's inequality (data shelf life plus migration time, against the time to a CRQC) frames the decision, though its inputs stay uncertain. Claims of sudden breaks spread quickly on social media. The test is evidence others can check, such as published factors, and a rehearsed response plan lets an organisation wait for that evidence calmly.",
-      "PQC performance on constrained devices (IoT sensors, embedded controllers, smartcards, mobile devices) is a significant deployment concern. ML-KEM key encapsulation is computationally efficient, while ML-DSA signatures and keys need substantially more memory and bandwidth than ECDSA. NIST's search for additional signature schemes, some with much smaller signatures, continues. Devices with limited compute budgets may need hardware upgrades or a scheme from that later round, which leaves a multi-year gap for constrained device populations."
+      "The findings behind the NSA's advisory of 2 December 2026 are unpublished. Separate papers, some written by AI, claim faster attacks on elliptic curves. The BSI said on 18 December that they aren't scientifically validated. If they hold, 256-bit and 384-bit curves could fall below its target strength. It advises at least 384 bits as a stopgap where you can't move yet.",
+      "NIST said on 3 December 2026 that it will soon release a faster timeline for ending the algorithms a quantum computer can break. The dates in IR 8547, final since 27 October 2026, may move forward. Check them again before you fix a plan.",
+      "The NCSC plans advice on first actions early in 2027 and will review its TLS guidance in February. That guidance still names P-256 for certificates. For public chains, the browsers' dates decide.",
+      "Chrome, Edge and Firefox plan to support Merkle Tree Certificates in early 2027, a smaller format for post-quantum certificates on the public web. The IETF has approved ML-DSA for TLS 1.3, and the RFC awaits publication.",
+      "NIST is still writing the standards for FN-DSA and HQC, so leave both out of designs for now. Passkeys sign with elliptic curves too. The FIDO Alliance is speeding up its work on post-quantum algorithms, and SP-033 covers sign-in until then."
     ]
   },
   "references": [
     {
-      "title": "NIST FIPS 203: ML-KEM (Module-Lattice-Based Key-Encapsulation Mechanism)",
+      "title": "NIST FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard",
       "url": "https://csrc.nist.gov/pubs/fips/203/final",
-      "note": "The primary PQC standard for key exchange, based on CRYSTALS-Kyber. Finalised August 2024."
+      "note": "Defines ML-KEM and its three parameter sets, 512, 768 and 1024."
     },
     {
-      "title": "NIST FIPS 204: ML-DSA (Module-Lattice-Based Digital Signature Algorithm)",
+      "title": "NIST FIPS 204: Module-Lattice-Based Digital Signature Standard",
       "url": "https://csrc.nist.gov/pubs/fips/204/final",
-      "note": "The primary PQC standard for digital signatures, based on CRYSTALS-Dilithium. Finalised August 2024."
+      "note": "Defines ML-DSA and its parameter sets 44, 65 and 87."
     },
     {
-      "title": "NIST FIPS 205: SLH-DSA (Stateless Hash-Based Digital Signature Algorithm)",
+      "title": "NIST FIPS 205: Stateless Hash-Based Digital Signature Standard",
       "url": "https://csrc.nist.gov/pubs/fips/205/final",
-      "note": "Conservative hash-based signature standard, based on SPHINCS+. For roots, long-lived signatures and cases where lattice assumptions are not acceptable."
+      "note": "Defines SLH-DSA, the alternative that rests on hash functions alone."
     },
     {
       "title": "NIST IR 8547: Transition to Post-Quantum Cryptography Standards",
       "url": "https://csrc.nist.gov/pubs/ir/8547/final",
-      "note": "Final, October 2026. Deprecates quantum-vulnerable public-key algorithms after 2030 and disallows them after 2035, and records the earlier US federal deadlines of OMB M-26-15: PQC key establishment by the end of 2030 and signatures by the end of 2031 for the most sensitive systems."
+      "note": "Final since 27 October 2026. When NIST deprecates and disallows each classical algorithm, and how that fits the US federal deadlines."
     },
     {
-      "title": "NIST SP 800-227: Recommendations for Key-Encapsulation Mechanisms",
-      "url": "https://csrc.nist.gov/pubs/sp/800/227/final",
-      "note": "How to use KEMs such as ML-KEM, including hybrid combinations with classical key exchange."
+      "title": "NIST Statement on Implications of Recent Research on Cryptographic Security",
+      "url": "https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security",
+      "note": "NIST's position in December 2026: confidence in its post-quantum standards, and an earlier end for the old ones to follow."
     },
     {
-      "title": "NSA CNSA 2.0 Algorithm Suite",
-      "url": "https://media.defense.gov/2022/Sep/07/2003071834/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS_.PDF",
-      "note": "US government algorithm suite and migration timeline for National Security Systems."
+      "title": "Microsoft Trusted Root Certificate Program: Announcements",
+      "url": "https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md",
+      "note": "The notice of 4 December 2026: when Windows and Edge stop trusting P-256 root certificates. Check here for changes to the dates."
     },
     {
-      "title": "NCSC Post-Quantum Cryptography Migration Timelines",
+      "title": "NCSC: Timelines for migration to post-quantum cryptography",
       "url": "https://www.ncsc.gov.uk/guidance/pqc-migration-timelines",
-      "note": "UK milestones: discovery and a migration plan by 2028, highest-priority migrations by 2031, complete migration by 2035."
+      "note": "What to finish by 2028, 2031 and 2035, with advice by sector and size."
     },
     {
-      "title": "A Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography (EU)",
+      "title": "NCSC: Using TLS to protect data",
+      "url": "https://www.ncsc.gov.uk/guidance/using-tls-to-protect-data",
+      "note": "Recommended TLS 1.3 profiles with hybrid and pure post-quantum key exchange. Its certificate advice still names P-256 and is due for review in February 2027."
+    },
+    {
+      "title": "NCSC advises urgent action on migration to post-quantum cryptography",
+      "url": "https://www.ncsc.gov.uk/news/ncsc-advises-urgent-action-on-migration-to-post-quantum-cryptography",
+      "note": "The UK's response to the NSA advisory of December 2026: what to do now, and why the timelines stand."
+    },
+    {
+      "title": "BSI: Effects of advanced AI models on cryptography (in German)",
+      "url": "https://www.bsi.bund.de/DE/Service-Navi/Presse/Alle-Meldungen-News/Meldungen/2026/KI-Modelle_Kryptografie_261215.html",
+      "note": "Updated 18 December 2026. Why elliptic curves are the main concern, interim key lengths, and urgent work on public certificates."
+    },
+    {
+      "title": "EU: Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography",
       "url": "https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography",
-      "note": "The NIS Cooperation Group's roadmap, June 2025: member states start by the end of 2026 and move critical infrastructure by the end of 2030."
+      "note": "The member states' roadmap of June 2025, with its steps for 2026, 2030 and 2035."
     },
     {
-      "title": "BSI Migration to Post-Quantum Cryptography",
-      "url": "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Migration_to_Post_Quantum_Cryptography.pdf",
-      "note": "German BSI guidance favouring hybrid approaches and algorithm diversity including FrodoKEM."
+      "title": "RFC 10024: Post-Quantum Traditional Hybrid Key Agreement Mechanisms for TLS 1.3",
+      "url": "https://www.rfc-editor.org/info/rfc10024/",
+      "note": "Defines X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024. August 2026."
     },
     {
-      "title": "NIST SP 800-208: Recommendation for Stateful Hash-Based Signature Schemes",
-      "url": "https://csrc.nist.gov/pubs/sp/800/208/final",
-      "note": "Approves LMS and XMSS, quantum-safe signatures suited to code and firmware signing today."
+      "title": "Mozilla: Intent to Distrust P-256 CA Certificates for TLS in Firefox",
+      "url": "https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c",
+      "note": "What stops working on 15 March 2027, and what site owners and certificate authorities have to do before then."
     },
     {
-      "title": "CycloneDX CBOM Capability",
+      "title": "CycloneDX: Cryptography Bill of Materials (CBOM)",
       "url": "https://cyclonedx.org/capabilities/cbom/",
-      "note": "Standard format for a Cryptographic Bill of Materials within the OWASP CycloneDX SBOM framework."
-    },
-    {
-      "title": "Gidney (2025): How to factor 2048 bit RSA integers with less than a million noisy qubits",
-      "url": "https://arxiv.org/abs/2505.15917",
-      "note": "Google Quantum AI's resource estimate: RSA-2048 in under a week with fewer than a million noisy qubits, a twentieth of the 2019 estimate."
+      "note": "The format for listing algorithms, keys and certificates, and how they relate to software."
     }
   ],
   "relatedPatterns": [
-    "SP-032",
-    "SP-033",
+    "SP-057",
+    "SP-013",
     "SP-039",
-    "SP-029"
+    "SP-042",
+    "SP-028",
+    "SP-023",
+    "SP-036",
+    "SP-038",
+    "SP-033"
   ],
   "relatedPatternNames": [
-    "Modern Authentication",
-    "Passkey Authentication",
+    "Workload Identity, Secrets and Certificates",
+    "Data Security Pattern",
     "Client-Side Encryption and Data Privacy",
-    "Zero Trust Architecture"
+    "Third Party Risk Management",
+    "Secure DevOps Pipeline",
+    "Industrial Control Systems",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Passkey Authentication"
   ],
-  "threats": [
-    {
-      "id": "T-40-001",
-      "name": "Harvest Now Decrypt Later (HNDL)",
-      "description": "Nation-state adversaries archive encrypted traffic for future quantum decryption, exposing data with long-term confidentiality requirements.",
-      "mitigatedBy": [
-        "SC-08",
-        "SC-12",
-        "SC-13"
-      ]
-    },
-    {
-      "id": "T-40-002",
-      "name": "Cryptographically Relevant Quantum Computer (CRQC) emergence",
-      "description": "Shor's algorithm breaks RSA, ECDSA, ECDH, EdDSA, DH, rendering all classical asymmetric cryptography obsolete.",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-13",
-        "SC-17"
-      ]
-    },
-    {
-      "id": "T-40-003",
-      "name": "Incomplete cryptographic inventory",
-      "description": "Unknown algorithm usage across the estate prevents systematic migration, leaving quantum-vulnerable endpoints undiscovered.",
-      "mitigatedBy": [
-        "CM-08",
-        "PM-05",
-        "SA-04"
-      ]
-    },
-    {
-      "id": "T-40-004",
-      "name": "Hard-coded cryptography",
-      "description": "Applications with algorithm choices embedded in source code resist agile migration, creating persistent quantum-vulnerable endpoints.",
-      "mitigatedBy": [
-        "SA-08",
-        "SA-17",
-        "SC-13"
-      ]
-    },
-    {
-      "id": "T-40-005",
-      "name": "Supply chain cryptographic dependency",
-      "description": "Vendor products using quantum-vulnerable algorithms with no firmware upgrade path, blocking migration of dependent systems.",
-      "mitigatedBy": [
-        "SR-03",
-        "SR-04",
-        "SR-05",
-        "SA-04"
-      ]
-    },
-    {
-      "id": "T-40-006",
-      "name": "Legacy system stranding",
-      "description": "OT/ICS and embedded systems with 15-30 year lifecycles and non-upgradeable firmware that cannot support PQC algorithms.",
-      "mitigatedBy": [
-        "SR-03",
-        "SC-07",
-        "CP-02"
-      ]
-    },
-    {
-      "id": "T-40-007",
-      "name": "Certificate infrastructure disruption",
-      "description": "PKI unable to issue, distribute, or validate PQC or hybrid certificates, breaking authentication chains during migration.",
-      "mitigatedBy": [
-        "SC-17",
-        "IA-05",
-        "SC-12"
-      ]
-    },
-    {
-      "id": "T-40-008",
-      "name": "Signature forgery and non-repudiation loss",
-      "description": "Quantum computers forge digital signatures on contracts, code, firmware, and regulatory filings, undermining legal and operational trust.",
-      "mitigatedBy": [
-        "SI-07",
-        "CM-14",
-        "SC-13"
-      ]
-    },
-    {
-      "id": "T-40-009",
-      "name": "Premature PQC algorithm compromise",
-      "description": "A selected algorithm (e.g., lattice-based) is cryptanalytically broken before migration completes, requiring emergency fallback to alternative mathematical families.",
-      "mitigatedBy": [
-        "SC-13",
-        "CP-02",
-        "SA-08"
-      ]
-    },
-    {
-      "id": "T-40-010",
-      "name": "Migration window exhaustion",
-      "description": "Data shelf life plus migration time exceeds the time until a CRQC (Mosca's inequality: X + Y > Z). Data in that position is already exposed to harvest-now-decrypt-later collection.",
-      "mitigatedBy": [
-        "PL-02",
-        "PM-01",
-        "SC-08"
-      ]
-    },
-    {
-      "id": "T-40-011",
-      "name": "Performance degradation from PQC overhead",
-      "description": "Larger key sizes, signature sizes, and handshake payloads degrade performance on constrained devices, high-throughput systems, and bandwidth-limited channels.",
-      "mitigatedBy": [
-        "SA-08",
-        "SC-13",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-40-012",
-      "name": "Regulatory non-compliance",
-      "description": "Missing the PQC deadlines of NIST IR 8547, OMB M-26-15, CNSA 2.0, the NCSC, BSI or the EU roadmap leads to loss of operating authority, contract disqualification or regulatory sanction.",
-      "mitigatedBy": [
-        "PL-02",
-        "CA-07",
-        "PM-14"
-      ]
-    },
-    {
-      "id": "T-40-013",
-      "name": "Sudden or disputed break disclosure",
-      "description": "A break of an algorithm in use is announced with little warning, or a claim of one spreads before anyone can check it. With no rehearsed plan, a real break leaves keys and certificates exposed while the response is improvised, and an unchecked rumour drives hasty changes that cause outages.",
-      "mitigatedBy": [
-        "IR-08",
-        "IR-04",
-        "CP-02",
-        "CM-08"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-057": "SP-057 issues, renews and revokes keys, secrets and certificates for workloads. This pattern decides which algorithms they use and when each one moves.",
+    "SP-013": "SP-013 classifies data and says how long it must be protected. This pattern uses those years to decide what moves first.",
+    "SP-039": "SP-039 encrypts data in the browser or app. This pattern sets the algorithms it should move to.",
+    "SP-042": "SP-042 manages supplier contracts and reviews. This pattern adds the post-quantum questions and dates.",
+    "SP-028": "SP-028 builds, signs and deploys software. This pattern adds the second signature and the check at installation.",
+    "SP-023": "SP-023 protects industrial control systems. This pattern covers the gateway in front of those that can't change their cryptography.",
+    "SP-036": "SP-036 runs an incident of any kind. This pattern adds how to judge a claimed break and which keys to replace first.",
+    "SP-038": "SP-038 sets how fast a flaw is fixed, including one in a cryptographic library.",
+    "SP-033": "SP-033 covers sign-in with passkeys, which use elliptic curves today."
+  },
   "controls": [
     {
-      "id": "SC-12",
-      "name": "Cryptographic Key Establishment and Management",
-      "family": "SC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SC-13",
-      "name": "Cryptographic Protection",
-      "family": "SC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SC-17",
-      "name": "Public Key Infrastructure Certificates",
-      "family": "SC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "CM-08",
-      "name": "System Component Inventory",
-      "family": "CM",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SC-08",
-      "name": "Transmission Confidentiality and Integrity",
-      "family": "SC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SI-07",
-      "name": "Software, Firmware, and Information Integrity",
-      "family": "SI",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SA-08",
-      "name": "Security and Privacy Engineering Principles",
-      "family": "SA",
-      "emphasis": "important"
-    },
-    {
-      "id": "SA-17",
-      "name": "Developer Security and Privacy Architecture and Design",
-      "family": "SA",
-      "emphasis": "important"
-    },
-    {
-      "id": "SA-04",
-      "name": "Acquisition Process",
-      "family": "SA",
-      "emphasis": "important"
-    },
-    {
-      "id": "SR-03",
-      "name": "Supply Chain Controls and Processes",
-      "family": "SR",
-      "emphasis": "important"
-    },
-    {
-      "id": "SR-04",
-      "name": "Provenance",
-      "family": "SR",
-      "emphasis": "important"
-    },
-    {
-      "id": "SR-05",
-      "name": "Acquisition Strategies, Tools, and Methods",
-      "family": "SR",
-      "emphasis": "important"
-    },
-    {
-      "id": "IA-05",
-      "name": "Authenticator Management",
-      "family": "IA",
-      "emphasis": "important"
-    },
-    {
-      "id": "SC-28",
-      "name": "Protection of Information at Rest",
-      "family": "SC",
-      "emphasis": "important"
-    },
-    {
-      "id": "CM-14",
-      "name": "Signed Components",
-      "family": "CM",
-      "emphasis": "important"
-    },
-    {
-      "id": "PL-02",
-      "name": "System Security and Privacy Plans",
-      "family": "PL",
-      "emphasis": "important"
-    },
-    {
-      "id": "CP-02",
-      "name": "Contingency Plan",
-      "family": "CP",
-      "emphasis": "important"
-    },
-    {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
-      "family": "CA",
-      "emphasis": "important"
-    },
-    {
-      "id": "PM-05",
-      "name": "System Inventory",
-      "family": "PM",
-      "emphasis": "important"
-    },
-    {
-      "id": "IR-04",
-      "name": "Incident Handling",
-      "family": "IR",
-      "emphasis": "important"
-    },
-    {
-      "id": "IR-08",
-      "name": "Incident Response Plan",
-      "family": "IR",
-      "emphasis": "important"
-    },
-    {
-      "id": "PM-01",
-      "name": "Information Security Program Plan",
-      "family": "PM",
-      "emphasis": "standard"
-    },
-    {
-      "id": "PM-14",
-      "name": "Testing, Training, and Monitoring",
-      "family": "PM",
-      "emphasis": "standard"
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "AC-03",
-      "name": "Access Enforcement",
-      "family": "AC",
-      "emphasis": "standard"
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
-      "id": "AC-06",
-      "name": "Least Privilege",
-      "family": "AC",
-      "emphasis": "standard"
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "CM-12",
+      "name": "Information Location",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-13",
+      "name": "Alternative Security Mechanisms",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-07",
+      "name": "Cryptographic Module Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-03",
+      "name": "Incident Response Testing",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-08",
+      "name": "Incident Response Plan",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PM-04",
+      "name": "Plan of Action and Milestones Process",
+      "family": "PM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-04",
+      "name": "Acquisition Process",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-08",
+      "name": "Security and Privacy Engineering Principles",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-17",
+      "name": "Developer Security and Privacy Architecture and Design",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "SC-23",
       "name": "Session Authenticity",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-05",
+      "name": "Security Alerts, Advisories, and Directives",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-03",
+      "name": "Supply Chain Controls and Processes",
+      "family": "SR",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-06",
+      "name": "Supplier Assessments and Reviews",
+      "family": "SR",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "SC": 7,
-    "CM": 2,
-    "SI": 1,
-    "SA": 3,
-    "SR": 3,
-    "IA": 1,
-    "PL": 1,
-    "CP": 1,
+    "AC": 1,
+    "AU": 2,
     "CA": 1,
-    "PM": 3,
-    "IR": 2,
-    "AU": 1,
-    "AC": 2
-  }
+    "CM": 6,
+    "CP": 1,
+    "IA": 6,
+    "IR": 3,
+    "PM": 1,
+    "RA": 1,
+    "SA": 6,
+    "SC": 7,
+    "SI": 4,
+    "SR": 2
+  },
+  "threats": [
+    {
+      "id": "T-40-001",
+      "name": "Recorded traffic is decrypted later",
+      "description": "An attacker copies encrypted traffic or a stolen backup today, and decrypts it when RSA or elliptic curves can be broken. Hybrid key exchange protects new recordings while either of its algorithms holds, and new key wrapping does the same for stored data. The ranking puts the longest-lived data first.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-12",
+        "SC-13",
+        "SC-28",
+        "CM-12",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Traffic recorded before the change stays exposed. Change passwords and keys that were sent over it, and shorten how long you keep the data where you can.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-40-002",
+      "name": "RSA or elliptic-curve keys are broken",
+      "description": "A quantum computer, or a new method on ordinary computers, derives a private key from the public one. The attacker then reads classical sessions, poses as your servers or issues certificates in your name. Post-quantum algorithms take over key exchange and certificates, old roots leave the trust stores, and the inventory shows which keys to replace first.",
+      "mitigatedBy": [
+        "SC-13",
+        "SC-12",
+        "SC-17",
+        "CM-06",
+        "IA-05",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A client that still trusts an old chain accepts a forged certificate, even from a system you have moved.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1649"
+        }
+      ]
+    },
+    {
+      "id": "T-40-003",
+      "name": "Cryptography missing from inventory",
+      "description": "An algorithm inside a product, a script or a forgotten server is on nobody's list, so nobody moves it. Scans of the network, hosts and code each find a part. Suppliers list what their products contain, and monitoring finds what is new.",
+      "mitigatedBy": [
+        "CM-08",
+        "CM-12",
+        "CA-07",
+        "SA-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Cryptography inside closed products is visible only through the supplier."
+    },
+    {
+      "id": "T-40-004",
+      "name": "An application can't change algorithm",
+      "description": "The algorithm is written into the code or the file format, so a change needs a new version of the application. New designs call a library by purpose and take the algorithm from policy. Tests show that a change of setting is enough.",
+      "mitigatedBy": [
+        "SA-08",
+        "SA-17",
+        "SA-11",
+        "SC-13"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Old applications keep the problem until someone rewrites or replaces them."
+    },
+    {
+      "id": "T-40-005",
+      "name": "A supplier has no post-quantum version",
+      "description": "A product you depend on has no date, or ships algorithms that its FIPS 140-3 certificate doesn't cover. Your own migration stops there. Dates in the contract, a yearly review and a replacement plan give you a way forward. A supplier confirms each date under a named account.",
+      "mitigatedBy": [
+        "SA-04",
+        "SA-09",
+        "SR-03",
+        "SR-06",
+        "IA-08",
+        "PM-04",
+        "SA-22"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A sole supplier can still be late."
+    },
+    {
+      "id": "T-40-006",
+      "name": "An old system stays on old algorithms",
+      "description": "A controller or device runs for decades with cryptography that can't be updated. An attacker on its network reads or alters its traffic once the algorithm fails. The gateway keeps outside traffic hybrid, and the segment admits only known devices.",
+      "mitigatedBy": [
+        "SC-07",
+        "IA-03",
+        "SC-08",
+        "SA-22"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker inside the segment can still attack the classical link.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-40-007",
+      "name": "New certificates break connections",
+      "description": "Browsers stop trusting a chain on a fixed date, or a client rejects an algorithm or root that it doesn't know. Services fail or, worse, someone turns the check off. Public chains move before the date, private ones run side by side, each change is tested against old clients, and renewal is automatic.",
+      "mitigatedBy": [
+        "SC-17",
+        "IA-05",
+        "SA-11",
+        "CM-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Clients outside your control move at their own speed, and a device with a fixed list of roots may never accept the new chain."
+    },
+    {
+      "id": "T-40-008",
+      "name": "Forged signatures on software",
+      "description": "Once a signature algorithm is broken, an attacker signs malware in your name, and devices install it. Each release carries a second, post-quantum signature, and the installer rejects a package without it or an older version.",
+      "mitigatedBy": [
+        "SI-07",
+        "CM-14",
+        "SC-13",
+        "SC-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Devices that check only the classical signature stay open to this until they are updated or replaced.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1553.002"
+        }
+      ]
+    },
+    {
+      "id": "T-40-009",
+      "name": "A post-quantum algorithm is broken",
+      "description": "New mathematics weakens ML-KEM or ML-DSA. The elliptic curve in the hybrid still protects each session, for as long as it holds. For signatures, a tested alternative based on hash functions takes over by policy.",
+      "mitigatedBy": [
+        "CP-13",
+        "SC-13",
+        "SA-08",
+        "SI-05",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "If the elliptic curve is broken too, recorded hybrid sessions are exposed. NIST has no second standard for post-quantum key exchange until HQC is finished."
+    },
+    {
+      "id": "T-40-010",
+      "name": "Migration takes too long",
+      "description": "The data has to stay secret for longer than the algorithm lasts, or a legal deadline passes with old algorithms in use. Ranking, dates and a quarterly report show the gap while there is time to act.",
+      "mitigatedBy": [
+        "RA-03",
+        "PM-04",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Official deadlines can move forward, as NIST announced in December 2026."
+    },
+    {
+      "id": "T-40-011",
+      "name": "Larger messages break old networks",
+      "description": "Post-quantum keys and signatures are many times larger. Old firewalls and proxies drop a first message that spans two packets, and slow links time out. Tests on real networks come before each change, and changes go to a few servers first.",
+      "mitigatedBy": [
+        "SA-11",
+        "CM-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Small devices may need new hardware or a later standard with shorter signatures."
+    },
+    {
+      "id": "T-40-013",
+      "name": "A reported break causes a rushed change",
+      "description": "A claim that an algorithm is broken spreads before anyone can check it. Without a plan, a true claim finds you improvising and a false one causes outages. The plan names who decides and what counts as evidence, and the inventory shows which keys are affected.",
+      "mitigatedBy": [
+        "IR-08",
+        "IR-04",
+        "IR-03",
+        "SI-05",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some warnings come without details. You then decide with incomplete evidence."
+    },
+    {
+      "id": "T-40-014",
+      "name": "Sessions fall back to classical keys",
+      "description": "An old proxy, a wrong setting or an attacker in the path removes the hybrid option, and the connection continues with a classical key. TLS 1.3 protects the negotiation with the server's signature, so tampering fails while the certificate holds. Policy refuses classical groups where they are no longer needed, and logs show the rest.",
+      "mitigatedBy": [
+        "CM-06",
+        "CM-07",
+        "SC-23",
+        "IA-09",
+        "AU-12",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Services that still allow classical clients accept classical sessions, and you see them only in the logs.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1689"
+        }
+      ]
+    },
+    {
+      "id": "T-40-015",
+      "name": "A flaw in new cryptographic code",
+      "description": "An implementation leaks a key through its timing, or skips a check. This is more likely than a break in the mathematics. Tested libraries, advisories and quick patches limit the time it stays open, and the classical half of a hybrid still protects the session.",
+      "mitigatedBy": [
+        "SA-11",
+        "SI-02",
+        "SI-05",
+        "SC-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A signature or key wrapping with ML-DSA or ML-KEM alone has no second half to fall back on."
+    },
+    {
+      "id": "T-40-016",
+      "name": "A one-time signing key is used twice",
+      "description": "LMS and XMSS use each one-time key for a single signature. If a restored backup or a cloned machine resets the counter, two signatures share a key, and an attacker can forge a third. The counter lives in one HSM, and two people control every change to it.",
+      "mitigatedBy": [
+        "SC-12",
+        "IA-07",
+        "AC-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A failure of that HSM ends the key, so plan a second key in advance."
+    },
+    {
+      "id": "T-40-017",
+      "name": "The new CA is set up carelessly",
+      "description": "A new root is created in a hurry, with one administrator and a key kept in a file. Whoever copies it can issue certificates for any of your systems. Two people sign in with MFA to create each key in the HSM, and the certificate policy says what may be issued.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-07",
+        "AC-05",
+        "SC-12",
+        "SC-17"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people who act together can still misuse the CA.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1649"
+        }
+      ]
+    }
+  ]
 }

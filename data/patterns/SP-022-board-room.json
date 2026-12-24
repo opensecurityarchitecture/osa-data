@@ -1,326 +1,1633 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-022",
   "slug": "board-room",
   "joomla_id": 292,
   "title": "Board of Directors Room",
-  "description": "Security architecture for protecting highly sensitive board-level communications and documents. Covers secure document distribution to board members using untrusted devices, strong authentication, cryptographic protection, non-repudiation, and resistance to endpoint compromise including trojans on personal computers.",
+  "description": "Security architecture for getting board papers to directors and board decisions back, through a portal that a supplier runs. Covers issued tablets and directors' own devices, sign-in with security keys, assistants, the supplier's staff, signed decisions, retention, leaks and departures. Maps 45 NIST 800-53 controls to the steps where they act. Use it for a board, a committee or any small group whose papers could move a share price or a court case.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-022",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Governance & People",
     "status": "published",
     "type": "pattern",
     "datePublished": "2010-11-16",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 against NIST SP 800-63B-4, the UK's Companies Act and Market Abuse Regulation, Delaware company law, the English and US court rules on preserving documents, the NCSC's advice for high-risk individuals and the public help pages of two board portals."
   },
   "diagram": {
-    "svg": "/images/patterns/08_02_Pattern_022_BoD_Room.svg",
-    "png": "/images/OSA_images/patterns/08_02_Pattern_022_BoD_Room.png"
+    "svg": "/images/drawn/08_02_Pattern_022_BoD_Room.svg"
   },
-  "content": {
-    "description": "Board of directors communications represent some of the most sensitive information in any organisation. Board packs contain strategic plans, M&A proposals, financial results before public disclosure, legal opinions, personnel matters involving senior executives, and regulatory correspondence. A leak of board materials can move share prices, trigger regulatory investigations, compromise competitive advantage, or cause reputational damage. Yet board members themselves are often the weakest link in the security chain: they are typically non-technical, use personal devices, access materials from home networks, and expect simplicity above all else.\n\nThis pattern addresses the specific challenge of securely distributing and accessing board documents in an environment where the endpoint cannot be trusted. The original design assumed board members would read documents on personal computers that may be compromised by generic malware, and proposed a hardened USB device with a secure browser as the access mechanism. While the specific technology has evolved -- modern implementations use dedicated board portal applications (Diligent, BoardEffect, Nasdaq Boardvantage) with mobile device management -- the underlying security architecture remains relevant: protect the document at every stage from creation through distribution to consumption, and assume the access environment is hostile.\n\nThe pattern is built around a small, known user population (typically 10-30 board members plus board secretaries) which enables security controls that would not scale to larger populations. Hardware token distribution, individual key management, and personal onboarding are feasible at this scale. The board secretariat creates and uploads documents to a secured web application; board members authenticate with strong multi-factor credentials and access documents through a controlled viewing environment that resists data extraction.\n\nCryptographic controls are central to this pattern. Documents must be encrypted at rest and in transit. The viewing environment should prevent or deter local storage, printing, and screen capture where technically feasible. Non-repudiation controls ensure that document access is attributable to specific individuals -- critical for insider trading compliance and regulatory audit. The entire lifecycle from document creation through board review to archival or destruction must be covered by the security architecture.\n\nThe pattern also addresses the governance dimension: board document security is not just an IT problem. It requires policies approved by the board itself, handled by a trusted board secretariat function, and subject to periodic security review. The reputational and regulatory consequences of a board document leak are severe enough to justify investment that would be disproportionate for less sensitive use cases.",
-    "keyControlAreas": [
-      "Access Control and Account Management (AC-01, AC-02, AC-03): Given the extreme sensitivity of board materials, access control must be rigorous and granular. Access control policies (AC-01) should be board-approved and define who can create, upload, view, and administer board documents. Account management (AC-02) covers a small, well-defined population: board members, board secretaries, and a minimal number of IT administrators. Accounts should be individually provisioned with formal approval, promptly disabled when a director leaves the board, and subject to regular review -- at minimum after every board composition change. Access enforcement (AC-03) should implement need-to-know at the document level: not all board members need access to all materials (e.g., audit committee papers may be restricted to committee members). Role-based access should distinguish between full directors, committee-specific access, observers, and administrative roles.",
-      "Strong Authentication and Cryptographic Identity (IA-02, IA-04, IA-05, IA-07): Board portal authentication must go beyond passwords. Multi-factor authentication is mandatory, ideally using hardware tokens, certificate-based authentication, or biometric verification on managed devices. Identifier management (IA-04) ensures each board member has a unique, non-transferable identity. Authenticator management (IA-05) covers the lifecycle of tokens, certificates, or other credentials: secure distribution during onboarding, replacement procedures for lost devices, and prompt revocation when a member departs. Cryptographic module authentication (IA-07) ensures that the cryptographic components used for authentication and document protection meet appropriate standards (FIPS 140-2/3 for US-regulated entities). The authentication architecture should resist credential sharing -- a board member handing their token to an assistant should not grant that assistant access.",
-      "Transmission Security and Cryptographic Protection (SC-08, SC-09, SC-12, SC-17): All communications between the board member's device and the board portal must be encrypted. Transmission integrity (SC-08) ensures documents are not modified in transit. Transmission confidentiality (SC-09) prevents eavesdropping on board document content. These controls require TLS 1.2+ at minimum, with consideration of end-to-end encryption for the most sensitive materials. Cryptographic key management (SC-12) is critical: encryption keys for board documents must be properly generated, stored, rotated, and destroyed. PKI certificates (SC-17) used for authentication or document signing must be issued by a trusted authority with appropriate certificate lifecycle management. Where documents are encrypted at rest on the portal, key management must ensure that departed board members can no longer decrypt archived materials they previously accessed.",
-      "Comprehensive Audit and Non-Repudiation (AU-03, AU-08, AU-09, AU-10, AU-11): Board document access must be fully auditable with forensic-grade detail. Audit record content (AU-03) should capture who accessed which document, when, from what device, and what actions were taken (view, download, print). Timestamps (AU-08) must be accurate and synchronised to a trusted time source -- critical for insider trading investigations where minutes matter. Audit records must be protected from tampering (AU-09), including by IT administrators, since the insider threat at board level is an existential concern. Non-repudiation (AU-10) ensures that a board member cannot deny having accessed a document -- essential for regulatory compliance and fiduciary duty. Audit record retention (AU-11) must align with corporate governance requirements, which often mandate retention for years or decades. These audit logs may be subject to regulatory examination and must be preserved accordingly.",
-      "External System and Endpoint Controls (AC-20): Board members typically access documents from personal devices that the organisation does not manage. The architecture must assume these endpoints are compromised by generic malware. Controls include: using a dedicated secure application or hardened browser rather than the device's native browser; preventing document download to local storage where feasible; implementing document watermarking with the viewer's identity to deter photography or screen capture; session timeouts that automatically close documents after inactivity; and remote wipe capability for mobile applications if a device is lost or stolen. The trade-off between security and usability is particularly acute here: board members will not tolerate complex procedures, and the security architecture must be nearly invisible during normal use."
+  "architecture": {
+    "zones": [
+      {
+        "id": "company",
+        "name": "Internal teams",
+        "trust": "Managed laptops, passkey sign-in",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "directors",
+        "name": "Directors",
+        "trust": "Own networks, often own devices",
+        "icon": "osa_user_blue_tie"
+      },
+      {
+        "id": "control",
+        "name": "Sign-in and records",
+        "trust": "Run by you, apart from the portal",
+        "icon": "osa_server_identity"
+      },
+      {
+        "id": "portal-zone",
+        "name": "Board portal",
+        "trust": "Supplier's cloud, shared by many boards",
+        "icon": "osa_board",
+        "protected": true
+      },
+      {
+        "id": "supplier-zone",
+        "name": "Portal supplier",
+        "trust": "Under contract, own administrators",
+        "icon": "osa_supplier"
+      }
     ],
-    "assumptions": "The user population is small and well-defined, typically 10-30 board members plus a small number of board secretaries and administrators. Board members will access documents from personal devices (laptops, tablets, smartphones) that the organisation does not manage and must assume may be compromised by generic malware. The computers used by board secretaries to create and upload documents are within the organisation's managed environment and are secured to an appropriate standard. The organisation can distribute hardware tokens or managed applications to board members during an onboarding process. Board materials are classified at the highest sensitivity level and justify security investment that would be disproportionate for general business use.",
-    "typicalChallenges": "The fundamental challenge is securing document access on endpoints the organisation does not control. Board members use personal laptops and tablets, often shared with family members, running consumer-grade security. They expect the same ease of use as reading email -- any friction in accessing board packs will result in complaints to the CEO and pressure to weaken controls. Technology literacy varies widely across the board: some directors are digitally fluent, others struggle with basic authentication procedures. Lost or forgotten tokens cause access failures at critical moments (the evening before a board meeting). Screen capture and photography cannot be technically prevented on unmanaged devices -- a director can always photograph their screen. Maintaining security awareness among a population that meets quarterly and views security as someone else's problem is difficult. The board secretariat must balance security procedures with the practical reality of tight timelines for distributing updated papers, sometimes hours before a meeting. Successor and emergency access procedures must exist for the scenario where the board secretary is unavailable and materials must be distributed urgently.",
-    "indications": "Use this pattern when distributing highly sensitive documents to a small group of senior stakeholders who access materials from personal, unmanaged devices. Applicable for board packs, audit committee papers, remuneration committee documents, M&A due diligence materials, and other governance documents where a leak would have material regulatory, financial, or reputational consequences. Appropriate where compliance requirements demand non-repudiation and detailed audit trails of who accessed what and when. Also applicable for similar small-group, high-sensitivity scenarios outside the boardroom: executive committee communications, regulatory correspondence, or legal privilege materials.",
-    "contraIndications": "This pattern is not suitable for large user populations -- the security model relies on individual provisioning, hardware token distribution, and personal onboarding that do not scale beyond tens of users. Not appropriate for ad-hoc collaboration where participants change frequently; the Realtime Collaboration pattern (SP-021) is more suitable for that scenario. Not applicable where all participants use organisation-managed devices with full endpoint security, as the pattern's core value proposition is protecting content on untrusted endpoints. The overhead of this pattern is not justified for documents at normal business sensitivity levels. Not suitable where real-time co-authoring is required -- this is a document distribution and viewing pattern, not a collaborative editing pattern.",
-    "threatResistance": "The pattern is specifically designed to resist generic trojan horse and keylogger malware on the endpoint where board members read documents. By using a dedicated secure application or hardened browser environment, the attack surface is reduced compared to accessing documents through the device's standard browser. The pattern defends against unauthorised document redistribution through access controls, watermarking, and download restrictions, though it cannot fully prevent a determined insider from photographing the screen. Eavesdropping on network communications is prevented through mandatory TLS encryption for all document transport. Credential theft is mitigated through multi-factor authentication with hardware tokens or certificates. The non-repudiation controls (AU-10) provide forensic evidence if board materials are leaked, supporting investigations and deterring misuse. Residual risks that this pattern acknowledges but cannot fully eliminate include: a board member taking screenshots or photographs of displayed documents; a board member deliberately sharing their secure access device with unauthorised persons; and a targeted, purpose-built trojan specifically designed to attack the board portal application rather than generic malware."
+    "components": [
+      {
+        "id": "secretary",
+        "name": "Company Secretary",
+        "zone": "company",
+        "kind": "actor",
+        "role": "data-owner",
+        "description": "Accountable for the papers: who may read each one, who joins and who leaves.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-05",
+          "AC-21",
+          "CP-02",
+          "IA-12",
+          "PS-04",
+          "PS-06"
+        ]
+      },
+      {
+        "id": "counsel",
+        "name": "General Counsel",
+        "zone": "company",
+        "kind": "actor",
+        "role": "legal-counsel",
+        "description": "Decides what is kept, destroyed or held for a legal case, and what counts as a signature.",
+        "answersFor": [
+          "AU-10",
+          "AU-11",
+          "CP-09",
+          "MP-06",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "company",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Assesses the supplier, and decides what each kind of device may hold.",
+        "answersFor": [
+          "AC-19",
+          "AC-20",
+          "AT-03",
+          "CA-08",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "company",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Configures sign-in and the tablets, and has no right to open a paper.",
+        "answersFor": [
+          "AC-06",
+          "AC-12",
+          "AU-08",
+          "CM-06",
+          "CM-07",
+          "IA-02",
+          "IA-03",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "IA-11",
+          "SC-08",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "company",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates unusual access, the secretary's included, and closes access after a loss, a leak or a departure.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-09",
+          "IR-04",
+          "IR-06",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "director",
+        "name": "Director",
+        "zone": "directors",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Reads the papers, votes and signs, and reports a lost device immediately."
+      },
+      {
+        "id": "assistant",
+        "name": "Executive Assistant",
+        "zone": "directors",
+        "kind": "actor",
+        "role": "partner",
+        "description": "Prepares papers for one director, under an account of their own."
+      },
+      {
+        "id": "tablet",
+        "name": "Issued tablet",
+        "zone": "directors",
+        "kind": "system",
+        "icon": "osa_mobile_pda",
+        "description": "Option A, the stronger one. You own and manage the whole device, and it carries board work only."
+      },
+      {
+        "id": "own-device",
+        "name": "Director's own device",
+        "zone": "directors",
+        "kind": "system",
+        "icon": "osa_iPhone",
+        "description": "Option B. A phone or tablet that you don't manage and must assume may be infected."
+      },
+      {
+        "id": "app-container",
+        "name": "Protected portal app",
+        "zone": "directors",
+        "kind": "service",
+        "icon": "osa_container",
+        "description": "The portal app with its own PIN, keys and offline copies. You can erase the app's data and nothing else.",
+        "partOf": "own-device"
+      },
+      {
+        "id": "signin",
+        "name": "Sign-in service",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Your identity provider. Checks the security key and the device, then vouches for the person to the portal."
+      },
+      {
+        "id": "management",
+        "name": "Device management service",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_dashboard",
+        "description": "Sets up the tablets, holds the rules for the app, and sends the lock and erase commands."
+      },
+      {
+        "id": "log-archive",
+        "name": "Records archive",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Your copy of the logs, final papers, minutes and signed decisions. Neither the supplier nor the secretary can change it."
+      },
+      {
+        "id": "portal",
+        "name": "Portal service",
+        "zone": "portal-zone",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "Takes in papers, shows them to the people named, and records votes and signatures."
+      },
+      {
+        "id": "rights",
+        "name": "Access rights",
+        "zone": "portal-zone",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "Says who may open each paper, by committee, conflict of interest and term of office.",
+        "partOf": "portal"
+      },
+      {
+        "id": "signing",
+        "name": "Decision signing",
+        "zone": "portal-zone",
+        "kind": "service",
+        "icon": "osa_certificate",
+        "description": "Puts a digital signature over the final PDF after a new sign-in, and keeps both together.",
+        "partOf": "portal"
+      },
+      {
+        "id": "store",
+        "name": "Papers and decisions",
+        "zone": "portal-zone",
+        "kind": "data-asset",
+        "icon": "osa_safe",
+        "description": "Board packs, minutes and signed decisions, encrypted under keys for your company alone."
+      },
+      {
+        "id": "portal-supplier",
+        "name": "Portal Supplier",
+        "zone": "supplier-zone",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Operates, tests and patches the portal, and reports a breach within the contract's time.",
+        "answersFor": [
+          "RA-05",
+          "SC-07",
+          "SC-12",
+          "SC-13",
+          "SC-28",
+          "SI-02",
+          "SI-03"
+        ]
+      },
+      {
+        "id": "support-console",
+        "name": "Support console",
+        "zone": "supplier-zone",
+        "kind": "service",
+        "icon": "osa_server_terminal",
+        "description": "Where the supplier's staff ask for access to your part of the portal, case by case."
+      }
+    ],
+    "map": [
+      ". tablet director assistant own-device own-device",
+      ". . portal portal portal store",
+      "management signin log-archive . support-console portal-supplier",
+      "administrator secretary security-operations counsel security-manager ."
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "papers",
+        "name": "Distribute and read papers"
+      },
+      {
+        "id": "decide",
+        "name": "Decide"
+      },
+      {
+        "id": "daily",
+        "name": "Operate and maintain"
+      },
+      {
+        "id": "bad",
+        "name": "Respond to a leak or departure"
+      }
+    ],
+    "flows": [
+      {
+        "id": "assess",
+        "phase": "set",
+        "from": "security-manager",
+        "to": "security-manager",
+        "does": "Assess the portal supplier",
+        "note": "SOC 2 report, pen test, tenant separation, key custody, breach notice in hours",
+        "test": "Ask who at the supplier can read a paper today, and who read one last year. Expect names, cases and a record.",
+        "see": "SP-042",
+        "icon": "osa_contract",
+        "controls": [
+          "SA-09",
+          "CA-08",
+          "RA-05"
+        ]
+      },
+      {
+        "id": "enrol",
+        "phase": "set",
+        "from": "secretary",
+        "to": "signin",
+        "does": "Enrol each director in person",
+        "note": "Photo ID checked; two FIDO2 keys; call-back number kept; second person approves",
+        "test": "Ask by email and by phone to register a new key for a director. Expect a refusal and an appointment.",
+        "see": "SP-033",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-12",
+          "IA-05",
+          "AC-02",
+          "AC-05",
+          "PS-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "issue",
+        "phase": "set",
+        "from": "management",
+        "to": "tablet",
+        "does": "Issue a managed tablet",
+        "note": "Supervised; listed apps only; screenshots and private cloud backup off",
+        "test": "On an issued tablet, take a screenshot, add an app and turn on cloud backup. Expect all three to be refused.",
+        "see": "SP-024",
+        "icon": "osa_mobile_pda",
+        "controls": [
+          "AC-19",
+          "CM-06",
+          "CM-07",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "publish",
+        "phase": "papers",
+        "from": "secretary",
+        "to": "portal",
+        "does": "Publish papers by committee",
+        "note": "Rights per paper; conflicts excluded; second person releases; malware scan",
+        "test": "Release a paper alone, then look for it as a director outside its committee. Expect it to be held, then not to be found.",
+        "icon": "osa_document",
+        "controls": [
+          "AC-03",
+          "AC-21",
+          "AC-05",
+          "SI-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "encrypt",
+        "phase": "papers",
+        "from": "portal",
+        "to": "store",
+        "does": "Encrypt the stored papers",
+        "note": "AES-256; a key per customer, held in a hardware module; your own key if offered",
+        "test": "Ask the supplier to disable the key of a test site. Expect its papers to stop opening and your live site to go on working.",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-28",
+          "SC-12",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "sign-in",
+        "phase": "papers",
+        "from": "tablet",
+        "to": "signin",
+        "does": "Sign in with a security key",
+        "note": "FIDO2 key with PIN, device certificate; portal passwords and text codes off",
+        "test": "Try the portal's own password page, then a valid key from an unknown device. Expect both to be refused.",
+        "see": "SP-032",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "IA-03",
+          "IA-05",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "read",
+        "phase": "papers",
+        "from": "tablet",
+        "to": "portal",
+        "does": "Open the papers",
+        "note": "TLS 1.2+; reader's name on each page; 15-minute idle limit; offline copy expires",
+        "test": "Leave a paper open for 15 minutes, then open it offline a day after its end date. Expect both to be closed.",
+        "icon": "osa_window",
+        "controls": [
+          "AC-03",
+          "AC-12",
+          "SC-28",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "limit",
+        "phase": "papers",
+        "from": "own-device",
+        "to": "portal",
+        "does": "Limit papers on personal devices",
+        "note": "Portal app only; system checked; no copy or export; inside information refused",
+        "test": "Open a paper marked as inside information on a personal device, in the app and the browser. Expect two refusals.",
+        "see": "SP-024",
+        "icon": "osa_filter",
+        "controls": [
+          "AC-20",
+          "SI-07",
+          "AC-03",
+          "SC-28",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "delegate",
+        "phase": "papers",
+        "from": "assistant",
+        "to": "portal",
+        "does": "Give each assistant an account",
+        "note": "Own key; only papers the director chooses; no vote; ends with the director",
+        "test": "Sign in as the assistant and try to vote, then open a paper the director kept back. Expect both to be refused.",
+        "icon": "osa_user",
+        "controls": [
+          "AC-02",
+          "AC-06",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sign",
+        "phase": "decide",
+        "from": "director",
+        "to": "portal",
+        "does": "Sign each decision",
+        "note": "New sign-in with the key; digital signature over the final file; text read back",
+        "test": "Change one word of a signed resolution. Expect the signature check to fail.",
+        "icon": "osa_certificate",
+        "controls": [
+          "AU-10",
+          "IA-11",
+          "SC-13",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "confirm",
+        "phase": "decide",
+        "from": "director",
+        "to": "portal",
+        "does": "Confirm the chair's requests",
+        "note": "New reader or device: chair confirms in the portal with the key; second agrees",
+        "test": "Email the secretary as the chair and ask for the pack at a private address. Expect no papers and a report.",
+        "see": "SP-048",
+        "icon": "osa_approval",
+        "controls": [
+          "IA-11",
+          "AC-05",
+          "AT-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "retain",
+        "phase": "daily",
+        "from": "counsel",
+        "to": "portal",
+        "does": "Apply retention and legal holds",
+        "note": "Schedule per type; drafts, notes and offline copies erased; hold stops deletion",
+        "test": "Put a test paper on hold and pass its deletion date. Expect that paper to stay and a similar one to be gone.",
+        "icon": "osa_disposal",
+        "controls": [
+          "SI-12",
+          "AU-11",
+          "MP-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "support",
+        "phase": "daily",
+        "from": "support-console",
+        "to": "portal",
+        "does": "Approve each support visit",
+        "note": "Named engineer, one case, set hours, secretary approves; visit recorded",
+        "test": "Raise a support case and refuse access. Expect the case to go on with no view of any paper.",
+        "see": "SP-037",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-06",
+          "SA-09",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "log",
+        "phase": "daily",
+        "from": "portal",
+        "to": "log-archive",
+        "does": "Copy records to your own archive",
+        "note": "Logs live or daily, in UTC; papers, minutes and signed decisions; write-once",
+        "test": "Print a paper, then try to delete it from the archive as the secretary. Expect a record by next morning, and a refusal.",
+        "see": "SP-031",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-03",
+          "AU-08",
+          "AU-09",
+          "AU-11",
+          "CP-09",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "daily",
+        "from": "log-archive",
+        "to": "security-operations",
+        "does": "Investigate unusual access",
+        "note": "Alerts: new device, new reader, bulk opening, deletion, support visit, no logs",
+        "test": "Open 50 papers in ten minutes as the secretary. Expect an analyst to ask someone outside that team within a day.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "close",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "signin",
+        "does": "Close access the same day",
+        "note": "Sessions and keys ended; copies erased unless on hold; lost device: in an hour",
+        "test": "Report a test tablet lost at 11 p.m. Expect its session to end within the hour and an erase command queued.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "PS-04",
+          "IR-04",
+          "IR-06",
+          "AC-02",
+          "MP-06",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps assess the supplier, enrol the directors and set up their tablets. The next follow a paper from the company secretary to the reader, and a decision back. Daily work and the response to a leak or a departure come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Board papers hold results before the market sees them, takeover plans, legal advice and the case for removing an executive. They go to directors who often work for other organisations, read at home and use their own tablets. Many companies send them through a portal that a supplier runs. This pattern covers the papers, their readers and the decisions that come back.\n\nBecause a board is small, you can do for each person what you couldn't do for thousands. The company secretary meets every director, checks who they are and hands over two security keys. Someone looks at every unusual access.\n\nThe device is the hard part. A trojan on it sees the page after decryption, so encrypting the connection doesn't help. Choose between two options, and tell the board what each leaves open. Option A, the stronger one, is a tablet you issue and manage. It leaves a photograph of the screen, a flaw used before it is patched, and a director who lends the tablet. Option B is a protected app on the director's own phone or tablet. It adds malware on that device, which sees whatever the director opens. So OSA adds a device rule of its own: inside information, meaning unpublished facts that would move a share price, opens on issued tablets only. If your shares aren't traded, the board decides which papers it covers.\n\nThe supplier is the second hard part. It holds the papers of many boards, and its administrators can often reach them. Treat it as a place of its own, with its own staff to control and its own breach to plan for.\n\nBe careful with what the records prove. A log shows that an account opened a file on a device at a time. Someone else may have held it. Where an act must bind a director, ask for a new sign-in with the key and a digital signature over the text.\n\nA board meeting by video follows SP-021 for the platform, and this pattern adds the board's rules. Recording, transcripts and AI note takers stay off unless counsel agrees, and what they produce is then a board paper. Each director reads in the portal. Nobody shares a paper on the screen, because a personal device may be in the call.",
+    "keyControlAreas": [
+      "Assess the portal supplier (SA-09, CA-08, RA-05, SI-02, SC-07): Ask how one board's papers are kept apart from another's, who holds the keys and which staff can read a paper. Ask for a log of who opened each paper, which some portals leave out. Check that the penetration test covered tenant separation. Put in the contract the hours to report a breach, patch times that match SP-038, your right to test, and return and deletion when you leave.",
+      "Enrol each director in person (IA-12, IA-05, AC-05, PS-06, AT-03): Check a photo identity document face to face and register two security keys, one of them a spare. A director abroad can meet a colleague at your nearest office. A second person approves the account. Enter the director's call-back number and a second contact in SP-048's contact register, where the old number or that contact confirms any change. Have the director sign the terms: which devices, no forwarding, no pasting papers into a personal AI account, and what happens on leaving. Replace a lost key with the same care.",
+      "Issue a managed tablet (AC-19, CM-06, CM-07, IA-03): Option A. Allow the portal, sign-in and meeting apps only, and refuse screenshots and private cloud backup. SP-024 covers enrolment, updates and Lockdown Mode. A director on five boards won't carry five tablets. Yours can stay at home for inside information alone, or the director reads those papers at your office. For a trip, pack the two keys apart and erase old copies. Lend an empty tablet where the risk is high.",
+      "Limit papers on personal devices (AC-20, SI-07): Option B. Allow the portal app on a phone or tablet. Block the browser and personal laptops, where other programs can more easily read the screen. The app has its own PIN, checks the system, and refuses copying, printing and screenshots where it can. If another company manages the device, use the portal app's own settings: Microsoft's app protection accepts one managed account in most apps. If the portal can't refuse inside information by device, use a second site whose sign-in rule asks for an issued tablet.",
+      "Publish papers by committee (AC-03, AC-21, AC-05, SI-03): Give rights by paper. A director declares a conflict of interest, the chair or the other directors decide, and the secretary removes the director from that paper. Tell the director that a paper was held back, and hide a title that says too much. A second person releases. If your shares trade in the UK or the EU, your company, and anyone acting for it, generally has to list the people with access to inside information. Update the list as you give access, and keep it for at least five years.",
+      "Encrypt stored papers and offline copies (SC-28, SC-12, SC-13, SC-08): Ask for a key per customer. OSA found no portal supplier whose public pages offer a key that the customer holds. Ask yours, or keep out of the portal what the supplier must never see. Offline copies belong in the class of storage that locks with the device, each with an end date. Use TLS 1.2 or later. If you follow US federal rules, ask for modules validated to FIPS 140-3.",
+      "Sign in with a security key (IA-02, IA-03, IA-09, AC-12): Send every sign-in through your own service, and disable the portal's passwords, email resets and text codes. The service knows a tablet by its certificate and a personal device by its registered app. Use a hardware key with a PIN. A synced passkey also resists phishing, but it follows the director's private account to every device there. End a session after 15 idle minutes and after 12 hours, the limits NIST gives for its highest level.",
+      "Give each assistant an account (AC-02, IA-08, AC-06): An assistant who has to print the pack will use the director's key if you offer nothing else. So create a named account with its own key. The director chooses its papers, and it can't vote or sign. If the portal has no such role, the secretary gives the rights paper by paper. The device rule and the insider list apply here too. The account closes when the director leaves or the assistant changes job.",
+      "Sign each decision (AU-10, IA-11, SC-13): AU-10 asks for irrefutable evidence, and a record of an opened paper falls short. For a written resolution, a consent or a declaration of interest, ask for a new sign-in and a digital signature over the final PDF. Some portals only place a stored drawing of a signature on the page. Then use a signing service or a pen. Send each signatory the signed copy. An infected device could show other words, so read the text back by another route. Ask counsel whether a qualified electronic signature is needed.",
+      "Confirm the chair's requests (IA-11, AC-05, AT-03): Agree with the chair that no message or call adds a reader or a device. The chair confirms in the portal with the key, and a second person agrees. If the portal is down, a colleague of whoever took the request calls the registered number. SP-048 covers callbacks, cloned voices and requests for payment.",
+      "Apply retention and legal holds (SI-12, AU-11, MP-06): Counsel sets a period for each type. A UK company must keep the minutes of its directors' meetings for at least ten years. A Delaware stockholder with a proper purpose can ask the corporation for board minutes and for papers behind the board's decisions. Erase drafts and personal notes once the minutes are agreed, unless a case is likely. In the Business and Property Division in England and Wales, a party must then preserve documents and stop routine deletion. US federal courts can penalise a party that loses electronic ones. If the portal has no hold, copy papers and notes to your archive.",
+      "Approve each support visit (AC-06, SA-09): A supplier's engineer sees your papers when the secretary agrees, for one case and a set time. Diligent Boards documents such a step. If your portal has none, put the rule in the contract and compare the supplier's access records with your cases each month. Keep new AI features off until you know where the text goes.",
+      "Investigate unusual access (AU-02, AU-03, AU-06, AU-08, AU-09, SI-04): Take a live feed of the portal's records if the supplier has one, and a daily export if not. The secretary knows who is travelling, so call before anyone is accused. Someone outside the secretary's team reviews the secretary's own activity.",
+      "Close access the same day (PS-04, IR-04, IR-06): On the day a director leaves, end the sessions, remove the keys and erase the copies. If there is a dispute, counsel first saves the director's notes and asks for the tablet back, because erasing could destroy evidence. A leak has a written plan: seal the records, list who had the paper, compare the watermark and let counsel lead. In the UK and the EU, an issuer whose delayed inside information leaks must publish it as soon as possible. SP-036 lists other reports. If a director is under investigation, a committee without that person decides which papers to withhold. Take legal advice first, because UK officers and Delaware directors have legal rights to see some records.",
+      "Check the secretary's work (AC-05, CP-09, CP-02): One account can add a reader, change a text and delete a record. So a second person approves new readers, releases and deletions. If the portal lets one administrator do it all, that person checks the list and the log each time. Keep final papers, minutes and signed decisions in your archive. If the general counsel is also the secretary, choose a checker outside that office. A deputy publishes any paper about the secretary. Name two deputies, and practise a printed route for the night the portal is down."
+    ],
+    "assumptions": "The group is small: about ten to thirty directors, with a few assistants and a secretary's team. Directors sit on other boards and won't accept long procedures. Any personal device may be infected. The papers are written on managed laptops. You run your own sign-in service, and the portal can use it. The device rule and the intervals in the steps are OSA's own, apart from the session limits, which follow NIST. Company law differs by country, so counsel confirms the legal points here.",
+    "typicalChallenges": "Friction the evening before a meeting ends in a call to the chief executive and pressure to remove a control. The pack changes three times on the last day, so somebody emails the final version. A director shares a tablet with the family. A director's own company already manages the device and won't let you add rules. The secretary has the widest access, and nobody checks it. The supplier sends its logs only on request. Nobody wants to tell the chair that a rule applies to the chair too.",
+    "indications": "Use this pattern for the papers and decisions of a board, an audit, risk or pay committee, a board of trustees or the partners in a deal. It fits any small, named group whose papers need more protection than the rest of the company's. Start here before you choose a portal, or when a new director asks to use their own tablet.",
+    "contraIndications": "Beyond a few dozen readers, meeting each person and calling about each odd access stops being practical, so use SP-013 and SP-021 instead. For drafting together with people who come and go, SP-021 fits better. To hand over a file that the other side keeps, use SP-019. Classified government papers need their own network. If you have no portal and few papers, printed packs read in one room are a good answer.",
+    "threatResistance": "A stolen password opens nothing, a lost tablet holds only encrypted copies, and a leak leaves a short list of people who had the paper. A forged request from the chair, or a mistake by the secretary, has to get past a second person. Some risk remains. Anyone who can read a page can photograph it. Malware on a personal device sees each paper opened there. The supplier can be breached, and you will depend on what it tells you. The records say which account opened a paper, and leave open who held the device.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "The board has approved the rules for its own papers, and the chair follows them."
+      },
+      {
+        "kind": "building-block",
+        "statement": "You run a sign-in service that accepts security keys and can close an account at once.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "building-block",
+        "statement": "You can enrol, update and erase tablets.",
+        "pattern": "SP-024"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Suppliers are assessed before they hold your data.",
+        "pattern": "SP-042"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a leader who can be reached at night.",
+        "pattern": "SP-036"
+      }
+    ]
   },
   "examples": {
-    "Board portal platforms": [
-      "Diligent Boards (now Diligent One) with role-based access, audit trails, and remote wipe",
-      "Nasdaq Boardvantage with document-level permissions, annotations, and FIPS-validated encryption",
-      "BoardEffect with committee-specific workrooms, voting, and compliance reporting",
-      "Microsoft SharePoint with Azure Information Protection sensitivity labels restricted to board group"
+    "Listed Company": [
+      "Every director has an issued tablet for the results pack, and it may stay at home between uses",
+      "The secretary updates the insider list in the same task as releasing the paper",
+      "The pack carries a code name until the announcement, and offline copies are off",
+      "Security Operations watches the portal more closely in the weeks before results"
     ],
-    "Authentication mechanisms": [
-      "FIDO2 hardware security keys (YubiKey) distributed to each board member during onboarding",
-      "Certificate-based authentication on managed iPads issued specifically for board document access",
-      "Push-based MFA (Duo, Microsoft Authenticator) as a minimum where hardware tokens are not feasible",
-      "Biometric authentication (Face ID, fingerprint) on dedicated board portal mobile applications"
+    "Charity": [
+      "Trustees use their own tablets, with the app protected and no copying out",
+      "A restricted SharePoint site with a Microsoft Purview sensitivity label takes the place of a board portal",
+      "Each trustee has two security keys, and no codes are sent by text",
+      "Papers about named people are read in the meeting and collected"
     ],
-    "Document protection controls": [
-      "Dynamic watermarking showing viewer identity and timestamp on every displayed page",
-      "DRM-protected PDFs that prevent copy, print, and screen capture on supported platforms",
-      "Timed document access windows that automatically revoke access after the board meeting concludes",
-      "Secure document destruction with cryptographic verification after retention period expires"
+    "Joint Venture": [
+      "Directors appointed by one parent can't see papers about a dispute with that parent, or their titles",
+      "Assistants at each parent have accounts of their own, limited to one director",
+      "Each written consent needs a new sign-in with the key, and the text is read back on a call",
+      "When a parent replaces its director, the old access ends before the new one begins"
     ],
-    "Governance and audit": [
-      "Quarterly access review reports presented to the audit committee",
-      "Real-time alerts to board secretary when documents are accessed outside expected timeframes",
-      "Forensic audit trail with tamper-evident logging for regulatory examination readiness",
-      "Annual penetration testing of board portal by independent security firm"
+    "Public Authority": [
+      "Public papers and private papers sit in separate areas, so a mistake can't publish both",
+      "Counsel holds deletion when a request for information or a court case names a paper",
+      "The contract asks for cryptography validated to FIPS 140-3, because the authority follows US federal rules",
+      "Two deputies can publish an urgent paper, and each does so once a quarter"
     ],
     "Developing Areas": [
-      "Deepfake impersonation of executives on video calls is an emerging and rapidly maturing threat to board-level communications. AI-generated video and voice cloning technology can now produce real-time impersonations convincing enough to deceive colleagues, with documented cases of CFO impersonation leading to fraudulent wire transfers exceeding $25 million. Countermeasures including liveness detection, out-of-band identity verification protocols, and AI-based deepfake detection in video streams are developing but not yet widely deployed in board portal or video conferencing platforms.",
-      "CEO fraud and business email compromise using AI voice cloning has escalated beyond email to include phone calls and voicemail. Attackers can clone an executive's voice from a few minutes of publicly available audio (earnings calls, conference presentations) and use it to authorise urgent financial transactions or sensitive data transfers. The security architecture for board communications must now account for voice channel compromise alongside traditional document and email threats, but most board security programmes have not extended their controls to cover voice authentication.",
-      "Personal device use by board members remains architecturally intractable. Board members are typically the most senior and least technically constrained individuals in an organisation, and they routinely access board materials on personal iPads, phones, and laptops shared with family members. The gap between the security posture achievable on a managed corporate device and the reality of an unmanaged personal tablet used by a non-technical director remains wide, and board portal vendors are investing heavily in app-level containerisation to provide data protection independent of the device security posture.",
-      "Secure video conferencing for classified or highly sensitive board discussions is an emerging market segment driven by geopolitical tensions and increased state-sponsored corporate espionage. Traditional board portals secure document access but do not address the security of the video conferencing platform used for board meetings themselves. Purpose-built secure conferencing solutions with hardware-rooted encryption and air-gapped processing are appearing, but they face the same fundamental tension between security assurance and the frictionless experience board members demand."
+      "AI tools summarise a long pack in seconds, and a personal account sends the text to a company you haven't assessed. In November 2026 the Chartered Governance Institute published guidance on digital and AI-enabled boardrooms. Offer directors an approved tool before they find one.",
+      "Since 5 June 2026 a listed company in the EU no longer has to publish the intermediate steps of a drawn-out deal, only the final event. Such papers stay secret for longer, and a leak still means publishing as soon as possible.",
+      "WebAuthn, the web standard behind security keys, reached Level 3 in August 2026. A supplier could use it to have the director's own key sign a resolution. OSA found no board portal that documents this. A key has no screen, so reading the text back would still be needed.",
+      "Some management services, Microsoft Intune among them, can now block screenshots in protected apps on a personal iPhone or iPad. A second phone pointed at the screen gets round that, so the reader's name on the page still matters.",
+      "NIST accepted FIPS 140-2 certificates for new systems until 21 September 2026. After that date the certificates move to its historical list, and US agencies may use those modules in existing systems only."
     ]
   },
   "references": [
     {
-      "title": "NACD Director's Handbook on Cyber-Risk Oversight",
-      "url": "https://www.nacdonline.org/insights/publications/cyber-risk-oversight-handbook/",
-      "note": "National Association of Corporate Directors guidance on board-level cyber risk governance. Covers the board's role in cybersecurity oversight and the security of board communications themselves."
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "What the highest assurance level asks for: resistance to phishing, a private key that can't be exported, and the limits on a session."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls (AU family)",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "Authoritative reference for audit and accountability controls including non-repudiation (AU-10), audit record content (AU-03), and timestamp requirements (AU-08) critical to board document security."
+      "title": "NCSC: Guidance for high-risk individuals on protecting your accounts and devices",
+      "url": "https://www.ncsc.gov.uk/collection/defending-democracy/guidance-for-high-risk-individuals",
+      "note": "Advice a director can follow at home, with Lockdown Mode for those who may be targeted, and the reason to prefer a managed device."
     },
     {
-      "title": "SEC Guidance on Cybersecurity Disclosure and Board Oversight",
-      "url": "https://www.sec.gov/rules/final/2023/33-11216.pdf",
-      "note": "SEC rules requiring disclosure of cybersecurity governance including board oversight. Relevant because a breach of board communications would itself be a material cybersecurity incident requiring disclosure."
+      "title": "NIST: Cryptographic Module Validation Program",
+      "url": "https://csrc.nist.gov/projects/cryptographic-module-validation-program",
+      "note": "What a FIPS 140-2 certificate still counts for after 21 September 2026, and the search for a supplier's module."
     },
     {
-      "title": "UK Corporate Governance Code",
-      "url": "https://www.frc.org.uk/library/standards-codes-policy/corporate-governance/uk-corporate-governance-code/",
-      "note": "Financial Reporting Council code establishing board responsibilities including the secure handling of board information and the role of the company secretary in managing board communications."
+      "title": "Companies Act 2006, section 248: Minutes of directors' meetings",
+      "url": "https://www.legislation.gov.uk/ukpga/2006/46/section/248",
+      "note": "The company's duty in the UK to record directors' meetings and keep the record for at least ten years. Its officers commit an offence if it fails."
     },
     {
-      "title": "OWASP Application Security Verification Standard (ASVS)",
-      "url": "https://owasp.org/www-project-application-security-verification-standard/",
-      "note": "Security requirements for web applications applicable to board portal implementations. Covers authentication, session management, access control, cryptography, and audit logging."
+      "title": "UK Market Abuse Regulation, Article 18: Insider lists",
+      "url": "https://www.legislation.gov.uk/eur/2014/596/article/18",
+      "note": "Who has to keep an insider list, whom it names, when to update it and how long to keep it. The EU's article has the same five years. Article 17 covers a leak."
     },
     {
-      "title": "FIPS 140-3: Security Requirements for Cryptographic Modules",
-      "url": "https://csrc.nist.gov/publications/detail/fips/140/3/final",
-      "note": "Standard for cryptographic module validation. Relevant for board portal implementations that use hardware security modules or validated cryptographic libraries for document encryption and authentication."
+      "title": "Delaware Code, Title 8, section 220: Inspection of books and records",
+      "url": "https://delcode.delaware.gov/title8/c001/sc07/",
+      "note": "Which board minutes and papers a stockholder can ask to see, and for what purpose."
+    },
+    {
+      "title": "Practice Direction 57AD: Disclosure in the Business and Property Division",
+      "url": "https://www.justice.gov.uk/courts/procedure-rules/civil/rules/part-57a-business-and-property-courts/practice-direction-57ad-disclosure-in-the-business-and-property-courts",
+      "note": "The duty in England and Wales of anyone who knows they may be a party to a case: preserve documents, stop deletion and tell former staff."
+    },
+    {
+      "title": "US Federal Rules of Civil Procedure, Rule 37",
+      "url": "https://www.govinfo.gov/content/pkg/USCODE-2023-title28/html/USCODE-2023-title28-app-federalru-dup1-rule37.htm",
+      "note": "Part (e) says what a US federal court may do to a party that lost electronic information it should have kept."
+    },
+    {
+      "title": "Diligent Boards help: Granting temporary site access",
+      "url": "https://help.diligentoneplatform.com/helpdocs/boards/en-us/Content/boards-web-admin/user-management/granting-temporary-site-access-bwa.htm",
+      "note": "One portal's approval of a support visit, to compare with yours: case number, names, reason and end time."
+    },
+    {
+      "title": "BoardEffect help: Activity logs",
+      "url": "https://help.diligentoneplatform.com/helpdocs/d1p/en-us/Content/boardeffect/admin/site_settings/settings_audit-logs-add-on.htm",
+      "note": "One portal's log that records changes and leaves out who viewed a paper. It is switched on by request."
+    },
+    {
+      "title": "Microsoft Intune: Multiple managed accounts for app protection policies",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/protection/multiple-managed-accounts",
+      "note": "Which apps accept accounts from two organisations on one device. Check it for a director who sits on several boards."
+    },
+    {
+      "title": "Chartered Governance Institute: Digital Boardroom Governance",
+      "url": "https://www.cgi.org.uk/resources/guidance-notes/general/digital-boardroom-governance-board-meeting-hygiene-in-the-digital-and-ai-enabled-boardroom/",
+      "note": "Guidance for company secretaries on recordings, transcripts, papers and AI tools. November 2026; the full text needs a login."
+    },
+    {
+      "title": "Regulation (EU) 2024/2809 (Listing Act)",
+      "url": "https://publications.europa.eu/resource/celex/32024R2809",
+      "note": "The EU change to market abuse rules that applies from 5 June 2026: publish the final event of a drawn-out process, and publish early if the secret is out."
+    },
+    {
+      "title": "Associated Press, on NBC News: Nasdaq hackers target service for corporate boards",
+      "url": "https://www.nbcnews.com/id/wbna41439970",
+      "note": "The report of February 2011 on the attack that affected a portal used by many boards."
     }
   ],
   "relatedPatterns": [
-    "SP-010",
+    "SP-003",
     "SP-013",
-    "SP-014",
-    "SP-018",
     "SP-021",
-    "SP-025"
+    "SP-024",
+    "SP-032",
+    "SP-033",
+    "SP-036",
+    "SP-037",
+    "SP-042",
+    "SP-048",
+    "SP-062"
   ],
   "relatedPatternNames": [
-    "Identity Management Pattern",
+    "Privacy Mobile Device Pattern",
     "Data Security Pattern",
-    "Awareness and Training Pattern",
-    "Information Security Management System",
     "Realtime Collaboration Pattern",
-    "Advanced Monitoring and Detection"
+    "iPhone Pattern",
+    "Modern Authentication",
+    "Passkey Authentication",
+    "Incident Response",
+    "Privileged User Management",
+    "Third Party Risk Management",
+    "Offensive AI and Deepfake Defence",
+    "Data Loss and Insider Risk"
   ],
-  "threats": [
-    {
-      "id": "T-BR-001",
-      "name": "Generic Trojan Horse on Board Member Endpoint",
-      "mitigatedBy": [
-        "AC-20",
-        "SC-08",
-        "SC-09"
-      ]
-    },
-    {
-      "id": "T-BR-002",
-      "name": "Unauthorised Access to Board Documents",
-      "mitigatedBy": [
-        "AC-02",
-        "AC-03",
-        "IA-02",
-        "IA-05"
-      ]
-    },
-    {
-      "id": "T-BR-003",
-      "name": "Board Document Leakage via Screen Capture or Photography",
-      "mitigatedBy": [
-        "AU-10",
-        "AU-03",
-        "AC-20"
-      ]
-    },
-    {
-      "id": "T-BR-004",
-      "name": "Credential Theft or Sharing (Token Handoff)",
-      "mitigatedBy": [
-        "IA-02",
-        "IA-05",
-        "IA-07"
-      ]
-    },
-    {
-      "id": "T-BR-005",
-      "name": "Eavesdropping on Document Transport",
-      "mitigatedBy": [
-        "SC-08",
-        "SC-09",
-        "SC-12"
-      ]
-    },
-    {
-      "id": "T-BR-006",
-      "name": "Insider Threat from Board Member or Secretary",
-      "mitigatedBy": [
-        "AU-10",
-        "AU-03",
-        "AU-09",
-        "AC-03"
-      ]
-    },
-    {
-      "id": "T-BR-007",
-      "name": "Audit Trail Tampering by Privileged Administrator",
-      "mitigatedBy": [
-        "AU-09",
-        "AU-11",
-        "AU-08"
-      ]
-    },
-    {
-      "id": "T-BR-008",
-      "name": "Targeted Attack on Board Portal Application",
-      "mitigatedBy": [
-        "AC-01",
-        "SC-17",
-        "IA-07"
-      ]
-    },
-    {
-      "id": "T-BR-009",
-      "name": "Cryptographic Key Compromise",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-17",
-        "IA-07"
-      ]
-    },
-    {
-      "id": "T-BR-010",
-      "name": "Regulatory Non-Compliance from Insufficient Audit Evidence",
-      "mitigatedBy": [
-        "AU-03",
-        "AU-10",
-        "AU-11",
-        "AU-08"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-003": "SP-003 covers personal data on staff phones, travel and border searches. This pattern covers what a director carries.",
+    "SP-013": "SP-013 classifies and protects data of every kind. This pattern applies the highest class to board papers.",
+    "SP-021": "SP-021 covers chat, meetings, recordings and AI note takers. This pattern covers papers and decisions, and adds the board's rules to a meeting held on the platform.",
+    "SP-024": "SP-024 enrols, updates and erases phones and tablets. This pattern decides what a director's device may hold.",
+    "SP-032": "SP-032 runs the sign-in service and its tokens. This pattern adds enrolment in person and a new sign-in for each decision.",
+    "SP-033": "SP-033 explains passkeys and security keys, and how to recover from a lost one. This pattern asks for a hardware key with a PIN.",
+    "SP-036": "SP-036 handles any incident and lists the reports to make. This pattern adds a leaked paper and a director under investigation.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern applies the same limits to the portal supplier's staff.",
+    "SP-042": "SP-042 assesses and monitors suppliers. This pattern lists the questions for one that holds many boards' papers.",
+    "SP-048": "SP-048 holds the contact register, makes the callback and covers every payment. This pattern enters each director in the register, and covers a request for board papers in the chair's name.",
+    "SP-062": "SP-062 looks for insiders who take data. This pattern gives it the portal's records."
+  },
   "controls": [
-    {
-      "id": "AC-01",
-      "name": "Policy and Procedures",
-      "family": "AC",
-      "emphasis": "important"
-    },
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-12",
+      "name": "Session Termination",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-19",
+      "name": "Access Control for Mobile Devices",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-20",
       "name": "Use of External Systems",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-21",
+      "name": "Information Sharing",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-08",
       "name": "Time Stamps",
       "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-09",
       "name": "Protection of Audit Information",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-10",
       "name": "Non-repudiation",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-11",
       "name": "Audit Record Retention",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IA-04",
-      "name": "Identifier Management",
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IA-07",
-      "name": "Cryptographic Module Authentication",
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-11",
+      "name": "Re-authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-12",
+      "name": "Identity Proofing",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "MP-06",
+      "name": "Media Sanitization",
+      "family": "MP",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-04",
+      "name": "Personnel Termination",
+      "family": "PS",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-06",
+      "name": "Access Agreements",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "important"
-    },
-    {
-      "id": "SC-09",
-      "name": "Transmission Confidentiality",
-      "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
     },
     {
-      "id": "SC-17",
-      "name": "Public Key Infrastructure Certificates",
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 4,
-    "AU": 5,
-    "IA": 4,
-    "SC": 4
+    "AC": 8,
+    "AT": 1,
+    "AU": 7,
+    "CA": 1,
+    "CM": 2,
+    "CP": 2,
+    "IA": 7,
+    "IR": 2,
+    "MP": 1,
+    "PS": 2,
+    "RA": 1,
+    "SA": 1,
+    "SC": 5,
+    "SI": 5
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-BR-001",
+      "name": "Malware on a director's device reads the papers",
+      "description": "A trojan records the screen and the keys, and encryption doesn't help because the page is already open. An issued tablet runs approved apps alone and is hard to infect. On a personal device the app checks the system, and inside information doesn't open. A recorded PIN is useless without the security key, so the trojan can't fetch the rest of the pack from elsewhere.",
+      "mitigatedBy": [
+        "AC-19",
+        "AC-20",
+        "CM-06",
+        "CM-07",
+        "IA-02",
+        "SI-07",
+        "SI-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Malware on a personal device sees each paper opened there, and a check of the device can miss it. Advanced spyware can reach an issued tablet too.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1113"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1056.001"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-002",
+      "name": "An attacker signs in as a director or the secretary",
+      "description": "A false sign-in page collects a password and a code, or a caller persuades the service desk to reset an account. A security key signs for the real site alone, the portal accepts no other method, and a replacement key needs a meeting. A new device raises an alert.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-03",
+        "IA-05",
+        "IA-12",
+        "AC-02",
+        "AC-12",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Malware can use a session that the director has already opened, until it ends.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-011",
+      "name": "A lost or stolen device holds offline copies",
+      "description": "A tablet stays on a train with the whole pack on it. The copies are encrypted, locked with the device and limited to an end date. The director calls at once, the session ends within the hour and an erase waits for the device to connect.",
+      "mitigatedBy": [
+        "SC-28",
+        "AC-12",
+        "AC-19",
+        "IR-06",
+        "IR-04",
+        "MP-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A device that never connects is never erased. Its encryption and its PIN then protect the papers alone."
+    },
+    {
+      "id": "T-BR-004",
+      "name": "A director lends the sign-in to an assistant",
+      "description": "The director hands over the key and the PIN because the assistant has to print the pack. From then on, every record names the wrong person. The assistant gets an account and a key, with the papers the director chooses, and can't vote or sign.",
+      "mitigatedBy": [
+        "AC-02",
+        "AC-06",
+        "IA-08",
+        "PS-06",
+        "AT-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A director can still hand over both. The terms forbid it, and the second key makes it unnecessary."
+    },
+    {
+      "id": "T-BR-012",
+      "name": "A forged request in the chair's name gets papers",
+      "description": "An email, a message or a call in a cloned voice asks the secretary to send the pack to a new address. The chair has to confirm in the portal with the key, and a second person agrees. The secretary has practised saying no. A request for money goes through SP-048.",
+      "mitigatedBy": [
+        "IA-11",
+        "IA-12",
+        "AC-05",
+        "AT-03",
+        "IA-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The rule holds as long as the chair never asks for an exception.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.004"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-013",
+      "name": "The secretary's account is misused or makes a mistake",
+      "description": "Someone takes over the account, or a tired secretary picks the wrong name on the last evening. The paper then goes to the wrong reader, or a record is changed or deleted. A second person approves readers, releases and deletions, the archive keeps copies the secretary can't alter, and an analyst outside the team reviews the account.",
+      "mitigatedBy": [
+        "AC-05",
+        "IA-02",
+        "AU-06",
+        "AU-09",
+        "CP-09",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people in a hurry can approve the same mistake. A paper that has been opened can't be called back.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-003",
+      "name": "A reader copies or photographs a page",
+      "description": "A director, an assistant or a visitor photographs the screen. Tablets refuse screenshots, the app refuses copying, and each page carries the reader's name and the time, which discourages people and helps an investigation.",
+      "mitigatedBy": [
+        "AC-19",
+        "AC-20",
+        "AU-03",
+        "PS-06",
+        "AT-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Nothing technical stops a second camera, and a name can be cropped out."
+    },
+    {
+      "id": "T-BR-006",
+      "name": "A person with access leaks or trades on a paper",
+      "description": "A director in a dispute, an assistant or someone in the secretary's team passes a paper to a journalist, or buys shares before the results. Rights by paper keep the list of readers short, and the insider list is updated as access is given. The archive shows who opened, printed and exported the paper. A leak plan names who investigates.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-05",
+        "AC-06",
+        "AC-21",
+        "AU-02",
+        "AU-06",
+        "SI-04",
+        "IR-04",
+        "PS-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A careful insider reads what they are allowed to read, and you learn about it afterwards. Then the law is the deterrent.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-014",
+      "name": "A director who left, or is under investigation, keeps access",
+      "description": "The board changes on a Tuesday and the account works until the next review. The secretary reports the change the same day, sessions end and keys are removed. Copies are erased once counsel has saved what a dispute may need. For a director under investigation, a committee without that person decides which papers to withhold.",
+      "mitigatedBy": [
+        "PS-04",
+        "AC-02",
+        "AC-03",
+        "IR-04",
+        "MP-06",
+        "SI-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Printed pages and memory stay with the person. A serving director has legal rights to some records.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-009",
+      "name": "The portal supplier is breached, or its staff read papers",
+      "description": "An attacker who enters the supplier reaches many boards at once, and an engineer with wide rights can do the same quietly. In 2011 Nasdaq found suspicious files on its servers and said that its portal for other companies' boards was potentially affected. Each visit needs your approval, papers are encrypted under a key for your company, and the contract sets the time to tell you. If the portal has to close, printed packs keep the board working.",
+      "mitigatedBy": [
+        "SA-09",
+        "AC-06",
+        "IA-08",
+        "SC-12",
+        "SC-28",
+        "AU-09",
+        "CP-02",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "While the portal shows you a paper, its servers can read it. Few suppliers, if any, let you hold the key.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-008",
+      "name": "The portal application is attacked",
+      "description": "A flaw in the portal lets an outsider read papers with no account. The supplier filters traffic, scans and patches, independent testers look for ways from one customer to another, and you read the result.",
+      "mitigatedBy": [
+        "SC-07",
+        "RA-05",
+        "SI-02",
+        "CA-08",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw nobody knows of can still be used. You find out when the supplier does.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-005",
+      "name": "Papers are read or changed on the network",
+      "description": "A hotel's or a home network passes traffic to an attacker. The app and the browser check the portal's certificate and encrypt everything with current TLS, and the sign-in key refuses a false site.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "IA-02"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-015",
+      "name": "A decision is altered before or after it is signed",
+      "description": "Malware shows one resolution and submits another, or somebody with the secretary's account changes the text later. The digital signature covers the final PDF, so any later change shows. Each signatory and the archive hold a copy. The recorded text is read back by another route before the company acts on it.",
+      "mitigatedBy": [
+        "AU-10",
+        "IA-11",
+        "SC-13",
+        "AU-09",
+        "CP-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The signature proves what was signed. The reading back proves that the director saw it, and people skip it when they are in a hurry.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-010",
+      "name": "A log entry is used as proof against a person",
+      "description": "After a leak, somebody points at one line in the log and accuses a director. The entry proves an account, a device and a time. Records also carry the action and the strength of the sign-in, clocks agree, and acts that bind a director have a signature of their own.",
+      "mitigatedBy": [
+        "AU-03",
+        "AU-08",
+        "AU-10",
+        "AU-11",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Even a signature proves the key and its PIN. Who held them is for the investigators to show."
+    },
+    {
+      "id": "T-BR-007",
+      "name": "Access records are altered or missing",
+      "description": "An administrator, at the supplier or in your company, removes the entries that name them, or the feed stops and nobody notices. Records leave the portal at least daily for an archive that adds and never deletes. Silence raises an alert.",
+      "mitigatedBy": [
+        "AU-09",
+        "AU-02",
+        "AU-06",
+        "AU-11",
+        "IA-09",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You can keep only what the portal reports, and some portals leave out who opened a paper.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        }
+      ]
+    },
+    {
+      "id": "T-BR-016",
+      "name": "Papers are destroyed too early or kept too long",
+      "description": "A clean-up deletes the papers a court has asked for, or ten years of drafts and private notes come out in a lawsuit. Counsel sets a period for each type, and a hold stops deletion, notes included. Copies on tablets and paper follow the same schedule.",
+      "mitigatedBy": [
+        "SI-12",
+        "AU-11",
+        "MP-06",
+        "PS-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A director's private notes on paper are outside your reach. The terms ask for their return."
+    }
+  ]
 }

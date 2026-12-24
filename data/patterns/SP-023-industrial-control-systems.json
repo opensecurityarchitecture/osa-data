@@ -1,484 +1,1744 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-023",
   "slug": "industrial-control-systems",
   "joomla_id": 293,
   "title": "Industrial Control Systems",
-  "description": "Security architecture for protecting industrial control systems (ICS), SCADA, and operational technology environments. Covers network segmentation between IT and OT, physical access to control equipment, secure remote maintenance, vulnerability management for legacy systems, and incident response for cyber-physical threats.",
+  "description": "Security architecture for protecting industrial control systems (ICS), SCADA, and operational technology environments. Covers separating the plant from the office and the safety system from the control system. It also covers supplies, removable media, changes and patches to controllers, monitoring, and a response to an attack that puts people's safety first. Maps 45 NIST 800-53 controls to the zones and steps where they act. Use it if you run a factory, a utility or any site where computers control physical equipment, or if you supply one.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-023",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Infrastructure",
     "status": "published",
     "type": "pattern",
     "datePublished": "2011-02-16",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Spinoza",
       "James Pearce",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 against the NCSC's connectivity principles for operational technology, CISA's advice on integrators and controllers, and OSA's own mapping to IEC 62443-3-3, with NIST SP 800-82 Rev. 3 as the wider guide."
   },
   "diagram": {
-    "svg": "/images/patterns/11_02_Pattern_023_01_Industrial_Control_Systems.svg",
-    "png": "/images/OSA_images/patterns/11_02_Pattern_023_01_Industrial_Control_Systems.png"
+    "svg": "/images/drawn/11_02_Pattern_023_01_Industrial_Control_Systems.svg"
   },
-  "content": {
-    "description": "An industrial control system security architecture separates the plant's control network from the enterprise network in zones, so that only approved traffic reaches the machines that run physical processes. OSA's SP-023 pattern applies this to SCADA, DCS, PLC and HMI environments with 37 NIST SP 800-53 controls, drawing on NIST SP 800-82 and IEC 62443.\n\nIndustrial Control Systems (ICS) represent a fundamentally different security domain from conventional IT. These systems -- encompassing SCADA (Supervisory Control and Data Acquisition), DCS (Distributed Control Systems), PLCs (Programmable Logic Controllers), RTUs (Remote Terminal Units), and HMIs (Human-Machine Interfaces) -- directly control physical processes. A compromise does not merely risk data loss; it risks equipment damage, environmental harm, production disruption, and in critical infrastructure sectors, threats to human safety. The convergence of IT and OT (Operational Technology) networks has dramatically expanded the attack surface, making ICS security a board-level concern for any organisation operating industrial automation.\n\nThe core challenge in ICS security is the collision between two fundamentally different engineering cultures. IT security prioritises confidentiality, operates on rapid patch cycles, and assumes systems will be refreshed every few years. OT engineering prioritises availability and safety, operates equipment with 15-30 year lifecycles, and treats any unscheduled downtime as a failure. Many ICS components run legacy operating systems that no longer receive security updates, use proprietary protocols that were never designed with security in mind (Modbus, DNP3, OPC Classic), and cannot tolerate the latency introduced by encryption or inline security controls. Security architecture for ICS must navigate these constraints rather than ignore them.\n\nNetwork segmentation is the single most important architectural control. The Purdue Enterprise Reference Architecture (ISA-95/IEC 62443) provides the standard model: distinct security zones from enterprise IT (Level 4-5) through a demilitarised zone (Level 3.5) down to the process control network (Level 3), supervisory control (Level 2), basic control (Level 1), and the physical process itself (Level 0). Traffic between zones must be strictly controlled, with industrial-aware firewalls and data diodes where unidirectional data flow is sufficient. Flat networks where an enterprise workstation can reach a PLC are architecturally indefensible.\n\nPhysical security takes on heightened importance in ICS environments. Control equipment is often distributed across large geographic areas -- substations, pump stations, wellheads, remote manufacturing sites -- making physical access control both critical and logistically challenging. Unmanned facilities require compensating controls such as tamper detection, video surveillance, and secure equipment enclosures. The physical and cyber domains are deeply intertwined: physical access to a PLC often means unrestricted ability to reprogram it, and cyber access to a safety instrumented system can disable physical safety interlocks.\n\nIncident response for ICS requires specialised capabilities that differ markedly from IT incident response. Forensic tools must understand industrial protocols. Containment actions must consider the physical consequences of isolating systems -- shutting down a compromised controller without understanding the process it governs can cause greater harm than the attack itself. Organisations must develop ICS-specific incident response plans, maintain relationships with sector-specific ISACs and government agencies (CISA ICS-CERT), and conduct regular exercises that include both IT security and OT engineering personnel.",
-    "keyControlAreas": [
-      "Network Segmentation and Boundary Protection (SC-07, AC-04; IEC 62443-3-3 SR 5.1, SR 5.2, SR 5.3): Boundary protection is the foundational architectural control for ICS environments, and the core of the IEC 62443 zones and conduits model. Implement network segmentation following the Purdue Enterprise Reference Architecture (ISA-95/IEC 62443) with industrial-aware firewalls between IT and OT zones. SR 5.1 (Network Segmentation) requires logical separation of control system networks into zones based on criticality and function, with physical segmentation (SR 5.1 RE 1) for the highest security levels. The DMZ between enterprise and process control networks should host historian servers, jump servers, and data replication services -- never allow direct connectivity from corporate networks to control system components. SR 5.2 (Zone Boundary Protection) mandates deny-by-default, allow-by-exception (RE 1) with fail-close behaviour (RE 3) at zone boundaries. Deploy data diodes for unidirectional data flows where the process network only needs to send telemetry outbound. SR 5.3 restricts general-purpose person-to-person communications within the control system network. Boundary protection extends to microsegmentation within the OT network to limit lateral movement between control system zones.",
-      "Access Control and Least Privilege (AC-03, AC-06, AC-17, AC-18; IEC 62443-3-3 SR 1.1, SR 1.13, SR 2.1, SR 2.2): Access enforcement in ICS must account for both logical and physical access paths. SR 1.1 (Human User Identification and Authentication) requires unique identification with multi-factor authentication for access via untrusted networks (RE 2) and all networks at higher security levels (RE 3). SR 2.1 (Authorization Enforcement) mandates role-based access control on all HMI and engineering workstations, with least privilege ensuring that operators cannot modify controller configurations and engineers cannot bypass safety systems without authorised change procedures. Dual approval (SR 2.1 RE 4) should be enforced for safety-critical configuration changes. Remote access via SR 1.13 (Access via Untrusted Networks) is particularly critical -- vendor remote maintenance sessions should use dedicated jump servers in the DMZ with multi-factor authentication, session recording, and time-limited access windows with explicit access request approval (RE 1). SR 1.6 and SR 2.2 (Wireless Access Management and Use Control) require tight control in OT environments; rogue wireless access points in a plant environment can bypass all network segmentation. Disable all unnecessary wireless capabilities on ICS components and conduct regular wireless surveys of facility perimeters.",
-      "Configuration and Change Management (CM-02, CM-03, CM-05, CM-07, CM-08; IEC 62443-3-3 SR 7.6, SR 7.7, SR 7.8): ICS environments require rigorous configuration management because unauthorised changes to controller logic or HMI configurations can have immediate physical consequences. SR 7.6 (Network and Security Configuration Settings) requires documented baseline configurations for all PLCs, RTUs, DCS controllers, HMIs, and engineering workstations -- including firmware versions, ladder logic programs, setpoint values, and network configurations, with machine-readable reporting (RE 1) at higher security levels. All changes must go through formal change control (CM-03) with OT engineering review, safety impact assessment, and rollback procedures tested before implementation. Access restrictions for change (CM-05) should ensure only authorised engineers can modify controller programs, and all modifications should be logged and auditable. SR 7.7 (Least Functionality) means removing unnecessary services, protocols, and software from ICS components -- disable unused communication ports, remove web servers from PLCs where not required, and restrict engineering software installation to designated workstations. SR 7.8 (Control System Component Inventory) requires maintaining a complete inventory of all ICS hardware and software assets, essential for vulnerability management and incident response in environments where undiscovered devices are a common finding.",
-      "Physical Security of Control Infrastructure (PE-03, PE-04, PE-06): Physical access control for ICS goes beyond server room locks. Control equipment is frequently distributed across large geographic areas -- substations, pump stations, remote sites -- each requiring proportionate physical protection. Implement layered physical access using fencing, locked cabinets, and access logging at unmanned facilities. Access control for transmission medium (PE-04) protects the cabling and wireless infrastructure connecting control systems; cable runs between buildings should be in secured conduit, and fibre optic connections should be used where electromagnetic interference or tapping is a concern. Physical access monitoring (PE-06) at remote sites should include tamper detection on control cabinets, CCTV with remote viewing capability, and intrusion detection systems that alert the control centre when facility access occurs outside normal maintenance windows.",
-      "Vulnerability and Patch Management (RA-05, SI-02, SI-05): Vulnerability management in ICS is fundamentally different from IT. Many ICS components cannot be patched without vendor qualification testing, scheduled maintenance windows may be months apart, and applying patches to running process control systems carries inherent risk. Vulnerability scanning (RA-05) must use ICS-aware tools that understand industrial protocols and will not crash sensitive controllers -- never run standard IT vulnerability scanners against production OT networks. Flaw remediation (SI-02) requires a risk-based approach: prioritise vulnerabilities that are remotely exploitable and affect components in higher Purdue levels first, use compensating controls (network segmentation, monitoring) for vulnerabilities that cannot be immediately patched, and coordinate all patching with OT engineering and production scheduling. Security alerts and advisories (SI-05) should include ICS-CERT advisories, vendor-specific notifications, and sector-specific threat intelligence feeds.",
-      "Incident Response for Cyber-Physical Systems (IR-02, IR-04, IR-05, IR-07): ICS incident response requires specialised capabilities beyond standard IT IR. Incident response training (IR-02) must include OT-specific scenarios -- responding to a compromised PLC, identifying manipulated process setpoints, and safely isolating control systems without causing process upsets. Incident handling (IR-04) procedures must account for the physical consequences of containment actions: disconnecting a compromised controller may cause a process to enter an unsafe state. Develop response playbooks for ICS-specific scenarios in collaboration with process engineers and safety personnel. Incident monitoring (IR-05) should correlate IT and OT security events to identify attacks that traverse the IT/OT boundary. Incident response assistance (IR-07) should include pre-established relationships with ICS-CERT, sector ISACs, ICS forensics specialists, and the control system vendor's security response team.",
-      "System Integrity and Malicious Code Protection (SI-03, SI-07, SI-10; IEC 62443-3-3 SR 3.2, SR 3.4, SR 3.5): ICS-targeted malware represents an existential threat to industrial operations. SR 3.2 (Malicious Code Protection) must account for the reality that traditional antivirus is often impractical on ICS endpoints -- compensating controls include application whitelisting, removable media scanning stations, and network-based malware detection at zone boundaries. SR 3.4 (Software and Information Integrity) requires mechanisms to detect unauthorised changes to controller firmware, ladder logic, and HMI configurations with automated notification (RE 1) when integrity violations occur. SR 3.5 (Input Validation) is critical for systems that accept commands via industrial protocols -- Modbus, DNP3, and OPC Classic were designed without authentication, making input validation at protocol gateways essential. Deterministic output (SR 3.6) ensures control systems produce predictable outputs even under degraded conditions, a safety-critical property unique to OT environments.",
-      "Continuous Monitoring and Audit (AU-02, CA-02, CA-07; IEC 62443-3-3 SR 2.8, SR 6.1, SR 6.2): Monitoring in ICS environments must cover both cybersecurity events and process anomalies that may indicate compromise. SR 2.8 (Auditable Events) should include authentication attempts on HMIs and engineering workstations, controller configuration changes, firmware uploads, new device connections to the OT network, and unusual process variable changes, with centralised audit trails (RE 1) at higher security levels. SR 6.2 (Continuous Monitoring) should deploy ICS-aware network monitoring tools that perform deep packet inspection of industrial protocols (Modbus, DNP3, EtherNet/IP, OPC UA) to detect anomalous commands or configuration changes. Passive monitoring is preferred over active scanning in production OT networks. SR 6.1 (Audit Log Accessibility) with programmatic access (RE 1) enables automated correlation of IT and OT security events. Security assessments (CA-02) should include regular penetration testing of the IT/OT boundary and tabletop exercises involving both cybersecurity and OT engineering teams.",
-      "Backup, Recovery, and Resilience (CP-09, CP-10; IEC 62443-3-3 SR 7.1, SR 7.3, SR 7.4): ICS resilience requires capabilities beyond standard IT disaster recovery. SR 7.3 (Control System Backup) must cover not just data but controller configurations, ladder logic programs, HMI screens, historian databases, and network device configurations, with backup verification (RE 1) and automation (RE 2). SR 7.4 (Control System Recovery and Reconstitution) must account for the physical consequences of recovery -- restoring a controller to a previous configuration while a process is running requires coordination with operations to prevent unsafe conditions. SR 7.1 (Denial of Service Protection) is critical because availability is the paramount concern in OT; even brief communication disruptions can cause process upsets, and ICS protocols have minimal built-in DoS resistance. Recovery procedures must be tested during maintenance windows with OT engineering oversight, and recovery time objectives must align with process safety requirements."
+  "architecture": {
+    "zones": [
+      {
+        "id": "outside",
+        "name": "Suppliers",
+        "trust": "Under contract, deliveries inspected",
+        "icon": "osa_supplier"
+      },
+      {
+        "id": "office",
+        "name": "Office and cloud",
+        "trust": "Levels 4 and 5, treated as hostile",
+        "icon": "osa_site-head-office"
+      },
+      {
+        "id": "dmz",
+        "name": "Plant DMZ",
+        "trust": "Level 3.5, refuses by default",
+        "icon": "osa_firewall"
+      },
+      {
+        "id": "control",
+        "name": "Control network",
+        "trust": "Levels 0 to 3, no internet route",
+        "icon": "osa_site-factory"
+      },
+      {
+        "id": "safety",
+        "name": "Safety system",
+        "trust": "Own network, workstation and key switch",
+        "icon": "osa_health",
+        "protected": true
+      }
     ],
-    "assumptions": "The organisation operates industrial automation equipment that uses standard networking technologies (TCP/IP over Ethernet) and has some degree of connectivity to the corporate IT network for management information and remote monitoring. Attacks on ICS enable real-world physical actions and are increasingly used by state-sponsored actors, criminal groups, and hacktivists to impact critical infrastructure. The knowledge and tools to attack ICS are becoming commoditised, with frameworks like Metasploit including ICS-specific modules. Financial motives for ICS attacks are growing due to the potential for extortion against high-value industrial processes. Management and monitoring of OT systems is increasingly provided by third-party vendors who supply equipment and supporting services, introducing additional supply chain risk.",
-    "typicalChallenges": "The most persistent challenge is the shortage of personnel with expertise spanning both cybersecurity and OT engineering -- ICS security requires understanding of industrial protocols, process safety, control theory, and cybersecurity principles simultaneously. Legacy ICS equipment often runs end-of-life operating systems (Windows XP, Windows Server 2003) and proprietary firmware that cannot be patched or upgraded without replacing hardware, creating permanent vulnerability exposure that must be mitigated through compensating controls. It can be difficult to distinguish system failures from behaviour under attack, making baseline behaviour profiling essential -- organisations must invest in OT network monitoring tools that can establish normal traffic patterns and alert on deviations. Vendor dependency is significant: many ICS components have restrictive licensing that prohibits installing third-party security software or modifying system configurations, and patching often requires vendor certification that lags months behind vulnerability disclosure. The cultural divide between IT and OT teams creates organisational friction -- OT engineers may view cybersecurity controls as threats to system availability, while IT security teams may not understand the safety implications of their recommended controls. Budget justification is challenging because ICS security investments protect against low-frequency, high-impact events where the return on investment is difficult to quantify until an incident occurs.",
-    "indications": "Any commercial or government organisation operating industrial automation equipment should implement this pattern. Typical applications include process control for production lines, energy generation and distribution (power plants, substations, smart grid), oil and gas (upstream, midstream, downstream), water and wastewater treatment, transportation infrastructure (rail signalling, traffic management, aviation), manufacturing, healthcare (building management, medical gas systems), shipping and port operations, mining, and emergency services. This pattern should apply in the majority of cases given the cost of securing versus the cost of equipment and the impact from process downtime or safety incidents. Regulatory drivers include NERC CIP for energy, TSA Security Directives for pipeline operations, NIS2 Directive for essential services in Europe, and sector-specific regulations for nuclear, water, and chemical facilities.",
-    "contraIndications": "This pattern may be inappropriate where the automated process has genuinely low impact if it operates outside specified tolerance levels, there are very low availability requirements, and there is verified certainty that the system is isolated with strong logical and physical access controls. First-generation panel-based equipment with no network connectivity and no use of commercial off-the-shelf software typically falls outside the scope of this pattern. However, the threshold for applying this pattern should be low -- even seemingly low-impact processes may have upstream or downstream dependencies that amplify the consequences of compromise, and air-gapped claims should be rigorously verified as true isolation is increasingly rare.",
-    "threatResistance": "This pattern addresses threats specific to the ICS/OT domain. Malicious code targeting industrial systems, including Stuxnet-class attacks that manipulate controller logic while displaying normal values to operators, and ransomware variants like EKANS/Snake specifically designed to kill ICS processes before encrypting systems. Compromise of process integrity through manipulation of setpoints, safety system bypasses, or injection of rogue commands via industrial protocols. Denial of service attacks against control networks that disrupt real-time process control communications. Man-in-the-middle attacks on unencrypted industrial protocols (Modbus TCP, DNP3) allowing command injection or telemetry manipulation. Insider threats from employees or third-party maintenance personnel with physical access to control equipment. Supply chain compromise through tampered firmware updates, counterfeit components, or compromised vendor remote access. Unauthorised wireless access through rogue access points deployed within the OT network perimeter. Reconnaissance and lateral movement from compromised IT networks into OT zones through inadequately segmented network architectures."
+    "components": [
+      {
+        "id": "integrator",
+        "name": "System Integrator",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Supplies, installs or supports control equipment under the plant's security terms."
+      },
+      {
+        "id": "plant-manager",
+        "name": "Plant Manager",
+        "zone": "office",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Accountable for the safety of the site, its accepted risks and its response to an attack.",
+        "answersFor": [
+          "CP-02",
+          "CP-04",
+          "IR-04",
+          "IR-06",
+          "PE-03",
+          "PE-06",
+          "RA-03",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "office",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Sets the security terms for suppliers and checks that deliveries meet them.",
+        "answersFor": [
+          "SR-03",
+          "SR-05",
+          "SR-11"
+        ]
+      },
+      {
+        "id": "network-administrator",
+        "name": "Network Administrator",
+        "zone": "office",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Operates the DMZ, its firewalls and gateway, and the sign-in to the plant's systems.",
+        "answersFor": [
+          "AC-04",
+          "AC-17",
+          "AC-18",
+          "IA-02",
+          "IA-03",
+          "IA-09",
+          "SC-05",
+          "SC-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "office",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors the plant's networks, tracks flaws and investigates alerts with the shift.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "RA-05",
+          "SI-03",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "business",
+        "name": "Business and cloud systems",
+        "zone": "office",
+        "kind": "system",
+        "icon": "osa_cloud",
+        "description": "Planning, reporting and analytics, in the office or in a cloud. They use plant data and never reach the plant."
+      },
+      {
+        "id": "boundary",
+        "name": "Boundary firewalls",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_firewall",
+        "description": "One firewall towards the office and one towards the plant. Each refuses every connection that no rule allows."
+      },
+      {
+        "id": "relay",
+        "name": "Data relay",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_server_proxy",
+        "description": "Holds the copy of the plant's data that everyone outside the plant uses."
+      },
+      {
+        "id": "historian-copy",
+        "name": "Historian copy",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_server_database",
+        "description": "A copy of the plant's record of readings, filled from the plant side.",
+        "partOf": "relay"
+      },
+      {
+        "id": "broker",
+        "name": "Message broker",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_queue",
+        "description": "Passes device data to cloud services, and drops any command that comes back.",
+        "partOf": "relay"
+      },
+      {
+        "id": "gateway",
+        "name": "Remote access gateway",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "Where every remote session ends. It records the session and lets the control room end it."
+      },
+      {
+        "id": "intake",
+        "name": "Intake station",
+        "zone": "dmz",
+        "kind": "system",
+        "icon": "osa_device-scanner",
+        "description": "Where each file, laptop and spare part is checked before it goes to the plant."
+      },
+      {
+        "id": "scanner",
+        "name": "Media scanner",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_scan",
+        "description": "Checks the files on a stick or disk for malware, and records a hash of each one.",
+        "partOf": "intake"
+      },
+      {
+        "id": "bench",
+        "name": "Test bench",
+        "zone": "dmz",
+        "kind": "system",
+        "icon": "osa_test",
+        "description": "A controller and an operator station on the plant's versions, on a segment of their own, for trying updates and changes.",
+        "partOf": "intake"
+      },
+      {
+        "id": "log-store",
+        "name": "Log store",
+        "zone": "dmz",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Receives records and alerts from the plant, so that security staff can read them outside the plant."
+      },
+      {
+        "id": "shift-supervisor",
+        "name": "Shift Supervisor",
+        "zone": "control",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Runs the process on each shift, opens and ends each remote session, and decides on each block and each isolation.",
+        "answersFor": [
+          "MA-04"
+        ]
+      },
+      {
+        "id": "control-engineer",
+        "name": "Control Engineer",
+        "zone": "control",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Configures, changes, patches and restores the controllers and operator stations.",
+        "answersFor": [
+          "AC-03",
+          "AC-06",
+          "CM-02",
+          "CM-03",
+          "CM-05",
+          "CM-07",
+          "CM-08",
+          "CP-09",
+          "CP-10",
+          "IA-05",
+          "MA-03",
+          "MP-07",
+          "SI-02",
+          "SI-07",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "control-room",
+        "name": "Control room systems",
+        "zone": "control",
+        "kind": "system",
+        "icon": "osa_dashboard",
+        "description": "The screens, servers and records that operators run the process from."
+      },
+      {
+        "id": "screens",
+        "name": "Operator screens",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_desktop",
+        "description": "Show the process and its alarms, and send the operator's commands. Also called HMI.",
+        "partOf": "control-room"
+      },
+      {
+        "id": "scada",
+        "name": "SCADA server",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server",
+        "description": "Collects readings from the controllers and passes commands to them.",
+        "partOf": "control-room"
+      },
+      {
+        "id": "historian",
+        "name": "Plant historian",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_database",
+        "description": "Keeps the record of readings over time.",
+        "partOf": "control-room"
+      },
+      {
+        "id": "engineering-station",
+        "name": "Engineering workstation",
+        "zone": "control",
+        "kind": "system",
+        "icon": "osa_laptop",
+        "description": "The computers that may change a controller's program. Outside the control network they reach only the intake station."
+      },
+      {
+        "id": "controllers",
+        "name": "Controllers",
+        "zone": "control",
+        "kind": "system",
+        "icon": "osa_ics_plc",
+        "description": "Computers that read sensors and move valves, motors and breakers."
+      },
+      {
+        "id": "plc",
+        "name": "PLC and DCS",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_ics_drive",
+        "description": "Controllers on site that run a machine or a whole process.",
+        "partOf": "controllers"
+      },
+      {
+        "id": "rtu",
+        "name": "Remote terminal units",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_ics_power_grid",
+        "description": "Controllers at distant sites, such as a pumping station or a substation.",
+        "partOf": "controllers"
+      },
+      {
+        "id": "sensor",
+        "name": "Network sensor",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_radar",
+        "description": "Listens to a copy of the traffic. It sends nothing to the controllers."
+      },
+      {
+        "id": "offline-copies",
+        "name": "Offline copies",
+        "zone": "control",
+        "kind": "data-asset",
+        "icon": "osa_backup",
+        "description": "Checked copies of every program, firmware file and setting, kept unplugged on site."
+      },
+      {
+        "id": "safety-engineer",
+        "name": "Process Safety Engineer",
+        "zone": "safety",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Answers for the safety system and its key, and reviews each change, block and isolation step for harm.",
+        "answersFor": [
+          "CM-04",
+          "SC-32",
+          "SC-51",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "safety-station",
+        "name": "Safety workstation",
+        "zone": "safety",
+        "kind": "system",
+        "icon": "osa_laptop",
+        "description": "The one computer that may change the safety logic. It connects to the safety network alone."
+      },
+      {
+        "id": "safety-controller",
+        "name": "Safety controller",
+        "zone": "safety",
+        "kind": "system",
+        "icon": "osa_ics_valve",
+        "description": "Stops the process when it becomes dangerous, whatever the control system does."
+      }
+    ],
+    "map": [
+      ". safety-engineer safety-station safety-controller . .",
+      "control-engineer controllers controllers controllers offline-copies .",
+      "shift-supervisor engineering-station . control-room control-room sensor",
+      "integrator intake intake relay relay log-store",
+      ". gateway boundary . . .",
+      "network-administrator security-manager plant-manager . business security-operations"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "run",
+        "name": "Run the process"
+      },
+      {
+        "id": "maintain",
+        "name": "Maintain and change"
+      },
+      {
+        "id": "respond",
+        "name": "Detect and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "inventory",
+        "phase": "set",
+        "from": "control-engineer",
+        "to": "control-engineer",
+        "does": "List every device and connection",
+        "note": "Site walk and passive capture: model, firmware, zone, owner, each link",
+        "test": "Pick five devices on the plant floor and five in a traffic capture. Expect all ten in the list, with firmware and zone.",
+        "icon": "osa_checklist",
+        "controls": [
+          "CM-08",
+          "RA-03",
+          "CM-02"
+        ]
+      },
+      {
+        "id": "protect-safety",
+        "phase": "set",
+        "from": "safety-controller",
+        "to": "safety-controller",
+        "does": "Isolate the safety system",
+        "note": "Own network and workstation; key in run position; wired bypass; alarm on both",
+        "test": "At a planned stop, connect from the control network, turn the key, then set a bypass. Expect a refusal and two control room alarms.",
+        "icon": "osa_padlock",
+        "controls": [
+          "SC-32",
+          "SC-07",
+          "SC-51"
+        ]
+      },
+      {
+        "id": "separate",
+        "phase": "set",
+        "from": "boundary",
+        "to": "boundary",
+        "does": "Separate plant and office",
+        "note": "Two firewalls, default deny; own sign-in; unused services off",
+        "test": "Tell the shift, then connect from an office computer to an engineering workstation. Expect a refusal, logged at the firewall.",
+        "see": "SP-016",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "CM-07",
+          "IA-05"
+        ]
+      },
+      {
+        "id": "command",
+        "phase": "run",
+        "from": "control-room",
+        "to": "controllers",
+        "does": "Accept only valid commands",
+        "note": "Listed stations may write; limits held in the controller; rate capped",
+        "test": "On the bench, write a value above its limit, then write from an unlisted laptop. Expect both refused, with an alarm.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SI-10",
+          "AC-03",
+          "AC-06",
+          "IA-03",
+          "SC-05"
+        ]
+      },
+      {
+        "id": "readings",
+        "phase": "run",
+        "from": "control-room",
+        "to": "relay",
+        "does": "Send readings out one way",
+        "note": "OPC UA, SignAndEncrypt mode, opened by the plant; data diode if one way will do",
+        "test": "From the relay, open a connection to the plant historian. Expect no route, and readings that still arrive.",
+        "icon": "osa_ics_one_way",
+        "controls": [
+          "AC-04",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "share",
+        "phase": "run",
+        "from": "relay",
+        "to": "business",
+        "does": "Share data from the DMZ copy",
+        "note": "Office reads over HTTPS; cloud feed by MQTT with TLS; commands dropped",
+        "test": "Send a harmless command to a test tag from the cloud. Expect the relay to drop it. In a drill, stop the relay. Expect the plant to run on.",
+        "icon": "osa_database",
+        "controls": [
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "support",
+        "phase": "maintain",
+        "from": "integrator",
+        "to": "gateway",
+        "does": "Admit remote support on request",
+        "note": "Control room opens each session; named account, MFA, TLS; watched and recorded",
+        "test": "Have a supplier sign in without calling the control room. Expect no session until the shift opens one.",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "MA-04",
+          "AC-17",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "delivery",
+        "phase": "maintain",
+        "from": "integrator",
+        "to": "intake",
+        "does": "Inspect deliveries on arrival",
+        "note": "TLS download, signature and hash verified; seals and serials checked",
+        "test": "Offer a firmware file with one byte changed and a part with a wrong serial number. Expect both rejected at intake.",
+        "see": "SP-042",
+        "icon": "osa_supplier",
+        "controls": [
+          "SR-03",
+          "SR-11",
+          "SI-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "media",
+        "phase": "maintain",
+        "from": "intake",
+        "to": "engineering-station",
+        "does": "Scan all media before use",
+        "note": "Supplier sticks stop here; workstation fetches checked files over TLS",
+        "test": "Plug a blank, unregistered stick into the bench operator station and a spare workstation. Expect both to ignore it and report it.",
+        "icon": "osa_device-usb",
+        "controls": [
+          "MP-07",
+          "MA-03",
+          "SI-03",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "change",
+        "phase": "maintain",
+        "from": "engineering-station",
+        "to": "controllers",
+        "does": "Make approved program changes",
+        "note": "Ticket, safety review, bench test, shift agrees; running code then compared",
+        "test": "Add a spare controller to the comparison and change one line in it without a ticket. Expect the next run to report it.",
+        "icon": "osa_user_blue_sysadmin",
+        "controls": [
+          "CM-03",
+          "CM-04",
+          "CM-05",
+          "IA-02",
+          "IA-05",
+          "SI-07",
+          "CP-09"
+        ]
+      },
+      {
+        "id": "safety-change",
+        "phase": "maintain",
+        "from": "safety-station",
+        "to": "safety-controller",
+        "does": "Change safety logic in person",
+        "note": "Two people on site; key turned for the change only; function retested",
+        "test": "Take the last change to the safety logic. Expect two names, the times the key left and came back, and a passed test.",
+        "icon": "osa_key",
+        "controls": [
+          "SC-51",
+          "CM-03",
+          "CM-04",
+          "CM-05"
+        ]
+      },
+      {
+        "id": "patch",
+        "phase": "maintain",
+        "from": "control-engineer",
+        "to": "controllers",
+        "does": "Isolate first, patch when safe",
+        "note": "Block agreed with the shift; maker-approved patch at a planned stop",
+        "test": "Take the last serious flaw in a controller you own. Expect a date for the block, who agreed it, and a planned stop for the patch.",
+        "see": "SP-038",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "RA-05",
+          "SC-07",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "respond",
+        "from": "sensor",
+        "to": "log-store",
+        "does": "Report unusual commands",
+        "note": "Mirror port; alerts on downloads, mode changes and unknown devices",
+        "test": "At a planned stop, connect a clean laptop that isn't on the device list to a spare port. Expect an alert that says where it is.",
+        "icon": "osa_alert",
+        "controls": [
+          "SI-04",
+          "AU-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "respond",
+        "from": "log-store",
+        "to": "security-operations",
+        "does": "Investigate with the operators",
+        "note": "Alert compared with tickets and shift log, then a call to the shift",
+        "test": "Load an approved program at a planned stop without telling security. Expect a call to the control room about it.",
+        "see": "SP-031",
+        "icon": "osa_search",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "contain",
+        "phase": "respond",
+        "from": "shift-supervisor",
+        "to": "shift-supervisor",
+        "does": "Check safety, then isolate",
+        "note": "Order agreed with process safety; shift decides; office links cut first",
+        "test": "Cut the office links in a planned drill. Expect a safe process, working screens and manual control for the planned time.",
+        "see": "SP-036",
+        "icon": "osa_incident",
+        "controls": [
+          "IR-04",
+          "SI-17",
+          "CP-02",
+          "SC-07"
+        ]
+      },
+      {
+        "id": "restore",
+        "phase": "respond",
+        "from": "offline-copies",
+        "to": "controllers",
+        "does": "Restore from checked copies",
+        "note": "Process stopped, hash matched; safety engineer and shift approve the restart",
+        "test": "Rebuild a spare controller from the offline copy alone. Expect a matching hash and a recorded time.",
+        "see": "SP-056",
+        "icon": "osa_backup",
+        "controls": [
+          "CP-10",
+          "CP-09",
+          "SI-07"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps list the equipment, isolate the safety system and separate the plant from the office. The next follow commands and readings while the process runs. Then come supplies, media, changes and patches, and last the response to an attack. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "An industrial control system security architecture separates the plant's control network from the enterprise network in zones, so that only approved traffic reaches the machines that run physical processes. OSA's SP-023 pattern applies this to SCADA, DCS, PLC and HMI environments with 45 NIST SP 800-53 controls, drawing on NIST SP 800-82 and IEC 62443.\n\nThese computers move valves, motors and breakers. A wrong command can injure people, release a harmful substance or break a machine. So the priorities have a fixed order: people's safety first, then keeping the process running, then protecting data.\n\nThe office and the cloud read plant data from a copy in a DMZ, and no connection from them reaches the control network. Every file, laptop and spare part enters through one intake station, where someone checks it. The safety system, which stops the process when it becomes dangerous, has a network and a workstation of its own.\n\nAttackers have reached all of these systems. In 2017 the Triton malware got into the safety controllers of a petrochemical plant, and was found because it made them stop the process. In December 2025 attackers damaged controllers at wind and solar sites in Poland, and the grid operator could no longer control the stations remotely. In 2026 United States agencies reported attackers who altered controller programs and the readings on operator screens. They came in through controllers connected to the internet.\n\nMany controllers obey any device that can reach them, and a security fix often has to wait for a planned stop. That is why most of the protection here stands around the equipment. No tool may scan, isolate, patch or restart plant equipment by itself, or add a rule that blocks its traffic. The process safety engineer reviews each such step beforehand, and the shift supervisor decides at the time. The SR numbers in the control areas are requirements of IEC 62443-3-3:2013.",
+    "keyControlAreas": [
+      "List every device and connection (CM-08, RA-03, CM-02; SR 7.6, 7.8): Walk the site, and compare what you see with a passive capture of the network. Keep scanners off the live network, because an ordinary scan can stop a controller. Record each device's firmware, zone and owner, and every link, radio and modem. Rank each one by its exposure and by what it could do to people or the process. IEC 62443-3-2 covers dividing the site into zones. Keep each controller's approved program, firmware and settings as its baseline.",
+      "Isolate the safety system (SC-32, SC-51, CM-05; SR 5.1): One attack must never reach both the control system and the safety system. Give the safety system its own network and workstation, with no route from the control network and no remote sessions. Send its status out by wire or a one-way link, because a read-only setting can be changed back. Wire resets and bypasses to a panel, out of reach of any operator screen. The shift and the process safety engineer agree each bypass, its end time and the protection meanwhile. The process safety engineer or a named deputy holds the key, and the switch stays in the run position. Ask the maker what the switch really blocks. If both systems share a platform, have the process safety engineer assess one attack on both. IEC 61511 covers the engineering in process plants.",
+      "Separate plant and office (SC-07, AC-04, CM-07, AC-18; SR 5.1, 5.2, 7.7): Put a DMZ at level 3.5 of the Purdue model, with a firewall on each side that refuses by default. Start every connection from inside the plant. Give the plant its own sign-in, name and time servers, so that it can run cut off and a stolen office account is useless there. Divide the plant into cells. Let a new blocking rule inside the plant only report, through a start-up and a shutdown, before it blocks. Approve each radio link and survey for unknown ones (SR 2.2). Before you choose a firewall that fails closed, ask the process safety engineer what happens when that link drops.",
+      "Share data from the DMZ copy (AC-04, IA-09, SC-08): The plant sends its readings to the DMZ, and the office reads that copy. Where data only ever leaves, a data diode enforces that in hardware. Cloud-connected sensors and makers' portals use a broker in the DMZ, which drops whatever comes back. Remove a sensor's own mobile connection, or keep that sensor away from every controller.",
+      "Accept only valid commands (SI-10, AC-03, AC-06, IA-03, SC-05; SR 2.1, 3.5, 7.1): Older protocols such as Modbus have no sign-in, so a controller obeys whatever reaches it. Let only listed stations write, and check commands at an industrial firewall. Put the safe limits in the controller itself. A flood of messages can stop a controller, so cap the rate, above the busiest traffic of a plant upset. Operators change setpoints and engineers change programs. An operator station may stay signed in inside a locked control room: nobody should need a password to stop a machine. Emergency stops must work without the network.",
+      "Admit remote support on request (MA-04, AC-17, IA-02; SR 1.13): Remote sessions end at a gateway in the DMZ. The shift supervisor opens each one from the plant side, for a named person, a second factor and one agreed task. Someone on site watches and can end it. Files still go through intake. See SP-055 (Secure OT Access).",
+      "Inspect deliveries on arrival (SR-03, SR-05, SR-11, SI-07; SR 3.4): Write security terms into each purchase. Ask for a list of the software and hardware supplied, how it connects and how it will be updated. Buy spares from the maker or a dealer it approves. Check seals, serial numbers and signatures, then run each update and each integrator's program on the bench. When the job ends, remove the integrator's accounts and links.",
+      "Scan all media before use (MP-07, MA-03, SI-03; SR 2.3, 3.2): A visitor's stick stops at the scanner. Checked files go on by network, or on the plant's own stick. Block every other stick and unused port on plant computers. Visiting engineers use the plant's laptop. If a tool runs only on the supplier's, check that laptop at intake, connect it to one machine and have a plant engineer present. The safety workstation has its own stick, scanned each time. Install antivirus where the maker approves it, and set it to report: the control engineer decides what to remove. Elsewhere allow only listed programs to run.",
+      "Make approved program changes (CM-03, CM-04, CM-05, IA-02, IA-05; SR 3.4): Each change needs a ticket, a process safety review, a bench test, a way back and the shift's agreement. If a change can't wait, the shift supervisor and the process safety engineer agree it by phone, and the ticket follows. Replace the default passwords on controllers, protection relays and firewalls, after a bench test that the screens still connect. Keep a controller's mode switch in the run position. Compare running programs with the approved copies on a schedule and after each supplier's visit. An engineer looks into each difference: nothing overwrites a running program by itself.",
+      "Isolate first, patch when safe (SI-02, RA-05, SA-22): The control network and the safety system follow a different timetable from the one in SP-038. A patch usually needs a restart, and the US Chemical Safety Board warns that start-ups and shutdowns are dangerous. So block the route to the flaw first, once the shift knows what else uses that route. Patch at a safe stop, when the maker has approved the patch and the bench has proved it. If a flaw under attack can't be blocked, the plant manager, the shift and the process safety engineer choose: cut the outside links, run by hand or make a normal stop. The office and the DMZ keep to SP-038's times, and the shift hears before a firewall restarts. The bench stays on the plant's versions. Find flaws from your device list and the makers' advisories. Give an unsupported system its own segment and a replacement date.",
+      "Report unusual commands (SI-04, AU-02, AU-06; SR 2.8, 6.2): Passive sensors listen to a copy of the traffic. The control engineer fits each one, because a badly set mirror port can overload a switch. Alert on program downloads, mode changes, unknown devices and writes from a new station. An alert leads to a call to the shift and blocks nothing, since planned work looks the same. Compare field gauges with the screens, which an attacker can falsify.",
+      "Check safety, then isolate (IR-04, SI-17, CP-02, CP-04): Write the isolation plan with the process safety engineer beforehand: what may be cut, in which order, and the safe state of each part. Take plant equipment off the list that SP-036 lets a machine or the duty team isolate. Security staff may cut the office and supplier links that the plan names, once they have told the shift. The shift supervisor decides about anything that touches the process, and any operator may stop it without asking. Leave the safety system running. Know which parts can run by hand, for how long and with how many people, and practise it together.",
+      "Restore from checked copies (CP-09, CP-10; SR 7.3, 7.4): Copy controller programs, safety logic, operator screens, the historian and network settings after each change. Keep a set unplugged on site, with the firmware, licences, passwords, cables and laptop needed to load it. Match each hash with an approved list kept elsewhere, because a program may have been altered long before you noticed. Close the way in, and rebuild the engineering workstation before it loads the rest. Load with the process stopped and the equipment made safe. Check setpoints and prove the safety system. The process safety engineer and the shift supervisor then confirm that a restart is safe.",
+      "Protect cabinets and remote sites (PE-03, PE-06, SC-08): Lock control rooms and cabinets, and send door alarms from unstaffed sites to the control room. Keep ways out and emergency stops free of locks. Encrypt the link from a remote site. It ends at a firewall and leads to no other site.",
+      "Report to the authorities (IR-06): Operators of essential services have to report serious incidents under NIS2 in the EU and the NIS Regulations 2018 in the UK. SP-036 gives the deadlines. An attack that affects safety may also have to go to the safety regulator."
+    ],
+    "assumptions": "Your plant uses ordinary networks such as Ethernet, and some of its data has to reach the office. Some equipment is old, can't check who sends a command, and can't be replaced soon. Suppliers maintain part of it. The office network will be compromised at some point. Attackers include criminals who want a ransom and states that want to be able to stop a service. A process safety engineer, or someone with that duty, can take part in the design.",
+    "typicalChallenges": "Few people know both control engineering and security, so the two teams have to learn from each other. A plant believed to be isolated turns out to have a modem, a contractor's laptop or a sensor with a mobile connection. The key of the safety controller stays in the program position because it's convenient, and a bypass set for a repair is forgotten. A maker withdraws support if you patch or add security software without its approval. Planned stops are months apart. Faults and attacks look alike on a screen, and the shift has to decide before anyone knows which it is.",
+    "indications": "Use this pattern when computers control physical equipment: in a factory, a power or water network, a chemical plant, a port, a railway or a hospital's building systems. In the EU, NIS2 covers energy, transport, water and parts of manufacturing. In the UK, the NIS Regulations 2018 cover energy, transport, drinking water and health. British sites with major accident hazards also fall under the COMAH Regulations 2015, where HSE treats cybersecurity as part of controlling the hazard.",
+    "contraIndications": "Equipment with no programmable parts and no network needs only locks and normal maintenance. Check a claim of isolation before you accept it. A machine that can hurt nobody and that you can do without for weeks may need only a segment of its own from SP-017 and a stored copy of its program. If the site has no safety system, have a process safety engineer confirm that it needs none. A single machine bought with its controls built in still needs the steps on deliveries, media and copies.",
+    "threatResistance": "The pattern keeps an intruder in the office away from the controllers, and an attack on the control system away from the safety system. It keeps infected sticks and altered files out of the plant. Unusual commands reach someone who can ask the shift about them. When something gets through, the plant can run by itself, run by hand and be restored. Some risk remains. A flaw in the plant's own firewall can open a route. A valid command from a compromised control room looks like any other. An old controller keeps its flaws until it's replaced. A supplier can be compromised without knowing it.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "A process safety engineer takes part in every design decision and approves the isolation plan."
+      },
+      {
+        "kind": "environment",
+        "statement": "The plant can run for a planned time without the office network."
+      },
+      {
+        "kind": "building-block",
+        "statement": "The site's networks can be divided into zones.",
+        "pattern": "SP-017"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour and can call the control room.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a plan, a leader and a way to reach them.",
+        "pattern": "SP-036"
+      }
+    ]
   },
   "examples": {
-    "ICS network monitoring and detection": [
-      "Claroty Continuous Threat Detection for OT network visibility",
-      "Dragos Platform for ICS/OT threat detection and response",
-      "Nozomi Networks Guardian for OT and IoT security monitoring",
-      "Microsoft Defender for IoT (formerly CyberX) for asset discovery and anomaly detection"
+    "Water Company": [
+      "Readings from forty pumping stations go to a historian copy in the DMZ, and the billing system reads the copy",
+      "The pump controllers hold the pressure limits, so a false command can't pass them",
+      "Chlorine dosing has a hard-wired cut-out that no network can reach",
+      "Twice a year a crew runs two stations by hand for a shift"
     ],
-    "Network segmentation and boundary protection": [
-      "Fortinet FortiGate with OT-specific protocol awareness for IT/OT firewall",
-      "Waterfall Security data diodes for unidirectional gateway protection",
-      "Cisco Industrial Network Director for OT network segmentation management",
-      "Tofino Xenon industrial security appliance for zone-based protection"
+    "Chemical Site": [
+      "The safety system has a network and a workstation of its own, in a locked room",
+      "The process safety engineer signs the key out, and the control room sees an alarm until it's back in the run position",
+      "A spare safety controller proves each change before the planned stop",
+      "The isolation plan says which units may lose their control link and which must be stopped first"
     ],
-    "ICS vulnerability and patch management": [
-      "Tenable OT Security (formerly Indegy) for ICS vulnerability assessment",
-      "Verve Security Center for OT asset management and patching",
-      "CISA ICS-CERT advisories for vulnerability intelligence",
-      "IEC 62443 compliance assessment programs"
+    "Wind Farm Operator": [
+      "Every site firewall has a named account and a second factor, and no default password is left",
+      "A site can't reach another site",
+      "Programs and firmware for each controller type are kept offline, and one spare is rebuilt every quarter",
+      "Turbine makers open a session only when the control room admits them"
     ],
-    "Standards and frameworks": [
-      "IEC 62443 (ISA/IEC) series for industrial automation and control system security",
-      "NIST SP 800-82 Guide to ICS Security",
-      "NERC CIP standards for bulk electric system cyber security",
-      "MITRE ATT&CK for ICS framework for OT threat modelling"
+    "Food Factory": [
+      "Visiting engineers hand in their sticks at the intake station and work on a laptop that belongs to the plant",
+      "Three machines with an unsupported operating system have a segment each and a replacement date",
+      "The lines can run for a week on local recipes when the office has no servers",
+      "Each new line is bought with terms for updates, passwords and a parts list"
     ],
     "Developing Areas": [
-      "State-sponsored pre-positioning in critical infrastructure OT networks represents the most significant strategic threat to ICS environments. Groups like Volt Typhoon have been documented maintaining persistent access to US critical infrastructure for years without conducting disruptive operations, positioning for potential activation during geopolitical conflict. Detecting this activity is extraordinarily difficult because the adversaries deliberately use living-off-the-land techniques that blend with normal administrative operations, and most OT environments lack the behavioural baseline monitoring needed to identify subtle anomalies over extended timeframes.",
-      "IT/OT convergence security is accelerating as industrial organisations adopt cloud-connected IoT sensors, edge computing, and digital twin technologies, but the security architecture for converged environments remains immature. Traditional Purdue model segmentation assumes clear boundaries between IT and OT zones, yet modern IIoT deployments create data flows that bypass these boundaries entirely -- sensor data streaming directly to cloud analytics platforms, remote maintenance via vendor cloud portals, and AI-driven process optimisation that requires bidirectional communication. Emerging reference architectures from ISA/IEC 62443 and NIST are adapting but lagging behind deployment reality.",
-      "OT asset visibility and inventory remains a fundamental gap in most industrial environments. Surveys consistently find that organisations are unaware of 20-40% of the devices connected to their OT networks, including legacy PLCs, unmanaged switches, and vendor-installed remote access devices. Passive network discovery tools have improved significantly, but many ICS protocols do not support passive identification, and active scanning of production OT networks remains risky due to the fragility of legacy controllers.",
-      "ICS-specific detection and response capabilities are maturing rapidly but still require specialised expertise that is in critically short supply. Fewer than 5,000 professionals globally hold both OT engineering and cybersecurity qualifications sufficient to perform ICS incident response. Tools like Dragos and Claroty provide OT-aware detection, but interpreting alerts in the context of physical process behaviour requires domain knowledge that cannot be automated, and the consequence of a wrong containment decision in OT can be physical damage or safety incidents.",
-      "Remote OT access security has become a permanent architectural concern since the pandemic normalised remote maintenance of industrial systems. Vendor remote access to PLCs and DCS systems, which was previously tightly controlled through on-site visits, is now routinely provided via cloud-based remote access platforms with varying security postures. Standardised approaches to secure remote OT access -- including jump server architectures, session recording, just-in-time access provisioning, and MFA for industrial remote sessions -- are emerging but adoption is inconsistent, particularly among smaller equipment vendors."
+      "NIST published a draft of SP 800-82 Revision 4 in September 2026, and comments closed on 30 November. It adds cloud and industrial internet of things, more building, water, rail and maritime systems, and advice on zero trust and on protecting management functions. Revision 3 is still the current edition.",
+      "The EU's Machinery Regulation applies from 20 January 2027. New machinery has to stay safe when another device connects to it. Where the risk calls for it, its control system has to withstand attacks that the maker could reasonably foresee. Ask for the evidence when you buy.",
+      "Since 11 September 2026 the EU's Cyber Resilience Act has required makers to report flaws under active attack, with a first warning within 24 hours. Expect more notices about controllers, and have someone ready to act on them.",
+      "The UK's Cyber Security and Resilience Bill has passed both Houses, and on 24 December 2026 it awaited Royal Assent. It updates the NIS Regulations 2018. Most of its new duties wait for further regulations.",
+      "If you move a SCADA server to the cloud or add AI to control software, keep the limits in the controller and the safety system independent of both. Prove that the plant can run when the cloud connection is lost."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-82 Rev 3: Guide to Operational Technology (OT) Security",
+      "title": "NIST SP 800-82 Rev. 3: Guide to Operational Technology (OT) Security",
       "url": "https://csrc.nist.gov/pubs/sp/800/82/r3/final",
-      "note": "The primary NIST guidance for securing ICS and OT environments. Covers ICS architecture, threats, vulnerabilities, risk management, and security controls with OT-specific tailoring guidance."
+      "note": "The main public guide: system types, architectures, and NIST SP 800-53 controls adapted to them. Current edition, September 2023. The page links to the draft of Revision 4."
     },
     {
-      "title": "IEC 62443: Industrial Communication Networks - Network and System Security",
-      "url": "https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series-of-standards",
-      "note": "The international standard series for industrial automation and control system cybersecurity. Defines security levels, zones, conduits, and requirements for asset owners, integrators, and component suppliers."
+      "title": "ISA/IEC 62443 series of standards",
+      "url": "https://www.isa.org/standards/isa-62443-series-of-standards",
+      "note": "The industry's own standards for owners, integrators and makers. The parts that matter most here: 2-4 for integrators, 3-2 for zones, 3-3:2013 for system requirements and 4-1 for secure development. They are paid documents. IEC's own second edition of 2-4 dates from 2023."
+    },
+    {
+      "title": "IEC 61511-1:2016+AMD1:2017: Safety instrumented systems for the process industry",
+      "url": "https://webstore.iec.ch/en/publication/61289",
+      "note": "The standard for designing and running a safety system in a process plant. A paid document; the page shows its scope and status."
+    },
+    {
+      "title": "Canadian Centre for Cyber Security: Joint guidance on the principles of operational technology cyber security",
+      "url": "https://www.cyber.gc.ca/en/news-events/joint-guidance-principles-operational-technology-cyber-security",
+      "note": "Six principles from agencies in several countries, with safety as the first. Use them to test a decision with managers."
+    },
+    {
+      "title": "NCSC: Secure connectivity principles for operational technology",
+      "url": "https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity",
+      "note": "Eight principles from January 2026: connections opened from inside the plant, a DMZ, limits on protocols, and an isolation plan."
+    },
+    {
+      "title": "Canadian Centre for Cyber Security: Malcode affecting Triconex industrial safety controllers",
+      "url": "https://www.cyber.gc.ca/en/alerts-advisories/malcode-affecting-triconex-industrial-safety-controllers",
+      "note": "The maker's rules after the Triton attack: isolated safety network, locked cabinets, key out of the program position, and an alarm when it's turned."
+    },
+    {
+      "title": "NIST SP 1334: Reducing the Cybersecurity Risks of Portable Storage Media in OT Environments",
+      "url": "https://csrc.nist.gov/pubs/sp/1334/final",
+      "note": "Procedural, physical and technical controls for USB sticks, disks and other media used in a plant. September 2025."
+    },
+    {
+      "title": "CISA and FBI: Considerations for Critical Infrastructure Operators Working With Third-Party ICS Integrators",
+      "url": "https://www.cisa.gov/resources-tools/resources/considerations-critical-infrastructure-operators-working-third-party-ics-integrators",
+      "note": "What to put in an integrator's contract, what inventory to ask for, and why to keep offline copies and manual operation. September 2026."
+    },
+    {
+      "title": "CERT Polska: Energy Sector Incident Report, 29 December 2025",
+      "url": "https://cert.pl/en/posts/2026/01/incident-report-energy-sector-2025/",
+      "note": "How an attack on more than 30 wind and solar sites damaged controllers, with a link to the full technical report."
+    },
+    {
+      "title": "CISA AA26-097A: Iranian-Affiliated Cyber Actors Exploit Programmable Logic Controllers",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-097a",
+      "note": "How exposed controllers were changed in 2026, and what to check: internet exposure, mode switch, running program and offline copies."
+    },
+    {
+      "title": "US Chemical Safety Board: Safety Digest on startups and shutdowns",
+      "url": "https://www.csb.gov/assets/1/17/csb_start_shut_02.pdf",
+      "note": "Three accidents during startup or shutdown, and what they teach. It explains why a restart for a patch has to be planned."
+    },
+    {
+      "title": "HSE: Cyber security",
+      "url": "https://www.hse.gov.uk/eci/cyber-security.htm",
+      "note": "How the British safety regulator treats the security of control systems at major hazard sites, with the law and standards it refers to."
+    },
+    {
+      "title": "European Commission: Machinery",
+      "url": "https://single-market-economy.ec.europa.eu/sectors/mechanical-engineering/machinery_en",
+      "note": "The Machinery Regulation (EU) 2023/1230, what it changes and its start on 20 January 2027."
     },
     {
       "title": "MITRE ATT&CK for ICS",
       "url": "https://attack.mitre.org/matrices/ics/",
-      "note": "Threat-informed knowledge base of adversary tactics and techniques specific to ICS. Essential for understanding real-world attack patterns and building detection capabilities aligned to observed ICS threats."
-    },
-    {
-      "title": "CISA ICS-CERT Advisories",
-      "url": "https://www.cisa.gov/news-events/ics-advisories",
-      "note": "US government source for ICS vulnerability advisories, security alerts, and technical guidance. Covers all major ICS vendors and provides mitigation recommendations."
-    },
-    {
-      "title": "Dragos Year in Review: ICS/OT Cybersecurity Report",
-      "url": "https://www.dragos.com/year-in-review/",
-      "note": "Annual industry report on ICS/OT threat landscape, including active threat groups, vulnerability trends, and incident response findings from real-world OT engagements."
-    },
-    {
-      "title": "SANS ICS Security Resources",
-      "url": "https://www.sans.org/industrial-control-systems-security/",
-      "note": "Training courses, white papers, and community resources for ICS security practitioners. Includes the GICSP certification and regular ICS-focused webcasts."
-    },
-    {
-      "title": "NERC CIP Standards",
-      "url": "https://www.nerc.com/pa/Stand/Pages/CIPStandards.aspx",
-      "note": "Mandatory cybersecurity standards for the North American bulk electric system. While sector-specific, the CIP framework provides a mature model for critical infrastructure protection applicable as reference to other sectors."
+      "note": "How real attacks on control systems work, step by step. Use it to check which steps your sensors would see."
     }
   ],
   "relatedPatterns": [
+    "SP-016",
     "SP-017",
-    "SP-025"
+    "SP-031",
+    "SP-036",
+    "SP-038",
+    "SP-042",
+    "SP-056"
   ],
   "relatedPatternNames": [
+    "DMZ Module",
     "Secure Network Zone Module",
-    "Advanced Monitoring and Detection"
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Backup and Recovery Vault"
   ],
-  "threats": [
-    {
-      "id": "T-IC-001",
-      "name": "Targeted ICS Malware (Stuxnet, TRITON, Industroyer-class)",
-      "mitigatedBy": [
-        "SI-03",
-        "SI-07",
-        "CM-02",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-IC-002",
-      "name": "Process Integrity Manipulation (Setpoint Tampering, Logic Bombs)",
-      "mitigatedBy": [
-        "CM-03",
-        "CM-05",
-        "CA-07",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-IC-003",
-      "name": "IT-to-OT Lateral Movement",
-      "mitigatedBy": [
-        "SC-07",
-        "AC-03",
-        "AC-17",
-        "IA-02"
-      ]
-    },
-    {
-      "id": "T-IC-004",
-      "name": "Industrial Protocol Exploitation (Modbus, DNP3 Command Injection)",
-      "mitigatedBy": [
-        "SC-07",
-        "SC-08",
-        "CA-07",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-IC-005",
-      "name": "Ransomware Targeting OT Systems (EKANS/Snake, ICS-aware Variants)",
-      "mitigatedBy": [
-        "CP-09",
-        "CP-10",
-        "SI-03",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-IC-006",
-      "name": "Unauthorised Remote Maintenance Access",
-      "mitigatedBy": [
-        "AC-17",
-        "MA-04",
-        "IA-02",
-        "AC-06"
-      ]
-    },
-    {
-      "id": "T-IC-007",
-      "name": "Supply Chain Compromise (Firmware Tampering, Counterfeit Components)",
-      "mitigatedBy": [
-        "SI-02",
-        "SI-05",
-        "CM-02",
-        "PE-03"
-      ]
-    },
-    {
-      "id": "T-IC-008",
-      "name": "Physical Tampering at Remote Unmanned Facilities",
-      "mitigatedBy": [
-        "PE-03",
-        "PE-04",
-        "PE-06",
-        "IA-03"
-      ]
-    },
-    {
-      "id": "T-IC-009",
-      "name": "Rogue Wireless Access Points in OT Environments",
-      "mitigatedBy": [
-        "AC-18",
-        "PE-03",
-        "CA-07",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-IC-010",
-      "name": "Exploitation of Unpatched Legacy ICS Components",
-      "mitigatedBy": [
-        "RA-05",
-        "SI-02",
-        "CM-07",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-IC-011",
-      "name": "Living-off-the-Land in OT Networks (Volt Typhoon-class APT)",
-      "mitigatedBy": [
-        "CA-07",
-        "AU-02",
-        "SI-04",
-        "AC-06"
-      ]
-    },
-    {
-      "id": "T-IC-012",
-      "name": "ICS-Specific Attack Toolkits (PIPEDREAM/INCONTROLLER, COSMICENERGY)",
-      "mitigatedBy": [
-        "SC-07",
-        "SI-03",
-        "SI-07",
-        "CM-02"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-016": "SP-016 builds the DMZ: its two boundaries, its servers and their administration. This pattern says what crosses the one between a plant and its office, and in which direction.",
+    "SP-017": "SP-017 shows how to build a network zone. This pattern says which zones a plant needs and what goes in each.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says what to watch in a plant, and that the shift is called before anyone acts.",
+    "SP-036": "SP-036 runs any incident and gives the reporting deadlines. In a plant, equipment comes off its automatic isolation list. The shift supervisor decides about anything that touches the process, and joins the process safety engineer in approving a restart.",
+    "SP-038": "SP-038 sets the fix times. The control network and the safety system are its exception: isolate first, and patch when it is safe. The office and the DMZ keep to its times, apart from the test bench.",
+    "SP-042": "SP-042 assesses and manages suppliers of every kind. This pattern adds what to check when their parts, files and people arrive at a plant.",
+    "SP-056": "SP-056 keeps copies where an attacker can't change them. This pattern says what to copy in a plant and how to load it safely."
+  },
   "controls": [
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-17",
       "name": "Remote Access",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-18",
       "name": "Wireless Access",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "CA-02",
-      "name": "Control Assessments",
-      "family": "CA",
-      "emphasis": "standard"
-    },
-    {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
-      "family": "CA",
-      "emphasis": "critical"
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-02",
       "name": "Baseline Configuration",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-04",
+      "name": "Impact Analyses",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-05",
       "name": "Access Restrictions for Change",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-07",
       "name": "Least Functionality",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CP-02",
       "name": "Contingency Plan",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CP-09",
       "name": "System Backup",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CP-10",
       "name": "System Recovery and Reconstitution",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-03",
       "name": "Device Identification and Authentication",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "IR-02",
-      "name": "Incident Response Training",
-      "family": "IR",
-      "emphasis": "standard"
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IR-05",
-      "name": "Incident Monitoring",
+      "id": "IR-06",
+      "name": "Incident Reporting",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IR-07",
-      "name": "Incident Response Assistance",
-      "family": "IR",
-      "emphasis": "standard"
-    },
-    {
-      "id": "MA-02",
-      "name": "Controlled Maintenance",
+      "id": "MA-03",
+      "name": "Maintenance Tools",
       "family": "MA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "MA-04",
       "name": "Nonlocal Maintenance",
       "family": "MA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "MP-07",
+      "name": "Media Use",
+      "family": "MP",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PE-03",
       "name": "Physical Access Control",
       "family": "PE",
-      "emphasis": "important"
-    },
-    {
-      "id": "PE-04",
-      "name": "Access Control for Transmission",
-      "family": "PE",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "PE-06",
       "name": "Monitoring Physical Access",
       "family": "PE",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SC-09",
-      "name": "Transmission Confidentiality",
+      "id": "SC-32",
+      "name": "System Partitioning",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
-      "id": "SC-23",
-      "name": "Session Authenticity",
+      "id": "SC-51",
+      "name": "Hardware-based Protection",
       "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-02",
       "name": "Flaw Remediation",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-03",
       "name": "Malicious Code Protection",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SI-05",
-      "name": "Security Alerts, Advisories, and Directives",
-      "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-10",
       "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-03",
+      "name": "Supply Chain Controls and Processes",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-05",
+      "name": "Acquisition Strategies, Tools, and Methods",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SR-11",
+      "name": "Component Authenticity",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "AC": 4,
-    "AU": 1,
-    "CA": 2,
-    "CM": 4,
-    "CP": 3,
-    "IA": 2,
-    "IR": 4,
+    "AC": 5,
+    "AU": 2,
+    "CM": 6,
+    "CP": 4,
+    "IA": 4,
+    "IR": 2,
     "MA": 2,
-    "PE": 3,
+    "MP": 1,
+    "PE": 2,
     "RA": 2,
-    "SC": 4,
-    "SI": 6
+    "SA": 1,
+    "SC": 5,
+    "SI": 6,
+    "SR": 3
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-IC-013",
+      "name": "The safety system is altered or switched off",
+      "description": "An attacker who reaches the control network goes on to reprogram the safety controller, as those behind the Triton malware tried in 2017. Or someone sets a bypass for a repair and forgets it. The process can then become dangerous with nothing to stop it. The safety system has its own network and workstation, and a turned key or a bypass keeps an alarm on in the control room.",
+      "mitigatedBy": [
+        "SC-32",
+        "SC-51",
+        "SC-07",
+        "CM-03",
+        "CM-05",
+        "CM-04",
+        "MP-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker can still use the safety workstation while the key is turned for a change, so two people attend and test the function afterwards. A bypass removes one protection for as long as it lasts."
+    },
+    {
+      "id": "T-IC-001",
+      "name": "Malware changes a controller's program unnoticed",
+      "description": "The malware waits on an engineering workstation, alters the program it sends to a controller, and shows operators normal readings, as Stuxnet did. Files are scanned before they reach the workstation. The running program is compared with the approved copy, and field gauges are compared with the screens.",
+      "mitigatedBy": [
+        "SI-07",
+        "CM-02",
+        "CM-03",
+        "SI-03",
+        "MP-07",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The change works until the next comparison. The limits in the safety system hold in the meantime.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-014",
+      "name": "An infected USB stick or laptop enters the plant",
+      "description": "A contractor brings a stick that was last used elsewhere, and its malware enters without crossing a firewall. Sticks stop at the intake station, and plant computers refuse unknown ones. Visiting engineers use the plant's laptop, or have their own checked first.",
+      "mitigatedBy": [
+        "MP-07",
+        "MA-03",
+        "SI-03",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A scanner misses malware that nobody has seen before. The bench test gives a second chance to notice it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1091"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1200"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-002",
+      "name": "A process limit or program is changed without approval",
+      "description": "Someone with access raises a limit or edits a program, by mistake or on purpose, and the plant runs outside its safe range. Operators can't change programs, each change needs a ticket and a safety review, and the comparison shows any change that has none.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-05",
+        "CM-04",
+        "AC-03",
+        "AC-06",
+        "SI-10",
+        "SI-07",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An authorised engineer can still make a harmful change that passes review.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-003",
+      "name": "An intruder moves from the office to the plant",
+      "description": "A phishing message gives an attacker the office network, and they look for a way on to the controllers. No connection from the office reaches the control network, the plant has a sign-in of its own, and the DMZ holds only a copy of the data.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-04",
+        "IA-02",
+        "IA-05",
+        "CM-07",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in the boundary firewall itself can open the route. Its fixes keep to SP-038's times.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-004",
+      "name": "False commands reach a controller",
+      "description": "An attacker on the control network sends a valid Modbus command, and the controller obeys because the protocol has no sign-in. Only listed stations may write, a firewall checks the command, and the controller holds its own limits. Links from remote sites are encrypted.",
+      "mitigatedBy": [
+        "SI-10",
+        "IA-03",
+        "AC-03",
+        "SC-07",
+        "SC-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A command from a compromised operator station comes from a listed address. The limits and the safety system remain."
+    },
+    {
+      "id": "T-IC-015",
+      "name": "Control traffic is flooded or delayed",
+      "description": "A broken device, a loop or an attacker fills the network, and operators lose sight of the process. Traffic between cells is limited, the rate towards controllers is capped, and each part has an agreed safe state for when its link fails.",
+      "mitigatedBy": [
+        "SC-05",
+        "SC-07",
+        "SI-17",
+        "CP-02",
+        "CP-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some old controllers stop responding under very little traffic. Keep other devices off their segment.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1498"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-005",
+      "name": "Ransomware stops production",
+      "description": "Malware encrypts the office servers, and then the operator stations or the systems that production depends on. The plant can cut its links and run alone. Programs and screens are restored from copies that were never connected.",
+      "mitigatedBy": [
+        "SC-07",
+        "CP-09",
+        "CP-10",
+        "CP-02",
+        "SI-03",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Production may still stop if orders, labels or shipping depend on the office.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1486"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1489"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1490"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-012",
+      "name": "Controllers are wiped or their firmware destroyed",
+      "description": "The attacker loads damaged firmware or deletes files, and the equipment can't be started or reached. In December 2025 this was done in Poland, in an attack on more than 30 sites in one day. Default passwords are replaced, access is limited to the engineering workstation, and spares can be rebuilt from offline copies. A prompt report lets the authorities warn other sites.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-02",
+        "SC-07",
+        "CM-07",
+        "CP-09",
+        "CP-10",
+        "SI-07",
+        "IR-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A controller with destroyed firmware may have to be replaced, and many sites at once can use up the spares.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1495"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.001"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-006",
+      "name": "A remote support account is misused",
+      "description": "An attacker takes over a supplier's account, or a supplier's engineer connects at the wrong moment. Every session ends at the gateway and needs a second factor. The control room opens each one, and someone on site watches.",
+      "mitigatedBy": [
+        "MA-04",
+        "AC-17",
+        "IA-02",
+        "AC-06",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A supplier's own compromised computer can still act inside an approved session.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-007",
+      "name": "Tampered firmware or a counterfeit part is installed",
+      "description": "An update is altered at the maker, or a cheap spare turns out to be a copy. Terms of purchase name approved sources. Signatures, seals and serial numbers are checked on arrival, and each update runs on the bench before it goes to the plant.",
+      "mitigatedBy": [
+        "SR-03",
+        "SR-05",
+        "SR-11",
+        "SI-07",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An update that the maker signed after an intrusion passes every check. The bench may show it, and may not.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.003"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-008",
+      "name": "Equipment at an unstaffed site is tampered with",
+      "description": "Someone cuts a lock at a pumping station and plugs a laptop into the cabinet. A door alarm reaches the control room, the site's link ends at a firewall, and its programs are compared after any visit.",
+      "mitigatedBy": [
+        "PE-03",
+        "PE-06",
+        "IA-03",
+        "SC-07",
+        "SI-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The intruder controls that one site until someone arrives.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1200"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-009",
+      "name": "A wireless or cloud link bypasses the DMZ",
+      "description": "A new sensor sends its data straight to its maker's cloud over a mobile network, or someone adds an access point for convenience. Purchase terms rule it out, surveys look for radio signals, and device data leaves through the broker.",
+      "mitigatedBy": [
+        "AC-18",
+        "AC-04",
+        "SC-07",
+        "SR-05",
+        "CM-08",
+        "IA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A hidden modem inside bought equipment is hard to find. Ask the maker, and open the cabinet.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1669"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-010",
+      "name": "A known flaw in an old controller is used",
+      "description": "A controller has a public flaw and can't be patched before the next stop, or ever. The route to the flaw is blocked, unused services are off, and the device list shows where every affected unit is.",
+      "mitigatedBy": [
+        "SI-02",
+        "RA-05",
+        "SC-07",
+        "CM-07",
+        "CM-08",
+        "SA-22",
+        "RA-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The flaw stays until the patch or the replacement. Someone already inside the same segment can use it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-011",
+      "name": "An intruder stays hidden with ordinary tools",
+      "description": "A patient attacker uses real accounts and the tools that administrators use, and waits for months to act. Plant traffic is regular, so a new connection or an unusual login stands out. The shift knows whether anyone planned it.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-02",
+        "AU-06",
+        "IA-02",
+        "IA-05",
+        "AC-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone who only listens and changes nothing is very hard to see.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1218"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059"
+        }
+      ]
+    },
+    {
+      "id": "T-IC-016",
+      "name": "The response to an attack causes harm",
+      "description": "Security staff or an automatic tool disconnect a suspect controller, and the process it was cooling overheats. Or the plant restarts before anyone has proved the safety system. The isolation order was agreed with the process safety engineer, no tool isolates plant equipment by itself, and the shift decides. Both teams have practised the plan.",
+      "mitigatedBy": [
+        "IR-04",
+        "SI-17",
+        "CP-02",
+        "CP-04",
+        "CP-10",
+        "CM-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A drill never covers every state the process can be in."
+    }
+  ]
 }

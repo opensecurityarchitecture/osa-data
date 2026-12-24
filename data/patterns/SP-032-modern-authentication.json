@@ -3,457 +3,1607 @@
   "id": "SP-032",
   "slug": "modern-authentication",
   "title": "Modern Authentication",
-  "description": "Enterprise authentication architecture pattern covering directory services, federation, and token-based authentication using OIDC, OAuth 2.0, and JWT. Provides a worked example of end-to-end authentication flow from user login through token issuance, validation, and session management. Maps 33 NIST 800-53 controls across identity, access, and cryptographic domains.",
+  "description": "Enterprise authentication architecture pattern covering directory services, federation, and token-based authentication using OIDC, OAuth 2.0, and JWT. It follows one sign-in from the person to the identity provider, the application and the API, and says who checks each token and where it is kept. Maps 42 NIST 800-53 controls to protecting the identity provider, conditional access, partners, old protocols, sign-out and outages. Use it when many applications share one sign-in, or when you are moving them there.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-032",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Identity and Access Management",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-07",
-    "dateModified": "2026-02-07",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from implementing enterprise authentication across financial services, where legacy LDAP/Kerberos environments were migrated to modern OIDC/OAuth 2.0 federation. Informed by deploying identity platforms serving millions of users with strict regulatory requirements for authentication strength, session management, and audit trails."
+    "provenance": "Derived from implementing enterprise authentication across financial services, where legacy LDAP/Kerberos environments were migrated to modern OIDC/OAuth 2.0 federation. Informed by deploying identity platforms serving millions of users with strict regulatory requirements for authentication strength, session management, and audit trails. Rebuilt as a model in December 2026 against RFC 9700, RFC 10017 and RFC 10027 for OAuth 2.0, OpenID Connect Core 1.0, FAPI 2.0 and NIST SP 800-63-4."
   },
   "diagram": {
-    "svg": "/images/sp-032-modern-authentication.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-032-modern-authentication.svg"
   },
-  "content": {
-    "description": "Modern Authentication replaces the patchwork of proprietary authentication mechanisms that accumulated over decades with a coherent, standards-based architecture. At its core, the pattern separates the concerns of identity assertion (who are you?), authentication (prove it), authorisation (what can you access?), and session management (how long does that proof last?) into distinct, interoperable components.\n\nThe architecture centres on an Identity Provider (IdP) that serves as the single source of authentication truth. Users authenticate once against the IdP using strong credentials, and the IdP issues cryptographically signed tokens that downstream applications and APIs validate independently. This eliminates the anti-pattern of every application maintaining its own user database and password store.\n\nThree protocols form the foundation. OpenID Connect (OIDC) provides identity assertion on top of OAuth 2.0, giving applications a standardised way to verify user identity and receive basic profile claims. OAuth 2.0 handles delegated authorisation, allowing users to grant applications scoped access to resources without sharing credentials. JSON Web Tokens (JWT) provide the token format: self-contained, signed, optionally encrypted, and verifiable without calling back to the issuer.\n\nA worked example illustrates the complete flow. A user accesses a web application. The application redirects to the corporate IdP. The IdP challenges with MFA (something the user knows plus a FIDO2 security key). On success, the IdP issues an ID token (identity claims), an access token (authorisation claims with scoped permissions), and a refresh token (for session continuation without re-authentication). The application validates the ID token signature, extracts claims, creates a local session, and uses the access token to call backend APIs. Each API validates the access token independently, checks scopes and expiry, and enforces authorisation. When the access token expires, the application uses the refresh token to obtain a new one without interrupting the user. When the refresh token expires or is revoked, the user must re-authenticate.\n\nThis pattern applies whether your directory is Azure AD, Okta, on-premises Active Directory with ADFS federation, or any OIDC-compliant provider. The principles are protocol-level, not vendor-specific.",
-    "keyControlAreas": [
-      "Identity Provider and Directory Services (IA-02, IA-04, IA-05, IA-08, IA-12, AC-02): The Identity Provider is the trust anchor. IA-02 mandates identification and authentication for all organisational users, implemented through the IdP as the single authentication gateway. IA-04 governs identifier management: user identifiers must be unique, non-reusable, and tied to verified identities through lifecycle management (provisioning from HR systems, automatic deprovisioning on termination). IA-05 controls authenticator management: password policies (length, complexity, breach-list checking), MFA token lifecycle, certificate management, and FIDO2 credential registration. IA-08 extends authentication to non-organisational users through federation: partners, contractors, and customers authenticate against their own IdPs with trust established through metadata exchange and certificate pinning. IA-12 provides identity proofing for initial enrollment: verifying that the person requesting an account is who they claim to be, using a combination of document verification, knowledge-based verification, and in-person or video proofing. AC-02 manages the account lifecycle: joiner-mover-leaver processes automated through SCIM provisioning from HR systems to the IdP and downstream applications.",
-      "Token Architecture and Cryptographic Security (SC-12, SC-13, SC-23, SC-08, IA-09): Tokens are the currency of modern authentication and must be cryptographically sound. SC-12 governs cryptographic key establishment and management for token signing: RSA or ECDSA key pairs for JWT signatures, key rotation schedules, and secure key storage in HSMs or cloud KMS. SC-13 mandates approved cryptographic mechanisms: RS256/ES256 for token signatures, AES-256 for token encryption (JWE) when tokens contain sensitive claims. SC-23 ensures session authenticity through token validation: signature verification, issuer validation, audience restriction, expiry checking, and nonce verification to prevent replay. SC-08 protects tokens in transit with TLS 1.2+ for all authentication flows -- tokens must never traverse unencrypted channels. IA-09 provides service identification and authentication: API-to-API authentication using client credentials flow with signed JWTs (private_key_jwt), eliminating shared secrets between services. Implementation must address token storage: access tokens in memory only (never localStorage for SPAs), refresh tokens in secure HTTP-only cookies or backend session stores, and ID tokens validated then discarded.",
-      "OAuth 2.0 Flows and Authorisation (AC-03, AC-06, AC-17, AC-21, AC-01): OAuth 2.0 provides granular, delegated authorisation. AC-03 enforces access based on token scopes and claims rather than network position. AC-06 implements least privilege through minimal scope grants: applications request only the scopes they need, and the IdP enforces scope consent. AC-17 governs remote access: OAuth 2.0 replaces VPN-based application access with token-based authorisation that works identically for on-premises and remote users. AC-21 enables controlled information sharing: OAuth scopes define precisely what data can be accessed and shared between systems. AC-01 defines the access control policy that governs scope definitions, consent requirements, and token lifetime policies. The pattern mandates specific flows for specific contexts: authorisation code flow with PKCE for web and mobile applications (never the implicit flow), client credentials flow for service-to-service communication, device authorisation flow for IoT and constrained devices. The deprecated resource owner password credentials flow must not be used -- it requires the application to handle user credentials directly, defeating the purpose of the IdP.",
-      "Session Management and Token Lifecycle (AC-12, AC-07, IA-11, SC-23): Sessions must be managed securely across their lifecycle. AC-12 governs session termination: idle timeout (15 minutes for sensitive applications), absolute timeout (8-12 hours for standard applications), and forced termination on security events (password change, MFA reset, risk signal). AC-07 limits unsuccessful authentication attempts: account lockout or progressive delay after repeated failures, with lockout events fed to the monitoring pipeline. IA-11 provides re-authentication: step-up authentication when accessing sensitive resources within an active session, triggered by risk signals or resource sensitivity. SC-23 ensures session tokens cannot be forged, replayed, or hijacked. Token lifetimes must be appropriate: access tokens short-lived (5-15 minutes), refresh tokens longer (hours to days depending on risk), ID tokens single-use for authentication. Refresh token rotation (one-time use with automatic reissuance) prevents token theft from granting persistent access. Global sign-out must propagate across all relying parties through back-channel logout or token revocation.",
-      "Federation and Multi-Domain Trust (IA-08, IA-04, SC-12, AC-03, SA-09): Federation enables authentication across organisational boundaries without credential sharing. IA-08 provides the control basis for non-organisational user authentication through federated IdPs: SAML 2.0 for legacy enterprise federation, OIDC for modern web-based federation. IA-04 manages federated identifiers: mapping external identities to internal representations, handling name collisions, and maintaining the binding between federated and local accounts. SC-12 establishes the cryptographic trust: metadata exchange, certificate validation, and trust anchor management for federated IdPs. AC-03 enforces access policies that account for federation context: claims from external IdPs may be mapped to different privilege levels than internal authentication. SA-09 governs the external services (federated IdPs) that the organisation depends on: ensuring SLAs, security requirements, and incident notification obligations are contractually defined. Trust must be explicitly configured per federation partner -- never configure wildcard or open federation.",
-      "Audit, Compliance, and Monitoring (AU-02, AU-03, AU-06, AU-12, CA-07): Every authentication event must be auditable. AU-02 defines auditable events: successful and failed authentications, MFA challenges and results, token issuance and revocation, session creation and termination, consent grants, account lifecycle events, and administrative actions on the IdP. AU-03 specifies record content: user identifier, source IP, device fingerprint, authentication method used, result, timestamp, and relying party. AU-06 mandates analysis: detecting brute force attacks, credential stuffing, anomalous authentication patterns (impossible travel, unusual hours, new devices), and token abuse. AU-12 ensures audit records are generated at the IdP, at relying parties during token validation, and at APIs during access token verification. CA-07 provides continuous monitoring of the authentication infrastructure: IdP availability, certificate expiry, key rotation compliance, and detection of authentication anomalies.",
-      "Migration from Legacy Authentication (IA-02, IA-05, PL-02, CM-03, SA-08): Most organisations are migrating, not building greenfield. IA-02 must be maintained throughout migration: dual authentication paths (legacy and modern) during transition, with controls to prevent regression to weaker mechanisms. IA-05 manages authenticator migration: LDAP passwords may need to be re-established through verified password reset rather than migration of password hashes (which may use deprecated algorithms). PL-02 documents the migration plan including interim architectures, rollback procedures, and acceptance criteria for each migration phase. CM-03 controls configuration changes during migration: IdP configuration is infrastructure-as-code, version-controlled, and peer-reviewed. SA-08 applies security engineering principles: fail-closed design (if the IdP is unreachable, deny access rather than bypass authentication), defence in depth (validate tokens at every layer, not just the edge), and minimal trust (verify every claim, trust no input)."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Separate admin accounts, FIDO2 MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "platform",
+        "name": "Identity platform",
+        "trust": "Tier 0: can issue a token for anyone",
+        "icon": "osa_server_identity",
+        "protected": true
+      },
+      {
+        "id": "users",
+        "name": "People and partners",
+        "trust": "Unverified until sign-in is complete",
+        "icon": "osa_user_large_group"
+      },
+      {
+        "id": "apps",
+        "name": "Applications",
+        "trust": "Relying parties: check every token",
+        "icon": "osa_server_application"
+      },
+      {
+        "id": "legacy",
+        "name": "Legacy systems",
+        "trust": "Reached through the gateway only",
+        "icon": "osa_server"
+      }
     ],
-    "assumptions": "The organisation has or will deploy an OIDC-compliant Identity Provider (Azure AD, Okta, Auth0, Keycloak, or similar). Applications can be modified or configured to support OIDC/OAuth 2.0 authentication (either natively or through reverse proxy/gateway). Network connectivity exists between applications and the IdP with acceptable latency for authentication flows. A directory service (Active Directory, LDAP, or cloud directory) exists as the authoritative user store. The organisation has defined authentication strength requirements per application or data classification. PKI or KMS capability exists for managing token signing keys.",
-    "typicalChallenges": "Legacy applications that only support LDAP bind or NTLM authentication cannot directly consume OIDC tokens and require authentication proxies or gateway translation layers, adding latency and complexity. Migrating from per-application password databases to centralised IdP requires coordinated password resets and user communication. JWT token size grows with claims and can exceed HTTP header limits in complex authorisation scenarios, requiring claims filtering or reference tokens. Refresh token security is frequently misunderstood: storing refresh tokens in browser localStorage is a common vulnerability that enables persistent account takeover through XSS. Session management across multiple single-page applications sharing an IdP creates complex logout propagation challenges. Service-to-service authentication with client credentials generates long-lived tokens that, if leaked, provide persistent access -- short token lifetimes and certificate-bound tokens mitigate this but add operational complexity. Multi-cloud environments may require multiple IdP instances or complex federation topologies. Developers frequently implement OAuth 2.0 incorrectly: skipping state parameter validation (CSRF), using the implicit flow for SPAs, or failing to validate token signatures.",
-    "indications": "This pattern applies to any organisation that authenticates users to applications -- effectively universal. It is particularly relevant when: multiple applications maintain separate user databases and password stores (authentication sprawl), the organisation is adopting cloud services and needs SSO across on-premises and cloud, regulatory requirements mandate strong authentication and comprehensive audit trails, the organisation needs to provide authenticated access to external parties (customers, partners, contractors), mobile and API-first architectures require token-based authentication, or the organisation is moving to zero trust and needs identity as the primary security boundary.",
-    "contraIndications": "Organisations with a single monolithic application and no integration requirements may find the overhead of deploying an IdP and implementing OIDC disproportionate -- though even here, modern authentication provides future-proofing. Environments where all applications are air-gapped and users are authenticated purely through physical access controls have different authentication requirements. Industrial control systems and embedded devices that cannot support HTTP-based authentication flows require specialised protocols (see SP-023).",
-    "threatResistance": "Modern Authentication addresses the majority of credential-based attack vectors. Password spraying and credential stuffing are mitigated by centralised authentication with rate limiting, account lockout, and breach-list checking (IA-05, AC-07). Phishing attacks that steal passwords are neutralised when MFA is enforced (IA-02), and fully eliminated when phishing-resistant methods like FIDO2 are used (see SP-033). Token theft is mitigated by short token lifetimes, token binding, refresh token rotation, and secure storage practices (SC-23, AC-12). Session hijacking is addressed through token signature validation, audience restriction, and TLS for all token-bearing requests (SC-08, SC-23). Cross-site request forgery is prevented by OAuth 2.0 state parameter and PKCE (AC-03). Man-in-the-middle attacks on authentication flows are prevented by TLS and token signature validation (SC-08, SC-12). Privilege escalation through token manipulation is prevented by cryptographic signatures that make token tampering detectable (SC-13). Replay attacks are prevented by nonce validation, token expiry, and one-time-use constraints (SC-23). Identity impersonation is mitigated by identity proofing and MFA (IA-12, IA-02)."
+    "components": [
+      {
+        "id": "identity-admin",
+        "name": "Identity Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Operates the identity provider, its keys, its partner connections and its recovery.",
+        "answersFor": [
+          "AC-05",
+          "AC-07",
+          "CM-03",
+          "CM-06",
+          "CM-07",
+          "CP-10",
+          "IA-02",
+          "IA-04",
+          "IA-05",
+          "IA-08",
+          "IA-13",
+          "SC-05",
+          "SC-12",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "architect",
+        "name": "Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Sets the sign-in rules, the token lifetimes and the protocols that applications may use.",
+        "answersFor": [
+          "AC-24",
+          "IA-03",
+          "IA-11",
+          "SC-07",
+          "SC-08",
+          "SC-13",
+          "SC-24"
+        ]
+      },
+      {
+        "id": "app-owner",
+        "name": "Application Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Decides who may use the application, what it may ask for, how work goes on without sign-in and when an old one retires.",
+        "answersFor": [
+          "AC-02",
+          "AC-06",
+          "CM-08",
+          "CP-02",
+          "SA-09",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds the token checks and the session into the application, and tests that they refuse.",
+        "answersFor": [
+          "AC-03",
+          "AC-12",
+          "IA-09",
+          "SA-11",
+          "SC-23",
+          "SC-28",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates unusual sign-ins and revokes stolen sessions and tokens.",
+        "answersFor": [
+          "AT-02",
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-12",
+          "CA-07",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "identity-provider",
+        "name": "Identity provider",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Signs people in and issues the tokens that applications accept."
+      },
+      {
+        "id": "directory",
+        "name": "Directory",
+        "zone": "platform",
+        "kind": "database",
+        "icon": "osa_server_directory",
+        "description": "Holds the accounts and groups that SP-010 keeps up to date.",
+        "partOf": "identity-provider"
+      },
+      {
+        "id": "access-policy",
+        "name": "Access policy",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_policy",
+        "description": "Decides at each sign-in whether to allow, ask for more proof or block.",
+        "partOf": "identity-provider"
+      },
+      {
+        "id": "token-service",
+        "name": "Token service",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "Issues ID, access and refresh tokens, renews access tokens and revokes refresh tokens.",
+        "partOf": "identity-provider"
+      },
+      {
+        "id": "signing-keys",
+        "name": "Signing keys",
+        "zone": "platform",
+        "kind": "data-asset",
+        "icon": "osa_key",
+        "description": "Sign every token, inside hardware that never releases them.",
+        "partOf": "identity-provider"
+      },
+      {
+        "id": "user",
+        "name": "User",
+        "zone": "users",
+        "kind": "actor",
+        "role": "users",
+        "description": "Keeps the passkey safe, and approves only a sign-in that they started."
+      },
+      {
+        "id": "device",
+        "name": "Browser or mobile app",
+        "zone": "users",
+        "kind": "system",
+        "icon": "osa_window",
+        "description": "Shows the sign-in page, holds the passkey and keeps the session cookie."
+      },
+      {
+        "id": "partner-idp",
+        "name": "Partner's identity provider",
+        "zone": "users",
+        "kind": "service",
+        "icon": "osa_supplier",
+        "description": "Signs in the partner's own staff and vouches for them."
+      },
+      {
+        "id": "web-app",
+        "name": "Web application",
+        "zone": "apps",
+        "kind": "service",
+        "icon": "osa_server_web",
+        "description": "Sends people to the identity provider, checks the answer and runs its own session."
+      },
+      {
+        "id": "session-store",
+        "name": "Session store",
+        "zone": "apps",
+        "kind": "database",
+        "icon": "osa_database",
+        "description": "Keeps the tokens on the server, encrypted, one set for each session.",
+        "partOf": "web-app"
+      },
+      {
+        "id": "api",
+        "name": "API",
+        "zone": "apps",
+        "kind": "service",
+        "icon": "osa_api",
+        "description": "Checks the access token on every call and decides what the caller may do."
+      },
+      {
+        "id": "legacy-gateway",
+        "name": "Legacy sign-in gateway",
+        "zone": "apps",
+        "kind": "service",
+        "icon": "osa_server_proxy",
+        "description": "Signs people in for applications that can't, and passes on who they are."
+      },
+      {
+        "id": "legacy-app",
+        "name": "Legacy application",
+        "zone": "legacy",
+        "kind": "system",
+        "icon": "osa_server_application",
+        "description": "Understands only Kerberos, LDAP or a header, and has a date for replacement."
+      }
+    ],
+    "routes": [
+      {
+        "from": "users",
+        "to": "legacy",
+        "through": "legacy-gateway"
+      }
+    ],
+    "map": [
+      "legacy-app legacy-gateway web-app web-app api .",
+      "user device partner-idp identity-provider identity-provider identity-provider",
+      ". developer architect identity-admin app-owner security-operations"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "use",
+        "name": "Sign in and use"
+      },
+      {
+        "id": "operate",
+        "name": "Operate"
+      },
+      {
+        "id": "respond",
+        "name": "Respond and recover"
+      }
+    ],
+    "flows": [
+      {
+        "id": "protect",
+        "phase": "set",
+        "from": "identity-admin",
+        "to": "identity-provider",
+        "does": "Protect the identity provider",
+        "note": "FIDO2 MFA, tier 0 device, two-person change; signing keys in an HSM",
+        "test": "As one administrator, export the signing key, then add a federation trust. Expect both to be refused.",
+        "see": "SP-037",
+        "icon": "osa_chip",
+        "controls": [
+          "SC-12",
+          "AC-05",
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "register",
+        "phase": "set",
+        "from": "app-owner",
+        "to": "identity-provider",
+        "does": "Register the application",
+        "note": "Exact redirect URI, private_key_jwt or mTLS client, admin consent to scopes",
+        "test": "As a user, approve an unlisted app that asks to read mail. Expect a refusal and a request to an administrator.",
+        "icon": "osa_id_card",
+        "controls": [
+          "CM-08",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "legacy-off",
+        "phase": "set",
+        "from": "identity-admin",
+        "to": "identity-provider",
+        "does": "Turn off legacy sign-in",
+        "note": "Password grant, device code, NTLM and plain LDAP bind blocked by default",
+        "test": "Sign in with a password over plain LDAP, then start a device code sign-in. Expect both to be refused.",
+        "icon": "osa_disposal",
+        "controls": [
+          "CM-07",
+          "SA-22",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "request",
+        "phase": "use",
+        "from": "web-app",
+        "to": "identity-provider",
+        "does": "Request a sign-in",
+        "note": "Authorization code with PKCE S256, state and nonce; request pushed (PAR)",
+        "test": "Alter the redirect URI, then leave out the PKCE challenge. Expect an error each time and no code.",
+        "icon": "osa_api",
+        "controls": [
+          "IA-09",
+          "SI-10",
+          "CM-06",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "passkey",
+        "phase": "use",
+        "from": "user",
+        "to": "device",
+        "does": "Sign in with a passkey",
+        "note": "WebAuthn signs for the registered domain only, after a PIN or biometric check",
+        "test": "Open a copy of the sign-in page on another domain. Expect the device to offer no passkey.",
+        "see": "SP-033",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "IA-05"
+        ]
+      },
+      {
+        "id": "evaluate",
+        "phase": "use",
+        "from": "device",
+        "to": "identity-provider",
+        "does": "Check the device and the risk",
+        "note": "Device compliance, sign-in risk and app level: allow, step up or block",
+        "test": "Use a valid passkey on an unmanaged device to open a sensitive application. Expect a refusal and a log entry.",
+        "see": "SP-029",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-24",
+          "IA-03",
+          "IA-11",
+          "AC-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "partner",
+        "phase": "use",
+        "from": "partner-idp",
+        "to": "identity-provider",
+        "does": "Accept a partner's sign-in",
+        "note": "Configured issuer and keys; partner's own domains only, mapped roles",
+        "test": "Have the partner's test system assert an address in your own domain. Expect a refusal.",
+        "icon": "osa_hub",
+        "controls": [
+          "IA-08",
+          "IA-04",
+          "SA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "confirm",
+        "phase": "use",
+        "from": "identity-provider",
+        "to": "web-app",
+        "does": "Confirm the user's identity",
+        "note": "Code and PKCE verifier redeemed; ID token key, alg, iss, aud, exp, nonce checked",
+        "test": "Send an ID token with alg none, then one issued for another application. Expect both to be rejected.",
+        "icon": "osa_certificate",
+        "controls": [
+          "IA-13",
+          "SC-13",
+          "SI-10",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "session",
+        "phase": "use",
+        "from": "web-app",
+        "to": "device",
+        "does": "Start a session",
+        "note": "__Host- cookie, Secure, HttpOnly, SameSite=Strict; tokens stay on the server",
+        "test": "Look in browser storage and read document.cookie after sign-in. Expect no token and no session cookie.",
+        "icon": "osa_clock",
+        "controls": [
+          "SC-23",
+          "SC-28",
+          "AC-12",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "call",
+        "phase": "use",
+        "from": "web-app",
+        "to": "api",
+        "does": "Call the API",
+        "note": "15-minute token, one audience, listed scopes; DPoP or mTLS for sensitive APIs",
+        "test": "Replay a sensitive API's token without its key, then send a valid token to another API. Expect both to be refused.",
+        "see": "SP-030",
+        "icon": "osa_link",
+        "controls": [
+          "AC-03",
+          "IA-09",
+          "IA-13",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "open-legacy",
+        "phase": "use",
+        "from": "device",
+        "to": "legacy-gateway",
+        "does": "Open a legacy application",
+        "note": "OIDC sign-in at the gateway, under the same MFA and device rules",
+        "test": "Open an old application from an unmanaged device. Expect the same refusal as for a new one.",
+        "icon": "osa_window",
+        "controls": [
+          "AC-24",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "pass-on",
+        "phase": "use",
+        "from": "legacy-gateway",
+        "to": "legacy-app",
+        "does": "Pass on the user's identity",
+        "note": "Constrained Kerberos delegation or signed header; mTLS; other sources blocked",
+        "test": "Connect to the old application around the gateway with a forged identity header. Expect no connection.",
+        "icon": "osa_certificate",
+        "controls": [
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "operate",
+        "from": "identity-provider",
+        "to": "security-operations",
+        "does": "Report sign-ins and changes",
+        "note": "SIEM alert on new trust, key, consent grant or emergency account sign-in",
+        "test": "Grant a test application a new scope. Expect an alert that names the application, the scope and the approver.",
+        "see": "SP-031",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "SI-04",
+          "CA-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "revoke",
+        "phase": "respond",
+        "from": "security-operations",
+        "to": "identity-provider",
+        "does": "Revoke sessions and tokens",
+        "note": "Refresh tokens and sign-in session revoked; sign-in methods reviewed",
+        "test": "Revoke a test user's sign-in, then use the old refresh token and open a new application. Expect an error, then a sign-in page.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "AC-12",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "end",
+        "phase": "respond",
+        "from": "identity-provider",
+        "to": "web-app",
+        "does": "End the application sessions",
+        "note": "OIDC back-channel logout or CAEP session-revoked event; signature checked",
+        "test": "Disable a test user who has an application open. Expect the next page to ask for a sign-in.",
+        "see": "SP-044",
+        "icon": "osa_door",
+        "controls": [
+          "AC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "restore",
+        "phase": "respond",
+        "from": "identity-admin",
+        "to": "identity-provider",
+        "does": "Restore sign-in after an outage",
+        "note": "Two emergency accounts outside federation, tested every 90 days",
+        "test": "In a drill, turn off federation and the device check. Expect an emergency account to sign in and raise an alert.",
+        "see": "SP-056",
+        "icon": "osa_server_identity",
+        "controls": [
+          "CP-02",
+          "CP-10",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "Each box is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps protect the identity provider, register applications and block old protocols. The next follow one sign-in from the person to the application, the API and an old application behind its gateway. The last ones report, revoke and restore. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Modern Authentication replaces the patchwork of proprietary authentication mechanisms that accumulated over decades with a coherent, standards-based architecture. At its core, the pattern separates the concerns of identity assertion (who are you?), authentication (prove it), authorisation (what can you access?), and session management (how long does that proof last?) into distinct, interoperable components.\n\nThe identity provider signs people in, and applications never see a password. An application sends the browser to the identity provider, and the browser brings back a one-time code. The application exchanges the code for tokens in a direct call. It checks the signed ID token and starts a session of its own. Use OpenID Connect for new applications, and SAML where a product or a partner offers nothing newer.\n\nUp to three tokens come out of a sign-in. The ID token tells the application who signed in. The application checks it and never sends it to an API. The access token lets the application call one API, and the API checks it on every call. The refresh token gets the next access token. It goes only to the identity provider, and is kept on the server where there is one.\n\nTwo properties of tokens shape the design. An ordinary token is a bearer token: it works for anyone who holds a copy. For sensitive APIs, this pattern binds the token to a key that the application keeps. A self-contained token also stays valid until it expires, even after the person signs out. OSA's own position is that an access token lasts 15 minutes at most, so that a revoked token soon stops working. Where 15 minutes is too long, the API asks the identity provider about each token (RFC 7662).\n\nAll of this rests on the identity provider. Someone who controls it, or who holds its signing key, can enter every application as anyone. When it stops, sign-in stops everywhere. Protect it as your most sensitive system and plan for its outage before the first application depends on it.\n\nMany organisations are part of the way there. The second factor at the identity provider covers only the applications that use its sign-in page, so the old ones need a gateway, an owner and an end date.",
+    "keyControlAreas": [
+      "Protect the identity provider (IA-13, SC-12, AC-05, CM-03, SI-02): Keep the signing keys in a hardware security module or the provider's key service, where nobody can export them (IA-13(1)). Administer from dedicated devices with a security key. Ask for two people before a new federation trust, signing key or sign-in rule. Keep the settings as code, and compare them with the live system every day. Publish the next signing key before you use it. If a key may have been copied, withdraw it and make every application drop it at once. SP-037 covers the administrators and SP-038 the fix times.",
+      "Register the application (CM-08, AC-06, IA-09): Keep one list of applications, each with an owner, its protocol and the scopes it may ask for. Register the exact redirect address, with no wildcard. A server proves itself with an assertion signed by its own key (private_key_jwt) or with mutual TLS. A mobile or browser app can't keep a secret, so register it as a public client. Have an administrator approve any application that asks for company data. Remove unused grants every quarter.",
+      "Request a sign-in (SI-10, SC-08, CM-06): Use the authorization code flow with PKCE for web, browser and mobile applications. RFC 9700 forbids the password grant and advises against the implicit grant. Make a new PKCE value, state and nonce for each request, and tie them to the browser that started it. With pushed requests (PAR), the server sends the request straight to the identity provider, and the browser takes only a reference to /authorize. An application that uses several identity providers checks which one answered. For payments and other high-value APIs, adopt FAPI 2.0 as a whole.",
+      "Sign in with a passkey (IA-02, IA-05, AC-07): A passkey works only on the site it was made for, so a copied sign-in page gets nothing from it. SP 800-63B requires a phishing-resistant option at assurance level AAL2, and at AAL3 a key that can't be exported. Remove every weaker route, SMS codes included, and make recovery as strict as sign-in (SP-033, SP-010). Where passwords remain, require 15 characters, or 8 with a second factor, and refuse breached ones. Drop complexity rules and scheduled changes. Slow down repeated failures instead of locking the account, so that nobody can lock your staff out.",
+      "Check the device and the risk (AC-24, IA-03, IA-11): Give each application a level. Decide at each sign-in from that level, the device, the method and how unusual the request is. At AAL2, NIST advises a new sign-in after 24 hours, or after an hour idle. At AAL3 the limit is 12 hours, and it advises 15 minutes idle. Ask for a fresh sign-in before a risky action, such as a change of bank details (RFC 9470). Run a new rule in report-only mode first.",
+      "Confirm the user's identity (IA-13, SC-13, SI-10, SA-11): Send the code and the PKCE verifier straight to the identity provider, which answers with the tokens. Take signing keys only from the issuer you configured, and ignore any key or key address inside the token. Allow the algorithm agreed with that issuer, such as ES256 or PS256, and reject \"none\". Check the issuer, the audience, the expiry and the nonce. Recognise a person by issuer and subject together, because an email address can change hands. For SAML, validate the schema, verify the signature on the exact element you read, check its audience, recipient and expiry, and accept each assertion once. Use a maintained library, and test with bad tokens in each build.",
+      "Start a session (SC-23, SC-28, AC-12): Keep the tokens on the server, encrypted, and give the browser a session cookie that scripts can't read. RFC 10017 strongly recommends this design (backend for frontend) for business applications. Refuse requests that another site has forged (CSRF). Issue a new session ID after sign-in, and end the session at the limits of the application's level. A mobile app opens the phone's own browser for the sign-in and keeps its refresh token in the phone's secure storage.",
+      "Call the API (AC-03, IA-09, IA-13): Bind the access token to the application's key with DPoP or mutual TLS wherever an API moves money, changes access or returns personal data. RFC 9700 recommends this, and FAPI 2.0 requires it. Issue each token for one API, with the scopes that the call needs. OSA sets 15 minutes as the limit, because an API that checks tokens by itself never learns that one was revoked. RFC 6750 advises an hour or less. The API checks the signature, issuer, audience, expiry and scope, and refuses an ID token. Then it decides whether this person may do this to this record.",
+      "Accept a partner's sign-in (IA-08, IA-04, SA-09): The partner's identity provider signs in its staff. Yours checks the result and applies your own access rules. Configure each partner by hand: its issuer, keys, domains and roles. Refuse everything else, above all an address in your own domain. SP 800-63C requires an agreement in advance from federation level FAL2. Cover the sign-in methods, how fast leavers are removed and how soon you hear of a breach. Be able to switch off one partner alone, and to end its people's open sessions.",
+      "Turn off legacy sign-in (CM-07, SA-22, SC-07, AC-02, AT-02): An application that checks a password by LDAP never shows the second factor. Put old web applications behind a gateway, and let them accept connections from the gateway alone. The gateway removes any identity header that the browser sends. It can act as anyone in these applications, so protect it like the identity provider. Allow LDAP over TLS from a short list of servers, each with an end date. Remove local accounts as applications move. Block device codes too, because a passkey can't tell whose code was typed. If a meeting-room screen needs them, allow that one client, from your own network, with short-lived codes (RFC 10027). Tell staff to enter only codes they asked for.",
+      "Report sign-ins and changes (AU-02, AU-03, AU-06, AU-12, SI-04, CA-07): Record each sign-in, refusal, token issue, revocation, consent and administrator's change, with the token's ID but never the token. Have applications record their own sessions and rejected tokens. A session in an application with no matching sign-in at the identity provider points to a forged token. Alert when one session appears in two places. Watch for certificates about to expire and settings that have changed.",
+      "Revoke sessions and tokens (IR-04, AC-12): Disabling an account stops the next sign-in, while existing sessions and tokens carry on. Revoke the refresh tokens, and end the session in each application by back-channel logout or a CAEP event. Remove sign-in methods and grants that the attacker added. When a person signs out, the application ends its session, revokes its refresh token and sends the browser to sign out at the identity provider. A refresh token lasts no longer than the sign-in limit of the application's level. In a mobile or browser app, it changes at each use. If an old one comes back, assume a copy and revoke the whole series. Shorten the sessions of applications that can't end one on request.",
+      "Restore sign-in after an outage (CP-02, CP-10, SC-05, SC-24): Applications refuse new sign-ins when they can't verify them. A session inside an application runs on, but its API calls stop when the access token can't be renewed. Plan with each owner how work goes on. Let applications keep the public keys for a few hours, which covers a short outage. Hold two emergency accounts that need neither federation nor the device check, each with a security key. Test them every 90 days, and alert on every use. They help only when your own settings fail. Limit sign-in traffic by source, and practise restoring the settings and keys."
+    ],
+    "assumptions": "You have an identity provider that supports OpenID Connect, or you're about to choose one. The directory behind it is correct, because joiners and leavers are handled elsewhere. You can change or configure your own applications, and some old ones you can't. Attackers send convincing sign-in pages and buy stolen cookies. Your identity provider will have an outage one day.",
+    "typicalChallenges": "Old applications know only LDAP or NTLM, and the last few take longer than all the others. Developers read the user's email address as an identifier, or skip a check because the test token passed. Some suppliers offer single sign-on without any way to end a session. Tokens grow with every group a person joins until they no longer fit in a request header, so send the few claims that an application needs. Long sessions save people time, and give a stolen cookie a longer life. A signing certificate for a SAML connection expires at a weekend and nobody remembers who owns it.",
+    "indications": "Use this pattern when several applications keep their own passwords, when you add cloud services and want one sign-in across them, or when partners need access to your applications. It also fits when a regulator asks for strong authentication, when you build mobile apps or APIs that act for a person, and when you replace AD FS, LDAP or NTLM.",
+    "contraIndications": "Software that signs in without a person needs SP-057. Industrial controllers that can't run a web sign-in need SP-023. A single application with a handful of users can use a hosted identity provider's standard sign-in and skip most of this design. For credentials that people carry in a wallet, start with SP-052. A site cut off from every network has to run its own identity provider, or stay with smart cards and Kerberos.",
+    "threatResistance": "The pattern removes the password from applications, so a breach of one gives away no password that opens another. A copied sign-in page fails against a passkey as long as no weaker method is left on. Applications that make every check refuse forged and altered tokens, and a stolen token bound to a key is useless alone. Some risk remains. Malware on the person's device can use a session while it is open. A bearer token works until it expires. An attacker who controls the identity provider can sign in as anyone until you notice.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Accounts are created, changed and closed on time in one directory.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff have passkeys or security keys, and a safe way to replace them.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators of the identity provider use separate accounts and devices.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "environment",
+        "statement": "You know which applications you have and how each one signs people in."
+      }
+    ]
   },
   "examples": {
-    "Web Application Authentication (Authorization Code + PKCE)": [
-      "User clicks 'Sign In' -> app redirects to IdP /authorize endpoint with code_challenge (PKCE), state, and requested scopes",
-      "IdP authenticates user with password + FIDO2 key, issues authorization code, redirects back to app",
-      "App exchanges code + code_verifier for tokens at IdP /token endpoint (back-channel, never exposed to browser)",
-      "App validates ID token signature (RS256), extracts sub/email/groups claims, creates encrypted server-side session"
+    "Web Application": [
+      "The server sends the person to sign in with PKCE, state and nonce, and proves who it is with a signed assertion",
+      "It redeems the code from server to server, checks the ID token and stores the tokens encrypted",
+      "The browser holds one cookie, which scripts can't read",
+      "Calls to the payments API carry a token bound to the server's certificate"
     ],
-    "API Authentication (Client Credentials + JWT Bearer)": [
-      "Payment service authenticates to fraud detection API using client_credentials grant with private_key_jwt assertion",
-      "IdP validates client certificate, issues access token with scope 'fraud:check' and 5-minute expiry",
-      "Fraud API validates token: checks signature, issuer, audience, expiry, and scope before processing request",
-      "Token cached for remaining lifetime, new token requested automatically before expiry using token endpoint"
+    "Mobile App": [
+      "Sign-in opens in the phone's own browser, so the app never sees the passkey exchange",
+      "The app makes a DPoP key in the phone's secure hardware, and its tokens work only with that key",
+      "The refresh token changes at each use, and a second use of an old one signs the phone out"
     ],
-    "Federation (B2B Partner Access)": [
-      "Partner organisation registers as federated IdP: metadata exchange, certificate pinning, scope restrictions",
-      "Partner user authenticates at their own IdP, receives OIDC token with partner-specific claims",
-      "Our application validates partner IdP token, maps claims to local roles (partner:read, partner:submit), creates scoped session",
-      "Access restricted to partner-specific resources; all actions audited with federated identity context"
+    "Partner Access": [
+      "The partner's staff sign in to their own identity provider, with a method that both sides agreed in writing",
+      "Your identity provider accepts two domains from this partner and maps its people to one role",
+      "Applications trust only your identity provider, so one switch stops the partner's sign-ins, and a second step ends the open sessions"
     ],
-    "Migration from Legacy (LDAP to OIDC)": [
-      "Phase 1: Deploy OIDC IdP with LDAP backend -- existing passwords work, users see new login page, apps unchanged",
-      "Phase 2: Integrate first wave of applications with OIDC, LDAP proxy translates for legacy apps concurrently",
-      "Phase 3: Enable MFA at IdP layer -- all applications get MFA automatically without individual changes",
-      "Phase 4: Migrate remaining legacy apps, decommission LDAP proxy, enforce OIDC-only authentication"
+    "Moving Off LDAP": [
+      "The second factor starts on the first day, for every application that uses the new sign-in page",
+      "Old web applications go behind the gateway in order of risk",
+      "Four named servers may still bind by LDAP over TLS, each with an owner and an end date",
+      "When the list is empty, the LDAP port is closed to applications"
     ],
     "Developing Areas": [
-      "Passkey adoption is displacing passwords faster than enterprise infrastructure can adapt. Consumer platforms report passkey registration rates of 30-40% among eligible users, but enterprise IdPs lag behind with single-digit adoption due to legacy application compatibility and policy inertia around password-based fallback paths.",
-      "Identity federation attacks -- particularly token theft and session hijacking via adversary-in-the-middle proxies like Evilginx -- are evolving faster than defensive controls. Token binding (DPoP) and continuous access evaluation are emerging as countermeasures, but fewer than 15% of enterprise IdP deployments have implemented either, leaving a persistent gap between phishing-resistant authentication and phishable session tokens.",
-      "Session management in single-page applications and mobile apps remains architecturally unsettled. The deprecation of third-party cookies, divergent browser storage policies, and the tension between user experience (long sessions) and security (short token lifetimes) mean that best practices shift with every major browser release. Backend-for-frontend (BFF) patterns are gaining traction but add deployment complexity.",
-      "Decentralised identity and verifiable credentials (W3C DID, ISO 18013-5 mDL) promise to eliminate centralised IdP dependency, but the ecosystem is fragmented across competing wallet implementations, trust registries, and credential schemas. Enterprise adoption remains experimental, with fewer than 2% of organisations piloting verifiable credentials for workforce authentication.",
-      "Continuous authentication -- adjusting trust levels based on real-time signals like device posture, location, and behavioural biometrics -- is conceptually compelling but practically immature. Most implementations are limited to step-up MFA triggers rather than true continuous risk scoring, and the privacy implications of persistent behavioural monitoring are unresolved in most regulatory frameworks."
+      "OAuth 2.1 is still an Internet-Draft, at version 18 in December 2026. It puts OAuth 2.0 and its security advice into one document, and leaves out the implicit and password grants. RFC 9700 already gives you the same rules, so write your requirements against that.",
+      "Browsers have begun to bind session cookies to the device. Device Bound Session Credentials became generally available in Chrome on Windows for Google Workspace users in May 2026, and the W3C text is an early draft. Until other browsers follow, keep sessions short and watch for one that moves.",
+      "Microsoft said in January 2026 that the next major release of Windows Server will block network NTLM by default. Audit where you still use it now, because old applications often fall back to it without telling you.",
+      "EU member states have to offer a digital identity wallet by the end of 2026, and the Commission expects them to arrive through 2027. Your identity provider may soon accept one as proof of identity. SP-052 covers them.",
+      "AI agents ask for access on a person's behalf. A draft at the IETF, known as ID-JAG, would let your identity provider approve one application's access to another in place of a consent screen. SP-047 sets the limits for the agent."
     ]
   },
   "references": [
     {
-      "title": "OpenID Connect Core 1.0 Specification",
+      "title": "RFC 9700: Best Current Practice for OAuth 2.0 Security",
+      "url": "https://www.rfc-editor.org/rfc/rfc9700.html",
+      "note": "The current security rules for OAuth: PKCE, exact redirect addresses, sender-constrained tokens, and the grants to avoid."
+    },
+    {
+      "title": "OpenID Connect Core 1.0",
       "url": "https://openid.net/specs/openid-connect-core-1_0.html",
-      "note": "The definitive specification for OpenID Connect. Defines ID tokens, claims, authentication flows, and session management. Required reading for any OIDC implementation."
+      "note": "Defines the ID token, how to validate one, and why issuer and subject together identify a person."
     },
     {
-      "title": "OAuth 2.0 Authorization Framework (RFC 6749)",
-      "url": "https://datatracker.ietf.org/doc/html/rfc6749",
-      "note": "The foundational OAuth 2.0 specification defining authorization grants, token types, and client registration. Read alongside the Security Best Current Practice (RFC 9700)."
+      "title": "RFC 10017: OAuth 2.0 for Browser-Based Applications",
+      "url": "https://www.rfc-editor.org/rfc/rfc10017.html",
+      "note": "Compares three designs for applications that run in a browser, with the cookie settings for a backend for frontend. August 2026."
     },
     {
-      "title": "OAuth 2.0 Security Best Current Practice (RFC 9700)",
-      "url": "https://datatracker.ietf.org/doc/html/rfc9700",
-      "note": "Essential security guidance for OAuth 2.0 implementations. Deprecates the implicit flow, mandates PKCE for all public clients, and addresses current attack vectors."
+      "title": "RFC 10027: Best Current Practice for Security of Cross-Device Flows",
+      "url": "https://www.rfc-editor.org/rfc/rfc10027.html",
+      "note": "How device code and QR code sign-ins are attacked, and what to do where you can't avoid them. August 2026."
     },
     {
-      "title": "JSON Web Token (JWT) (RFC 7519)",
-      "url": "https://datatracker.ietf.org/doc/html/rfc7519",
-      "note": "Defines the JWT format used for ID tokens and access tokens. Covers claims, signing (JWS), and encryption (JWE)."
+      "title": "RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP)",
+      "url": "https://www.rfc-editor.org/rfc/rfc9449.html",
+      "note": "How to bind a token to a key that the application holds, and what that doesn't stop."
     },
     {
-      "title": "NIST SP 800-63-4: Digital Identity Guidelines",
-      "url": "https://pages.nist.gov/800-63-4/",
-      "note": "Comprehensive guidance on digital identity including enrollment, authentication, and federation. Defines Identity Assurance Levels (IAL) and Authenticator Assurance Levels (AAL)."
+      "title": "RFC 8725: JSON Web Token Best Current Practices",
+      "url": "https://www.rfc-editor.org/rfc/rfc8725.html",
+      "note": "The checks that stop forged and confused tokens. A successor has been approved and is with the RFC Editor."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. IA (Identification and Authentication) and AC (Access Control) families are core."
+      "title": "FAPI 2.0 Security Profile",
+      "url": "https://openid.net/specs/fapi-security-profile-2_0-final.html",
+      "note": "A complete, final set of choices for high-value APIs: pushed requests, strong client authentication and bound tokens."
     },
     {
-      "title": "OAuth 2.0 for Browser-Based Applications (RFC 10017)",
-      "url": "https://datatracker.ietf.org/doc/html/rfc10017",
-      "note": "Specific guidance for single-page application authentication with OAuth 2.0 including DPoP (Demonstrating Proof of Possession)."
+      "title": "The OAuth 2.1 Authorization Framework (Internet-Draft)",
+      "url": "https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/",
+      "note": "The draft that brings OAuth 2.0 and its later security advice together. Check its status here before you cite it."
+    },
+    {
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "Assurance levels, password rules and the limits on how long a sign-in lasts."
+    },
+    {
+      "title": "NIST SP 800-63C-4: Federation and Assertions",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63c.html",
+      "note": "What an identity provider and an application owe each other, by federation assurance level."
+    },
+    {
+      "title": "NIST IR 8587: Protecting Tokens and Assertions from Forgery, Theft, and Misuse",
+      "url": "https://csrc.nist.gov/pubs/ir/8587/final",
+      "note": "Advice for identity providers and their customers on keys, token checks and token lifetimes. September 2026."
+    },
+    {
+      "title": "OpenID Continuous Access Evaluation Profile 1.0",
+      "url": "https://openid.net/specs/openid-caep-1_0-final.html",
+      "note": "The events that tell an application to end a session, or that a device or a sign-in method has changed."
+    },
+    {
+      "title": "OWASP: SAML Security Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/SAML_Security_Cheat_Sheet.html",
+      "note": "The checks that a SAML application has to make, including those against signature wrapping."
+    },
+    {
+      "title": "Microsoft: Manage emergency access admin accounts",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access",
+      "note": "How to set up, protect and test two emergency accounts. The advice carries over to other identity providers."
     }
   ],
   "relatedPatterns": [
     "SP-010",
     "SP-029",
     "SP-030",
-    "SP-033"
+    "SP-031",
+    "SP-033",
+    "SP-036",
+    "SP-037",
+    "SP-044",
+    "SP-052",
+    "SP-056",
+    "SP-057"
   ],
   "relatedPatternNames": [
     "Identity Management Pattern",
     "Zero Trust Architecture",
     "API Security",
-    "Passkey Authentication"
+    "Security Monitoring and Response",
+    "Passkey Authentication",
+    "Incident Response",
+    "Privileged User Management",
+    "SaaS Identity Lifecycle Management",
+    "Decentralised Identity & Verifiable Credentials",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates"
   ],
-  "threats": [
-    {
-      "id": "T-MA-001",
-      "name": "Credential stuffing using breached password databases",
-      "mitigatedBy": [
-        "IA-05",
-        "AC-07",
-        "AU-06",
-        "IA-02"
-      ]
-    },
-    {
-      "id": "T-MA-002",
-      "name": "Phishing for passwords and MFA codes",
-      "mitigatedBy": [
-        "IA-02",
-        "IA-05",
-        "AT-02",
-        "IA-12"
-      ]
-    },
-    {
-      "id": "T-MA-003",
-      "name": "OAuth token theft via XSS or insecure storage",
-      "mitigatedBy": [
-        "SC-23",
-        "AC-12",
-        "SC-08",
-        "SA-08"
-      ]
-    },
-    {
-      "id": "T-MA-004",
-      "name": "Session hijacking through stolen session cookies",
-      "mitigatedBy": [
-        "SC-23",
-        "SC-08",
-        "AC-12",
-        "SI-04"
-      ]
-    },
-    {
-      "id": "T-MA-005",
-      "name": "JWT signature bypass or algorithm confusion attack",
-      "mitigatedBy": [
-        "SC-13",
-        "SC-12",
-        "SA-08",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-MA-006",
-      "name": "Authorisation code interception (CSRF/replay)",
-      "mitigatedBy": [
-        "AC-03",
-        "SC-23",
-        "SC-08",
-        "SA-08"
-      ]
-    },
-    {
-      "id": "T-MA-007",
-      "name": "Identity provider compromise or misconfiguration",
-      "mitigatedBy": [
-        "CA-07",
-        "CM-03",
-        "SC-12",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-MA-008",
-      "name": "Privilege escalation through token scope manipulation",
-      "mitigatedBy": [
-        "AC-06",
-        "AC-03",
-        "SC-13",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-MA-009",
-      "name": "Federation trust exploitation by compromised partner IdP",
-      "mitigatedBy": [
-        "IA-08",
-        "SA-09",
-        "SC-12",
-        "AC-03"
-      ]
-    },
-    {
-      "id": "T-MA-010",
-      "name": "Account takeover via password reset flow abuse",
-      "mitigatedBy": [
-        "IA-05",
-        "IA-12",
-        "AU-02",
-        "AC-07"
-      ]
-    },
-    {
-      "id": "T-MA-011",
-      "name": "Service-to-service credential theft (client secrets)",
-      "mitigatedBy": [
-        "IA-09",
-        "SC-12",
-        "SC-13",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-MA-012",
-      "name": "Refresh token abuse for persistent unauthorised access",
-      "mitigatedBy": [
-        "AC-12",
-        "SC-23",
-        "AU-06",
-        "IR-04"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 creates, changes and closes identities, and runs the identity platform from day to day. This pattern takes a correct account and signs its owner in to applications.",
+    "SP-029": "SP-029 decides on every request inside a session. This pattern decides at sign-in, and passes on the result.",
+    "SP-030": "SP-030 protects the API itself. This pattern gives it a token that names the person, the application and the scope.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which sign-in events to send.",
+    "SP-033": "SP-033 enrols, recovers and replaces passkeys. This pattern says where a passkey is required.",
+    "SP-036": "SP-036 handles the incident. This pattern supplies the step that revokes sessions and tokens.",
+    "SP-037": "SP-037 controls administrators and their emergency access. This pattern treats those of the identity provider as the most sensitive.",
+    "SP-044": "SP-044 creates and removes accounts in SaaS applications. This pattern signs people in to them and ends their sessions.",
+    "SP-052": "SP-052 covers credentials that people carry in a wallet. This pattern covers sign-in through an identity provider you choose.",
+    "SP-056": "SP-056 backs up and rebuilds the identity platform. This pattern says what keeps working meanwhile.",
+    "SP-057": "SP-057 gives workloads an identity of their own. This pattern covers people, and applications that act for them."
+  },
   "controls": [
-    {
-      "id": "AC-01",
-      "name": "Policy and Procedures",
-      "family": "AC",
-      "emphasis": "standard"
-    },
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-07",
       "name": "Unsuccessful Logon Attempts",
       "family": "AC",
-      "emphasis": "important"
-    },
-    {
-      "id": "AC-08",
-      "name": "System Use Notification",
-      "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-12",
       "name": "Session Termination",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-17",
-      "name": "Remote Access",
+      "id": "AC-24",
+      "name": "Access Control Decisions",
       "family": "AC",
-      "emphasis": "important"
-    },
-    {
-      "id": "AC-21",
-      "name": "Information Sharing",
-      "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AU-12",
       "name": "Audit Record Generation",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-06",
       "name": "Configuration Settings",
       "family": "CM",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-04",
       "name": "Identifier Management",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "critical"
-    },
-    {
-      "id": "IA-06",
-      "name": "Authentication Feedback",
-      "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-08",
       "name": "Identification and Authentication (Non-organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-09",
       "name": "Service Identification and Authentication",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-11",
       "name": "Re-authentication",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
-      "id": "IA-12",
-      "name": "Identity Proofing",
+      "id": "IA-13",
+      "name": "Identity Providers and Authorization Servers",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
-      "id": "PL-02",
-      "name": "System Security and Privacy Plans",
-      "family": "PL",
-      "emphasis": "standard"
-    },
-    {
-      "id": "SA-08",
-      "name": "Security and Privacy Engineering Principles",
-      "family": "SA",
-      "emphasis": "important"
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-09",
       "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-23",
       "name": "Session Authenticity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-24",
+      "name": "Fail in Known State",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-04",
       "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "AC": 9,
+    "AC": 7,
     "AT": 1,
     "AU": 4,
     "CA": 1,
-    "CM": 2,
+    "CM": 4,
+    "CP": 2,
     "IA": 8,
-    "PL": 1,
-    "SA": 2,
-    "SC": 4,
-    "SI": 1
-  }
+    "IR": 1,
+    "SA": 3,
+    "SC": 8,
+    "SI": 3
+  },
+  "threats": [
+    {
+      "id": "T-MA-001",
+      "name": "Stolen or guessed passwords are tried in bulk",
+      "description": "The attacker runs lists of passwords from other breaches against your sign-in page. A password alone gets nobody in, breached ones can't be chosen, and repeated failures are slowed down and reported.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "CM-07",
+        "AC-07",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Old applications on the exception list still accept a password alone.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-002",
+      "name": "A fake sign-in page relays the sign-in",
+      "description": "A copy of your sign-in page sits between the person and the real one, passes everything through and keeps the session cookie. A passkey refuses to work on the wrong site. An unknown device is blocked, and a session that starts in one place and continues in another raises an alert.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "AC-24",
+        "IA-03",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "It still works wherever a code, a push message or a password is accepted as a fallback.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-003",
+      "name": "A script steals tokens from the browser",
+      "description": "A flaw in the application lets a hostile script read tokens from browser storage and send them away. The tokens are on the server, and the script can't read the session cookie.",
+      "mitigatedBy": [
+        "SC-23",
+        "SC-28",
+        "SI-10",
+        "SA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "While the page is open, the script can still send requests through the session.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-004",
+      "name": "A session cookie is copied from the device",
+      "description": "Malware on a laptop copies the cookies and sells them, and the buyer enters without signing in. Sessions end at a limit, risky actions ask for a new sign-in, and a session that appears on a second device raises an alert.",
+      "mitigatedBy": [
+        "SC-23",
+        "AC-12",
+        "IA-11",
+        "IA-03",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The cookie works until the session ends or somebody notices. Few browsers can bind a cookie to the device yet.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-005",
+      "name": "A forged or altered token is accepted",
+      "description": "The attacker changes the algorithm in the token's header, points to a key of their own, or moves a SAML signature to another element. The application takes keys and algorithms from its own settings, checks the exact element it reads, and has tests with bad tokens.",
+      "mitigatedBy": [
+        "IA-13",
+        "SI-10",
+        "CM-06",
+        "SC-13",
+        "SA-11",
+        "SI-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A new flaw in a token or SAML library reopens this until you install the fix.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1606"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-006",
+      "name": "An authorization code is intercepted or injected",
+      "description": "The code passes through the browser, where another app, a log or a loose redirect can expose it. It works once, for the registered address, and only together with the PKCE secret that the application kept.",
+      "mitigatedBy": [
+        "SI-10",
+        "IA-09",
+        "CM-06",
+        "SC-08",
+        "SC-23"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-007",
+      "name": "The identity provider or its signing key is taken over",
+      "description": "With an administrator's account the attacker adds a federation trust, or copies the signing key, and becomes anyone in every application. The key can't leave its hardware, a new trust needs two people, and each change raises an alert.",
+      "mitigatedBy": [
+        "IA-13",
+        "SC-12",
+        "AC-05",
+        "AC-06",
+        "IA-02",
+        "CM-03",
+        "SI-02",
+        "AU-06",
+        "CA-07",
+        "AU-12",
+        "IR-04",
+        "CP-10"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A token signed with the real key looks genuine. Only a comparison with the sign-in records shows it. Where a supplier runs the identity provider, the supplier holds the key.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1606.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1484.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-008",
+      "name": "A token is used beyond its purpose",
+      "description": "A token issued for one API is sent to another, or an application asks for more scopes than it needs. Each token names one audience and few scopes, and the API decides for itself on each call.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "IA-13",
+        "SI-10"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A mistake in the API's own decision still exposes a record. SP-030 covers that.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-009",
+      "name": "A partner's identity provider is taken over",
+      "description": "The attacker signs in as a partner's employee, or has the partner's system assert one of your own addresses. Each partner can speak only for its own domains, its people have mapped roles, and one switch ends the trust.",
+      "mitigatedBy": [
+        "IA-08",
+        "IA-04",
+        "SA-09",
+        "AC-06",
+        "AC-24",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You accept what the partner says about its own staff until it tells you otherwise.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-010",
+      "name": "An attacker adds a sign-in method of their own",
+      "description": "With a stolen session or a weak reset link, the attacker registers a phone or a passkey and keeps the account. Adding a method needs a fresh sign-in at the same level, weaker resets are off, and the person is told.",
+      "mitigatedBy": [
+        "IA-11",
+        "IA-05",
+        "CM-07",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The help desk can still be talked into a reset. SP-010 and SP-033 cover that.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556.006"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-011",
+      "name": "An application's own credential leaks",
+      "description": "A client secret in a repository lets anyone pose as the application at the identity provider. Applications prove themselves with a private key or a certificate that they never send, and each has only the scopes on the list.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-28",
+        "AC-06",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Products that accept only a shared secret remain. SP-057 stores and changes those.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-012",
+      "name": "A stolen refresh token gives lasting access",
+      "description": "A refresh token can outlive many sessions, so a thief renews access for weeks. On a server it works only with the application's own key. In a mobile app it changes at each use, and a second use of an old one revokes the whole series.",
+      "mitigatedBy": [
+        "AC-12",
+        "SC-28",
+        "IA-09",
+        "IR-04",
+        "AU-06",
+        "SC-23"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An access token issued just before the revocation works until it expires, 15 minutes at most.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-013",
+      "name": "A user enters an attacker's device code",
+      "description": "The attacker starts a sign-in on their own machine and sends the victim the code. The victim types it at the genuine page and signs in, and the attacker receives the tokens. Device codes are off, except for named clients on your own network.",
+      "mitigatedBy": [
+        "CM-07",
+        "AC-24",
+        "AT-02",
+        "AU-06",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The clients you allow stay open to this. Few of them and short-lived codes keep it small.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-014",
+      "name": "A user approves a hostile application",
+      "description": "A page asks the person to let a harmless-sounding application read their mail. The grant survives a password change. Users can't approve such requests alone, and an administrator checks the publisher and the scopes.",
+      "mitigatedBy": [
+        "CM-08",
+        "AC-06",
+        "AT-02",
+        "AU-02",
+        "AU-03",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An approved application can be taken over later. SP-044 covers the ones that connect SaaS services.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1671"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-015",
+      "name": "The identity provider stops working",
+      "description": "A failed change, an expired certificate, a flood of requests or a supplier's outage stops every new sign-in. Application sessions go on until their limit, and API calls until the access token expires. Applications refuse what they can't verify, and tested emergency accounts let administrators in to repair the settings.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-10",
+        "AC-02",
+        "SC-05",
+        "SC-24",
+        "CA-07",
+        "CM-03",
+        "SA-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "People without a session can't work until sign-in is back. The emergency accounts don't help when the supplier's own service is down.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-MA-016",
+      "name": "A legacy protocol bypasses the second factor",
+      "description": "The attacker takes one stolen password to an old application that checks it by LDAP or NTLM, and is never asked for more. Those protocols are blocked, and the gateway is the single route to applications that can't change.",
+      "mitigatedBy": [
+        "CM-07",
+        "SC-07",
+        "SA-22",
+        "CM-08",
+        "AC-02",
+        "IA-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Each server still on the exception list accepts a password alone until its end date. Whoever controls the gateway can act as anyone in the applications behind it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.001"
+        }
+      ]
+    }
+  ]
 }

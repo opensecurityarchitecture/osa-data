@@ -1,383 +1,1576 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-019",
   "slug": "secure-file-exchange",
   "joomla_id": 276,
   "title": "Secure Ad-Hoc File Exchange Pattern",
-  "description": "Security architecture for enabling secure, business-driven file sharing with external partners without pre-established federation. Covers encrypted file transfer, access control for external recipients, audit trails, strong authentication, boundary protection, and the balance between usability and data protection in ad-hoc collaboration scenarios.",
+  "description": "Security architecture for enabling secure, business-driven file sharing with external partners without pre-established federation. Covers proving who the recipient is, inspecting files in both directions, separate encryption keys, deletion within days, the record of who took which file, and an exchange product that attackers target. Maps 43 NIST 800-53 controls to the steps where they act. Use it if you send confidential files to people outside your organisation, or receive files from them.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-019",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Operations",
     "status": "published",
     "type": "pattern",
     "datePublished": "2010-04-30",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 against CISA's advisories on the attacks on Accellion, GoAnywhere and MOVEit, its list of exploited flaws, the NCSC's pattern for importing data, NIST SP 800-63B-4 and OWASP's advice on file uploads."
   },
   "diagram": {
-    "svg": "/images/patterns/08_02_Pattern_019_002_Secure_File_Exchange.svg",
-    "png": "/images/OSA_images/patterns/08_02_Pattern_019_002_Secure_File_Exchange.png"
+    "svg": "/images/drawn/08_02_Pattern_019_002_Secure_File_Exchange.svg"
   },
-  "content": {
-    "description": "Organisations regularly need to share confidential files with external business partners, clients, regulators, or advisors on an ad-hoc basis -- that is, without a pre-established integrated document management system or identity federation arrangement in place. The Secure Ad-Hoc File Exchange pattern addresses this ubiquitous business requirement by providing a security architecture that enables controlled, encrypted, auditable file sharing while preventing the common alternative: staff sending sensitive files via unencrypted email, consumer-grade cloud storage, or USB drives.\n\nThe pattern is fundamentally business-driven. Unlike managed file transfer (MFT) solutions that are IT-provisioned and integration-heavy, the ad-hoc file exchange solution is designed for business users to operate directly. The business unit acts as data owner and decides who needs access, when, and to which files. The solution must therefore provide a simplified user interface that staff with low IT affinity can use reliably, while still enforcing the organisation's data protection and access control policies transparently.\n\nAt its core, the pattern implements a secure web-based portal or service where internal users upload files that external recipients can access after authenticating. Data must be encrypted both in transit (TLS) and at rest on the exchange platform. Access control is enforced through unique recipient identifiers and strong authentication -- for sensitive data, a second authentication factor delivered via an out-of-band channel (such as SMS or a separate email with a one-time code) is typically required. File access is time-limited, with automatic expiry and deletion after a defined retention period. Every access event is logged to provide a complete audit trail of who accessed what, when, and from where.\n\nThe architecture must address the boundary between the organisation's trusted network and the external partner's environment. The file exchange service typically sits in a DMZ or is hosted as a cloud service, accessible from the internet but with strict controls on the data flows between the exchange platform, the internal network, and external recipients. Boundary protection and information system connection controls ensure the exchange service does not become an uncontrolled bridge between internal systems and the internet.\n\nIntegrity assurance is an important secondary requirement. While digital rights management (DRM) with watermarking and copy prevention is unlikely in an ad-hoc scenario, technical integrity verification through hash-value comparison before and after transmission can be implemented to ensure files are not corrupted or tampered with during exchange. The pattern also requires contingency planning to ensure the file exchange service remains available for time-critical business transactions.",
-    "keyControlAreas": [
-      "Account and Access Management (AC-02, AC-07, AC-10, AC-12, AC-20): Managing external recipient accounts is central to this pattern. Account management (AC-02) governs the lifecycle of recipient accounts -- creation, provisioning, monitoring, and timely deactivation. Since recipients are external, accounts should be temporary with automatic expiry. Unsuccessful login attempts (AC-07) must trigger lockout to prevent brute-force attacks against the externally accessible authentication interface. Concurrent session control (AC-10) limits the number of simultaneous sessions per account, reducing the risk of credential sharing. Session termination (AC-12) ensures idle sessions are closed, particularly important for a service accessible over the internet. Use of external information systems (AC-20) addresses the risk that external recipients may access shared files from uncontrolled devices and networks, requiring compensating controls such as download restrictions, view-only modes, or DLP watermarking.",
-      "Cryptographic Protection and Boundary Security (SC-07, SC-09, SC-13): These controls ensure data remains confidential throughout the exchange process. Boundary protection (SC-07) governs the network positioning of the file exchange service, ensuring it is isolated from the internal network with controlled, monitored connections. The service should sit in a DMZ or be deployed as a hardened cloud service with no direct path to internal data stores. Transmission confidentiality (SC-09) mandates TLS encryption for all data in transit between the uploader, the exchange platform, and the recipient. Use of cryptography (SC-13) extends to data at rest on the exchange platform -- files must be encrypted using strong algorithms with proper key management. For highly sensitive exchanges, end-to-end encryption where only the intended recipient can decrypt the file provides the strongest protection.",
-      "Audit Trail and Monitoring (AU-04, AU-06): A complete audit trail is a core requirement for regulated and compliance-conscious file exchange. Auditable events (AU-04) must capture: file upload (who, when, what file, what classification), recipient account creation, authentication events (successful and failed), file download (who, when, from which IP), file expiry and deletion, and administrative actions. Audit monitoring, analysis, and reporting (AU-06) enables review of exchange activity for compliance purposes, security investigations, and detection of anomalous behaviour such as bulk downloads, access from unexpected geographies, or access attempts after account deactivation. Audit data must be retained according to the organisation's retention policy and regulatory requirements, and must be protected from tampering.",
-      "Security Assessment and Change Management (CA-02, CA-03, CM-03): The file exchange service represents a controlled connection point between the organisation and external entities and must be rigorously assessed. Security assessments (CA-02) should include penetration testing of the externally facing interface, code review of the exchange platform, and periodic evaluation of the cryptographic configuration. Information system connections (CA-03) documents the exchange service as an authorised external-facing connection with defined data flows, security controls, and residual risks. Configuration change control (CM-03) ensures changes to the exchange platform -- including software updates, configuration changes, and cryptographic updates -- are controlled, tested, and approved before deployment to prevent service disruption or security regression.",
-      "User Awareness and Training (AT-02, AT-03, AT-05): The security of ad-hoc file exchange depends heavily on user behaviour. Security awareness (AT-02) must cover: when to use the secure exchange service versus email; how to classify files before sharing; the importance of not sharing access credentials; and how to report suspicious activity. Security training (AT-03) should provide hands-on guidance for business users on the exchange platform's interface, including file upload, recipient management, and access monitoring. Contacts with security groups and associations (AT-05) keeps the organisation informed about emerging threats to file exchange services and best practices for secure file sharing.",
-      "Risk Assessment and Vulnerability Management (RA-03, RA-05): The internet-facing nature of the file exchange service makes it a high-value target. Risk assessment (RA-03) must evaluate the specific threats to the exchange platform including credential attacks, data interception, platform compromise, and insider misuse. The risk assessment should consider the classification level of data likely to be exchanged and ensure controls are proportionate. Vulnerability scanning (RA-05) must include the exchange platform in regular scan schedules, with particular attention to web application vulnerabilities (OWASP Top 10), TLS configuration weaknesses, and authentication bypass vulnerabilities. Externally facing services should receive more frequent scanning than internal systems.",
-      "Incident Response and Continuity (IR-04, IR-07, CP-02, CP-09, MA-02, MA-06): The file exchange service must be resilient and recoverable. Incident handling (IR-04) procedures must cover scenarios specific to the exchange platform: data breach via compromised recipient account, platform compromise, insider abuse of upload/download capabilities, and malware delivery through the exchange service. Incident response assistance (IR-07) ensures support is available for exchange-related security events. Contingency plan (CP-02) ensures the exchange service is included in business continuity planning, particularly for time-critical business processes that depend on secure file sharing. Information system backup (CP-09) protects exchange platform configuration and audit data. Controlled maintenance (MA-02) and timely maintenance (MA-06) ensure the platform receives security patches promptly without unplanned service disruption."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Managed devices, passkey sign-in",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "outside",
+        "name": "Outside organisations",
+        "trust": "Unmanaged devices, no federation",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "edge",
+        "name": "Internet-facing portal",
+        "trust": "Untrusted input; no files or keys kept",
+        "icon": "osa_server_gateway"
+      },
+      {
+        "id": "exchange",
+        "name": "Inspection and storage",
+        "trust": "No direct route from the internet",
+        "icon": "osa_safe",
+        "protected": true
+      },
+      {
+        "id": "services",
+        "name": "Keys and logs",
+        "trust": "Administered apart from the exchange",
+        "icon": "osa_server_identity"
+      }
     ],
-    "assumptions": "Shared data can be classified as confidential and therefore strong encryption is required by most corporate security policies. Data on the move as well as data at rest should be encrypted, and access control policies implement the need-to-know principle. In an ad-hoc scenario it is unlikely that digital rights management solutions (with watermarking and copy prevention) would be required, though integrity assurance on a technical level (for example with hash-value comparison before and after transmission) can be added. Identity federation with external partners is not established -- if it were, a more integrated solution would be appropriate. The business unit is the data owner and IT does not act as data custodian; business unit staff members decide who needs access, when, and to what. The organisation has a data classification scheme that users understand and apply when selecting files for external sharing.",
-    "typicalChallenges": "User adoption is the primary challenge -- if the secure exchange solution is even slightly less convenient than email or consumer cloud storage, users will bypass it. The interface must be genuinely simple with minimal steps between intent and action. Supporting external recipients who may have varying levels of technical capability, different email systems, and restrictive corporate firewalls that block certain file types or URLs adds complexity. Managing the lifecycle of temporary external accounts at scale, particularly for organisations with high volumes of ad-hoc sharing, requires automation to prevent orphaned accounts and stale data accumulation. Balancing security controls (strong authentication, access restrictions) with the frictionless experience that business users demand is a constant tension. Ensuring the exchange platform itself does not become a malware distribution vector requires content scanning on upload. Large file transfers may encounter practical limitations with web-based platforms, requiring chunked upload support or alternative protocols. Regulatory requirements may restrict where exchanged data can be stored geographically, constraining cloud deployment options. Integration with existing DLP tools to prevent exfiltration of data that should not be shared externally adds implementation complexity.",
-    "indications": "The pattern is best suited when the following indicators are present: the business drives ad-hoc decisions about when and where the solution is needed; a simplified user interface is required that allows staff with low IT affinity to use the solution; low integration costs are desired; identity federation with the external partner is not established; the business unit is the data owner and staff members decide who needs access, when, and where; an audit trail must be available for compliance; strong authentication (for example with a second factor transmitted via SMS) is likely required for sensitive data. Organisations in regulated sectors (financial services, legal, healthcare) that routinely share confidential documents with external parties. Any organisation that has identified uncontrolled file sharing via email or consumer cloud services as a data loss risk.",
-    "contraIndications": "Strong integration into a document management workflow that requires a single repository for internal and external collaboration -- in this case, a unified collaboration platform (SharePoint Online, Box, Google Workspace) with external sharing controls is more appropriate. Real-time collaboration requirements that demand collaborative editing and in-band update notification -- the ad-hoc exchange pattern is designed for file delivery, not co-authoring. Scenarios where identity federation is already established with the partner organisation, making direct access to shared workspaces more efficient. High-volume, automated file transfers between systems (B2B integration) -- these require managed file transfer (MFT) solutions with scheduling, protocol support, and system-level integration rather than a user-facing ad-hoc solution.",
-    "threatResistance": "Unauthorised access to shared files by unintended recipients through credential compromise, link sharing, or account reuse. Interception of sensitive data in transit between the exchange platform and external recipients on untrusted networks. Data leakage through uncontrolled file sharing channels when users bypass the secure exchange service. Brute-force and credential-stuffing attacks against the externally accessible authentication interface. Malware delivery through the exchange platform when external parties upload infected files. Platform compromise leading to bulk data exposure. Insider abuse where authorised users share data with unauthorised external parties. Data persistence on the exchange platform beyond its required retention period. Man-in-the-middle attacks during file upload or download. Loss of audit trail integrity undermining regulatory compliance evidence."
+    "components": [
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for the exchange: the product, its provider, the rules of use and retention, and telling the people affected by a breach.",
+        "answersFor": [
+          "AC-02",
+          "AT-02",
+          "CA-08",
+          "CP-02",
+          "IR-06",
+          "PL-04",
+          "SA-09",
+          "SA-22",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "file-owner",
+        "name": "File Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "data-owner",
+        "description": "Decides which files leave, who may open them and until when, and confirms who the recipient is.",
+        "answersFor": [
+          "AC-21",
+          "IA-12"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Configures, updates and operates the exchange, without access to the files.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "AC-06",
+          "AC-07",
+          "AC-17",
+          "AC-20",
+          "CM-06",
+          "CM-07",
+          "IA-02",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "MP-06",
+          "RA-05",
+          "SC-05",
+          "SC-07",
+          "SC-08",
+          "SI-02",
+          "SI-05",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "key-custodian",
+        "name": "Key Custodian",
+        "zone": "people",
+        "kind": "actor",
+        "role": "key-custodian",
+        "description": "Administers the key service, and has no rights on the exchange.",
+        "answersFor": [
+          "SC-12",
+          "SC-13",
+          "SC-28"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors the exchange, decides on held files and leads the response to an attack.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "IR-04",
+          "SI-03",
+          "SI-04",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "recipient",
+        "name": "Recipient",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "partner",
+        "description": "Works for a client, partner or regulator. Collects your files and sends files back."
+      },
+      {
+        "id": "portal",
+        "name": "Exchange portal",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_server_web",
+        "description": "The website where staff and recipients upload and download. It passes files on and keeps none."
+      },
+      {
+        "id": "web-firewall",
+        "name": "Web application firewall",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_firewall",
+        "description": "Blocks known attacks on the portal, and takes an emergency rule within minutes.",
+        "partOf": "portal"
+      },
+      {
+        "id": "recipient-signin",
+        "name": "Recipient sign-in",
+        "zone": "edge",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Registers each recipient and checks two factors before a request reaches the portal, or accepts their own organisation's sign-in."
+      },
+      {
+        "id": "inspection",
+        "name": "File inspection",
+        "zone": "exchange",
+        "kind": "service",
+        "icon": "osa_filter",
+        "description": "Decides whether a file may go on, by its type, its content and its class."
+      },
+      {
+        "id": "quarantine",
+        "name": "Quarantine",
+        "zone": "exchange",
+        "kind": "service",
+        "icon": "osa_server_file",
+        "description": "Holds each upload under a random name until it is found clean, rejected or decided by a person.",
+        "partOf": "inspection"
+      },
+      {
+        "id": "scanner",
+        "name": "Malware scanner",
+        "zone": "exchange",
+        "kind": "service",
+        "icon": "osa_malware",
+        "description": "Scans each file and opens risky types in a sandbox with no network.",
+        "partOf": "inspection"
+      },
+      {
+        "id": "file-store",
+        "name": "Encrypted file store",
+        "zone": "exchange",
+        "kind": "service",
+        "icon": "osa_encrypted_data",
+        "description": "Holds clean files until their expiry date, each encrypted with its own key."
+      },
+      {
+        "id": "key-service",
+        "name": "Key service",
+        "zone": "services",
+        "kind": "service",
+        "icon": "osa_key",
+        "description": "Holds the main key and unwraps one file key at a time, at a limited rate."
+      },
+      {
+        "id": "log-archive",
+        "name": "Log archive",
+        "zone": "services",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "Keeps the record of every file where the exchange's administrators can't change it."
+      }
+    ],
+    "routes": [
+      {
+        "from": "outside",
+        "to": "exchange",
+        "through": "portal"
+      }
+    ],
+    "map": [
+      ". recipient . inspection inspection file-store",
+      "recipient-signin portal portal portal log-archive key-service",
+      "service-owner administrator file-owner security-operations key-custodian ."
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "send",
+        "name": "Send files"
+      },
+      {
+        "id": "receive",
+        "name": "Receive files"
+      },
+      {
+        "id": "daily",
+        "name": "Operate and maintain"
+      },
+      {
+        "id": "bad",
+        "name": "Respond to an attack"
+      }
+    ],
+    "flows": [
+      {
+        "id": "rules",
+        "phase": "set",
+        "from": "service-owner",
+        "to": "service-owner",
+        "does": "Set rules for sharing files",
+        "note": "Class, volume and recipient decide: sharing link, exchange, MFT or API",
+        "test": "Give ten staff the same five cases. Expect each to pick the right route within a minute.",
+        "see": "SP-013",
+        "icon": "osa_policy",
+        "controls": [
+          "PL-04",
+          "AT-02"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "set",
+        "from": "portal",
+        "to": "portal",
+        "does": "Isolate the exchange",
+        "note": "Own subnet, default deny both ways; sign-in proxy ahead; private admin console",
+        "test": "From the portal, connect to an office server. From outside, open the admin console and a page without sign-in. Expect three refusals.",
+        "see": "SP-016",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "CM-07",
+          "CM-06"
+        ]
+      },
+      {
+        "id": "share",
+        "phase": "send",
+        "from": "file-owner",
+        "to": "portal",
+        "does": "Share files with a named person",
+        "note": "SSO with passkey; recipient, class and expiry required; no public links",
+        "test": "Share a file with a group address, then ask for a link that works for anyone. Expect both to be refused.",
+        "see": "SP-021",
+        "icon": "osa_link",
+        "controls": [
+          "AC-21",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "inspect",
+        "phase": "send",
+        "from": "portal",
+        "to": "inspection",
+        "does": "Inspect every file",
+        "note": "Type by content, malware scan, sandbox, DLP; encrypted archives held",
+        "test": "Upload the EICAR test file, a program renamed .pdf and a password-protected archive. Expect all three to be held.",
+        "see": "SP-062",
+        "icon": "osa_filter",
+        "controls": [
+          "SI-03",
+          "SI-10",
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "store",
+        "phase": "send",
+        "from": "inspection",
+        "to": "file-store",
+        "does": "Encrypt and store clean files",
+        "note": "AES-256, one key per file; quarantine copy erased after release",
+        "test": "Read a stored file with an administrator's account. Expect ciphertext, and no copy left in quarantine.",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-28",
+          "SC-13",
+          "AC-06"
+        ]
+      },
+      {
+        "id": "keys",
+        "phase": "send",
+        "from": "file-store",
+        "to": "key-service",
+        "does": "Hold the keys separately",
+        "note": "File keys wrapped by a KMS under other administrators; unwrap rate capped",
+        "test": "Open 500 test files in a minute as the exchange. Expect refusals past the limit, and an alert.",
+        "see": "SP-057",
+        "icon": "osa_key",
+        "controls": [
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "verify",
+        "phase": "send",
+        "from": "recipient",
+        "to": "recipient-signin",
+        "does": "Verify the recipient",
+        "note": "One-use code by call to a known number; then passkey, app or partner MFA",
+        "test": "With only the mailbox, open the notice, then ask to reset the passkey. Expect no file name, and no reset without a call.",
+        "see": "SP-032",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-12",
+          "IA-08",
+          "IA-05",
+          "AC-07",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "deliver",
+        "phase": "send",
+        "from": "portal",
+        "to": "recipient",
+        "does": "Deliver to a named person",
+        "note": "Person, file and expiry checked each time; address tied to session, 5 minutes",
+        "test": "Forward your download address to another registered recipient. Expect a refusal and a log entry.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-03",
+          "AC-20",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "invite",
+        "phase": "receive",
+        "from": "recipient",
+        "to": "portal",
+        "does": "Receive files by invitation",
+        "note": "Upload page for one named person; file types, size, count and end date set",
+        "test": "Open an upload page as somebody else, then send a file over the size limit. Expect both to be refused.",
+        "icon": "osa_mail",
+        "controls": [
+          "IA-08",
+          "SC-08",
+          "AC-03",
+          "SI-10",
+          "SC-05"
+        ]
+      },
+      {
+        "id": "release",
+        "phase": "receive",
+        "from": "portal",
+        "to": "file-owner",
+        "does": "Release clean files to staff",
+        "note": "Inspected files only; macros removed; Mark of the Web kept for Protected View",
+        "test": "Send in a document with a macro. Expect the owner to get it without the macro, and Office to open it in Protected View.",
+        "icon": "osa_approval",
+        "controls": [
+          "SI-03",
+          "AC-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "delete",
+        "phase": "daily",
+        "from": "file-store",
+        "to": "file-store",
+        "does": "Delete files on the expiry date",
+        "note": "7 days by default, 30 at most; file and key destroyed; no files in backups",
+        "test": "List the stored files, then restore a backup. Expect no file past its date, and settings without files.",
+        "icon": "osa_disposal",
+        "controls": [
+          "SI-12",
+          "MP-06",
+          "AC-02"
+        ]
+      },
+      {
+        "id": "log",
+        "phase": "daily",
+        "from": "portal",
+        "to": "log-archive",
+        "does": "Record who took which file",
+        "note": "Person, file, SHA-256, action, time and source address; write-once storage",
+        "test": "Ask the archive who took a test file, then try to alter the entry. Expect the name and hash, then a refusal.",
+        "see": "SP-031",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-03",
+          "AU-09",
+          "AU-11",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "daily",
+        "from": "log-archive",
+        "to": "security-operations",
+        "does": "Investigate unusual activity",
+        "note": "Alerts: bulk download, key use without a download, changed web file, new admin",
+        "test": "Download 200 files with a test account, then add a page to the portal. Expect a person on each alert in 15 minutes.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "SI-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "fix",
+        "phase": "daily",
+        "from": "administrator",
+        "to": "portal",
+        "does": "Fix new flaws within hours",
+        "note": "Vendor and CISA KEV alerts paged; WAF rule in minutes; fix or switch off",
+        "test": "Send a test alert for the product at 3 a.m. Expect an answer in minutes, and a block, a fix or a shutdown in hours.",
+        "see": "SP-038",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "SI-05",
+          "RA-05",
+          "AC-17",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "offline",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "portal",
+        "does": "Take the exchange offline",
+        "note": "Portal isolated, key access blocked; memory and disk images kept",
+        "test": "Run an exercise at night. Expect the portal off and the keys blocked within 15 minutes, on one person's decision.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "SC-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "notify",
+        "phase": "bad",
+        "from": "service-owner",
+        "to": "recipient",
+        "does": "Notify the people affected",
+        "note": "File list per person, by the standby route; regulator in 72 hours under GDPR",
+        "test": "Pick a past date. Expect a list of every file held that day, with its owner and recipient, within two hours.",
+        "see": "SP-036",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-06",
+          "CP-02",
+          "AU-03",
+          "IA-08",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set the rules and isolate the exchange. The next follow a file out to a recipient, and another one in. Daily work and the response to an attack come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Organisations regularly need to share confidential files with external business partners, clients, regulators, or advisors on an ad-hoc basis, that is, without a pre-established integrated document management system or identity federation arrangement in place. The Secure Ad-Hoc File Exchange pattern addresses this ubiquitous business requirement by providing a security architecture that enables controlled, encrypted, auditable file sharing while preventing the common alternative: staff sending sensitive files via unencrypted email, consumer-grade cloud storage, or USB drives.\n\nCheck first whether you need it. A sharing link on your collaboration platform is enough when it names a person, that person signs in, each opening is recorded and the link expires. For a Confidential file, the sign-in also needs two factors. SP-021 sets those rules, and lets a computer you don't manage show the file in the browser only. Use this pattern when the recipient needs a copy or won't become a guest, when outsiders send files to you, or when you have to prove who took each file. Regular transfers between systems belong on managed file transfer or an API.\n\nThe exchange is a portal on the internet, with the files held behind it. A file owner names each recipient and confirms by phone who they are. Every file waits in quarantine until it has been inspected, in both directions. Clean files are encrypted, with the keys in a separate service, and deleted within days.\n\nThe product itself is the largest risk. Attackers took files in bulk from Accellion FTA in 2020 and 2021, and from GoAnywhere and MOVEit in 2023. The MOVEit flaw was in use at least four days before its maker announced it, and some files left within minutes of the break-in. No fix arrives that early. Three things limit the loss: how few files are there, how soon you notice a bulk download, and how fast you can switch the exchange off.",
+    "keyControlAreas": [
+      "Set rules for sharing files (PL-04, AT-02): Publish one page of rules. Internal files go by sharing link to a named person. So do Confidential files, if the recipient signs in with two factors and only needs to read (SP-021). The exchange takes all others, and anything an outsider sends you. A Restricted file always uses the exchange, with end-to-end encryption. The data owner approves each new recipient of Confidential and Restricted files, and a file without a label counts as Confidential (SP-013). Regular or automatic transfers use managed file transfer, or an API (SP-030). Staff avoid a slow service, so make the exchange as quick as email.",
+      "Choose a product you can fix fast (SA-22, SA-09, CA-08): On 23 December 2026 CISA's list of flaws used in attacks had entries for at least twelve file transfer products. Look yours up. Ask the maker how it warns you at night, how fast it fixed its last serious flaw and when support ends. Accellion's product was attacked in its last five months of support. A hosted provider does the patching, and a breach there still reaches your files, so agree how soon it must tell you (SP-042). Have testers attack the portal before release and every year.",
+      "Isolate the exchange (SC-07, CM-07, CM-06): Put the portal in one subnet and the files in another behind it (SP-016). The portal has no route to office systems: staff come to it. Allow its own connections only to inspection, the file store, logs, mail, sign-in providers and updates. Have a proxy check the sign-in first, so that a stranger can't reach the product's own pages. Make the web folder read-only where the product allows. Keep the administration console on a management network. In 2025 the maker of GoAnywhere told customers to close theirs to the public. Remove every protocol and module you don't use.",
+      "Share files with a named person (AC-21, AC-02, IA-02): The owner signs in with a passkey and gives the recipient's name, the class, the reason and an end date. The portal refuses group addresses and public links. It asks again when an address is new or resembles a known one, because autocomplete picks the wrong person. A recipient's account closes with their last file.",
+      "Verify the recipient (IA-12, IA-08, IA-05, AC-07): Anyone in the mailbox can read the notice, so the first visit also needs a code. The portal shows the code to the owner. The owner calls the recipient, on a number known before the exchange or through the organisation's published switchboard. Ignore a number that arrives by email, and never give the code to someone who calls you. The code works once and for ten minutes, so the recipient registers during the call: a passkey, an authenticator app, or their own organisation's sign-in with two factors. A lost passkey means another call. NIST excludes email as a second channel and restricts codes sent by text, so keep text codes for Internal files. Limit failed attempts per account and per address.",
+      "Inspect every file (SI-03, SI-10, AC-04): Hold each upload encrypted, under a random name and outside the web folder. Check the real type, unpack archives up to a limit, scan for malware and open risky types in a sandbox. Rebuild Office and PDF files from outside without macros and scripts. An encrypted archive can't be scanned. Ask for the files without the password, because the exchange encrypts them itself. Failing that, security operations opens the archive in the sandbox, with a password given by phone. Check outgoing files against their class (SP-062). The scanner reads hostile files, so it needs isolation too: a FileZen flaw attacked in 2026 worked only with the antivirus option on.",
+      "Hold the keys separately (SC-28, SC-12, SC-13, IA-09): Encrypt each file with its own key, and keep the main key in a service that other people run. A stolen disk or storage password then opens nothing. An attacker who controls the portal can still ask for files, so cap how many can be opened each minute. If you build the exchange, have the store check the recipient's own sign-in token. The portal can then open files only for people who are signed in. The exchange can't inspect an end-to-end encrypted file, so scan it on the owner's computer, before sending or after receiving.",
+      "Deliver to a named person (AC-03, AC-20, SC-08): Check the person, the file and the end date on every request, so that a forwarded link opens nothing. Tie the download address to the session, and end it after five minutes. Send each file as a download, so that an uploaded web page can't run as part of the portal. The copy lands on a computer you don't manage, and you can't call it back. Where that is unacceptable, show images of the pages in the browser, with the reader's name across each.",
+      "Receive files by invitation (SC-05, SI-10): An outsider can upload once a file owner has asked for it. The page admits one named person and accepts set file types, sizes and numbers. Leave the portal out of your trusted and intranet sites. Windows then marks each download as coming from the internet, and Office opens it in Protected View.",
+      "Delete files on the expiry date (SI-12, MP-06): OSA recommends seven days by default and 30 at most. The original of a sent file stays in its own system, and the owner moves a received one out before it expires. Destroy the file's key with the file, which makes a leftover copy unreadable. Back up the settings and leave the files out. Ask a hosted provider how long deleted files stay in its backups.",
+      "Record who took which file (AU-02, AU-03, AU-09, AU-11): Record each upload, scan result, download, refusal, deletion and administrator's action, with the person, time, source address and SHA-256 hash of the file. The hash shows which version left and that it arrived unchanged. Send records within seconds to an archive that the exchange's administrators can't change. The key service sends its own records. Keep them as long as contracts and law require.",
+      "Investigate unusual activity (SI-04, AU-06, SI-07): Alert when one account takes many files, or a file is decrypted with no matching download. Alert too on a new administrator, a new outbound connection and a stop in the logs. The attackers of Accellion and MOVEit added a web shell, a page that runs their commands. Compare the portal's program files with the maker's release every hour.",
+      "Restrict administration (AC-06, AC-17, IA-02): Administrators reach the console through the management network, with a passkey and rights granted for one task (SP-037). Their role changes settings and can't open files. No one administers both the exchange and the key service.",
+      "Fix new flaws within hours (SI-02, SI-05, RA-05): The internet can reach the exchange, so block an attack within minutes and fix the flaw within hours (SP-038). Page someone, day and night, for the maker's alerts and for CISA's list. Scan the portal from outside every day. If no rule or fix is ready, switch the exchange off, and agree beforehand that the person on call may decide alone. A fix doesn't remove an intruder, so look for one before you reopen.",
+      "Take the exchange offline and notify (IR-04, IR-06, CP-02): Isolate the portal, block its access to keys, and keep memory and disk images. Demands can arrive weeks after a theft. The service owner tells each person what the log shows they may have lost. If personal data is involved and people may be at risk, the GDPR requires a report to the regulator within 72 hours of learning of it, where feasible. Keep a standby route for urgent files, such as guest access on the collaboration platform, and test it twice a year."
+    ],
+    "assumptions": "You have no federation with the other organisation, and may never deal with this person again. Recipients use computers and mailboxes you don't manage. Staff can tell the class of a file. You can reach the recipient by phone. The internet can reach the exchange, whether you run or rent it. Attackers can find a flaw before the maker does. Unless a law or source is named, the times and limits here are OSA's recommendations, such as seven days of storage. Shorten them where your risk or regulator asks.",
+    "typicalChallenges": "Someone needs to send a contract tonight, and the recipient has never used the portal. A recipient's own firewall blocks the site, so they ask for an email instead. The owner skips the phone call and sends the code by email. A client's archive has a password, and the scanner can't open it. Teams start to use the exchange as an archive and ask for a year's retention. The product was bought by one department, and no one is on call for it. The maker's alert arrives on a holiday weekend.",
+    "indications": "Use this pattern when business staff decide day by day who gets which file, and the recipient is a client, an adviser, a regulator, a court or a supplier you rarely meet. It fits when outsiders send you documents, when you have to prove delivery, or when confidential files are leaving by email and personal cloud storage today. It also fits if you already run a file transfer product and want to know whether it is safe.",
+    "contraIndications": "A sharing link is enough for Internal files, and for Confidential files when the recipient signs in to your collaboration platform with two factors and only needs to read. SP-021 sets that up, and also covers people who work together for weeks. For large, regular or automatic transfers between systems, use managed file transfer, or an API under SP-030. Each system there signs in with its own key. A managed file transfer server on the internet needs the same isolation, fast fixes and deletion as this exchange. Where you have federation with the partner, give access to the document in place. Board papers belong to SP-022.",
+    "threatResistance": "The pattern keeps a file from anyone who has only the link or the mailbox. It holds harmful files before they reach staff, and closes each account with its last file. When the product itself is broken into, it limits the loss to files that have not yet expired, and gives you the list. Some risk remains. A new flaw can be used before anyone knows of it. A recipient can pass on what they downloaded. New malware can pass a scan. An owner can confirm the wrong person.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "A named person owns the exchange, with the authority to switch it off."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Files have a class that staff understand.",
+        "pattern": "SP-013"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff sign in with a passkey, on devices you manage.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone answers alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Your collaboration platform has rules for guests and links.",
+        "pattern": "SP-021"
+      }
+    ]
   },
   "examples": {
-    "Secure file exchange platforms": [
-      "Kiteworks (formerly Accellion) secure file sharing and governance platform",
-      "Tresorit end-to-end encrypted file sharing for regulated industries",
-      "Citrix ShareFile for secure document exchange with external parties",
-      "FTAPI SecuTransfer for GDPR-compliant file exchange in European markets"
+    "Law Firm": [
+      "Documents for the other side go to named solicitors, who sign in through their own firm",
+      "Takeover files are end-to-end encrypted, after a scan on the sender's laptop",
+      "The download record goes on the case file as proof of delivery",
+      "A standby route for court deadlines is tested in March and September"
     ],
-    "Enterprise collaboration with external sharing": [
-      "Microsoft SharePoint Online external sharing with conditional access policies",
-      "Box enterprise content management with external collaboration controls",
-      "Google Workspace shared drives with external access and DLP integration",
-      "Egnyte platform with content governance and external sharing policies"
+    "Insurer": [
+      "Claimants upload photographs and medical reports to a page that belongs to one claim",
+      "Office files are rebuilt without macros before the claim handler sees them",
+      "An alert goes out when one account takes more than 50 files in an hour",
+      "Files leave the exchange after seven days, and the claim system keeps the original"
     ],
-    "Managed file transfer (MFT) for higher volume": [
-      "Axway MFT for enterprise managed file transfer with compliance controls",
-      "IBM Sterling File Gateway for B2B and ad-hoc file transfer",
-      "GoAnywhere MFT for secure file transfer with audit and compliance",
-      "Globalscape EFT for managed file transfer with DLP integration"
+    "Manufacturer": [
+      "Weekly production data moved to managed file transfer, and one-off requests stay on the exchange",
+      "Suppliers on a long project are guests on the collaboration platform",
+      "Drawings under export control are refused by their label",
+      "The person on call can switch the server off without asking anyone"
     ],
-    "Encryption and secure delivery": [
-      "Virtru for email and file encryption with recipient access controls",
-      "Zix (now OpenText) for secure email and file delivery",
-      "PGP/GPG-based file encryption for manual secure file exchange",
-      "7-Zip AES-256 encrypted archives as lightweight secure file transfer"
+    "Small Accountancy Practice": [
+      "The exchange is hosted, because nobody there could patch a server at night",
+      "Clients get a code by phone on their first visit, then use an authenticator app",
+      "The upload page takes PDF files, spreadsheets and pictures, and nothing else",
+      "The contract gives the provider 24 hours to report a breach"
     ],
     "Developing Areas": [
-      "End-to-end encrypted file sharing that remains genuinely usable for non-technical recipients is still an unsolved design challenge. Current solutions force a trade-off: either the recipient needs to install software or manage decryption keys (killing adoption), or the platform holds the keys (undermining the end-to-end claim). Emerging approaches using web-based decryption with ephemeral in-browser key derivation show promise but face scrutiny over whether browser-based cryptography provides equivalent assurance to native implementations.",
-      "Data residency compliance for cross-border file transfers is growing more complex as data sovereignty laws proliferate. The EU, China, India, Russia, and an increasing number of jurisdictions impose restrictions on where personal and sensitive data can be stored and processed, yet ad-hoc file sharing inherently involves cross-border transmission. Organisations need file exchange platforms that can enforce geo-fencing policies dynamically, but most current solutions offer only static region selection rather than content-aware routing based on data classification.",
-      "DLP integration for cloud-native file sharing platforms remains immature for ad-hoc external exchanges. While DLP works reasonably well for managed collaboration platforms like SharePoint or Box where content is indexed and persistent, applying DLP to ephemeral file exchanges with time-limited access and encrypted content creates inspection gaps. Inline DLP that can classify and policy-check files during the upload phase before encryption is an emerging capability that few platforms fully support.",
-      "Shadow IT alternatives to sanctioned file exchange continue to proliferate as consumer-grade tools become more capable. Services like WeTransfer, personal Google Drive, and even messaging apps handle large file transfers with zero friction, making them the default choice for users who find enterprise solutions cumbersome. The security architecture challenge is shifting from building secure alternatives to making them competitive on usability while maintaining visibility -- a problem that CASB and SWG solutions partially address but cannot fully solve without endpoint-level controls."
+      "File transfer products are still under attack. During 2026 CISA added flaws in FileZen, Wing FTP Server, Serv-U and Aspera Faspex to its list. Check the list for your product before you renew it.",
+      "Sharing links are becoming guest accounts. Between May and July 2026 Microsoft moved new outside sharing in commercial tenants to guest accounts in the directory, and it set October for the start of retiring SharePoint's own emailed codes. You can then require a second factor of a link's recipient, so a link will be enough more often. Without that rule, an emailed code can still be the only check.",
+      "The NCSC said on 1 December 2026 that systems on the internet need fixes within hours, and that those which can't have them should be replaced or taken offline. For a team without night cover, that favours a hosted exchange.",
+      "End-to-end encryption in a browser has a weakness that remains: the service supplies the code that encrypts, and could change it. In 2024 researchers also found severe flaws in four of the five encrypted storage services they examined. Ask the maker for an independent review, with its date and author.",
+      "Digital identity wallets may replace the phone call for some recipients, as they let a person prove a name or a role online. EU law requires every Member State to offer one by 24 December 2026. SP-052 explains what a wallet can prove."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls (AC, SC families)",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "Authoritative control catalog providing the access control and system/communications protection specifications this pattern implements, including SC-07, SC-09, SC-13, and the AC family."
+      "title": "CISA and FBI: CL0P Ransomware Gang Exploits CVE-2023-34362 MOVEit Vulnerability",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a",
+      "note": "How one group attacked Accellion FTA, GoAnywhere and MOVEit in turn: the flaws, the web shells and the demands that followed. June 2023."
     },
     {
-      "title": "NIST SP 800-175B Rev 1: Guideline for Using Cryptographic Standards",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-175b/rev-1/final",
-      "note": "Guidance on cryptographic algorithm selection, key management, and protocol configuration relevant to encrypting data at rest and in transit on the exchange platform."
+      "title": "CISA and partners: Exploitation of Accellion File Transfer Appliance",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa21-055a",
+      "note": "The 2020 and 2021 attacks on a product close to its end of life, with advice to move to a supported one."
     },
     {
-      "title": "OWASP Application Security Verification Standard (ASVS)",
-      "url": "https://owasp.org/www-project-application-security-verification-standard/",
-      "note": "Web application security verification requirements applicable to the exchange platform's authentication, session management, access control, and cryptographic implementation."
+      "title": "CISA: Known Exploited Vulnerabilities Catalog",
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "note": "The list to search for your own exchange product, and to connect to your alerts. The count in this pattern was made on 23 December 2026."
     },
     {
-      "title": "ISO 27002:2022 Section 5.14 (Information Transfer)",
-      "url": "https://www.iso.org/standard/75652.html",
-      "note": "ISO guidance on information transfer controls including transfer policies, agreements with external parties, electronic messaging, and confidentiality/non-disclosure agreements."
+      "title": "Mandiant: Zero-Day Vulnerability in MOVEit Transfer Exploited for Data Theft",
+      "url": "https://cloud.google.com/blog/topics/threat-intelligence/zero-day-moveit-data-theft",
+      "note": "The dates of the attack, theft within minutes, and how the web shell read the product's own storage credentials."
     },
     {
-      "title": "GDPR Article 32: Security of Processing",
-      "url": "https://gdpr-info.eu/art-32-gdpr/",
-      "note": "EU data protection requirements for appropriate technical and organisational measures when processing personal data, including encryption and the ability to ensure ongoing confidentiality of processing systems."
+      "title": "Fortra: Advisory FI-2025-012 on GoAnywhere MFT",
+      "url": "https://www.fortra.com/security/advisories/product-security/fi-2025-012",
+      "note": "The maker's own advice in September 2025 to close the administration console to the public."
     },
     {
-      "title": "PCI DSS v4.0.1 Requirement 4: Protect Cardholder Data with Strong Cryptography During Transmission",
-      "url": "https://www.pcisecuritystandards.org/document_library/",
-      "note": "Requirements for encrypting cardholder data during transmission over open, public networks -- directly applicable when the file exchange involves payment card data."
+      "title": "JVN: OS command injection in FileZen",
+      "url": "https://jvn.jp/en/jp/JVN84622767/index.html",
+      "note": "A flaw that attackers used, open only while the product's antivirus option was on."
+    },
+    {
+      "title": "NCSC: Products on your perimeter considered harmful (until proven otherwise)",
+      "url": "https://www.ncsc.gov.uk/blog-post/products-on-your-perimeter",
+      "note": "Why attackers returned to products at the network edge, and what to ask a maker before you expose one."
+    },
+    {
+      "title": "NCSC: A major step change in AI's offensive cyber capability demands a response",
+      "url": "https://www.ncsc.gov.uk/blogs/major-step-change-in-ais-offensive-cyber-capability-demands-response",
+      "note": "Asks for fixes within hours on internet systems, and for those that can't have them to be replaced or taken offline. 1 December 2026."
+    },
+    {
+      "title": "NCSC: Pattern: Safely Importing Data",
+      "url": "https://www.ncsc.gov.uk/guidance/pattern-safely-importing-data",
+      "note": "How to turn complex files into simple ones and check the result, for the most sensitive networks. Goes further than the inspection here."
+    },
+    {
+      "title": "OWASP File Upload Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "note": "The checks for an upload page: file type, name, size, storage place and scanning."
+    },
+    {
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "Why an emailed code is excluded, why a text message is restricted, and what counts as phishing resistance."
+    },
+    {
+      "title": "Microsoft: Microsoft Entra B2B integration for SharePoint and OneDrive",
+      "url": "https://learn.microsoft.com/en-us/sharepoint/sharepoint-azureb2b-integration",
+      "note": "The change of 2026 that gives a sharing link's recipient a guest account, and what happens to links shared before it."
+    },
+    {
+      "title": "Hofmann and Truong: End-to-End Encrypted Cloud Storage in the Wild",
+      "url": "https://eprint.iacr.org/2024/1616",
+      "note": "The analysis of five products from 2024, with severe flaws in four. Useful when you question a maker's claims."
+    },
+    {
+      "title": "ICO: Personal data breaches, a guide",
+      "url": "https://ico.org.uk/for-organisations/report-a-breach/personal-data-breach/personal-data-breaches-a-guide/",
+      "note": "When to report a breach to the UK regulator, the 72 hours, and when to tell the people concerned."
     }
   ],
   "relatedPatterns": [
+    "SP-010",
     "SP-013",
     "SP-016",
-    "SP-014",
-    "SP-010",
-    "SP-018"
+    "SP-021",
+    "SP-022",
+    "SP-030",
+    "SP-031",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-062"
   ],
   "relatedPatternNames": [
+    "Identity Management Pattern",
     "Data Security Pattern",
     "DMZ Module",
-    "Awareness and Training Pattern",
-    "Identity Management Pattern",
-    "Information Security Management System"
+    "Realtime Collaboration Pattern",
+    "Board of Directors Room",
+    "API Security",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Data Loss and Insider Risk"
   ],
-  "threats": [
-    {
-      "id": "T-FX-001",
-      "name": "Unauthorised File Access via Credential Compromise",
-      "mitigatedBy": [
-        "AC-02",
-        "AC-07",
-        "SC-13",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-FX-002",
-      "name": "Data Interception During File Transfer",
-      "mitigatedBy": [
-        "SC-09",
-        "SC-13",
-        "SC-07"
-      ]
-    },
-    {
-      "id": "T-FX-003",
-      "name": "Bypass of Secure Exchange via Shadow IT Channels",
-      "mitigatedBy": [
-        "AT-02",
-        "AT-03",
-        "AC-20"
-      ]
-    },
-    {
-      "id": "T-FX-004",
-      "name": "Brute-Force Attack on Exchange Authentication",
-      "mitigatedBy": [
-        "AC-07",
-        "AC-10",
-        "AC-12",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-FX-005",
-      "name": "Malware Delivery via Uploaded Files",
-      "mitigatedBy": [
-        "SC-07",
-        "RA-05",
-        "IR-04"
-      ]
-    },
-    {
-      "id": "T-FX-006",
-      "name": "Platform Compromise Leading to Bulk Data Exposure",
-      "mitigatedBy": [
-        "RA-05",
-        "CM-03",
-        "SC-13",
-        "CA-02"
-      ]
-    },
-    {
-      "id": "T-FX-007",
-      "name": "Insider Abuse of File Exchange Capabilities",
-      "mitigatedBy": [
-        "AU-04",
-        "AU-06",
-        "AC-02",
-        "AT-02"
-      ]
-    },
-    {
-      "id": "T-FX-008",
-      "name": "Data Persistence Beyond Retention Period",
-      "mitigatedBy": [
-        "AC-02",
-        "CP-09",
-        "MA-02"
-      ]
-    },
-    {
-      "id": "T-FX-009",
-      "name": "Loss of Audit Trail Integrity",
-      "mitigatedBy": [
-        "AU-04",
-        "AU-06",
-        "CP-09"
-      ]
-    },
-    {
-      "id": "T-FX-010",
-      "name": "Service Unavailability During Critical Business Exchange",
-      "mitigatedBy": [
-        "CP-02",
-        "MA-02",
-        "MA-06",
-        "IR-07"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 runs the lifecycle of identities that last. This pattern creates one for a recipient and closes it with their last file.",
+    "SP-013": "SP-013 gives each file its class and sets the rules for it. This pattern applies them to a file that crosses to another organisation.",
+    "SP-016": "SP-016 designs the DMZ. This pattern says what stands in it for a file exchange, and which connections to allow.",
+    "SP-021": "SP-021 covers guests and sharing links on the collaboration platform. This pattern covers people who need a copy or won't become guests, and files that outsiders send in.",
+    "SP-022": "SP-022 protects board papers and view-only reading. This pattern delivers a file that the recipient may keep.",
+    "SP-030": "SP-030 secures an API between two systems. This pattern is for people, who send files when the need arises.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which exchange events to record and which should raise an alert.",
+    "SP-036": "SP-036 handles any incident. This pattern adds the shutdown of the exchange and the list of files and people.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern keeps the exchange's administrators away from the files and the keys.",
+    "SP-038": "SP-038 sets the fix times and runs the patching. This pattern applies them to the exchange product, and adds the choice to switch it off.",
+    "SP-042": "SP-042 assesses suppliers. This pattern says what to ask the maker or the host of the exchange.",
+    "SP-062": "SP-062 watches every way data can leave through your own people. This pattern provides the approved way to send a file."
+  },
   "controls": [
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-07",
       "name": "Unsuccessful Logon Attempts",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AC-10",
-      "name": "Concurrent Session Control",
+      "id": "AC-17",
+      "name": "Remote Access",
       "family": "AC",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AC-12",
-      "name": "Session Termination",
-      "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-20",
       "name": "Use of External Systems",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-21",
+      "name": "Information Sharing",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AT-03",
-      "name": "Role-based Training",
-      "family": "AT",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AT-05",
-      "name": "Contacts with Security Groups and Associations",
-      "family": "AT",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AU-04",
-      "name": "Audit Log Storage Capacity",
+      "id": "AU-02",
+      "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CA-02",
-      "name": "Control Assessments",
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CA-03",
-      "name": "Information Exchange",
-      "family": "CA",
-      "emphasis": "important"
-    },
-    {
-      "id": "CM-03",
-      "name": "Configuration Change Control",
+      "id": "CM-06",
+      "name": "Configuration Settings",
       "family": "CM",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CP-02",
       "name": "Contingency Plan",
       "family": "CP",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CP-09",
-      "name": "System Backup",
-      "family": "CP",
-      "emphasis": "standard"
-    },
-    {
-      "id": "IA-04",
-      "name": "Identifier Management",
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-12",
+      "name": "Identity Proofing",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IR-07",
-      "name": "Incident Response Assistance",
+      "id": "IR-06",
+      "name": "Incident Reporting",
       "family": "IR",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "MA-02",
-      "name": "Controlled Maintenance",
-      "family": "MA",
-      "emphasis": "standard"
+      "id": "MP-06",
+      "name": "Media Sanitization",
+      "family": "MP",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
-      "id": "MA-06",
-      "name": "Timely Maintenance",
-      "family": "MA",
-      "emphasis": "standard"
-    },
-    {
-      "id": "RA-03",
-      "name": "Risk Assessment",
-      "family": "RA",
-      "emphasis": "important"
+      "id": "PL-04",
+      "name": "Rules of Behavior",
+      "family": "PL",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-07",
       "name": "Boundary Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SC-09",
-      "name": "Transmission Confidentiality",
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-05",
+      "name": "Security Alerts, Advisories, and Directives",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "AC": 5,
-    "AT": 3,
-    "AU": 2,
-    "CA": 2,
-    "CM": 1,
-    "CP": 2,
-    "IA": 1,
+    "AC": 8,
+    "AT": 1,
+    "AU": 5,
+    "CA": 1,
+    "CM": 2,
+    "CP": 1,
+    "IA": 5,
     "IR": 2,
-    "MA": 2,
-    "RA": 2,
-    "SC": 3
+    "MP": 1,
+    "PL": 1,
+    "RA": 1,
+    "SA": 2,
+    "SC": 6,
+    "SI": 7
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-FX-006",
+      "name": "A flaw in the exchange product gives up every file",
+      "description": "An attacker finds a flaw in the portal, installs a web shell and copies all that is stored, often at many organisations in the same week. A proxy checks the sign-in before a request reaches the product, expired files have been deleted, and alerts follow a changed web file or a bulk download. The maker's warning reaches someone at any hour, who blocks the attack within minutes, fixes the flaw within hours or switches the exchange off.",
+      "mitigatedBy": [
+        "SI-02",
+        "SI-05",
+        "RA-05",
+        "CA-08",
+        "SA-22",
+        "IA-08",
+        "SC-07",
+        "CM-07",
+        "SI-04",
+        "SI-07",
+        "SI-12",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw can be used before its maker knows of it, and the theft can take minutes. Files that are stored or arrive while the attacker is inside can be lost.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1505.003"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-001",
+      "name": "Someone else opens the recipient's files",
+      "description": "An attacker who reads the recipient's mail tries to register first, or writes to the owner in the recipient's name with a new phone number. The owner calls a number known before the exchange, and gives the code in that call alone. Later visits need the registered sign-in, and a lost passkey means another call. A forwarded link opens nothing, and the most sensitive files can be shown in the browser only.",
+      "mitigatedBy": [
+        "IA-12",
+        "IA-08",
+        "IA-05",
+        "AC-07",
+        "AC-03",
+        "AC-20",
+        "AT-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An owner who sends the code by email undoes the check. An attacker who holds the whole work account can pass a sign-in through that organisation. Malware on the recipient's computer can take an opened file.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1586.002"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-011",
+      "name": "A file goes to the wrong person",
+      "description": "Autocomplete offers a similar name, or an owner attaches the wrong version. The portal asks again about a new or similar address, and the phone call reaches the wrong person before the file does. An outgoing file is checked against its class, and the record shows whether anyone downloaded it before you withdrew it.",
+      "mitigatedBy": [
+        "AC-21",
+        "IA-12",
+        "AC-04",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An owner in a hurry can confirm the mistake. A file already downloaded can't be called back."
+    },
+    {
+      "id": "T-FX-002",
+      "name": "A file is read or changed on the network",
+      "description": "Someone on a hotel or office network listens to the traffic or puts a false server in its way. Every connection uses current TLS and checks the certificate, from the browser to the portal and between the parts behind it. The recorded hash shows whether the file arrived unchanged.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "IA-09",
+        "AU-03"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-003",
+      "name": "Staff send files by another route",
+      "description": "The deadline is near, the portal seems slow, and the file goes by personal cloud storage or a USB stick. Staff have one page of rules, a route that takes no longer than an email, and a sharing link for less sensitive files.",
+      "mitigatedBy": [
+        "PL-04",
+        "AT-02",
+        "AC-21"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A person can still use a private account. SP-062 checks the other ways out."
+    },
+    {
+      "id": "T-FX-004",
+      "name": "Stolen or guessed passwords open accounts",
+      "description": "Attackers try passwords from other breaches against the portal's sign-in. Staff use passkeys and recipients need a second factor. Failed attempts are limited per account and per address, and a recipient's account closes with their last file.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-08",
+        "IA-05",
+        "AC-07",
+        "AC-02",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Where a text message is the fallback, a thief who takes over the phone number receives the code.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.003"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-005",
+      "name": "An uploaded file brings malware into your organisation",
+      "description": "A partner's infected document, or one from an attacker with a good story, arrives by a route that staff trust. Every upload waits in quarantine, is scanned and opened in a sandbox, and loses its macros. A password-protected archive hides its contents from the scanner, so it is sent back or opened in the sandbox first.",
+      "mitigatedBy": [
+        "SI-03",
+        "SI-10",
+        "AC-04",
+        "AT-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "New malware can pass until someone recognises it, and a reader can leave Protected View. End-to-end encrypted files depend on the scan on the owner's computer.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1027.013"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-012",
+      "name": "Stolen storage credentials open the files",
+      "description": "The web shell used against MOVEit could read the product's cloud storage key from its settings. Here each file has its own key, wrapped by a service that other people run, so the storage alone gives ciphertext. The key service knows its caller, limits the rate and raises an alert on a rush.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "IA-09",
+        "AC-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker in control of the running portal can ask for keys as the portal does, up to the limit.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-013",
+      "name": "The administration console is open to the internet",
+      "description": "The console can add an administrator, change the retention or run a program, and attackers look for it. It answers on the management network alone, asks for a passkey, and gives each administrator rights for the task. A new administrator raises an alert.",
+      "mitigatedBy": [
+        "CM-07",
+        "SC-07",
+        "AC-17",
+        "AC-06",
+        "CM-06",
+        "IA-02",
+        "SI-04"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-014",
+      "name": "The exchange becomes a route into your network",
+      "description": "From the portal, or through a hostile file that takes over the scanner, the attacker looks for file servers and the directory. The exchange has no route to office systems, the services in it check who is calling, and any new connection raises an alert.",
+      "mitigatedBy": [
+        "SC-07",
+        "IA-09",
+        "CM-07",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Staff still open files that came through the exchange, so the inspection matters as much as the network rules.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-015",
+      "name": "Fake notices steal staff or recipient sign-ins",
+      "description": "People who receive notices from the portal learn to click them, and an attacker copies the notice. The real one names the file owner and holds no attachment. A passkey refuses to work on a false site, and staff know how to report a suspicious notice.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "IA-08",
+        "AT-02",
+        "IR-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A recipient with an authenticator app can still type a code into a false page.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-007",
+      "name": "An employee sends files to an outsider on purpose",
+      "description": "The employee has the right to use the exchange and names a friend as the recipient. The class limits what may go, outgoing files are checked, and the record ties each one to a person. Many files or a new kind of recipient raise an alert.",
+      "mitigatedBy": [
+        "AC-21",
+        "AC-04",
+        "AU-02",
+        "AU-06",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "One file among many looks like normal work. SP-062 covers the people side.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-008",
+      "name": "Files stay on the exchange after they are needed",
+      "description": "Teams treat the exchange as an archive, and years of files wait for the next flaw. Each file has an expiry date, the system deletes it with its key, and backups hold settings only. The recipient's account closes too.",
+      "mitigatedBy": [
+        "SI-12",
+        "MP-06",
+        "AC-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The recipient keeps their copy, and a hosted provider's backups can keep an encrypted one for a time."
+    },
+    {
+      "id": "T-FX-009",
+      "name": "The record of downloads is missing or altered",
+      "description": "After a theft you can't tell which files left, so everyone has to be told. Records leave the portal within seconds for an archive its administrators can't change. An alert follows when they stop.",
+      "mitigatedBy": [
+        "AU-02",
+        "AU-03",
+        "AU-09",
+        "AU-11",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker who reads files beneath the application leaves no download entry. The key service's records then show how many were opened.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-010",
+      "name": "The exchange is flooded or down at a deadline",
+      "description": "A flood of requests, a huge archive or an emergency shutdown stops the exchange on the day a bid is due. Uploads need an invitation and have limits, and requests are rate limited. A standby route is ready and tested.",
+      "mitigatedBy": [
+        "SC-05",
+        "SI-10",
+        "CP-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The standby route takes longer, and staff need to know that it exists.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-FX-016",
+      "name": "The provider of a hosted exchange is breached",
+      "description": "One attack on the provider reaches the files of all its customers. The contract sets how soon you hear of it, files are deleted within days, and for the most sensitive the provider never has a key.",
+      "mitigatedBy": [
+        "SA-09",
+        "SI-12",
+        "SC-12",
+        "SC-28",
+        "IR-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "You depend on the provider to notice the breach and to tell you.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    }
+  ]
 }

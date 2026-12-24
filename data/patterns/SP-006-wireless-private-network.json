@@ -1,343 +1,1572 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-006",
   "slug": "wireless-private-network",
   "joomla_id": 224,
   "title": "Wireless Private Network Pattern",
-  "description": "Security architecture for deploying and managing enterprise wireless networks as trusted extensions of the corporate LAN, covering WPA2/WPA3 encryption, 802.1X certificate-based authentication, rogue access point detection, and wireless-specific incident response.",
+  "description": "Security architecture for the Wi-Fi an organisation runs on its own sites: for staff devices, for printers and sensors that can't sign in with a certificate, and for guests on a separate network. Covers WPA3, certificate sign-in through RADIUS, the settings that defeat a false access point, network segments, isolation between devices, radio monitoring and testing. A device on Wi-Fi gets no more trust than one on any other network. Maps 37 NIST 800-53 controls to the steps where they act, for network and security architects.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-006",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Network & Communications",
     "status": "published",
     "type": "pattern",
     "datePublished": "2008-07-23",
-    "dateModified": "2026-02-06",
+    "dateModified": "2026-12-24",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
-    "reviewers": []
+    "reviewers": [],
+    "provenance": "Rebuilt as a model in December 2026 against NIST SP 800-153, the Wi-Fi Alliance's account of WPA3 and Enhanced Open, RFC 9190 on EAP-TLS with TLS 1.3, RFC 8110 on Opportunistic Wireless Encryption, the IETF's work on RADIUS over TLS, and the BlastRADIUS and AirSnitch research."
   },
   "diagram": {
-    "svg": "/images/patterns/08_02_Pattern_006_02_Wireless_Private_Network.svg",
-    "png": "/images/OSA_images/patterns/08_02_Pattern_006_02_Wireless_Private_Network.png"
+    "svg": "/images/drawn/08_02_Pattern_006_02_Wireless_Private_Network.svg"
   },
-  "content": {
-    "description": "The Wireless Private Network pattern addresses the security architecture for deploying managed wireless networks within corporate or organisational premises. Unlike public hotspots where the infrastructure is untrusted, a private wireless network is designed to function as a logical extension of the trusted wired LAN -- with the critical caveat that radio frequency transmission introduces attack surfaces that do not exist on copper or fibre.\n\nThe core security challenge is that wireless signals do not respect physical boundaries. A well-positioned access point inside a building will radiate signals outside it, creating an attack surface accessible from car parks, adjacent buildings, and public spaces. This makes encryption and authentication the primary security controls rather than physical access restrictions. The pattern mandates enterprise-grade encryption (WPA2-Enterprise minimum, WPA3-Enterprise preferred) combined with 802.1X port-based authentication using RADIUS and EAP-TLS with digital certificates. This eliminates the shared pre-shared key (PSK) vulnerability that plagues consumer and small business deployments.\n\nRogue access point detection is a critical operational requirement. Attackers may deploy unauthorised access points to lure corporate devices into connecting to malicious infrastructure (evil twin attacks), or employees may inadvertently create security gaps by connecting personal hotspots or consumer-grade access points. Continuous wireless spectrum monitoring, combined with network-level detection of unauthorised BSSID addresses, provides defence against these threats.\n\nThe pattern also addresses the network segmentation implications of wireless access. Even on a trusted private network, wireless segments should be treated with appropriate caution in firewall and VLAN design. Traffic from wireless segments should traverse network intrusion detection and prevention systems before reaching sensitive internal resources. This defence-in-depth approach ensures that a compromise of the wireless layer does not immediately grant unrestricted access to the entire corporate network.\n\nOperational security for private wireless includes regular vulnerability assessments of access point firmware and controller software, logging and monitoring of authentication events (successful and failed), physical security of access point hardware to prevent tampering, and incident response procedures specific to wireless security events such as deauthentication attacks, rogue AP detection, and suspected encryption compromise.",
-    "keyControlAreas": [
-      "Wireless Access and Device Control (AC-18, AC-19): These are the foundational access controls for this pattern. AC-18 governs wireless access restrictions including approved wireless technologies, authentication requirements, encryption standards, and usage constraints. Organisations should define which wireless protocols are permitted (WPA3-Enterprise, WPA2-Enterprise), explicitly prohibit legacy protocols (WEP, WPA-PSK in enterprise deployments), and specify connection requirements for corporate devices. AC-19 extends these controls to portable and mobile devices connecting to the wireless network, addressing device posture checks, MDM enrollment requirements, and restrictions on which device types may connect. Implementation should include 802.1X with EAP-TLS certificate-based authentication, MAC address logging (not filtering, which provides minimal security), and network access control (NAC) integration to verify device compliance before granting full network access.",
-      "Authentication and Device Identity (IA-02, IA-03): Strong authentication is the primary security mechanism for private wireless networks. IA-02 requires user identification and authentication via enterprise credentials integrated with 802.1X, ideally using certificate-based authentication where the device presents a machine certificate and the user authenticates via their directory credentials. IA-03 covers device identification and authentication, ensuring that only known, managed devices can connect. This typically involves machine certificates issued by the organisation's PKI, enrolled via MDM or Active Directory auto-enrollment. The combination of user and device authentication provides two-factor assurance that both the person and the endpoint are authorised. RADIUS server infrastructure must be properly secured and redundant, as it becomes a single point of failure for all wireless access.",
-      "Cryptographic Protection (SC-08, SC-09, SC-13): Encryption protects the confidentiality and integrity of data in transit over the wireless link. SC-08 (transmission integrity) and SC-09 (transmission confidentiality) are addressed through WPA2-Enterprise (AES-CCMP) or WPA3-Enterprise (AES-GCMP-256). SC-13 governs the overall use of cryptography, requiring FIPS-validated cryptographic modules where applicable and ensuring key management is properly handled. WPA3-Enterprise with 192-bit mode provides CNSA-grade encryption suitable for government and high-security environments. Organisations should ensure that access point firmware supports the required cryptographic standards, that session key rotation occurs at appropriate intervals, and that PMF (Protected Management Frames) is enabled to prevent deauthentication attacks.",
-      "Continuous Monitoring and Vulnerability Management (CA-07, RA-05, AU-02): Wireless networks require continuous monitoring beyond standard network monitoring. CA-07 encompasses continuous monitoring including wireless intrusion detection systems (WIDS) that scan for rogue access points, evil twin attacks, deauthentication floods, and other wireless-specific threats. RA-05 covers vulnerability scanning of access point firmware, wireless controller software, and RADIUS infrastructure. AU-02 defines auditable events for wireless: authentication successes and failures, rogue AP detections, RADIUS server events, channel utilisation anomalies, and client roaming events. Log data should feed into the organisation's SIEM for correlation with other security events.",
-      "Security Assessment and Compliance (CA-02): Regular security assessments (CA-02) of the wireless infrastructure should include penetration testing of wireless authentication, verification that encryption standards are enforced (not just configured), physical surveys to validate signal coverage and identify leakage beyond intended boundaries, and review of access point configurations for compliance with organisational policy. Assessments should verify that legacy protocols are actually disabled (not just deprioritised), that certificate revocation is functioning, and that the WIDS is detecting test rogue access points.",
-      "Incident Response for Wireless Events (IR-02, IR-04, IR-05, IR-06, IR-07): Wireless networks generate specific incident types that require dedicated response procedures. IR-04 (incident handling) should include playbooks for rogue access point detection and neutralisation, suspected encryption compromise, deauthentication attacks, unauthorised device connections, and wireless-based man-in-the-middle attempts. IR-05 (incident monitoring) covers the continuous tracking of wireless security events. IR-06 and IR-07 address the reporting chain and response assistance for wireless incidents, which may require specialist skills including RF analysis. IR-02 ensures that IT staff and security teams receive training specific to wireless threats and response techniques.",
-      "Awareness and Training for Wireless Security (AT-01, AT-03, AT-04): Users and IT staff require specific training on wireless security risks and organisational policy. AT-03 should include role-based training: end users need to understand the risks of connecting to unknown wireless networks (particularly when travelling), the importance of not sharing wireless credentials, and how to identify suspicious wireless behaviour. IT administrators need training on wireless security configuration, monitoring tools, and incident response for wireless events. AT-04 ensures training records demonstrate compliance with these requirements. AT-01 provides the policy foundation for the training program."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Separate admin accounts, FIDO2 MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "control",
+        "name": "Management services",
+        "trust": "Closed to devices, except for enrolment",
+        "icon": "osa_server_terminal"
+      },
+      {
+        "id": "devices",
+        "name": "Devices in radio range",
+        "trust": "Anyone nearby can listen and transmit",
+        "icon": "osa_laptop"
+      },
+      {
+        "id": "wireless",
+        "name": "Wireless network",
+        "trust": "No more trust than any other network",
+        "icon": "osa_wireless_network"
+      },
+      {
+        "id": "internal",
+        "name": "Internal systems",
+        "trust": "Access by user and device state",
+        "icon": "osa_server_application",
+        "protected": true
+      }
     ],
-    "assumptions": "The organisation manages its own wireless infrastructure with enterprise-grade access points and controllers. A RADIUS server and PKI infrastructure are available for 802.1X EAP-TLS authentication, or the organisation has the capability to deploy them. Managed endpoint devices support 802.1X supplicants and can be enrolled with machine certificates. Network segmentation exists or can be implemented to isolate wireless traffic from sensitive internal segments until it has been inspected.",
-    "typicalChallenges": "Certificate lifecycle management is the most common operational challenge: certificate enrolment, renewal, and revocation must be automated as far as possible, since manual processes break down at scale and expired certificates cause service disruption. Most modern operating systems support 802.1X supplicants and can integrate with enterprise PKI for automatic certificate enrolment and renewal, but heterogeneous device environments (Windows, macOS, Linux, IoT) require careful per-platform configuration and testing. WPA3-Enterprise adoption may be constrained by legacy access points or client devices that do not support it, requiring a transitional period where WPA2-Enterprise remains available. WEP must never be used, as it is trivially broken with publicly available tools, and any environment still relying on WEP should treat the wireless segment as completely untrusted and require VPN overlay -- effectively degrading to the Public Hotspot pattern. Physical placement of access points requires balancing coverage requirements against signal leakage beyond the building perimeter. Guest wireless access should be provided on a separate SSID and VLAN with internet-only access, completely isolated from the corporate network.",
-    "indications": "Apply this pattern when providing wireless network access to corporate or organisational network resources from managed locations such as offices, campuses, and facilities where the organisation controls the wireless infrastructure. This is appropriate when the organisation manages the endpoint devices connecting to the network and can enforce configuration requirements including certificate enrollment and 802.1X supplicant configuration. This pattern does not cover Bluetooth, Infrared, or cellular connectivity.",
-    "contraIndications": "This pattern is not appropriate for environments where guest or unmanaged device access is the primary use case -- use a separate guest network or the Wireless Public Hotspot pattern instead. In environments with extreme security requirements where the risk of wireless eavesdropping or signal interception cannot be tolerated, wired-only access should be mandated. The pattern also does not apply where the organisation does not control the wireless infrastructure (airports, hotels, co-working spaces) -- the Public Hotspot pattern applies in those scenarios. Environments with significant RF interference or contested spectrum may find wireless unreliable for business-critical connectivity.",
-    "threatResistance": "This pattern provides resistance against wireless eavesdropping through WPA2/WPA3 enterprise encryption, preventing passive interception of corporate traffic over the air interface. Strong 802.1X authentication resists impersonation and unauthorised network access by requiring valid certificates and credentials. Rogue access point detection and wireless intrusion detection address evil twin attacks where adversaries set up fraudulent access points to intercept traffic. Device authentication prevents unauthorised or compromised devices from gaining network access. Network segmentation of wireless traffic limits lateral movement if a wireless client is compromised. The pattern does not fully mitigate denial-of-service attacks against the wireless medium (RF jamming, deauthentication floods with legacy protocols), though WPA3 Protected Management Frames significantly reduce deauthentication attack effectiveness."
+    "components": [
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Approves each type of wireless access, each exception with its end date, and the yearly test.",
+        "answersFor": [
+          "AC-18",
+          "AT-02",
+          "CA-02",
+          "CA-07",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "architect",
+        "name": "Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Decides the segments, what each may reach, and how the service continues in an outage.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "CP-02",
+          "SC-07",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "administrators",
+        "name": "Network Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Configures, patches and operates the wireless network and its RADIUS servers.",
+        "answersFor": [
+          "AC-06",
+          "CM-02",
+          "CM-06",
+          "CM-07",
+          "CM-08",
+          "IA-09",
+          "SC-05",
+          "SC-08",
+          "SC-40",
+          "SI-02",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "identity-administrator",
+        "name": "Identity Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Issues and revokes each device's certificate or key, and sets the Wi-Fi profile that uses it.",
+        "answersFor": [
+          "AC-19",
+          "IA-02",
+          "IA-03",
+          "IA-05",
+          "SC-12",
+          "SC-17"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors the radio and the sign-in records, and leads the response to a wireless incident.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "IR-04",
+          "IR-06",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "site-manager",
+        "name": "Site Manager",
+        "zone": "people",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Approves guests, and keeps access points and network cabinets out of strangers' reach.",
+        "answersFor": [
+          "IA-08",
+          "PE-03",
+          "PE-18"
+        ]
+      },
+      {
+        "id": "controller",
+        "name": "Wireless controller",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_distribution",
+        "description": "Holds the settings of every access point and sends them out. Often a cloud service."
+      },
+      {
+        "id": "radius",
+        "name": "RADIUS server",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Decides whether a device may join, and names its segment."
+      },
+      {
+        "id": "enrolment",
+        "name": "Enrolment services",
+        "zone": "control",
+        "kind": "system",
+        "icon": "osa_id_card",
+        "description": "Prepare each staff device to join, from any network: enrolment, Wi-Fi profile and certificate."
+      },
+      {
+        "id": "device-management",
+        "name": "Device management",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_checklist",
+        "description": "Enrols staff devices, sets their Wi-Fi profile and reports their health.",
+        "partOf": "enrolment"
+      },
+      {
+        "id": "issuer",
+        "name": "Certificate authority",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "A private authority that issues certificates to devices and to the RADIUS servers.",
+        "partOf": "enrolment"
+      },
+      {
+        "id": "monitoring",
+        "name": "Security monitoring",
+        "zone": "control",
+        "kind": "service",
+        "icon": "osa_server_monitor",
+        "description": "Collects sign-in records and radio alerts, and joins them by device."
+      },
+      {
+        "id": "tester",
+        "name": "Pen Tester",
+        "zone": "devices",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Attacks the network from inside and from the street, and reports what the settings allow.",
+        "answersFor": [
+          "CA-08",
+          "RA-05"
+        ]
+      },
+      {
+        "id": "visitor",
+        "name": "Visitor",
+        "zone": "devices",
+        "kind": "actor",
+        "role": "visitors",
+        "description": "Uses the internet on a phone or laptop that you don't manage."
+      },
+      {
+        "id": "staff-device",
+        "name": "Staff device",
+        "zone": "devices",
+        "kind": "system",
+        "icon": "osa_laptop",
+        "description": "A laptop, phone or tablet that you manage, with a certificate of its own."
+      },
+      {
+        "id": "simple-device",
+        "name": "Printer, sensor or screen",
+        "zone": "devices",
+        "kind": "system",
+        "icon": "osa_printer",
+        "description": "A device that can't sign in with a certificate. It has a key and a segment of its own."
+      },
+      {
+        "id": "access-point",
+        "name": "Access points",
+        "zone": "wireless",
+        "kind": "system",
+        "icon": "osa_device-wireless-router",
+        "description": "Broadcast the networks, encrypt the radio link and put each device in its segment."
+      },
+      {
+        "id": "sensor",
+        "name": "Radio sensor",
+        "zone": "wireless",
+        "kind": "system",
+        "icon": "osa_radar",
+        "description": "Listens on every band for false access points and attacks. A spare radio in the access point, or a unit beside it.",
+        "partOf": "access-point"
+      },
+      {
+        "id": "firewall",
+        "name": "Wireless firewall",
+        "zone": "wireless",
+        "kind": "service",
+        "icon": "osa_firewall",
+        "description": "Refuses all traffic between segments that no rule allows."
+      },
+      {
+        "id": "internet-exit",
+        "name": "Guest internet link",
+        "zone": "wireless",
+        "kind": "network",
+        "icon": "osa_globe",
+        "description": "Takes guest traffic to the internet, with no route to internal systems."
+      },
+      {
+        "id": "applications",
+        "name": "Applications",
+        "zone": "internal",
+        "kind": "system",
+        "icon": "osa_server_application",
+        "description": "The systems that staff use. Each one is reached in the same way from every network."
+      },
+      {
+        "id": "access-gateway",
+        "name": "Access gateway",
+        "zone": "internal",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "Checks the user's sign-in and the device's state before it opens an application.",
+        "partOf": "applications"
+      }
+    ],
+    "routes": [
+      {
+        "from": "devices",
+        "to": "internal",
+        "through": "firewall"
+      }
+    ],
+    "map": [
+      "staff-device staff-device simple-device visitor tester .",
+      ". . access-point access-point firewall internet-exit",
+      ". . . . applications applications",
+      "enrolment enrolment controller radius monitoring .",
+      "identity-administrator site-manager administrators security-operations security-manager architect"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "join",
+        "name": "Join the network"
+      },
+      {
+        "id": "reach",
+        "name": "Reach a service"
+      },
+      {
+        "id": "daily",
+        "name": "Operate and test"
+      },
+      {
+        "id": "bad",
+        "name": "Respond to an incident"
+      }
+    ],
+    "flows": [
+      {
+        "id": "networks",
+        "phase": "set",
+        "from": "administrators",
+        "to": "controller",
+        "does": "Configure the wireless networks",
+        "note": "WPA3-Enterprise, PMF required; WPA2 at 2.4 and 5 GHz to a set end date",
+        "test": "Try to join the staff network with WPA2 at 6 GHz, then without PMF at 5 GHz. Expect both to be refused.",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-18",
+          "CM-02",
+          "CM-06",
+          "CM-07",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "profile",
+        "phase": "set",
+        "from": "enrolment",
+        "to": "staff-device",
+        "does": "Set the device's Wi-Fi profile",
+        "note": "EAP-TLS only; fixed CA and RADIUS server name; user can't accept another",
+        "test": "Broadcast your network's name with a certificate from another CA. Expect laptops and phones to refuse, with no prompt.",
+        "see": "SP-001",
+        "icon": "osa_checklist",
+        "controls": [
+          "CM-06",
+          "IA-05",
+          "AC-19",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "certificate",
+        "phase": "set",
+        "from": "staff-device",
+        "to": "enrolment",
+        "does": "Request a device certificate",
+        "note": "Key made in the TPM or secure chip; ACME or SCEP, enrolled devices only",
+        "test": "Copy a laptop's disk to a second machine and try to join. Expect a refusal, as the key stays in the first TPM.",
+        "see": "SP-057",
+        "icon": "osa_certificate",
+        "controls": [
+          "SC-17",
+          "SC-12",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "join",
+        "phase": "join",
+        "from": "staff-device",
+        "to": "access-point",
+        "does": "Join the staff network",
+        "note": "WPA3-Enterprise: AES with new keys for each session; PMF required",
+        "test": "Send forged disconnect frames to a test laptop, and capture its traffic. Expect it to stay on and nothing readable.",
+        "icon": "osa_wireless_network",
+        "controls": [
+          "AC-18",
+          "SC-08",
+          "SC-13",
+          "SC-40",
+          "IA-03"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "join",
+        "from": "access-point",
+        "to": "radius",
+        "does": "Check both certificates",
+        "note": "EAP-TLS: device and server verified, revocation checked; RADIUS over TLS",
+        "test": "Revoke a test laptop's certificate and join again. Expect a refusal, and a record that gives the reason.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "IA-03",
+          "IA-09",
+          "IA-05",
+          "SC-17",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "segment",
+        "phase": "join",
+        "from": "radius",
+        "to": "access-point",
+        "does": "Assign a network segment",
+        "note": "VLAN or role tag for each device, sent by RADIUS; no match, quarantine",
+        "test": "Join with a certificate that has no role. Expect the quarantine segment, with a route to enrolment alone.",
+        "see": "SP-017",
+        "icon": "osa_label",
+        "controls": [
+          "AC-04",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "simple",
+        "phase": "join",
+        "from": "simple-device",
+        "to": "access-point",
+        "does": "Connect printers and sensors",
+        "note": "In the inventory; a long random key for each, on WPA3-Personal or WPA2",
+        "test": "Use a sensor's key on a laptop. Expect a refusal, or the device segment alone with an alert on the new address.",
+        "icon": "osa_printer",
+        "controls": [
+          "IA-03",
+          "IA-05",
+          "CM-08",
+          "AC-18",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "guest",
+        "phase": "join",
+        "from": "visitor",
+        "to": "access-point",
+        "does": "Join the guest network",
+        "note": "Enhanced Open (OWE); a code for each guest, approved on site, for 24 hours",
+        "test": "Join with yesterday's code, then with none. Expect the sign-in page both times, and no route to the internet.",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-08",
+          "AC-18",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "isolate",
+        "phase": "reach",
+        "from": "access-point",
+        "to": "firewall",
+        "does": "Isolate wireless devices",
+        "note": "Client isolation, separate group keys; firewall denies, even within a VLAN",
+        "test": "From one laptop, reach another directly, then by way of the router. Expect both to fail.",
+        "see": "SP-017",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "CM-06"
+        ]
+      },
+      {
+        "id": "enter",
+        "phase": "reach",
+        "from": "firewall",
+        "to": "applications",
+        "does": "Check the user and the device",
+        "note": "Sign-in and device state checked at the gateway, as from any network",
+        "test": "From staff Wi-Fi, open an application as a user without rights, then on an unhealthy laptop. Expect two refusals.",
+        "see": "SP-029",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "AC-03",
+          "IA-02",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "internet",
+        "phase": "reach",
+        "from": "firewall",
+        "to": "internet-exit",
+        "does": "Send guests to the internet only",
+        "note": "Guest segment: internet route only, all internal addresses blocked",
+        "test": "From the guest network, try an internal server, the controller and RADIUS. Expect no answer from any.",
+        "icon": "osa_globe",
+        "controls": [
+          "SC-07",
+          "AC-04"
+        ]
+      },
+      {
+        "id": "detect",
+        "phase": "daily",
+        "from": "access-point",
+        "to": "monitoring",
+        "does": "Detect false access points",
+        "note": "WIDS on 2.4, 5 and 6 GHz; alert on your SSID from an unknown BSSID",
+        "test": "Broadcast your network's name from a test access point in a meeting room. Expect an alert with its location within 15 minutes.",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "CM-08",
+          "CA-07",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "update",
+        "phase": "daily",
+        "from": "controller",
+        "to": "access-point",
+        "does": "Update the access points",
+        "note": "Signed firmware; settings compared with the approved baseline daily",
+        "test": "Change a setting on one access point by hand. Expect a report and the approved setting back within a day.",
+        "see": "SP-038",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "SI-07",
+          "CM-06",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "prove",
+        "phase": "daily",
+        "from": "tester",
+        "to": "access-point",
+        "does": "Run a wireless penetration test",
+        "note": "Yearly and after big changes: false AP, old protocols, revocation, isolation",
+        "test": "Read the last report. Expect the test access point found, a revoked laptop refused, and an owner for each finding.",
+        "icon": "osa_target",
+        "controls": [
+          "CA-08",
+          "CA-02",
+          "RA-05",
+          "IA-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "bad",
+        "from": "monitoring",
+        "to": "security-operations",
+        "does": "Investigate wireless alerts",
+        "note": "RADIUS, DHCP and radio events joined by device in the SIEM",
+        "test": "Ask who held a given address at ten o'clock yesterday. Expect the device, its segment and its access point.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-02",
+          "AU-06",
+          "SI-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "disconnect",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "radius",
+        "does": "Disconnect a compromised device",
+        "note": "Certificate revoked, device blocked; RADIUS Disconnect-Request (RFC 5176)",
+        "test": "Report a test laptop as stolen. Expect its session to end within 15 minutes, and a refusal when it tries again.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IA-05",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set up the network and the devices. The next follow a staff laptop, a printer and a guest as they join and reach a service. Monitoring, testing and the response to an incident come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "This pattern covers the Wi-Fi your organisation runs on its own sites. It serves staff devices that you manage, guests, and the printers, sensors and screens that can't sign in with a certificate. Each kind has a network segment of its own.\n\nA device on your Wi-Fi gets no more trust than one on any other network. Radio passes through walls, so anyone in the street can listen and transmit. Joining gives a device a connection and a segment. Access to an application follows from who the user is and the state of the device. The check is the same on Wi-Fi, on a cable, at home or in a hotel. SP-015 and SP-029 take the same position.\n\nStaff devices join with a certificate, and the check runs both ways. The RADIUS server checks the device, and the device checks the RADIUS server. That second check defeats a false access point that uses your network's name, often called an evil twin. You set it up in advance: each device trusts one certificate authority and one server name, and never asks the user. Passwords stay out of the exchange. The certificate proves the machine and says nothing about the person holding it. In 2022 a Russian group joined a company's Wi-Fi from a building nearby with a guessed password. Every service that faced the internet asked for a second factor, and the Wi-Fi didn't.\n\nWPA3-Enterprise signs devices in through 802.1X, as WPA2-Enterprise does. It makes Protected Management Frames (PMF) mandatory, so a device ignores forged messages that tell it to disconnect. You can require the same on WPA2 today. The 6 GHz band takes WPA3 or Enhanced Open, and no WPA2. Wi-Fi 7's own features need WPA3 as well, according to Cisco.\n\nIsolate devices in two places. Client isolation on access points follows no standard. In February 2026 the AirSnitch researchers got past it in at least one way on every router and network they tested, and WPA3 doesn't prevent that. The firewall therefore refuses traffic between segments, and between devices in the same one. Guests reach the internet and nothing else.",
+    "keyControlAreas": [
+      "Configure the wireless networks (AC-18, CM-02, CM-06, CM-07, SC-13): Broadcast three networks: staff, devices and guests. Run WPA3-Enterprise with PMF required for staff. If older staff devices still need WPA2-Enterprise at 2.4 or 5 GHz, require PMF there too, and set an end date. WPA3's transition mode can admit devices without PMF, so check that setting. After the end date, allow WPA3 alone, on the access points and in the profiles. Switch off WEP, TKIP and WPS everywhere. The optional 192-bit mode uses AES-256 in GCM mode and accepts EAP-TLS alone.",
+      "Set the device's Wi-Fi profile (CM-06, IA-05, AC-19): Send every staff device a profile from device management. It names your private certificate authority and the exact name in the RADIUS server's certificate. With a public authority and no name, almost any server passes (RFC 9190). The profile allows EAP-TLS alone, and no password method. Leave the user no way to accept an unknown certificate. On Windows 11, turn off the prompt. An iPhone or iPad never asks once its profile names the server, and Android refuses a new profile without a name. Have laptops switch Wi-Fi off while a cable is connected. A device that you don't manage uses the guest network.",
+      "Request a device certificate (SC-17, SC-12, IA-03): Run a private authority, and have each device make its key in its own TPM or secure chip, so that a copied certificate is no use elsewhere. Issue to enrolled devices only. With SCEP, give each request a password of its own, as a shared one lets any machine ask. OSA recommends a lifetime of one year at most, renewed by machine. A stolen laptop can join from the street until you revoke its certificate, so the application checks the user. If the segment has to depend on the user too, use TEAP (RFC 9930), which checks both. Before you replace the authority, put the new one in every profile.",
+      "Check both certificates (IA-03, IA-09, SC-08): The RADIUS server checks the device's certificate, its revocation and its role at every full sign-in. Carry RADIUS over TLS, with a certificate at each end. In the BlastRADIUS attack of 2024, someone on the path of plain RADIUS turns a refusal into an acceptance. It works on sign-ins that don't use EAP, such as the usual check of a printer's hardware address. Until TLS is in place, patch both ends, require the Message-Authenticator attribute, and give each access point or controller a long random secret of its own.",
+      "Assign a network segment (AC-04, SC-07): RADIUS answers with a VLAN or a role tag, and the access point applies it. Start with four segments: staff, devices, guests and quarantine. Keep access points, controller and RADIUS on a management network that none of the four can reach. A device with no role, or that device management reports as unhealthy, goes to quarantine and reaches enrolment services alone.",
+      "Isolate wireless devices (SC-07, AC-04): Turn on client isolation on every network. AirSnitch gets past it in three ways, and each has its own answer. Give every client a different group key, or at least every segment. Refuse traffic at the router when the source and the destination are in the same segment. Block a hardware address that is already in use elsewhere, the router's above all. Switch on DHCP snooping, ARP inspection and source address checks. Send exceptions, such as a meeting room screen, through the firewall.",
+      "Check the user and the device (AC-03, IA-02): Staff Wi-Fi leads to the same access gateway as the internet does. It asks for the user's sign-in and the device's state, and opens one application. If you have no gateway yet, limit the staff segment at the firewall to the servers that staff need, and require a second factor at each application.",
+      "Connect printers and sensors (IA-03, IA-05, CM-08): List each device with its owner, its place and the server it needs. Use a certificate where the device can hold one. Otherwise give each device a long random key of its own, which is a vendor feature. Ask whether yours works with WPA3. WPA2 keeps those devices off 6 GHz, and lets an attacker test guesses against a recorded sign-in. If a key leaks, change it on that one device. A hardware address is easy to copy, so use it as a label. Some screens and tablets change theirs, so switch that off where the key is tied to it. Let each type of device reach its own server, and the internet only if the maker's service needs it.",
+      "Separate the guests (IA-08, SC-07): Put guests on their own network name and VLAN, isolated from each other, with a route to the internet only. Use Enhanced Open, which encrypts each guest's radio link without a password. It proves nothing about who runs the access point. Older devices may need an open network too, at 2.4 and 5 GHz. Give each guest a code that a person on site approves. OSA recommends that it ends within 24 hours. Where the GDPR applies, a record that names a guest is personal data: tell the guest, keep little and delete it on a set date (Article 5).",
+      "Detect false access points (SI-04, CM-08, CA-07, IR-06): Run wireless intrusion detection, SI-04(14), on every band, including 6 GHz. Alert on your network's name from an unknown access point, on a known one's address in two places, on an unknown one in your cabling, on forged frames and on a silent sensor. OSA recommends an alert within 15 minutes. If a false access point is on your cabling, switch off its port. If it isn't, locate it and call the police. Switch off automatic containment, which disconnects other people's devices. The US regulator calls the blocking of personal hotspots illegal, and deliberate interference with radio is an offence in the UK (Wireless Telegraphy Act 2006, section 68). Take legal advice before you act against other people's equipment.",
+      "Protect the management services (AC-06, SI-02, SI-07, RA-05, SA-09, PE-03, PE-18): Administrators sign in as SP-037 describes. Install signed firmware only, within the limits of SP-038, and compare settings with the approved ones every day. If the controller is a cloud service, check who else can sign in to it. Mount access points out of reach, and make each one sign in to its switch port.",
+      "Keep the service available (SC-40, SC-05, CP-02): PMF stops forged disconnect messages but no jammer, so use cable for work that can't stop. Run two RADIUS servers in separate places. When neither answers, connected devices stay on until their next full sign-in, no new one can join, and cabled ports that use the same servers fail too. Staff carry on over a phone's mobile connection, as the access gateway treats every network alike. If a product can admit every device during an outage, switch that off. Watch the end dates of the RADIUS and authority certificates and of the revocation list.",
+      "Run a wireless penetration test (CA-08, CA-02): Test every year and after a big change. Confirm that the old protocols and a revoked certificate are refused. Time the alert on a test access point. Try to cross from one device to another with the AirSnitch tool, and from the guest network to an internal address.",
+      "Investigate and disconnect (AU-02, AU-06, IR-04, AT-02): Record each sign-in with the device, the access point, the segment and the result. Phones change their hardware address, so name the device by its certificate. Teach staff to stop and report when Wi-Fi asks about a certificate or for a password. To remove a device, revoke its certificate, block it in RADIUS and end its session. The block is needed because a resumed sign-in can skip the revocation check. OSA recommends 15 minutes from the report to the disconnection."
+    ],
+    "assumptions": "You run the access points yourself, or a provider runs them for you under contract. You manage your staff devices and can send them settings. You have a RADIUS service and a private certificate authority, or can set them up. The access points and the switches support VLANs or role tags. Some devices will never hold a certificate. Attackers can stand close enough to use the radio.",
+    "typicalChallenges": "An old scanner supports only WPA2 without PMF, and keeps the whole network at that level. The RADIUS server's certificate is replaced before the new authority is in the profiles, and nobody can join on Monday morning. A profile is right on laptops and missing on the phones of the directors. Nobody owns the screens and sensors, and their one shared key hasn't changed in years. Staff phones share their own connections and fill the alert list. A test shows that a revoked certificate still works, because RADIUS never fetched the list. The transition mode for WPA2 has no end date.",
+    "indications": "Use this pattern when you provide Wi-Fi in offices, campuses, shops, warehouses, clinics or schools, and you control the equipment. It fits a new network, a move to WPA3, 6 GHz or Wi-Fi 7, and a review of a network that still uses passwords.",
+    "contraIndications": "For staff who work on other people's networks, at home, in hotels or in shared offices, use SP-015. If public internet access is your business, as in a stadium or an airport, the guest section here is only a start. Wireless links that control machinery belong to SP-023. Bluetooth and mobile networks are outside this pattern. If no eavesdropping risk is acceptable, or a radio outage would endanger people, use cable.",
+    "threatResistance": "The pattern makes captured radio traffic unreadable, and removes the passwords that a false access point would collect. A stranger has no way to join the staff network without a certificate from a managed device. A compromised laptop, printer or guest is held in its segment. Some risk remains. A stolen laptop can join until you revoke its certificate, though the gateway still asks for a user. A jammer can stop the radio. Guests can still be fooled by a false network with your name. Isolation between devices depends on each product, so test it. A printer's key can be stolen and used in the printer's place.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Staff devices are enrolled in device management.",
+        "pattern": "SP-001"
+      },
+      {
+        "kind": "building-block",
+        "statement": "You run or rent a private certificate authority that renews certificates by machine.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Applications check the user and the device for themselves, or have a date for it.",
+        "pattern": "SP-029"
+      },
+      {
+        "kind": "environment",
+        "statement": "Every access point and controller still receives security updates."
+      }
+    ]
   },
   "examples": {
-    "Enterprise wireless deployments": [
-      "Cisco Catalyst wireless with ISE for 802.1X and device profiling",
-      "Aruba (HPE) wireless with ClearPass for network access control",
-      "Juniper Mist AI-driven wireless with RADIUS integration",
-      "Meraki cloud-managed wireless with Systems Manager MDM integration"
+    "Head Office": [
+      "Staff laptops join with a machine certificate, on WPA3-Enterprise at all three bands",
+      "The staff segment reaches the access gateway and nothing else, so staff work the same way in the office as at home",
+      "Reception approves each guest by name, and the code ends at midnight",
+      "A test access point is carried through the building every quarter, and the alert is timed"
     ],
-    "Authentication and certificate infrastructure": [
-      "Microsoft NPS (RADIUS) with Active Directory Certificate Services for EAP-TLS",
-      "FreeRADIUS with Let's Encrypt or internal CA for Linux environments",
-      "Cisco ISE with pxGrid for dynamic network segmentation based on identity",
-      "Eduroam federated 802.1X for multi-organisation campus environments"
+    "Warehouse": [
+      "Hand scanners hold certificates from device management",
+      "Older label printers use WPA2 at 5 GHz with a key for each, until they are replaced next year",
+      "Printers reach the print server and refuse everything else",
+      "Packing lines run on cable, because a radio fault would stop them"
     ],
-    "Wireless monitoring and intrusion detection": [
-      "Cisco Wireless IPS for rogue AP detection and containment",
-      "AirMagnet Enterprise (NetAlly) for wireless security monitoring",
-      "Kismet open-source wireless network detector and sniffer",
-      "Ekahau for wireless site surveys and coverage validation"
+    "Clinic": [
+      "Medical devices, building sensors and televisions each have a segment",
+      "Every device in the inventory has a named owner and the one server it needs",
+      "Patients use the guest network, which has its own internet link",
+      "The supplier of a scanner reaches it through the access gateway, and has no Wi-Fi key"
     ],
-    "Encryption and protocol standards": [
-      "WPA3-Enterprise 192-bit mode for government and high-security deployments",
-      "WPA2-Enterprise with AES-CCMP as minimum baseline",
-      "802.11w Protected Management Frames to prevent deauthentication attacks",
-      "RADIUS over TLS (RadSec) to secure authentication traffic between APs and RADIUS"
+    "Small Business": [
+      "Two access points are managed from a cloud service, with a second factor for both administrators",
+      "A hosted RADIUS service issues the certificates and checks them",
+      "The network has three names: staff, devices and guests",
+      "One person receives the alerts, and the provider answers at night"
     ],
     "Developing Areas": [
-      "WPA3 Enterprise adoption remains stubbornly low despite being ratified in 2018. Industry surveys consistently show that fewer than 20% of enterprise wireless deployments have migrated to WPA3, primarily because mixed-mode environments (WPA2/WPA3 transition) introduce compatibility issues with older client devices and because the security benefits over WPA2-Enterprise with 802.1X are incremental rather than transformational. The result is that most enterprise wireless networks remain on WPA2-Enterprise, which is adequate but lacks the improved key exchange and Protected Management Frames that WPA3 mandates.",
-      "IoT device proliferation is overwhelming traditional wireless security models. Enterprise networks now carry traffic from building automation sensors, smart displays, IP cameras, medical devices, and industrial controllers -- devices that often lack 802.1X supplicants, cannot support certificate-based authentication, and run firmware with known vulnerabilities. Dedicated IoT VLANs with MAC-based authentication provide basic segmentation, but the sheer diversity of IoT protocols and the difficulty of maintaining firmware across thousands of devices make this a rapidly growing attack surface with no mature solution.",
-      "Rogue access point detection at enterprise scale faces new challenges as organisations adopt Wi-Fi 6E (6 GHz band) and anticipate Wi-Fi 7. The 6 GHz spectrum doubles the available channel space, meaning existing wireless intrusion detection systems (WIDS) need hardware upgrades to monitor the new band. Additionally, the proliferation of personal hotspots, USB tethering, and cellular failover on employee devices creates a constant stream of rogue AP false positives that erode confidence in detection systems.",
-      "Private 5G networks are emerging as an alternative to enterprise Wi-Fi for campus and industrial environments, offering dedicated spectrum, deterministic latency, and SIM-based device authentication. However, private 5G introduces an entirely new security stack (3GPP security architecture) that enterprise network teams have no experience managing. The intersection of IT wireless security and telecoms security is an unsettled discipline, and the tools for monitoring, threat detection, and incident response on private 5G networks are still being developed by a small number of specialist vendors."
+      "RADIUS over TLS is about to become an IETF standard. The document was approved and waiting for publication in December 2026, and replaces an experimental one from 2012. A second draft would forbid plain RADIUS outside secure networks. Ask your suppliers for their dates.",
+      "NIST withdrew SP 800-97, its guide to 802.11i, on 31 December 2025 and refers readers to IEEE 802.11. SP 800-153 is still current, but dates from 2012, before WPA3.",
+      "Wi-Fi 7 has been certified since January 2024. Cisco Meraki says that it asks for the GCMP-256 cipher with WPA3-Enterprise, and that access points and devices don't all insist on it yet. Test your own mix before you do.",
+      "EAP-TLS with TLS 1.3 encrypts the device's certificate, and hides its name if the profile sends an anonymous one. Windows 11 uses it by default, and Microsoft says that its own Network Policy Server doesn't support it yet.",
+      "Client isolation still has no standard. The AirSnitch researchers ask makers to document what theirs guarantees, and have published a tool that lets you test it."
     ]
   },
   "references": [
     {
       "title": "NIST SP 800-153: Guidelines for Securing Wireless Local Area Networks (WLANs)",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-153/final",
-      "note": "Primary NIST guidance on WLAN security covering threats, risk assessment, security architecture, and countermeasures for enterprise wireless deployments."
+      "url": "https://csrc.nist.gov/pubs/sp/800/153/final",
+      "note": "NIST's current guide to the design, operation and monitoring of Wi-Fi. February 2012, so read it with the newer sources here."
     },
     {
-      "title": "CIS Benchmark for Cisco Wireless LAN Controller",
-      "url": "https://www.cisecurity.org/benchmark/cisco",
-      "note": "Configuration hardening benchmarks for enterprise wireless controllers covering authentication, encryption, SNMP, logging, and management access."
+      "title": "NIST SP 800-97: Establishing Wireless Robust Security Networks",
+      "url": "https://csrc.nist.gov/pubs/sp/800/97/final",
+      "note": "Withdrawn on 31 December 2025. The page says why, and sends you to IEEE 802.11 in its place."
     },
     {
-      "title": "Wi-Fi Alliance WPA3 Specification",
-      "url": "https://www.wi-fi.org/discover-wi-fi/security",
-      "note": "Official specification for WPA3 including SAE (Simultaneous Authentication of Equals), 192-bit security mode, and Protected Management Frames."
+      "title": "Wi-Fi Alliance: Security",
+      "url": "https://www.wi-fi.org/security",
+      "note": "What WPA3, Enhanced Open and Protected Management Frames do, and that WPA3 is mandatory for certified devices."
     },
     {
-      "title": "SANS Wireless Security Audit Checklist",
-      "url": "https://www.sans.org/information-security-policy/",
-      "note": "Practical audit checklist for wireless security assessments covering policy, configuration, monitoring, and incident response readiness."
+      "title": "Cisco Meraki: WPA3 Encryption and Configuration Guide",
+      "url": "https://documentation.meraki.com/Wireless/Design_and_Configure/Configuration_Guides/Encryption_and_Authentication/WPA3_Encryption_and_Configuration_Guide",
+      "note": "One maker's account of the rules for 6 GHz and Wi-Fi 7, the transition modes and the 192-bit mode. The settings are named much the same elsewhere."
     },
     {
-      "title": "IEEE 802.1X-2020 Port-Based Network Access Control",
-      "url": "https://standards.ieee.org/standard/802_1X-2020.html",
-      "note": "The underlying standard for port-based network access control used in enterprise wireless authentication via RADIUS and EAP."
+      "title": "RFC 9190: EAP-TLS 1.3",
+      "url": "https://www.rfc-editor.org/rfc/rfc9190.html",
+      "note": "Certificate sign-in with TLS 1.3. Section 2.2 explains the check of the server's name, which applies to older TLS as well."
+    },
+    {
+      "title": "Microsoft Learn: EAP, what's changed in Windows 11",
+      "url": "https://learn.microsoft.com/en-us/windows-server/networking/technologies/extensible-authentication-protocol/windows-11-changes",
+      "note": "How Windows 11 checks a RADIUS server's certificate, when it asks the user, and which servers support TLS 1.3."
+    },
+    {
+      "title": "Apple: Connect Apple devices to 802.1X networks",
+      "url": "https://support.apple.com/guide/deployment/connect-to-8021x-networks-depabc994b84/web",
+      "note": "How an iPhone, iPad or Mac comes to trust a RADIUS server, by a prompt or by the names in a profile."
+    },
+    {
+      "title": "BlastRADIUS",
+      "url": "https://www.blastradius.fail/",
+      "note": "The researchers' own page on the 2024 attack on RADIUS over UDP: who is affected, what to patch and what to require."
+    },
+    {
+      "title": "IETF: RadSec, RADIUS over TLS and DTLS",
+      "url": "https://datatracker.ietf.org/doc/draft-ietf-radext-radiusdtls-bis/",
+      "note": "The coming standard that puts RADIUS inside TLS with a certificate at each end. The page shows its status."
+    },
+    {
+      "title": "RFC 8110: Opportunistic Wireless Encryption",
+      "url": "https://www.rfc-editor.org/rfc/rfc8110.html",
+      "note": "The method behind Enhanced Open. Section 7 says what it leaves open: neither side proves who it is."
+    },
+    {
+      "title": "AirSnitch: Demystifying and Breaking Client Isolation in Wi-Fi Networks",
+      "url": "https://www.ndss-symposium.org/ndss-paper/airsnitch-demystifying-and-breaking-client-isolation-in-wi-fi-networks/",
+      "note": "The paper of February 2026. The summary names the three causes, and says that every router and network tested was open to at least one attack."
+    },
+    {
+      "title": "AirSnitch: test tool and defences",
+      "url": "https://github.com/vanhoefm/airsnitch",
+      "note": "A tool that tests whether one device can attack another, with the researchers' list of defences. Run it on your own network only."
+    },
+    {
+      "title": "Volexity: The Nearest Neighbor Attack",
+      "url": "https://www.volexity.com/blog/2024/11/22/the-nearest-neighbor-attack-how-a-russian-apt-weaponized-nearby-wi-fi-networks-for-covert-access/",
+      "note": "The investigators' account of the 2022 attack through a neighbour's building, and of the return through guest Wi-Fi."
+    },
+    {
+      "title": "FCC: Wi-Fi Blocking is Prohibited",
+      "url": "https://transition.fcc.gov/eb/Public_Notices/DA-15-113A1.html",
+      "note": "Why a US site may not disconnect other people's hotspots. Read it before you turn on any automatic containment."
     }
   ],
   "relatedPatterns": [
     "SP-001",
-    "SP-007",
     "SP-015",
     "SP-016",
+    "SP-017",
+    "SP-023",
     "SP-024",
-    "SP-025"
+    "SP-029",
+    "SP-031",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-057"
   ],
   "relatedPatternNames": [
     "Client Module",
-    "Wireless Public Hotspot Pattern",
     "Secure Remote Working",
     "DMZ Module",
+    "Secure Network Zone Module",
+    "Industrial Control Systems",
     "iPhone Pattern",
-    "Advanced Monitoring and Detection"
+    "Zero Trust Architecture",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Workload Identity, Secrets and Certificates"
   ],
-  "threats": [
-    {
-      "id": "T-WP-001",
-      "name": "Wireless Eavesdropping and Traffic Interception",
-      "mitigatedBy": [
-        "SC-08",
-        "SC-09",
-        "SC-13"
-      ]
-    },
-    {
-      "id": "T-WP-002",
-      "name": "Rogue Access Point and Evil Twin Attacks",
-      "mitigatedBy": [
-        "CA-07",
-        "RA-05",
-        "IR-04",
-        "IR-05"
-      ]
-    },
-    {
-      "id": "T-WP-003",
-      "name": "Unauthorised Network Access via Wireless",
-      "mitigatedBy": [
-        "AC-18",
-        "IA-02",
-        "IA-03",
-        "AC-19"
-      ]
-    },
-    {
-      "id": "T-WP-004",
-      "name": "Credential Theft and Authentication Bypass",
-      "mitigatedBy": [
-        "IA-02",
-        "IA-03",
-        "SC-13"
-      ]
-    },
-    {
-      "id": "T-WP-005",
-      "name": "Deauthentication and Denial-of-Service Attacks",
-      "mitigatedBy": [
-        "CA-07",
-        "IR-04",
-        "IR-05",
-        "IR-06"
-      ]
-    },
-    {
-      "id": "T-WP-006",
-      "name": "Device Spoofing and Impersonation",
-      "mitigatedBy": [
-        "IA-03",
-        "AC-18",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-WP-007",
-      "name": "Lateral Movement from Compromised Wireless Client",
-      "mitigatedBy": [
-        "AC-18",
-        "CA-07",
-        "IR-04",
-        "RA-05"
-      ]
-    },
-    {
-      "id": "T-WP-008",
-      "name": "Misconfigured or Unpatched Access Point Firmware",
-      "mitigatedBy": [
-        "RA-05",
-        "CA-02",
-        "CA-07"
-      ]
-    },
-    {
-      "id": "T-WP-009",
-      "name": "Insider Deploying Unauthorised Wireless Infrastructure",
-      "mitigatedBy": [
-        "CA-07",
-        "AT-01",
-        "AT-03",
-        "IR-04"
-      ]
-    },
-    {
-      "id": "T-WP-010",
-      "name": "Delayed Detection and Response to Wireless Incidents",
-      "mitigatedBy": [
-        "IR-02",
-        "IR-04",
-        "IR-05",
-        "IR-06",
-        "IR-07"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-001": "SP-001 secures the laptop itself. This pattern sets its Wi-Fi profile and certificate.",
+    "SP-015": "SP-015 protects staff on networks that other people run. This pattern covers the Wi-Fi you run. Both give the network no trust.",
+    "SP-016": "SP-016 protects the services that the internet can reach. Guest traffic leaves by a link of its own and stays out of that zone.",
+    "SP-017": "SP-017 shows how to build and run network zones. This pattern says which ones Wi-Fi needs, and how RADIUS puts a device in the right one.",
+    "SP-023": "SP-023 covers wireless links that control machinery. This pattern covers offices, shops and other sites.",
+    "SP-024": "SP-024 prepares and manages phones. This pattern sends the Wi-Fi profile to those you own. Personal phones join as guests, and their work apps use the VPN that SP-024 gives them.",
+    "SP-029": "SP-029 decides who may open each application, and on what evidence. This pattern delivers the device to its gateway.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which radio alerts and sign-in records to send.",
+    "SP-036": "SP-036 handles any incident. This pattern adds how to find a false access point and how to end a device's session.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern relies on it for the controller and the RADIUS servers.",
+    "SP-038": "SP-038 sets the limits for fixing flaws. This pattern applies them to access points, controllers and RADIUS servers.",
+    "SP-057": "SP-057 issues and renews certificates for services, and protects the issuer's keys. This pattern applies the same rules to staff devices and RADIUS servers."
+  },
   "controls": [
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
     {
       "id": "AC-18",
       "name": "Wireless Access",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-19",
       "name": "Access Control for Mobile Devices",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AT-01",
-      "name": "Policy and Procedures",
+      "id": "AT-02",
+      "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AT-03",
-      "name": "Role-based Training",
-      "family": "AT",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AT-04",
-      "name": "Training Records",
-      "family": "AT",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CA-02",
       "name": "Control Assessments",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-03",
       "name": "Device Identification and Authentication",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
-      "id": "IR-02",
-      "name": "Incident Response Training",
-      "family": "IR",
-      "emphasis": "standard"
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
-    },
-    {
-      "id": "IR-05",
-      "name": "Incident Monitoring",
-      "family": "IR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IR-06",
       "name": "Incident Reporting",
       "family": "IR",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "IR-07",
-      "name": "Incident Response Assistance",
-      "family": "IR",
-      "emphasis": "standard"
+      "id": "PE-03",
+      "name": "Physical Access Control",
+      "family": "PE",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PE-18",
+      "name": "Location of System Components",
+      "family": "PE",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "RA-05",
       "name": "Vulnerability Monitoring and Scanning",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SC-09",
-      "name": "Transmission Confidentiality",
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-40",
+      "name": "Wireless Link Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     }
   ],
   "controlFamilySummary": {
-    "AC": 2,
-    "AT": 3,
-    "AU": 1,
-    "CA": 2,
-    "IA": 2,
-    "IR": 5,
+    "AC": 5,
+    "AT": 1,
+    "AU": 2,
+    "CA": 3,
+    "CM": 4,
+    "CP": 1,
+    "IA": 5,
+    "IR": 2,
+    "PE": 2,
     "RA": 1,
-    "SC": 3
+    "SA": 1,
+    "SC": 7,
+    "SI": 3
   },
-  "$schema": "../schema/pattern.schema.json"
+  "threats": [
+    {
+      "id": "T-WP-001",
+      "name": "Radio traffic is read from outside the building",
+      "description": "Someone in the car park records everything the access points send. Every session has its own AES keys, old protocols are refused, and applications use TLS inside the radio link.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "AC-18",
+        "CM-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A listener still sees which hardware addresses are present and how much they send.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-002",
+      "name": "A false access point imitates your network",
+      "description": "The attacker broadcasts your network's name and waits for devices to join. A staff device asks for a certificate from your own authority with the right server name, and stops without asking the user. Sensors report the unknown access point, and staff know to report a prompt.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-17",
+        "CM-06",
+        "IA-05",
+        "SI-04",
+        "AT-02",
+        "IR-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Guests, and devices without a certificate, have less protection. A guest can't tell your network from a copy.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.004"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-003",
+      "name": "A stranger joins with a stolen password or certificate",
+      "description": "Attackers guess or buy a staff password and join from a building nearby, where no second factor is asked. The staff network accepts a certificate from a managed device and no password. The certificate's key is made in the device's own chip and stays there, and the authority issues to enrolled devices alone. The applications ask for a second factor on every network, Wi-Fi included.",
+      "mitigatedBy": [
+        "IA-03",
+        "IA-05",
+        "SC-17",
+        "SC-12",
+        "AC-18",
+        "AC-19",
+        "AC-03",
+        "IA-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker who controls a managed laptop close to the building can use its connection.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1669"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1649"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-004",
+      "name": "A shared Wi-Fi key is stolen",
+      "description": "One key for all printers sits in every device, and in the memory of everyone who set one up. Each device has a key of its own, which opens one segment and can be changed alone. The key's use from new hardware raises an alert.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-03",
+        "SC-12",
+        "AC-04",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some products can't give each device a key. There, one key for each type of device limits the damage.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1669"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-005",
+      "name": "Forged frames or radio noise cut devices off",
+      "description": "An attacker sends false disconnect messages, or fills the channel with noise. PMF makes devices ignore the forged messages, sensors help you locate the source, and critical work has a cable.",
+      "mitigatedBy": [
+        "SC-40",
+        "SC-05",
+        "CM-06",
+        "SI-04",
+        "CP-02",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "No setting stops a jammer. You locate it and report it to the radio regulator or the police."
+    },
+    {
+      "id": "T-WP-006",
+      "name": "A laptop copies a printer's identity",
+      "description": "The intruder reads a printer's hardware address from the air and uses it as their own. The address alone opens nothing, because the device also needs its key. The firewall lets a printer reach one server, and behaviour unlike a printer's raises an alert.",
+      "mitigatedBy": [
+        "IA-03",
+        "AC-04",
+        "CM-08",
+        "SI-04",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone who takes the key out of a printer can act as that printer until you notice."
+    },
+    {
+      "id": "T-WP-007",
+      "name": "An infected device attacks others on the Wi-Fi",
+      "description": "Malware on one laptop scans its neighbours, or poses as the router to read their traffic. Access points isolate each client and block an address that is already in use, the firewall refuses traffic within a segment, and applications use TLS and check the user. RADIUS moves the infected laptop to quarantine.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-04",
+        "SC-08",
+        "AC-03",
+        "SI-04",
+        "IR-04",
+        "CA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "AirSnitch showed that isolation differs between products and can be bypassed. Test your own after each change.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1046"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-008",
+      "name": "A known flaw in an access point is exploited",
+      "description": "Anyone in radio range can send traffic to an access point, so a flaw in its firmware is open to the street. You know every model and version, scans find the old ones, and signed updates go out within the limits of SP-038. The management interface is out of reach from every wireless segment.",
+      "mitigatedBy": [
+        "SI-02",
+        "RA-05",
+        "CM-08",
+        "SI-07",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw can be used before a fix exists.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-009",
+      "name": "An employee connects an unapproved access point",
+      "description": "Someone plugs a home router into a wall socket to get a better signal, and people outside can use it to reach your internal network. Unknown devices get no access from the switch, sensors hear the new network, and staff know whom to ask for better coverage.",
+      "mitigatedBy": [
+        "AT-02",
+        "CM-08",
+        "SI-04",
+        "IA-03",
+        "CM-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A phone that shares its mobile connection stays outside your network, and you will see many."
+    },
+    {
+      "id": "T-WP-010",
+      "name": "A stolen or infected device stays connected",
+      "description": "The laptop is lost on Friday and joins from the street on Monday, because its certificate belongs to the machine and needs no user. It reaches the staff segment and a gateway that asks for a user. The records show where it is, its certificate is revoked, and RADIUS blocks it and ends the session.",
+      "mitigatedBy": [
+        "IR-04",
+        "IA-05",
+        "AU-06",
+        "AU-02",
+        "SC-17",
+        "AC-03",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until someone notices or reports the loss, the laptop keeps its place in the staff segment.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1669"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-011",
+      "name": "The controller or RADIUS server is taken over",
+      "description": "With an administrator's account, an intruder can admit any device, move it to any segment or change every access point. Administration needs a second factor from a separate network, rights are narrow, and the application still checks the user and the device. A cloud provider is held to the same terms.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-06",
+        "SC-07",
+        "SI-02",
+        "SA-09",
+        "AC-03",
+        "CM-06",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until you notice, the intruder can read or redirect any traffic that applications leave unencrypted.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1649"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-012",
+      "name": "RADIUS messages are forged or read",
+      "description": "Plain RADIUS protects its answers with MD5 and a shared secret. An attacker on the path can turn a refusal into an acceptance, or guess a weak secret offline. RADIUS runs inside TLS with a certificate at each end, and on the management network alone.",
+      "mitigatedBy": [
+        "SC-08",
+        "IA-09",
+        "SC-12",
+        "SI-02",
+        "SC-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Equipment that can't use TLS yet depends on patches, long secrets and the separate network.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.002"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-013",
+      "name": "A guest reaches internal systems",
+      "description": "A forgotten rule, or one server connected to both networks, joins guests to the inside. A Russian group got back into a company that way in 2022. Guests have a segment with a route to the internet alone, all internal addresses are blocked, and the test tries to cross every year.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-04",
+        "IA-08",
+        "CA-08",
+        "CM-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Guests and staff often share the same access points, and AirSnitch showed that some products let traffic cross. A separate VLAN and the yearly test reduce the chance.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1599"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1669"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-014",
+      "name": "An access point is opened or its cable is used",
+      "description": "A visitor takes down an access point in a corridor, reads its keys or connects a laptop to its cable. It hangs out of reach, runs only signed firmware, and its switch port asks for a certificate. The controller reports that it has gone.",
+      "mitigatedBy": [
+        "PE-03",
+        "PE-18",
+        "IA-03",
+        "SI-07",
+        "CM-08",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone with time and tools can still take one apart. Revoke its certificate as soon as it is missing.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1200"
+        }
+      ]
+    },
+    {
+      "id": "T-WP-015",
+      "name": "Nobody can join because RADIUS or a certificate fails",
+      "description": "Both RADIUS servers share one room, or their certificate ends on a Sunday. Two servers stand in separate places, and end dates raise an alert weeks ahead. Applications accept staff from any network, so a phone's mobile connection keeps them at work.",
+      "mitigatedBy": [
+        "CP-02",
+        "SC-17",
+        "CA-07",
+        "SC-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A site that loses its link to both servers admits nobody new until the link is back."
+    },
+    {
+      "id": "T-WP-016",
+      "name": "An old protocol stays switched on",
+      "description": "WPA2 without PMF was meant to last a month, and three years later it's how an attacker gets a device to accept less. Each exception has an end date and a name beside it, settings are compared with the baseline every day, and the yearly test tries the old protocols.",
+      "mitigatedBy": [
+        "CM-02",
+        "CM-06",
+        "CM-07",
+        "CA-02",
+        "CA-07",
+        "AC-18"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until its end date, an exception gives those devices weaker protection."
+    }
+  ]
 }

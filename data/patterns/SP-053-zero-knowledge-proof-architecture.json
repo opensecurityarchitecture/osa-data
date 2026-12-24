@@ -3,505 +3,1478 @@
   "id": "SP-053",
   "slug": "zero-knowledge-proof-architecture",
   "title": "Zero-Knowledge Proof Architecture",
-  "description": "Security architecture for zero-knowledge proof (ZKP) systems covering ZK-SNARK and ZK-STARK proof systems, trusted setup ceremony security, ZK-rollup infrastructure security (sequencer, data availability, forced inclusion), privacy-preserving computation, confidential smart contracts, and enterprise ZK applications including interbank settlement, private supply chain verification, and selective disclosure for KYC/AML compliance. Addresses cryptographic circuit security (under-constrained circuits, soundness bugs), proving key management, verification key integrity, and ZK compliance applications (regulatory reporting with privacy, GDPR right to erasure vs. blockchain immutability). Maps 32 NIST 800-53 controls across SC, SA, CA, CM, AU, AC, RA, and SI families.",
+  "description": "Security architecture for zero-knowledge proofs, in which one organisation shows another that a statement about private data is true and keeps the data to itself. Covers who can see the private data, the circuit that defines the statement, and the setup and its keys. Then covers the checks on each proof, limits on what it can release, and the replacement of a flawed circuit. Maps 41 NIST 800-53 controls to those steps. For architects who are considering a first proof system or have to answer for one.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-053",
   "metadata": {
-    "release": "26.03",
+    "release": "26.12",
     "classification": "Application & Infrastructure",
     "status": "draft",
     "type": "pattern",
     "datePublished": "2026-03-10",
-    "dateModified": "2026-03-10",
+    "dateModified": "2026-12-24",
     "authors": [
       "Spinoza",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Developed in response to enterprise demand for privacy-preserving computation architectures, particularly in financial services where ZK-rollups (zkSync Era, StarkNet, Polygon zkEVM) are being evaluated for interbank settlement and regulatory reporting. Informed by real-world ZK deployments: JPMorgan Onyx's Project Guardian (MAS, Singapore), Aztec's confidential DeFi protocol, and FATF guidance on privacy-preserving transaction monitoring. The 2024–2025 maturation of ZK proof systems — from research curiosity to production infrastructure — has created an urgent need for security architecture guidance covering trusted setup ceremony risks, circuit auditing standards, proving infrastructure security, and the compliance paradox (proving regulatory compliance without exposing underlying data)."
+    "provenance": "First published in March 2026, as organisations began to ask about proofs that keep business data private. That edition covered rollups, private payments, credentials and compliance in one pattern. It said that a single dishonest participant breaks a multi-party setup, when a single one who destroys their secret protects it. It also offered proofs as a way to hide data from the computer that creates them. This edition corrects both points and covers one architecture. Rebuilt as a model in December 2026 against ISO/IEC 27565:2026, NIST's work on privacy-enhancing cryptography, the ZKProof community reference, a study of 141 flaws in proof systems, the 0xPARC list of faults in real circuits, and the published accounts of the Zcash flaws of 2018 and 2026 and the skipped setups of February 2026."
   },
   "diagram": {
-    "svg": "/images/sp-053-zero-knowledge-proof-architecture.svg"
+    "svg": "/images/drawn/sp-053-zero-knowledge-proof-architecture.svg"
   },
-  "legend": "The diagram illustrates four architectural layers of a ZK proof system: (1) Application Layer — the business logic that generates proof inputs and consumes verified outputs; (2) Proof Generation Layer — the prover infrastructure (GPU/FPGA clusters) that executes the ZK circuit and produces cryptographic proofs; (3) Verification Layer — on-chain or off-chain verifiers that check proof validity against the verification key; (4) Trust Anchor Layer — the trusted setup ceremony artefacts (reference strings, proving keys, verification keys) and their lifecycle management. Red controls indicate critical cryptographic protections; amber controls indicate important operational security; blue controls indicate standard governance. Circuit auditing (SA-11) and continuous monitoring (CA-07) span all layers.",
-  "content": {
-    "description": "Zero-knowledge proofs allow one party (the prover) to convince another (the verifier) that a statement is true without revealing the underlying data. This has two enterprise-critical applications: (1) privacy — prove that a transaction is valid without revealing sender, receiver, or amount; (2) scalability — batch-prove thousands of transactions and verify with a single compact proof (ZK-rollups). The security architecture must address the full ZK proof lifecycle: circuit design and auditing, trusted setup ceremony management (or transparent setup for STARKs), proving infrastructure security, verification key distribution and integrity, on-chain verifier deployment, and the governance of ZK-enabled applications. The 'toxic waste' problem — trusted setup ceremonies generate trapdoor information ('toxic waste') that must be destroyed — is the single largest systemic risk in SNARK-based systems. If any participant retains toxic waste, they can forge valid proofs for any statement, breaking the system's soundness entirely and with no on-chain evidence of the compromise.",
-    "keyControlAreas": [
-      "Trusted Setup Ceremony Security (SC-12, SC-13, PE-03): Multi-party computation ceremonies (Powers of Tau, Groth16 circuit-specific ceremonies) where each participant contributes randomness and the toxic waste is destroyed. Security requires: diverse, independent participants (cryptographic community, major institutions, adversarial assumptions about all-but-one honesty); hardware isolation (air-gapped systems, entropy from physical sources); verifiable transcripts published to allow anyone to verify their contribution was included; attestation that the participant's hardware was destroyed or securely wiped after ceremony. PLONK-family SNARKs (PLONK, Marlin, Sonic) use universal setups — a single ceremony supports all circuits of bounded size — reducing ceremony overhead but not eliminating it. ZK-STARKs (StarkNet, Polygon Miden) require no trusted setup, using collision-resistant hash functions instead of elliptic curve pairings, making them post-quantum secure by design.",
-      "Circuit Security and Auditing (SA-11, CA-08, SI-10): ZK circuits are arithmetic constraint systems. An under-constrained circuit accepts false proofs as valid — a soundness bug. A perfectly constrained circuit may still have completeness bugs (valid inputs rejected) or implementation bugs (witness computation incorrect). Circuit auditing requires: formal verification of constraint completeness and soundness (using tools such as Circomspect, ZKAP, or manual review); differential testing against a reference implementation; fuzz testing with malformed witnesses; and independent audit by ZK cryptography specialists. Unlike Solidity smart contracts, circuit bugs are often invisible without cryptographic expertise — the circuit may 'look correct' to a non-specialist. The 2023 Circom MIMC hash bug and 2022 Hermez double-spending bug both arose from under-constrained circuits.",
-      "Proving Infrastructure Security (SC-28, AC-06, CM-03): Proof generation is computationally intensive (seconds to minutes on commodity hardware, sub-second on GPU clusters). Proving keys — the large public parameters derived from the trusted setup — must be treated as highly sensitive: compromised proving keys don't break soundness but could enable DoS or privacy leaks via malformed proofs. GPU/FPGA prover clusters are high-value infrastructure targets. Security controls: network isolation of prover nodes; secure distribution of proving keys via authenticated channels; integrity verification of proving keys before use (hash against a known-good reference published at ceremony); rate limiting and job authentication to prevent prover DoS; separate proving key signing keys for different circuit versions.",
-      "Verification Key Integrity and Distribution (SC-13, CM-08, AU-02): The verification key is the on-chain or off-chain parameter used to verify proofs. If an attacker substitutes a malicious verification key (one for which they hold the corresponding proving key), they can forge arbitrary proofs. Controls: verification keys must be derived deterministically from the trusted setup transcript; on-chain verifier contracts should embed the verification key as an immutable constant (not a mutable storage variable); off-chain verifiers must validate verification keys against a signed registry; key rotation requires a new trusted setup ceremony and upgrade governance with time-lock.",
-      "ZK-Rollup Infrastructure Security (SC-07, CA-07, IR-04): ZK-rollups post compressed transaction data and validity proofs to L1. Security concerns: sequencer centralisation (single point of failure and censorship risk — zkSync, StarkNet, Scroll operate centralised sequencers as of 2025); data availability (if compressed data is not available, users cannot reconstruct state — zkSync Era and Polygon zkEVM use Ethereum calldata or blobs; StarkNet uses a DA committee with trust assumptions); forced inclusion (users must be able to force-include transactions if the sequencer censors them — escape hatch mechanisms vary by rollup); proof delay windows (if a validity proof cannot be generated, the rollup halts — requires fallback mode and SLA guarantees for the proving service).",
-      "Privacy-Preserving Applications (AC-04, AU-09, SC-08): Private transactions (Zcash Sapling, Aztec, Tornado Cash successors) use ZK proofs to hide transaction amounts and parties while proving no double-spending. Confidential smart contracts (Aztec, Aleo, Secret Network) allow smart contract execution on private state. Security considerations: nullifier management (prevent double-spending without revealing spent notes); memo field encryption (metadata privacy); view keys (selective disclosure to auditors without exposing private state to the public); compliance modes (regulatory view keys mandated by some jurisdictions — FATF Travel Rule tension with ZK privacy).",
-      "ZK Compliance Applications (CA-07, PM-09, CM-03): Enterprise ZK applications for regulatory compliance: (1) Solvency proofs — prove reserves exceed liabilities without disclosing asset breakdown (applicable to exchanges post-FTX; Kraken and Coinbase exploring); (2) Tax reporting — prove income and gains for HMRC/IRS submission without exposing full transaction history; (3) Sanctions screening — prove no counterparty is sanctioned without revealing counterparty identity (Zcash-based proposals for compliant private transactions); (4) KYC/AML selective disclosure — credential-based ZK proofs (W3C Verifiable Credentials + ZK extension) allowing users to prove they passed KYC at a regulated institution without revealing which institution or their identity attributes. Architecture must include audit trail for ZK credentials, revocation mechanisms (ZK-friendly revocation registries), and compliance with GDPR right to erasure (ZK commitments on-chain are immutable; personal data must not be in the commitment input, only in the private witness that remains off-chain).",
-      "Post-Quantum Considerations (SC-13, SA-15): ZK-STARKs are post-quantum secure (based on hash functions). ZK-SNARKs use elliptic curve pairings that are vulnerable to quantum attack (Shor's algorithm). Migration path: prefer STARK-based systems for new deployments where proof size and verification cost are acceptable (STARKs produce larger proofs than SNARKs but with simpler verifier logic); for SNARK deployments, document the quantum risk timeline and plan migration. Recursive STARK proofs (StarkNet's SHARP prover uses recursive composition to amortise proof costs) maintain post-quantum security throughout the recursion chain. Nova, Supernova, and HyperNova folding schemes introduce new efficiency frontiers but require fresh security analysis."
+  "architecture": {
+    "zones": [
+      {
+        "id": "independent",
+        "name": "Independent parties",
+        "trust": "No ties to the prover or to each other",
+        "icon": "osa_user_large_group"
+      },
+      {
+        "id": "circuit",
+        "name": "Circuit and releases",
+        "trust": "Public source, signed releases",
+        "icon": "osa_code"
+      },
+      {
+        "id": "prover-side",
+        "name": "Prover's organisation",
+        "trust": "Reads the private data in full",
+        "icon": "osa_privacy",
+        "protected": true
+      },
+      {
+        "id": "verifier-side",
+        "name": "Verifier's organisation",
+        "trust": "Sees the proof and the public inputs",
+        "icon": "osa_shield_check"
+      }
     ],
-    "assumptions": "Organisations deploying ZK proof systems are assumed to have cryptographic engineering expertise on staff or through specialist advisors. General software security teams cannot safely audit ZK circuits without ZK-specific training. Trusted setup ceremonies require advance planning (months), diverse international participation, and verifiable contribution tooling. On-chain verifier deployment is assumed to be on an EVM-compatible network (Ethereum, ZK-rollup L2); Solana, Aptos, and Sui have native ZK verification primitives but with different security properties. Off-chain ZK applications (enterprise batch verification) avoid blockchain-specific risks but retain all cryptographic and proving infrastructure risks.",
-    "typicalChallenges": "The most dangerous challenge is the invisible soundness bug: under-constrained circuits can be exploited silently, with no on-chain evidence of forgery. Circuit auditing is a specialised skill requiring months to develop. Trusted setup ceremony logistics are genuinely difficult — coordinating hundreds of participants across jurisdictions with verifiable hardware attestation. Proof generation latency is often unacceptable for real-time applications without GPU/FPGA investment. Verification key governance — updating keys after circuit bug fixes — requires new ceremonies and creates upgrade governance risks. GDPR compliance with ZK commitments is a genuine tension: once a commitment is on-chain it cannot be erased, but if the private witness (containing personal data) is retained, a DSAR could require disclosure of witness data that would reveal proof inputs.",
-    "indications": "Use this pattern when: (1) proving regulatory compliance to regulators or counterparties without disclosing confidential business data; (2) deploying a ZK-rollup for transaction throughput or L2 scaling; (3) building privacy-preserving transaction systems for financial applications; (4) implementing selective disclosure for KYC/AML credentials; (5) building confidential computing applications where even the cloud provider should not see computation inputs.",
-    "contraIndications": "Do not use ZK proofs when: simpler cryptographic techniques (TLS, HSM-based signing, secure multi-party computation) solve the problem without the complexity overhead; the team lacks ZK cryptographic expertise (implementation bugs are catastrophic); real-time performance requirements cannot tolerate proof generation latency; or the regulatory environment explicitly requires full transaction transparency (some jurisdictions prohibit privacy-enhancing technologies for financial transactions).",
-    "threatResistance": "This pattern primarily resists: forged proof acceptance (soundness bugs, compromised trusted setups), proving infrastructure attacks (DoS, key extraction), verification key substitution, ZK-rollup sequencer censorship and data withholding, and privacy compromise through metadata analysis. It does not address: smart contract vulnerabilities in the application layer (see SP-051), consensus-layer attacks on the underlying L1, or regulatory non-compliance where ZK proofs are not accepted as evidence."
+    "components": [
+      {
+        "id": "contributor",
+        "name": "Setup Contributor",
+        "zone": "independent",
+        "kind": "actor",
+        "role": "partner",
+        "description": "Adds a secret random number to the setup, destroys it and signs the entry."
+      },
+      {
+        "id": "auditor",
+        "name": "Independent Auditor",
+        "zone": "independent",
+        "kind": "actor",
+        "role": "partner",
+        "description": "Checks the private records and signs the commitment that ties proofs to them."
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "circuit",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds the circuit, the prover and the verifier, and repairs them when a flaw is found.",
+        "answersFor": [
+          "SA-10",
+          "SA-11",
+          "SA-15",
+          "SA-17",
+          "SC-23",
+          "SI-02",
+          "SI-10",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "reviewer",
+        "name": "Circuit Reviewer",
+        "zone": "circuit",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Reviews each release independently and tries to prove a false statement with it.",
+        "answersFor": [
+          "CA-08"
+        ]
+      },
+      {
+        "id": "source",
+        "name": "Circuit source",
+        "zone": "circuit",
+        "kind": "service",
+        "icon": "osa_code",
+        "description": "The statement written as equations, with its specification and tests."
+      },
+      {
+        "id": "record",
+        "name": "Release record",
+        "zone": "circuit",
+        "kind": "service",
+        "icon": "osa_artifact",
+        "description": "Public and signed: each circuit version, its two keys, every setup entry and the reviews."
+      },
+      {
+        "id": "data-owner",
+        "name": "Data Owner",
+        "zone": "prover-side",
+        "kind": "actor",
+        "role": "data-owner",
+        "description": "Approves what each proof makes public, where it's computed and how long the data is kept.",
+        "answersFor": [
+          "RA-08",
+          "SA-09",
+          "SI-12",
+          "SI-15"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "prover-side",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Operates the prover and limits who and what can read the private data on it.",
+        "answersFor": [
+          "AC-06",
+          "IA-09",
+          "SC-04",
+          "SC-05",
+          "SC-07",
+          "SC-08",
+          "SC-28"
+        ]
+      },
+      {
+        "id": "records",
+        "name": "Private records",
+        "zone": "prover-side",
+        "kind": "database",
+        "icon": "osa_database",
+        "description": "The data that the statement is about, under a commitment that the auditor has signed."
+      },
+      {
+        "id": "prover",
+        "name": "Prover",
+        "zone": "prover-side",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "Computes the proof. It reads the private data in full, so it runs where that data may be."
+      },
+      {
+        "id": "witness",
+        "name": "Witness",
+        "zone": "prover-side",
+        "kind": "data-asset",
+        "icon": "osa_dataset",
+        "description": "The private values that satisfy the circuit. Held in memory and erased after each proof.",
+        "partOf": "prover"
+      },
+      {
+        "id": "proving-key",
+        "name": "Proving key",
+        "zone": "prover-side",
+        "kind": "data-asset",
+        "icon": "osa_key",
+        "description": "Public. Its hash is checked against the release record before use.",
+        "partOf": "prover"
+      },
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "verifier-side",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Decides to rely on proofs, whose signatures count, which circuit is approved and how much a proof may release.",
+        "answersFor": [
+          "AC-03",
+          "CM-03",
+          "CM-08",
+          "CP-02",
+          "IA-08",
+          "RA-03",
+          "SR-04"
+        ]
+      },
+      {
+        "id": "key-custodian",
+        "name": "Key Custodian",
+        "zone": "verifier-side",
+        "kind": "actor",
+        "role": "key-custodian",
+        "description": "Checks the setup record and the algorithms, and loads each verification key with a second person.",
+        "answersFor": [
+          "AC-05",
+          "AU-10",
+          "CM-14",
+          "SC-12",
+          "SC-13",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "verifier-side",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Compares the totals each day, pauses acceptance when a flaw is suspected and leads the response.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-11",
+          "IR-03",
+          "IR-04",
+          "IR-06",
+          "SI-04",
+          "SI-05"
+        ]
+      },
+      {
+        "id": "verifier",
+        "name": "Verifier",
+        "zone": "verifier-side",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "Sends the challenge, checks the proof and its inputs, and refuses whatever fails."
+      },
+      {
+        "id": "verification-key",
+        "name": "Verification key",
+        "zone": "verifier-side",
+        "kind": "data-asset",
+        "icon": "osa_key",
+        "description": "Public, and tied to one circuit version. Two people approve each change.",
+        "partOf": "verifier"
+      },
+      {
+        "id": "challenge-register",
+        "name": "Challenge register",
+        "zone": "verifier-side",
+        "kind": "data-asset",
+        "icon": "osa_checklist",
+        "description": "Lists every challenge sent, and closes each one at its first use.",
+        "partOf": "verifier"
+      },
+      {
+        "id": "business",
+        "name": "Business system",
+        "zone": "verifier-side",
+        "kind": "service",
+        "icon": "osa_server_web",
+        "description": "Acts on an accepted proof: releases money, grants access or records the result."
+      }
+    ],
+    "map": [
+      ". . . . reviewer .",
+      "auditor . contributor record source developer",
+      "records prover prover verifier verifier business",
+      "data-owner administrator . owner security-operations key-custodian"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Agree and build"
+      },
+      {
+        "id": "keys",
+        "name": "Create the keys"
+      },
+      {
+        "id": "prove",
+        "name": "Prove and check"
+      },
+      {
+        "id": "run",
+        "name": "Operate"
+      },
+      {
+        "id": "bad",
+        "name": "Respond to a flaw"
+      }
+    ],
+    "flows": [
+      {
+        "id": "need",
+        "phase": "set",
+        "from": "owner",
+        "to": "owner",
+        "does": "Confirm a proof is needed",
+        "note": "Signature, audit report and direct access compared; reason recorded",
+        "test": "Ask what a signed statement from the auditor would leave unsolved. Expect a written answer, or use the signature.",
+        "icon": "osa_risk",
+        "controls": [
+          "RA-03"
+        ]
+      },
+      {
+        "id": "public",
+        "phase": "set",
+        "from": "data-owner",
+        "to": "data-owner",
+        "does": "Decide what becomes public",
+        "note": "Each public input listed with type, range and reason; tested for guessing",
+        "test": "Try to work out a test person's private value from the public inputs. Expect to learn the approved statement and no more.",
+        "icon": "osa_masked_data",
+        "controls": [
+          "RA-08",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "write",
+        "phase": "set",
+        "from": "developer",
+        "to": "source",
+        "does": "Write the circuit",
+        "note": "Every value constrained, every number range-checked; compiler, libraries pinned",
+        "test": "Change one computed value in a test witness, then enter a negative amount. Expect the constraint check to fail both times.",
+        "see": "SP-012",
+        "icon": "osa_code",
+        "controls": [
+          "SA-17",
+          "SA-15",
+          "SA-10",
+          "SA-11"
+        ]
+      },
+      {
+        "id": "review",
+        "phase": "set",
+        "from": "reviewer",
+        "to": "source",
+        "does": "Review the circuit independently",
+        "note": "Outside specialists; missing-constraint solver; attempts at a false witness",
+        "test": "Remove one constraint from a copy and tell nobody. Expect the reviewers to find it and create a false proof with it.",
+        "icon": "osa_target",
+        "controls": [
+          "CA-08",
+          "SA-11"
+        ]
+      },
+      {
+        "id": "publish",
+        "phase": "set",
+        "from": "source",
+        "to": "record",
+        "does": "Publish the reviewed build",
+        "note": "Reproducible build; signed hashes of circuit, compiler and proof system",
+        "test": "Rebuild the circuit on another machine. Expect the same hash as in the release record.",
+        "see": "SP-028",
+        "icon": "osa_artifact",
+        "controls": [
+          "SI-07",
+          "SR-04",
+          "SA-10"
+        ]
+      },
+      {
+        "id": "setup",
+        "phase": "keys",
+        "from": "contributor",
+        "to": "record",
+        "does": "Run a multi-party setup",
+        "note": "Each adds randomness, destroys it and signs; transparent systems skip this",
+        "test": "Recompute the setup record from the first entry to the last. Expect each to verify, and the final values to match the keys.",
+        "icon": "osa_user_large_group",
+        "controls": [
+          "SC-12",
+          "AU-10",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "load",
+        "phase": "keys",
+        "from": "record",
+        "to": "verifier",
+        "does": "Load the approved key",
+        "note": "Setup recomputed; key hash matched to circuit, checked at start; two approve",
+        "test": "Offer the verifier a key from a test circuit, with one approval. Expect a refusal and an alert.",
+        "icon": "osa_key",
+        "controls": [
+          "SI-07",
+          "CM-14",
+          "AC-05",
+          "CM-03",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "attest",
+        "phase": "prove",
+        "from": "auditor",
+        "to": "records",
+        "does": "Attest the source data",
+        "note": "Records checked; commitment signed with owner, date and scope",
+        "test": "Change one record, commit to it again and send a proof. Expect the verifier to refuse a commitment that the auditor didn't sign.",
+        "icon": "osa_certificate",
+        "controls": [
+          "SR-04",
+          "AU-10",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "challenge",
+        "phase": "prove",
+        "from": "verifier",
+        "to": "prover",
+        "does": "Send a one-time challenge",
+        "note": "Random nonce, verifier ID, purpose, circuit version and expiry time",
+        "test": "Send the prover a challenge that names another verifier. Expect it to refuse and record the attempt.",
+        "icon": "osa_clock",
+        "controls": [
+          "SC-23",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "prove",
+        "phase": "prove",
+        "from": "records",
+        "to": "prover",
+        "does": "Create the proof in isolation",
+        "note": "Data owner's host; zero-knowledge mode on; key hash checked; witness erased",
+        "test": "Prove with a marked test value, then search logs, disks, swap and crash dumps. Expect no trace of it.",
+        "icon": "osa_privacy",
+        "controls": [
+          "AC-06",
+          "SC-04",
+          "SC-28",
+          "SC-07"
+        ]
+      },
+      {
+        "id": "send",
+        "phase": "prove",
+        "from": "prover",
+        "to": "verifier",
+        "does": "Send the proof",
+        "note": "mTLS; proof, public inputs and the auditor's signed commitment, nothing else",
+        "test": "Add a private field to the outgoing message. Expect the output check to stop it.",
+        "icon": "osa_link",
+        "controls": [
+          "SI-15",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "prove",
+        "from": "verifier",
+        "to": "verifier",
+        "does": "Check the proof and each input",
+        "note": "Own key; input range; curve points; open challenge; auditor's signature, date",
+        "test": "Resend an accepted proof. In fresh ones, change the challenge, then add the field modulus to an input. Expect three refusals.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SI-10",
+          "SC-13",
+          "SC-23",
+          "SR-04",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "limit",
+        "phase": "prove",
+        "from": "verifier",
+        "to": "business",
+        "does": "Act within a set limit",
+        "note": "Cap per proof and per day; above either, two people approve",
+        "test": "Pass the daily cap with valid test proofs. Expect the next one to wait for two approvals.",
+        "icon": "osa_approval",
+        "controls": [
+          "AC-03",
+          "AC-05",
+          "AU-02"
+        ]
+      },
+      {
+        "id": "totals",
+        "phase": "run",
+        "from": "security-operations",
+        "to": "business",
+        "does": "Compare independent totals",
+        "note": "Daily: amounts released against records from outside the proof system",
+        "test": "Release a test amount with no proof behind it. Expect the totals to differ and an alert the same day.",
+        "see": "SP-031",
+        "icon": "osa_ledger",
+        "controls": [
+          "SI-04",
+          "AU-06"
+        ]
+      },
+      {
+        "id": "pause",
+        "phase": "bad",
+        "from": "security-operations",
+        "to": "verifier",
+        "does": "Pause acceptance",
+        "note": "One switch holds new proofs within minutes; records of past ones are kept",
+        "test": "Time the pause in the rehearsal system. Expect the next valid proof to be held within minutes.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IR-03",
+          "AU-11"
+        ]
+      },
+      {
+        "id": "replace",
+        "phase": "bad",
+        "from": "record",
+        "to": "verifier",
+        "does": "Replace the circuit and the key",
+        "note": "Repair reviewed and set up as new; old version refused; open claims proved again",
+        "test": "Rehearse with a test circuit, then offer a valid proof from the old one. Expect a refusal, inside the planned time.",
+        "see": "SP-038",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "CM-03",
+          "CP-02",
+          "IA-09",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram shows two organisations: one holds private data and proves a statement about it, and the other checks the proof. Beside them are the project that writes the circuit, and the independent parties that take part in the setup and vouch for the data. Each area is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps agree the statement, review the circuit and create the keys. The next follow one proof from the private records to a decision. Comparing totals, pausing and replacing a flawed circuit come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A zero-knowledge proof lets one organisation show another that a statement about private data is true, without showing the data. A firm can prove that the client balances in its records add up to no more than the money in its account, and name no client. This pattern covers one arrangement, from the decision to use a proof to the replacement of a flawed one.\n\nThe private data behind the statement is the witness. The prover is the program that reads the witness and computes the proof. The verifier is the other side's program, which checks the proof. The circuit is the statement itself, written as equations that the private values must satisfy. Many proof systems also need a setup: a calculation on secret random numbers that produces a key for each program before first use.\n\nAsk first whether you need a proof. If both sides trust an auditor, a bank or an authority that may see the data, let that party sign the statement. An ordinary signature is cheaper, easier to check and easier to replace. A proof is worth its cost when nobody trusted by both sides may see all the data, or when many statements have to follow from records that were signed once.\n\nA valid proof shows that the prover had private values that satisfy the circuit. It doesn't show that they were true, up to date or about the right person. For that, a party the verifier accepts signs the data, and the verifier checks the signature, the name and the date.\n\nA proof hides data from the verifier, if the proof system has zero knowledge and the program uses it. It hides nothing from whoever runs the prover. If a cloud or proving service computes your proofs, that service reads your data.\n\nThe largest risk is a false proof that passes. A circuit with one missing equation accepts false statements, and the proof looks like any other. Review can't promise to find the last such flaw. So the pattern also acts after a proof is accepted, with a cap on what it can release, a daily comparison with totals from another source, a pause and a rehearsed replacement.\n\nSP-051 covers rollups, private payments and smart contracts. SP-052 covers credentials in a person's wallet.",
+    "keyControlAreas": [
+      "Confirm a proof is needed (RA-03): Write down the statement, who must believe it and what follows if it's false. Then try the simpler answers: an auditor's signature, access under contract, or less data. The verifier bears the loss from a false proof, so the verifier approves the circuit, the setup and the limits. The prover bears the loss from a leak, so the data owner approves the circuit too. Inside one company, someone outside the team that gains from the statement approves for the verifier. Many verifiers each approve, or name one body to do it.",
+      "Decide what becomes public (RA-08, SI-12, SI-15): Together, the public inputs can give the secret away. Monthly proofs that a figure is above or below a line narrow it each time. Verifiers can pass proofs on, so count what all of them learn together. List each input with its reason, round figures and dates, and test whether an outsider can guess the rest. A commitment is a short value that fixes data without showing it. Mix strong randomness into each one, or guesses can be tested against it. Keep commitments to people's data off any record that can't be erased.",
+      "Write the circuit (SA-17, SA-15, SA-10, SA-11): Start from a specification in plain words that both sides approve. Each value the prover calculates needs an equation that forces it to be right. A value without one can be whatever the prover likes, which is the commonest fault in circuits. Give every number a permitted range, and enforce it in the circuit. Use reviewed library parts and fix the compiler's version. Test that altered values fail, as well as that correct ones pass.",
+      "Review the circuit independently (CA-08): Give specialists the specification, the circuit, the verifier and the setup scripts. Ask for a solver that looks for a second set of values behind the same public inputs, and for a real attempt to prove something false. Where much is at stake, ask for a machine-checked proof of the whole circuit and read what it leaves out. Review again after each change of circuit, library or compiler.",
+      "Run a multi-party setup (SC-12, AU-10, IA-08): Whoever knows all the secret numbers behind a setup can create false proofs. They still can't read the data behind proofs made with correct keys. In a multi-party setup each contributor mixes in a number of their own and destroys it. The result is safe if one contributor in each stage did so. Choose people who share no employer, supplier or machine, have each sign their entry, and publish the record. Groth16 needs a stage of its own for every circuit. PLONK, in its usual form, shares one setup among many circuits. Bulletproofs and STARKs need none.",
+      "Load the approved key (SI-07, CM-14, AC-05, CM-03): Both keys are public, and nobody may change them unseen. Recompute the setup record yourself, confirm that every stage was run, and match the key to the reviewed circuit. Check its hash at every start. The verifier takes the key from its own list, for the version it asked for, whatever the message says. The prover checks its key too, because an altered one can expose private data.",
+      "Attest the source data (SR-04, AU-10): Have a party that the verifier accepts check the records and sign a commitment to them, with the owner's name, the date and the scope. Make the circuit refuse any other data. A prover can commit to invented records, so the verifier checks the signature, name and date with every proof. If that party could sign the answer too, go back to the first question.",
+      "Create the proof in isolation (AC-06, SC-04, SC-28, SC-07, SC-05, SA-09): Run the prover where the data may already be. Give it a host that does nothing else, with few accounts and a short list of connections. Confirm that the proof system has zero knowledge and that it's switched on, because some leave it out. Keep the witness out of logs and crash dumps. Use the operating system's random generator, since weak randomness can expose the witness. Proving time can depend on the data, so send answers at fixed times. Proving takes far more computing than checking, so limit each caller. An outside proving service sees everything: treat it as a processor of the data, under contract.",
+      "Send a one-time challenge (SC-23, IA-09, SC-08): A copied proof is as good as the original. Put a random challenge, the verifier's name, the purpose, the circuit version and an expiry time among the public inputs. Use each of them in an equation, because some compilers drop an unused input, and then anyone can change it. The prover refuses a challenge that names a different verifier. The verifier closes each challenge at first use. Don't rely on a list of used proofs, because anyone can turn a valid Groth16 proof into another for the same statement. Where the verifier can't ask first, have the circuit compute a one-time tag (a nullifier) from a secret in the signed data, the verifier's name and the purpose. The same record must always give the same tag. A proof published for everyone fits any reader, so state its purpose and date in the public inputs.",
+      "Check the proof and each input (SI-10, SC-13, SI-17): Many proof systems replace the verifier's random question with a hash (Fiat-Shamir). The hash has to cover the circuit, every public input and every earlier message. Refuse numbers above the permitted range, and check that curve points are valid. Use a maintained library and aim for 128-bit security. BN254, a curve that many libraries offer, gives about 100. If a check can't run, refuse the proof.",
+      "Act within a set limit (AC-03, AC-05): Decide how much harm one false proof may do, and cap each proof and each day accordingly. Above the cap, two people look at other evidence first.",
+      "Compare independent totals (SI-04, AU-02, AU-06, AU-11): Each day, compare what proofs released with a figure from another source, such as bank entries or the auditor's total. Keep every accepted proof with its inputs, key hash and time, so that you can list what a flawed circuit touched. The totals show a loss, and can't show which proof was false.",
+      "Pause acceptance (IR-04, IR-03, IR-06, SI-05): Follow the advisories for your proof system, library and compiler. Let security operations pause without asking. Tell the prover and any other verifiers the same day, and keep the details among few people until the repair is live.",
+      "Replace the circuit and the key (SI-02, CM-03, CM-08, CP-02): List which statement uses which circuit, key, library and curve. A repair is a new circuit, with its own review, key and, for some systems, setup. That can take longer than the fix times in SP-038, so the pause stays on and a fallback takes over, such as a statement signed by the auditor. Refuse the old version afterwards, and ask for new proofs of anything still open. Rehearse this twice a year.",
+      "Plan for quantum computers (SC-13, CM-08): A large quantum computer could prove false statements with any system built on elliptic curves, with or without pairings. Hash-based systems such as STARKs are thought to resist. If a hash-based proof is wrapped in a small pairing-based one to save space, the wrapper decides. A proof you checked and time-stamped earlier stays as good as your record of it. A statement that others must check in twenty years needs a hash-based system and a quantum-safe signature on its source data. Proofs made today stay private where zero knowledge rests on no hard problem, as in Groth16: ask about each system. Data sent to an outside prover can be recorded today and decrypted then, unless the link is quantum-safe. SP-040 has the dates."
+    ],
+    "assumptions": "Two organisations are involved, and one will act on a statement about the other's private data. With more verifiers, each runs the verifier's side for itself. A contract or a common set of rules connects them. The proof system is a published one with a maintained library, and you write the circuit or buy it. The prover's side may try to cheat, and the verifier's side may try to learn more than was agreed. You can hire people who review circuits for a living.",
+    "typicalChallenges": "The words the lawyers agreed and the equations the developers wrote say different things. Few people can review a circuit. Tests pass because they try correct values, while the flaw is in what else would pass. The verifier reads a valid proof as a sign that the data was true. The setup scripts are left out of the review, so nobody sees that a stage was skipped. The business asks for one more public input, then another. Proving needs large machines, and an outside service that would receive the private data looks cheap. When a flaw is suspected, no log can settle whether it was used, and nobody wants to stop the service.",
+    "indications": "Use this pattern when another organisation has to rely on a fact about data that you may not show, and nobody trusted by both sides may see it all. Examples are a total across many clients, a rule met by every item in a confidential list, or a calculation on records that must stay where they are. Use it too when a partner offers you proofs and you have to decide whether to rely on them.",
+    "contraIndications": "If a party that both sides trust can see the data, have it sign the statement. If the verifier may see the data under contract, or both sides are one company, share it by the rules in SP-013. If you want to hide data from the provider that computes on it, look at multi-party computation, homomorphic encryption or hardware enclaves. For a credential in a person's wallet, start with SP-052. For rollups, private payments and smart contracts, use SP-051. Choose something else when nobody independent can review your circuit, an answer is needed faster than a proof can be made, or the law requires the data itself.",
+    "threatResistance": "The verifier learns the statement and the public inputs, and the private data stays with its owner. A false proof needs a flaw in the circuit, the setup or the verifier, and the pattern has each of them reviewed. The cap limits what such a proof can take, and the totals can show the loss. Copied and redirected proofs are refused, and so is data that no auditor signed. Some risk remains. A flaw can stay unknown for years. A false proof below the cap may pass unseen, and a leak of private data never shows in a total. The auditor can sign wrong records. Whoever controls the prover's host sees the witness.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "Both organisations have named who approves the statement and the circuit."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Circuit code is reviewed, tested and released by a set process.",
+        "pattern": "SP-012"
+      },
+      {
+        "kind": "building-block",
+        "statement": "People who can change the prover or the verifier sign in with a second factor, for a limited time.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Services prove who they are with certificates that are renewed by machine.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts and may pause the service at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Incidents have a plan, a leader and a way to reach them.",
+        "pattern": "SP-036"
+      }
+    ]
   },
   "examples": {
-    "Enterprise Deployments": [
-      "JPMorgan Onyx / Project Guardian (MAS Singapore): ZK proofs for interbank FX settlement privacy — proving FX netting positions to a settlement agent without disclosing individual trade details to other banks. Uses Groth16 SNARKs on a permissioned Ethereum derivative. Settlement finality within 4 hours vs. T+2 traditional.",
-      "Polygon zkEVM: EVM-compatible ZK-rollup processing 2,000+ TPS with sub-cent transaction fees. PLONK-based proof system with recursive aggregation. Powers several institutional tokenised asset platforms seeking Ethereum security with L2 cost efficiency.",
-      "StarkNet / StarkEx: STARK-based rollup processing 9,000 TPS (StarkEx in validium mode). dYdX v4 and Sorare use StarkEx. No trusted setup required — pure cryptographic security. Proof generation via SHARP (SHARed Prover) reduces proving costs through batching across multiple applications.",
-      "Aztec Protocol: Privacy-first ZK-rollup with confidential smart contracts. Account abstraction native. Private DeFi applications: confidential AMM swaps, private lending. Uses PLONK + custom UltraPLONK proving system. Enterprise adoption for confidential treasury management and private institutional transfers.",
-      "Zcash Sapling / Orchard: Production ZK privacy for payments. Sapling uses Groth16 over BLS12-381 curve. Orchard uses Halo2 (no trusted setup, recursive proofs). Used by financial institutions in jurisdictions allowing privacy coins with Travel Rule compliance (TRISA-compliant shielded transactions under development)."
+    "Financial Firm": [
+      "Every day a firm proves to its regulator that its clients' balances add up to no more than the money held for them",
+      "The bank signs the balance of the account, and each client can check that their own balance is in the commitment",
+      "The regulator learns that the rule was met, and the surplus as a rounded figure",
+      "If proving stops, the firm sends the auditor's signed figure"
     ],
-    "Compliance Use Cases": [
-      "Proof of Solvency (exchanges): Binance, Kraken, and OKX publish Merkle-tree-based proof of reserves. Next generation uses ZK proofs to prove total user liabilities <= total reserves without revealing individual user balances or reserve wallet addresses. KPMG and Mazars developing ZK-audited reserve attestation standards.",
-      "Tax Reporting with Privacy (HMRC/IRS): ZK proofs allowing taxpayers to submit cryptographically verifiable tax computations derived from private transaction history without disclosing the full blockchain address history to tax authorities. R3 and EMURGO have published proof-of-concept implementations for CBDC tax reporting.",
-      "Sanctions Screening (OFAC compliance): ZK credential allowing a financial institution to prove a counterparty cleared sanctions screening at a regulated institution without revealing which institution performed the check or the counterparty's identity. Parallel to EU AML Package privacy exemptions for law enforcement disclosure.",
-      "KYC Selective Disclosure: W3C Verifiable Credentials with ZK extensions (BBS+ signatures, ZK-VC). User proves 'I am over 18 and a UK resident who passed AML checks' without revealing date of birth, address, or the KYC provider. Reusable across multiple services. GDPR-compliant: personal data stays in the user's wallet, not on-chain."
+    "Manufacturer": [
+      "A manufacturer proves to a customer that each batch meets the agreed share of recycled metal, and keeps its suppliers' names to itself",
+      "Each supplier signs its own batch records, so no single outside party sees them all",
+      "The challenge names the customer and the order, so the proof is no use to anyone else",
+      "The customer weighs and tests a sample every quarter and compares the results"
     ],
-    "Trusted Setup Ceremonies": [
-      "Zcash Powers of Tau (2017–2022): 87 participants across 6 rounds. Participants used air-gapped hardware including custom-built computers destroyed after use, live CDs booted from verified media, and physical entropy sources (dice, cosmic ray detectors). Ceremony transcript published and independently verified.",
-      "Hermez Network Ceremony (2021): 1,176 participants. First ceremony using a browser-based contribution tool enabling mass participation. All contributions verifiable on-chain. Demonstrates scalable ceremony logistics for application-specific circuit ceremonies.",
-      "Ethereum KZG Ceremony (2023): 141,416 participants — largest cryptographic ceremony in history. Used for EIP-4844 (proto-danksharding) trusted setup. Browser-based participation via ceremony.ethereum.eth.limo. Quasi-universal setup — if any single participant was honest and destroyed their contribution, the resulting reference string is secure."
+    "Grant Programme": [
+      "Employers prove that their wages meet the rules of each scheme, from payroll records that the tax authority signed once for all schemes",
+      "Payments above a cap wait for two officers",
+      "Each day the total paid is compared with the tax authority's own payroll figures",
+      "The team rehearses a pause twice a year, with a paper route for employers in the meantime"
+    ],
+    "Medical Research": [
+      "A hospital proves that a published result came from the registered data and the agreed method",
+      "Proving runs inside the hospital, because a proving service would see the patients' records",
+      "The proof is public, so its study number and date stand in for a challenge",
+      "The proof system is hash-based, since others will check the result for decades",
+      "Counts of fewer than ten patients are left out"
     ],
     "Developing Areas": [
-      "ZK-powered compliance and regulatory reporting is emerging as one of the highest-value enterprise applications of zero-knowledge proofs. Financial institutions are exploring selective disclosure of transaction data to regulators — proving AML compliance, sanctions clearance, and capital adequacy without revealing counterparty identities, trade details, or proprietary strategy. Chainalysis and Elliptic are investigating ZK-based AML proofs that would allow exchanges to demonstrate their entire transaction graph is sanctions-clean without exposing the graph itself to the regulator. The fundamental tension is between financial transparency (regulators need assurance) and commercial privacy (firms need confidentiality): ZK proofs offer a mathematical resolution, but regulatory acceptance remains uneven. The EU’s AML Package (Regulation 2024/1624) and FATF’s 2025 updated guidance on privacy-enhancing technologies both acknowledge ZK proofs as a potential compliance mechanism, though neither yet provides a definitive approval framework. Organisations building ZK compliance systems must design for regulatory evolution — the proof statements accepted today may need to be extended as supervisors’ technical sophistication grows and disclosure expectations shift.",
-      "Post-quantum ZK proof systems represent a critical migration challenge for SNARK-based deployments. ZK-STARKs are already post-quantum secure by construction (relying on collision-resistant hash functions rather than elliptic curve pairings), but their larger proof sizes (typically 50–200 KB vs. 128 bytes for Groth16) and higher on-chain verification costs make them unsuitable for some latency- and cost-sensitive applications. Lattice-based SNARK research — including lattice-based polynomial commitments and the Brakedown proof system from academic groups — aims to deliver SNARK-like succinctness with post-quantum security, but these constructions remain pre-production with significant performance gaps. The NIST Post-Quantum Cryptography standardisation (FIPS 203–205, finalised 2024) does not directly address ZK proof systems, leaving a guidance vacuum for organisations that need to plan SNARK-to-STARK or SNARK-to-lattice migration paths. Recursive STARK composition (as used by StarkNet’s SHARP prover) maintains post-quantum security throughout the recursion chain, making it the safest current choice for new deployments with long-lived security requirements. See SP-040 Post-Quantum Cryptography for algorithm-level guidance on migration planning and crypto-agility architecture.",
-      "Hardware acceleration and proving-as-a-service are transforming ZK proof generation from a software engineering problem into an infrastructure market. Dedicated ZK ASIC development by Ingonyama (ICICLE framework), Cysic, and Accseal targets order-of-magnitude speedups over GPU-based provers, with early benchmarks showing 10–100x improvements for specific circuit types (MSM, NTT operations). GPU prover clusters — often running on NVIDIA A100/H100 infrastructure — are already production-critical for ZK-rollups: zkSync Era and Polygon zkEVM rely on specialised GPU prover services for their block production cadence. The proving-as-a-service market is emerging rapidly, with =nil; Foundation’s Proof Market, Aligned Layer, and Gevulot offering decentralised proving networks where proof generation is outsourced to competitive provers. However, this creates a centralisation risk: if proving becomes concentrated in a small number of infrastructure providers (analogous to cloud computing’s oligopoly), ZK-rollup liveness depends on those providers’ availability and integrity. Organisations consuming proving services must evaluate provider diversity, geographic distribution, fallback proving capacity, and the trust assumptions introduced when witness data (potentially containing private inputs) is sent to a third-party prover.",
-      "Client-side proving on mobile and edge devices is an active frontier that would enable privacy-preserving identity verification, credential presentation, and transaction signing without requiring server-side prover infrastructure. WebAssembly (WASM)-based provers — including SnarkJS, Circom WASM targets, and Halo2 WASM builds — can now generate simple ZK proofs on modern smartphones in 2–10 seconds, enabling use cases such as proving age-over-18 from a government credential without revealing date of birth, or proving membership in a KYC-verified set without contacting the KYC provider. Latency and battery constraints remain significant: complex circuits (those with millions of constraints) can take 30+ seconds and consume substantial battery on mobile, making UX design critical for adoption. The Semaphore protocol and Zupass (developed for Zuzalu) demonstrate production client-side proving for anonymous group membership and event ticketing. Offline ZK proof generation — creating proofs without network connectivity and submitting them later — is particularly valuable for humanitarian and financial inclusion applications where connectivity is intermittent. Security architecture for client-side proving must address witness data protection on the device (preventing extraction of private inputs via malware or side-channel attacks), secure circuit distribution (ensuring the user’s device runs the correct circuit), and proof freshness (preventing replay of stale proofs).",
-      "Formal verification of ZK circuits is becoming a critical security requirement as ZK systems move from research prototypes to production infrastructure managing billions of dollars in value. Circuit bugs are catastrophic security failures: the 2022 Hermez double-spending vulnerability (an under-constrained circuit allowing duplicate nullifiers) and the 2019 Zcash Sapling counterfeiting bug (a missing validation in the JoinSplit circuit that could have allowed unlimited token creation, discovered internally before exploitation) demonstrate that circuit correctness cannot be established by testing alone. Emerging formal verification tools include Ecne (automated constraint verification for Circom circuits), StarkWare’s Lean-based formal verification of Cairo programs, and Veridise’s Picus tool for detecting under-constrained signals. Circuit auditing methodology is maturing but remains far less standardised than smart contract auditing: there is no equivalent of the Ethereum Foundation’s audit standards or the OWASP Smart Contract Top 10 for ZK circuits. The 0xPARC ZK Bug Tracker catalogues known circuit vulnerabilities and provides a taxonomy (under-constrained, over-constrained, witness computation errors, trusted setup flaws), but the field lacks standardised circuit testing frameworks, coverage metrics, and certification pathways. Organisations deploying ZK systems in regulated environments should mandate independent circuit audits by ZK specialist firms (Trail of Bits, Zellic, Veridise), require formal verification of critical constraint systems, and maintain a circuit vulnerability disclosure and patching process analogous to smart contract bug bounty programmes."
+      "On 29 May 2026 a reviewer found a missing equation in Zcash's Orchard circuit, live since May 2022. They had used an AI model beside their own methods. Orchard payments were paused on 2 June (UTC), and the corrected circuit went live on 3 June. The network's check on totals limited what could have left. The advisory reports no sign that anyone used the flaw, and says that use would leave no trace on the chain.",
+      "zkSecurity counts two attacks in February 2026 as the first known exploits of live circuits. The circuits weren't at fault. In both cases the last stage of the Groth16 setup had never been run. Two values in the verification key were still equal, which a single comparison would have shown.",
+      "Machine-checked proofs now cover whole circuits. zkSecurity published one for Orchard in July 2026. It warns that the circuit was copied into the proof tool by hand, so the running code could differ. Read the limits as well as the result.",
+      "Standards are young. ISO/IEC 27565:2026 gives guidance on privacy. NIST has no standard for general proof systems, and its call for reference material expects full submissions in March 2027. ZKProof's community reference stands at version 0.3, from 2022. Two drafts at the Internet Research Task Force cover simpler proofs and the hash step.",
+      "Some hash-based systems relied on conjectures that researchers have since disproved. The Ethereum Foundation warned in December 2025 that 100 advertised bits of security might be 80. Ask each supplier which level is proven."
     ]
   },
   "references": [
     {
-      "title": "ZKProof Community Reference — Security and Soundness",
-      "url": "https://docs.zkproof.org/",
-      "note": "Community standard for ZK proof system security analysis. Defines soundness, zero-knowledge, completeness properties. Reference for circuit audit methodology and trusted setup security requirements."
+      "title": "ISO/IEC 27565:2026: Guidelines on privacy preservation based on zero-knowledge proofs",
+      "url": "https://committee.iso.org/standard/80398.html",
+      "note": "The international guidance on using proofs to share less personal data, with requirements for typical uses. Published February 2026, for a fee."
     },
     {
-      "title": "NIST SP 800-57 Part 1 Rev. 6 — Key Management (Draft)",
-      "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r6/ipd",
-      "note": "Cryptographic key lifecycle management. Applies to ZK proving keys and verification keys. Post-quantum algorithm guidance relevant to SNARK vs. STARK selection decision."
+      "title": "NIST: Privacy-Enhancing Cryptography, zero-knowledge proofs",
+      "url": "https://csrc.nist.gov/projects/pec/zkproof",
+      "note": "Where NIST's work stands, with the proof systems previewed in 2026 and the talks about them."
     },
     {
-      "title": "Groth16: On the Size of Pairing-based Non-interactive Arguments (Groth, 2016)",
-      "url": "https://eprint.iacr.org/2016/260",
-      "note": "Foundational paper for the most widely deployed ZK-SNARK construction. Security proof requires trusted setup. Verification: 3 pairings (constant). Proof size: 128 bytes. Basis for Zcash Sapling, Hermez v1, Polygon Hermez."
+      "title": "NIST: Multi-Party Threshold Cryptography",
+      "url": "https://csrc.nist.gov/projects/threshold-cryptography",
+      "note": "The call (IR 8214C) that asks for zero-knowledge proofs as reference material, with full submissions expected by 15 March 2027."
     },
     {
-      "title": "PLONK: Permutations over Lagrange-bases for Oecumenical Noninteractive arguments of Knowledge",
-      "url": "https://eprint.iacr.org/2019/953",
-      "note": "Universal and updatable trusted setup (one ceremony supports all circuits up to bounded size). Basis for Aztec, Polygon zkEVM (modified PLONK), Scroll. Allows circuit updates without new ceremony."
+      "title": "ZKProof Community Reference",
+      "url": "https://docs.zkproof.org/reference",
+      "note": "Definitions, security properties and advice on implementation, written by the research community."
     },
     {
-      "title": "Scalable, transparent, and post-quantum secure computational integrity (STARKs, Ben-Sasson et al.)",
-      "url": "https://eprint.iacr.org/2018/046",
-      "note": "Foundational STARK paper. No trusted setup. Post-quantum secure (based on collision-resistant hash functions). Larger proof sizes than SNARKs (~100x) but simpler verifier. Basis for StarkNet, StarkEx, Polygon Miden."
+      "title": "SoK: What Don't We Know? Understanding Security Vulnerabilities in SNARKs",
+      "url": "https://www.usenix.org/conference/usenixsecurity24/presentation/chaliasos",
+      "note": "A study of 141 flaws in real proof systems, by layer and cause. Most of those in circuits are missing equations."
     },
     {
-      "title": "Ethereum KZG Ceremony — Powers of Tau",
-      "url": "https://ceremony.ethereum.eth.limo/",
-      "note": "141,416 participant ceremony for EIP-4844. Largest cryptographic ceremony in history. Demonstrates mass-participation ceremony security properties and transcript verification methodology."
+      "title": "Scalable Multi-party Computation for zk-SNARK Parameters in the Random Beacon Model",
+      "url": "https://eprint.iacr.org/2017/1050",
+      "note": "How a multi-party setup works when contributors join one after another, for the Groth16 system."
     },
     {
-      "title": "Aztec Protocol — Private DeFi and Confidential Smart Contracts",
-      "url": "https://aztec.network/",
-      "note": "Production ZK-rollup with native privacy. PLONK-based proving system. Noir programming language for private circuit development. Reference architecture for confidential smart contract applications."
+      "title": "zkSecurity: The First ZK Exploits Happened, and They Weren't What We Expected",
+      "url": "https://blog.zksecurity.xyz/posts/groth16-setup-exploit/",
+      "note": "How a skipped setup stage led to forged proofs in February 2026, with the rule that one contributor's destroyed secret is enough."
     },
     {
-      "title": "Circomspect — Static Analyser for Circom Circuits",
-      "url": "https://github.com/trailofbits/circomspect",
-      "note": "Trail of Bits static analysis tool for Circom ZK circuits. Detects under-constrained signals, unused outputs, and signal shadowing. Essential component of ZK circuit security review pipeline."
+      "title": "Zcash Foundation: security advisory GHSA-ww9q-8r59-xv46",
+      "url": "https://github.com/ZcashFoundation/zebra/security/advisories/GHSA-ww9q-8r59-xv46",
+      "note": "The missing equation found in 2026: cause, effect, why it left no trace, the times of the pause and the repair, and the check on totals that limited it."
     },
     {
-      "title": "FATF Guidance on Virtual Assets — Privacy-Enhancing Technologies",
-      "url": "https://www.fatf-gafi.org/en/topics/virtual-assets.html",
-      "note": "FATF guidance on Travel Rule compliance and privacy coin risks. Defines expectations for VASPs handling shielded transactions. Relevant to ZK compliance application design and regulatory acceptance."
-    },
-    {
-      "title": "ZK Bug Tracker — Known Circuit Vulnerabilities",
+      "title": "0xPARC: ZK Bug Tracker",
       "url": "https://github.com/0xPARC/zk-bug-tracker",
-      "note": "Community-maintained registry of ZK circuit bugs, categorised by vulnerability type (under-constrained, soundness, completeness). Essential reference for circuit audit methodology."
+      "note": "Real faults with their code: missing range checks, one-time tags that change, and public inputs that the compiler drops."
+    },
+    {
+      "title": "Electric Coin Company: Zcash Counterfeiting Vulnerability Successfully Remediated",
+      "url": "https://zodl.com/zcash-counterfeiting-vulnerability-successfully-remediated/",
+      "note": "The flaw found in 2018 in the setup method itself, which years of expert review had missed."
+    },
+    {
+      "title": "Trail of Bits: vulnerabilities affecting Girault, Bulletproofs and PlonK",
+      "url": "https://blog.trailofbits.com/2022/04/13/part-1-coordinated-disclosure-of-vulnerabilities-affecting-girault-bulletproofs-and-plonk/",
+      "note": "How proofs are forged when the hash leaves out part of the statement."
+    },
+    {
+      "title": "Remote Side-Channel Attacks on Anonymous Transactions",
+      "url": "https://eprint.iacr.org/2020/220",
+      "note": "How response times and traffic gave away what sound proofs were hiding."
+    },
+    {
+      "title": "Succinct Arguments in the Quantum Random Oracle Model",
+      "url": "https://eprint.iacr.org/2019/834",
+      "note": "The evidence that hash-based proofs resist quantum computers."
+    },
+    {
+      "title": "EDPB Guidelines 02/2025 on processing of personal data through blockchain technologies",
+      "url": "https://www.edpb.europa.eu/public-consultations/guidelines-022025-on-processing-of-personal-data-through-blockchain_en",
+      "note": "The EU data protection authorities' guidance, version 2, for anyone who thinks of publishing a commitment on a ledger."
     }
   ],
   "relatedPatterns": [
-    "SP-019",
+    "SP-012",
+    "SP-036",
+    "SP-038",
+    "SP-039",
     "SP-040",
+    "SP-042",
     "SP-051",
-    "SP-052"
+    "SP-052",
+    "SP-057"
   ],
   "relatedPatternNames": [
-    "Secure Ad-Hoc File Exchange Pattern",
+    "Secure Software Development Lifecycle",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Client-Side Encryption and Data Privacy",
     "Post-Quantum Cryptography and Quantum Readiness",
+    "Third Party Risk Management",
     "Tokenised Asset Security Architecture",
-    "Decentralised Identity & Verifiable Credentials"
+    "Decentralised Identity & Verifiable Credentials",
+    "Workload Identity, Secrets and Certificates"
   ],
+  "relatedPatternBoundaries": {
+    "SP-012": "SP-012 covers how a team develops software securely. This pattern adds the review and the tests that a circuit needs.",
+    "SP-036": "SP-036 handles any incident. This pattern adds the pause and the replacement of a circuit.",
+    "SP-038": "SP-038 sets the fix times. This pattern says how to stay safe when a circuit takes longer to repair.",
+    "SP-039": "SP-039 encrypts data on a person's device, so that a service can't read it. Use this pattern when someone also has to be sure of a fact about hidden data.",
+    "SP-040": "SP-040 plans the move to quantum-safe algorithms. This pattern says which proof systems the move affects, and what happens to old proofs.",
+    "SP-042": "SP-042 assesses suppliers. This pattern adds what an outside proving service would see.",
+    "SP-051": "SP-051 covers tokenised assets, with the contracts, rollups and custody they rely on. This pattern covers the proof itself.",
+    "SP-052": "SP-052 says when a credential needs a zero-knowledge proof. The wallet is then the prover, and this pattern covers the circuit, the setup and the checks.",
+    "SP-057": "SP-057 gives services their certificates and protects secrets. This pattern relies on it for the link between prover and verifier."
+  },
   "controls": [
-    {
-      "id": "SC-12",
-      "name": "Cryptographic Key Establishment and Management",
-      "family": "SC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SC-13",
-      "name": "Cryptographic Protection",
-      "family": "SC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SA-11",
-      "name": "Developer Testing and Evaluation",
-      "family": "SA",
-      "emphasis": "critical"
-    },
-    {
-      "id": "CA-08",
-      "name": "Penetration Testing",
-      "family": "CA",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SI-10",
-      "name": "Information Input Validation",
-      "family": "SI",
-      "emphasis": "critical"
-    },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "AC-06",
-      "name": "Least Privilege",
-      "family": "AC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SC-28",
-      "name": "Protection of Information at Rest",
-      "family": "SC",
-      "emphasis": "critical"
-    },
-    {
-      "id": "AU-02",
-      "name": "Event Logging",
-      "family": "AU",
-      "emphasis": "critical"
-    },
-    {
-      "id": "CA-07",
-      "name": "Continuous Monitoring",
-      "family": "CA",
-      "emphasis": "critical"
-    },
-    {
-      "id": "SC-07",
-      "name": "Boundary Protection",
-      "family": "SC",
-      "emphasis": "important"
-    },
-    {
-      "id": "SC-08",
-      "name": "Transmission Confidentiality and Integrity",
-      "family": "SC",
-      "emphasis": "important"
-    },
-    {
-      "id": "AC-04",
-      "name": "Information Flow Enforcement",
-      "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-05",
       "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-10",
+      "name": "Non-repudiation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-08",
       "name": "System Component Inventory",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-03",
+      "name": "Incident Response Testing",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "RA-03",
       "name": "Risk Assessment",
       "family": "RA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-10",
+      "name": "Developer Configuration Management",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
       "id": "SA-15",
       "name": "Development Process, Standards, and Tools",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SA-17",
       "name": "Developer Security and Privacy Architecture and Design",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "PE-03",
-      "name": "Physical Access Control",
-      "family": "PE",
-      "emphasis": "important"
+      "id": "SC-04",
+      "name": "Information in Shared System Resources",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "AU-09",
-      "name": "Protection of Audit Information",
-      "family": "AU",
-      "emphasis": "important"
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AU-03",
-      "name": "Content of Audit Records",
-      "family": "AU",
-      "emphasis": "standard"
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "CM-02",
-      "name": "Baseline Configuration",
-      "family": "CM",
-      "emphasis": "standard"
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "CM-07",
-      "name": "Least Functionality",
-      "family": "CM",
-      "emphasis": "standard"
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
-      "id": "PM-09",
-      "name": "Risk Management Strategy",
-      "family": "PM",
-      "emphasis": "standard"
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SA-04",
-      "name": "Acquisition Process",
-      "family": "SA",
-      "emphasis": "standard"
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "SR-03",
-      "name": "Supply Chain Controls and Processes",
-      "family": "SR",
-      "emphasis": "standard"
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "RA-05",
-      "name": "Vulnerability Monitoring and Scanning",
-      "family": "RA",
-      "emphasis": "standard"
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
-      "id": "PT-02",
-      "name": "Authority to Process Personally Identifiable Information",
-      "family": "PT",
-      "emphasis": "standard"
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-05",
+      "name": "Security Alerts, Advisories, and Directives",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "CP-09",
-      "name": "System Backup",
-      "family": "CP",
-      "emphasis": "standard"
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-15",
+      "name": "Information Output Filtering",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SR-04",
+      "name": "Provenance",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "SC": 5,
-    "SA": 4,
-    "CA": 2,
-    "SI": 2,
-    "AC": 4,
-    "AU": 3,
-    "CM": 4,
-    "IR": 1,
+    "AC": 3,
+    "AU": 4,
+    "CA": 1,
+    "CM": 3,
+    "CP": 1,
+    "IA": 2,
+    "IR": 3,
     "RA": 2,
-    "PE": 1,
-    "PM": 1,
-    "SR": 1,
-    "PT": 1,
-    "CP": 1
+    "SA": 5,
+    "SC": 8,
+    "SI": 8,
+    "SR": 1
   },
   "threats": [
     {
       "id": "T-ZKP-001",
-      "name": "Under-Constrained Circuit Soundness Bug",
-      "description": "A ZK circuit that fails to constrain all signals allows an attacker to construct a false witness that satisfies the circuit constraints without satisfying the intended statement. This produces a valid-looking proof for a false claim — e.g., proving possession of a secret without knowing it, or proving a balance is positive when it is negative. The 2022 Hermez double-spending bug and 2023 Circom MIMC hash under-constraint are production examples. Unlike smart contract bugs, circuit soundness bugs can be exploited silently with no on-chain evidence.",
+      "name": "A flawed circuit accepts false proofs",
+      "description": "One value in the circuit has no equation to hold it. A dishonest prover fills in whatever suits, and gets a valid proof of a false statement that looks like any other. A clear specification, altered-witness tests and independent specialists find most such faults before release. The cap, the daily totals and the pause limit what the rest can do.",
       "mitigatedBy": [
+        "SA-17",
         "SA-11",
-        "CA-08",
         "SA-15",
-        "SA-17"
-      ]
+        "CA-08",
+        "RA-03",
+        "AC-03",
+        "SI-04",
+        "AU-02",
+        "AU-06",
+        "IR-04",
+        "SI-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "No review proves that the last flaw is gone, and a loss below the cap can go unseen."
     },
     {
       "id": "T-ZKP-002",
-      "name": "Trusted Setup Toxic Waste Retention",
-      "description": "In SNARKs using a structured reference string (Groth16, Marlin), the setup ceremony generates trapdoor parameters ('toxic waste') that must be destroyed. If any participant retains the toxic waste, they can forge valid proofs for any statement without detection — breaking the system's soundness guarantee completely and permanently. A single compromised participant is sufficient if they retained their contribution before it was mixed with others. This is undetectable after the fact.",
+      "name": "The setup secret survives",
+      "description": "Someone still knows the secret behind the keys. One party ran the setup alone, or the contributors weren't independent. That party can prove anything. If a stage was skipped, so can everyone else. Contributors with no tie to each other, a signed public record and a full recalculation before the key is loaded prevent this.",
       "mitigatedBy": [
         "SC-12",
-        "PE-03",
+        "AU-10",
+        "IA-08",
+        "SI-07",
         "AC-05",
-        "AU-02"
-      ]
+        "AC-03",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Nobody can prove that a secret was destroyed, so the result rests on at least one contributor having done it. The method itself can also be flawed, as Zcash found in 2018. A system without a setup removes this threat, and a flawed circuit harms it just the same."
     },
     {
       "id": "T-ZKP-003",
-      "name": "Verification Key Substitution Attack",
-      "description": "An attacker who can replace the verification key used by a verifier (on-chain smart contract or off-chain service) with a key for which they hold the corresponding proving key can forge arbitrary proofs accepted as valid. Attack vectors: mutable verification key storage in smart contract; compromised key distribution channel; supply chain attack on verifier library; governance attack on upgradeable verifier contract. Enables complete system compromise — attacker can prove any statement is true.",
+      "name": "The verification key is replaced",
+      "description": "An attacker, or an insider with access to the verifier, loads a key from a weaker circuit or from a setup whose secret they know. Or a message names an old version, and the verifier uses that key. The verifier takes keys from its own list and checks each hash against the signed release record at every start. Two people approve each load, and a change raises an alert.",
       "mitigatedBy": [
-        "SC-13",
+        "SI-07",
+        "CM-14",
+        "AC-05",
         "CM-03",
-        "CM-08",
-        "SI-07"
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people who act together can still do it. The totals would show the result.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
       ]
     },
     {
       "id": "T-ZKP-004",
-      "name": "Proving Infrastructure Compromise and Key Extraction",
-      "description": "GPU/FPGA prover clusters are high-value targets holding proving keys (large public parameters) and potentially sensitive witness data (private inputs). Compromise of prover infrastructure could enable: extraction of proving keys to compute proofs externally; privacy breach of witness data for private transaction provers; denial of service (ZK-rollup halts if provers are unavailable); or insertion of malicious proofs that exhaust on-chain gas or exploit verifier edge cases.",
+      "name": "Private data is taken from the prover",
+      "description": "Malware, a curious administrator or a crash dump gives away the witness. The prover runs alone on the data owner's host, and few accounts reach it. The data is encrypted at rest, and the witness is erased after each proof. Answers leave at fixed times, whatever the data says.",
       "mitigatedBy": [
-        "SC-28",
         "AC-06",
+        "SC-28",
+        "SC-04",
         "SC-07",
-        "CM-02"
-      ]
-    },
-    {
-      "id": "T-ZKP-005",
-      "name": "ZK-Rollup Sequencer Censorship and Data Withholding",
-      "description": "Centralised ZK-rollup sequencers (zkSync Era, StarkNet, Scroll as of 2025) can censor transactions by refusing to include them in batches, or withhold compressed transaction data needed for state reconstruction. Data withholding in validium mode (where data is not posted to L1) can make user funds permanently inaccessible. Censorship resistance requires forced inclusion mechanisms and data availability proofs or commitments.",
-      "mitigatedBy": [
-        "SC-07",
-        "CA-07",
-        "IR-04",
-        "RA-03"
+        "SI-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Whoever controls the host while it works can read the witness.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1005"
+        }
       ]
     },
     {
       "id": "T-ZKP-006",
-      "name": "Privacy Compromise via Metadata Analysis",
-      "description": "Even with cryptographically perfect ZK privacy, metadata can de-anonymise users: timing correlation between shielded pool entries and exits, IP address logging by nodes, denomination pattern analysis (unique amounts identify specific users), graph analysis of nullifier-to-commitment patterns, and note linkage through timing. Tornado Cash OFAC designation and Samourai Wallet prosecution demonstrate regulatory risk of privacy tools. Compliance mode design (viewing keys, regulatory disclosures) must be incorporated into architecture from the outset.",
+      "name": "Public inputs and timing reveal the secret",
+      "description": "The proof is sound and the data leaks beside it. An exact total, a rare category or a run of monthly answers lets the verifier work out one person's value. Each public input is approved, rounded and tested for guessing. The prover sends the agreed fields, at fixed times, and nothing else.",
       "mitigatedBy": [
-        "SC-08",
-        "AC-04",
-        "AU-09",
-        "PM-09"
-      ]
-    },
-    {
-      "id": "T-ZKP-007",
-      "name": "ZK Credential Forgery and Revocation Bypass",
-      "description": "ZK-based identity credentials (W3C Verifiable Credentials with ZK extensions, BBS+ signatures) must have robust revocation mechanisms. An attacker who forges a ZK credential (e.g., proving KYC completion without actually passing KYC) can access services fraudulently. Revocation bypass — using a revoked credential whose revocation has not been reflected in the ZK revocation registry — is a practical risk in systems with delayed revocation propagation. Nullifier-based revocation schemes must account for nullifier privacy vs. revocation latency tradeoffs.",
-      "mitigatedBy": [
-        "AC-03",
-        "CM-08",
-        "CA-07",
-        "RA-05"
-      ]
+        "RA-08",
+        "SI-15",
+        "SC-04",
+        "SI-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Each true answer gives something away, and verifiers who keep them all, or compare them, learn more over time."
     },
     {
       "id": "T-ZKP-008",
-      "name": "GDPR Right to Erasure vs. On-Chain ZK Commitment Immutability",
-      "description": "ZK commitments posted on public blockchains are immutable — they cannot be erased. If private witness data (containing personal data subject to GDPR Art. 17 right to erasure) is linked to on-chain commitments, a DSAR could require disclosure of witness data, compromising other parties' privacy. Alternatively, the organisation holding witness data must demonstrate that on-chain commitments do not constitute personal data. EU Data Strategy and EDPB guidance on blockchain and GDPR remains unsettled. Design must ensure personal data appears only in off-chain witness files, not in public circuit inputs or on-chain commitments.",
+      "name": "Personal data is fixed in a public record",
+      "description": "A commitment to someone's data is published where nothing can be erased, and that person asks for erasure. If the commitment has no strong randomness in it, anyone can also test guesses against it. The privacy assessment keeps such commitments off public records. Each has a random value of its own, which is deleted with the data.",
       "mitigatedBy": [
-        "PT-02",
-        "PM-09",
-        "AC-04",
-        "AU-09"
-      ]
+        "RA-08",
+        "SI-12",
+        "SC-13"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Whether what is left still counts as personal data is a question for your lawyers."
     },
     {
       "id": "T-ZKP-009",
-      "name": "Quantum Vulnerability of SNARK-Based Systems",
-      "description": "ZK-SNARKs (Groth16, PLONK) rely on elliptic curve pairings (BLS12-381, BN254) that are broken by Shor's algorithm on a sufficiently powerful quantum computer. Unlike classical digital signatures where the exposed data is limited to the public key, a broken SNARK pairing could allow an attacker to forge proofs for the entire system, retroactively invalidating the soundness of all historical proofs. ZK-STARKs (hash-based) are quantum-resistant but produce larger proofs. Hybrid SNARK/STARK architectures and post-quantum curve research (Bandersnatch, Jubjub upgrades) are active mitigations.",
+      "name": "A quantum computer makes forged proofs possible",
+      "description": "A large quantum computer breaks the elliptic curves under many proof systems, transparent ones included, and false statements can be proved. The list of circuits and curves shows what is affected. Statements with a long life use hash-based systems from the start, and others are proved again before the change. The privacy of proofs made today is checked for each system.",
       "mitigatedBy": [
         "SC-13",
-        "SA-15",
-        "RA-03",
-        "PM-09"
-      ]
+        "CM-08",
+        "SI-02",
+        "CP-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Nobody knows the date. A proof that can't be made again is then worth only as much as your record that you checked it."
     },
     {
       "id": "T-ZKP-010",
-      "name": "Proof Generation Denial of Service",
-      "description": "ZK proof generation is computationally intensive. An attacker submitting a large volume of proof generation requests (or crafting adversarially complex witness inputs that maximise prover computation) can exhaust proving infrastructure capacity, causing ZK-rollup transaction processing to halt or ZK application response times to degrade. This is particularly impactful for ZK-rollups where proof generation delay directly blocks transaction finality. Mitigations: resource quotas per proof request, job authentication, circuit complexity limits, prover cluster auto-scaling, and fallback modes when proving capacity is exhausted.",
+      "name": "Proof requests exhaust the prover",
+      "description": "A proof takes far more computing to make than to check, so a few requests can occupy every machine. The prover answers known services, gives each a quota and refuses oversized inputs. A statement signed by the auditor is the fallback.",
       "mitigatedBy": [
-        "AC-06",
-        "CM-07",
+        "SC-05",
+        "IA-09",
         "SC-07",
-        "CP-09"
-      ]
-    }
-  ],
-  "context": {
-    "dataTypes": [
-      {
-        "ref": "TDCE-FIN-01",
-        "state": [
-          "in-use",
-          "in-transit"
-        ],
-        "volume": "medium"
-      },
-      {
-        "ref": "TDCE-PII-01",
-        "state": [
-          "in-use"
-        ],
-        "volume": "low"
-      },
-      {
-        "ref": "TDCE-CRY-01",
-        "state": [
-          "at-rest",
-          "in-use"
-        ],
-        "volume": "high"
-      }
-    ],
-    "assetTypes": [
-      "cryptographic-prover",
-      "smart-contract-verifier",
-      "proving-key-storage",
-      "verification-key-registry",
-      "zk-rollup-sequencer",
-      "trusted-setup-ceremony-artefacts"
-    ],
-    "adversaryProfile": {
-      "minTier": "TACM-T3",
-      "relevantActorTypes": [
-        "nation-state",
-        "cybercriminal",
-        "insider-malicious"
+        "CP-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A partner whose access is stolen can still use up its quota.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        }
       ]
     },
-    "regulatoryScope": [
-      "GDPR",
-      "DORA",
-      "MiCA",
-      "FATF Travel Rule",
-      "OFAC"
-    ]
-  }
+    {
+      "id": "T-ZKP-011",
+      "name": "A valid proof is used again",
+      "description": "Someone copies a proof and presents it a second time, or passes one verifier's challenge to a prover as their own. Each proof answers one challenge that names the verifier and the purpose, and the circuit uses both, so that nobody can change them. The prover refuses a challenge from anyone else, and the register closes it at first use.",
+      "mitigatedBy": [
+        "SC-23",
+        "SI-10",
+        "IA-09",
+        "SC-08",
+        "SA-11",
+        "CA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A proof published for everyone has no challenge. Its date, purpose and one-time tag then have to do the work."
+    },
+    {
+      "id": "T-ZKP-012",
+      "name": "A large number passes as another",
+      "description": "Proof arithmetic starts again from zero at a fixed limit. In a circuit without range checks, a huge balance acts as a negative one and shrinks the total. At the verifier, a used one-time tag plus the limit looks new and counts as the same tag. The circuit limits every number, and the verifier refuses public inputs above the range.",
+      "mitigatedBy": [
+        "SI-10",
+        "SA-11",
+        "SA-17",
+        "CA-08",
+        "SI-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Each new number in the circuit needs its own check, and one that is missed looks like any other."
+    },
+    {
+      "id": "T-ZKP-013",
+      "name": "The proof itself gives the data away",
+      "description": "The proof system was built for short proofs and has no zero knowledge, or the program leaves it off. Weak or repeated randomness has the same effect. The review confirms that the property is there and switched on. The prover takes its randomness from the operating system and checks its key before use.",
+      "mitigatedBy": [
+        "SC-13",
+        "CA-08",
+        "SA-11",
+        "SI-07",
+        "RA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A leak shows in proofs already sent, and nobody can call them back. The first specification of PLONK had a fault of this kind."
+    },
+    {
+      "id": "T-ZKP-014",
+      "name": "The verifier leaves out a check",
+      "description": "The circuit is right, and the program that checks proofs isn't. It hashes part of the statement, accepts a number above the range or skips a test on a curve point, and forged proofs pass. A maintained library, tests with known bad proofs and a review of the verifier find these faults. When a check can't run, the proof is refused.",
+      "mitigatedBy": [
+        "SI-10",
+        "SC-13",
+        "SA-11",
+        "CA-08",
+        "SI-17",
+        "SI-05",
+        "AC-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Researchers still find flaws in widely used methods. Until you hear of one, the cap is your protection."
+    },
+    {
+      "id": "T-ZKP-015",
+      "name": "The data behind the proof is false",
+      "description": "The prover's side invents records and proves a true statement about them. The circuit accepts only data that fits a commitment, and the verifier accepts only a commitment signed by an auditor it has approved. It also checks the owner, the date and the scope. The daily totals come from another source.",
+      "mitigatedBy": [
+        "SR-04",
+        "AU-10",
+        "IA-08",
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The auditor can be deceived, or can sign wrong records on purpose.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-ZKP-016",
+      "name": "An outside prover reads the private data",
+      "description": "To save on machines, a team sends the witness to a proving service. The proof hides the data from the verifier, and the service sees all of it. The data owner approves where proving runs, network rules stop the witness from leaving, and a service that is allowed works under contract as a processor of the data.",
+      "mitigatedBy": [
+        "SA-09",
+        "SC-07",
+        "RA-08",
+        "AC-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A contract doesn't stop a provider, or someone who breaks into it, from reading the data."
+    },
+    {
+      "id": "T-ZKP-017",
+      "name": "A compiler or library changes the circuit",
+      "description": "A faulty tool or a malicious package drops an equation from the compiled circuit, while the source looks unchanged. Versions are fixed by hash, two machines have to build the same result, and reviewers read the compiled equations as well as the source. Both programs load signed releases.",
+      "mitigatedBy": [
+        "SA-10",
+        "SA-15",
+        "SR-04",
+        "CM-14",
+        "SI-07",
+        "CA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A fault in the version you fixed is the same on every machine, so the comparison doesn't show it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        }
+      ]
+    },
+    {
+      "id": "T-ZKP-018",
+      "name": "The repair of a known flaw takes too long",
+      "description": "News of a flaw is out, and the verifier still accepts proofs because nobody may stop it or nobody has tried a replacement. Security operations can pause without asking. The team has rehearsed the review, the setup and the key change, and the records show which decisions the flaw touched.",
+      "mitigatedBy": [
+        "IR-04",
+        "IR-03",
+        "IR-06",
+        "SI-05",
+        "SI-02",
+        "CM-03",
+        "CM-08",
+        "CP-02",
+        "AU-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A good repair can take days or weeks. The service is paused or on its fallback until then."
+    }
+  ]
 }

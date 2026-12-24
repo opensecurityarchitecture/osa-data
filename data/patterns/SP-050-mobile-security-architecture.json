@@ -3,495 +3,1536 @@
   "id": "SP-050",
   "slug": "mobile-security-architecture",
   "title": "Mobile Security Architecture",
-  "description": "Comprehensive mobile security architecture pattern covering certificate pinning, secure enclave usage, biometric authentication, mobile payment security (PCI DSS scope), application integrity, and data privacy for enterprise iOS and Android deployments. Bridges OWASP MASVS, PCI DSS, and NIST 800-53 with practical architecture guidance for native, hybrid, and cross-platform mobile applications. Maps 38 NIST 800-53 controls across SC, IA, AC, SI, AU, CM, SA, PT, PM, RA, SR, and MP families.",
+  "description": "Comprehensive mobile security architecture pattern covering certificate pinning, secure enclave usage, biometric authentication, mobile payment security (PCI DSS scope), application integrity, and data privacy for enterprise iOS and Android deployments. It covers the app you build for your customers and the servers behind it, which check every request because an app on somebody else's phone can't be trusted to check itself. Maps 40 NIST 800-53 controls to the steps where they act, including banking malware, third-party code and consent. Use it for a banking, health, retail or public service app.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-050",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Application & Infrastructure",
     "status": "draft",
     "type": "pattern",
     "datePublished": "2026-02-24",
-    "dateModified": "2026-02-24",
+    "dateModified": "2026-12-24",
     "authors": [
       "Spinoza",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from enterprise mobile banking deployments, retail payment app architecture reviews, and healthcare mobile application security assessments. Incorporates lessons from OWASP MASVS adoption in financial services, PCI DSS mobile payment scoping decisions, and real-world certificate pinning failures during CA rotations. The legacy OSA mobile patterns (SP-003 Privacy Mobile Device, SP-024 iPhone Pattern) predate modern platform security features (Secure Enclave, StrongBox, BiometricPrompt, App Attest) and the contemporary threat landscape of sophisticated mobile malware, banking trojans, and supply chain attacks targeting mobile SDKs."
+    "provenance": "First published in February 2026, from work on mobile banking deployments, reviews of retail payment apps and security assessments of healthcare apps. Rebuilt as a model in December 2026 against OWASP MASVS 2.1.0 and MASTG 2.0.0, Apple's and Google's documents on app attestation and hardware keys, PCI SSC's FAQ 1283, the EU's rules on strong customer authentication and on cyber resilience, and the CNIL's and ICO's guidance on apps."
   },
   "diagram": {
-    "svg": "/images/sp-050-mobile-security-architecture.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-050-mobile-security-architecture.svg"
   },
-  "legend": "The diagram shows a layered mobile security architecture. The mobile application (top) communicates through a TLS 1.3 transport layer with certificate pinning to backend services (right). The mobile platform layer (centre) provides hardware-backed security via Secure Enclave/StrongBox for key storage and biometric authentication. A PCI CDE boundary (bottom-right) isolates cardholder data flows. NIST control badges are clickable and linked to the corresponding control detail pages.",
-  "content": {
-    "description": "A mobile application security architecture protects an app that runs on devices outside your control, so the app has to guard its own data and traffic. OSA's SP-050 pattern covers six areas, from certificate pinning and secure enclaves to data privacy, with 38 NIST SP 800-53 controls aligned with OWASP MASVS.\n\nMobile applications operate in a fundamentally different trust model from server-side systems. The device is physically possessed by the user -- and potentially by an attacker. The application binary is distributed to millions of devices outside the organisation's control. The operating system mediates all hardware access through permission models that the user controls. Network connectivity is intermittent and traverses untrusted infrastructure. These constraints demand a security architecture that assumes the client environment is hostile while still delivering a seamless user experience.\n\nThis pattern addresses six interconnected security domains: transport security with certificate pinning, hardware-backed cryptography via secure enclaves, biometric authentication for local identity, mobile payment security within PCI DSS scope, application integrity and resilience against tampering, and data protection with privacy controls. Each domain maps to specific NIST 800-53 controls while acknowledging the mobile-specific implementation techniques that NIST covers at the principle level.\n\nThe architecture centres on defence-in-depth. Transport security (TLS 1.3 with certificate pinning) protects data in transit. The platform's hardware security module (Apple Secure Enclave, Android StrongBox/TEE) protects cryptographic keys -- keys generated in the secure enclave never leave it, even the OS kernel cannot extract them. Biometric authentication (Face ID, Touch ID, fingerprint, iris) gates access to enclave-protected keys, creating a hardware-rooted chain of trust from biometric sensor to cryptographic operation. For payment applications, this chain extends to PCI DSS compliance: cardholder data is encrypted with enclave-held keys, tokenised before transmission, and the payment flow is isolated within a defined Cardholder Data Environment (CDE) boundary.\n\nApplication integrity checks detect jailbroken/rooted devices, debugger attachment, and binary tampering -- not as absolute defences (a sufficiently motivated attacker can bypass any client-side check) but as layers that raise the cost of attack and detect commodity malware. Privacy controls enforce data minimisation, restrict identifier usage, and provide transparency through consent mechanisms aligned with GDPR, CCPA, and app store policies.\n\nThe pattern applies to native iOS and Android applications, cross-platform frameworks (React Native, Flutter, Kotlin Multiplatform), and hybrid WebView-based applications. Architecture decisions differ by deployment model: native apps have full access to platform security APIs; cross-platform frameworks access them through bridges with varying fidelity; hybrid apps must carefully manage the boundary between WebView and native contexts to prevent JavaScript bridge exploitation.",
-    "keyControlAreas": [
-      "Certificate Pinning and Transport Security (SC-08, SC-17, SC-23, SC-13, IA-05): Transport security for mobile applications requires more than standard TLS. SC-08 mandates transmission confidentiality and integrity -- for mobile, this means TLS 1.3 with strong cipher suites and strict certificate validation. SC-17 addresses PKI certificate management, which for mobile includes certificate pinning: the app embeds expected server certificate public keys or hashes and rejects connections to servers presenting different certificates, defeating man-in-the-middle attacks via rogue CAs or compromised certificate authorities. Implementation options include public key pinning (preferred for rotation resilience), certificate pinning (simpler but breaks on rotation), and Certificate Transparency log monitoring. SC-23 ensures session authenticity across intermittent mobile connections -- session tokens must survive network transitions (Wi-Fi to cellular) without re-authentication. SC-13 mandates approved cipher suites; mobile apps must enforce minimum TLS versions and disable fallback to deprecated protocols. IA-05 covers authenticator management for client certificates in mutual TLS deployments. Key risk: certificate pinning failures during CA rotation can brick apps at scale -- pin backup keys and implement pin list update mechanisms via a secure out-of-band channel.",
-      "Secure Enclave and Hardware-Backed Cryptography (SC-12, SC-13, IA-07, SI-07, SC-28): Modern mobile devices provide hardware security modules that offer a qualitatively different level of key protection. SC-12 governs cryptographic key establishment and management -- for mobile, this means generating keys inside the Secure Enclave (iOS) or StrongBox/TEE (Android) where keys are hardware-bound and non-extractable. Even a full OS compromise cannot extract enclave-held keys; cryptographic operations execute inside the secure processor. SC-13 mandates approved algorithms: ECDSA P-256 for signing and ECDH for key agreement are the standard enclave-supported algorithms. IA-07 addresses cryptographic module authentication -- the enclave authenticates the calling application before performing operations, preventing unauthorised apps from using stored keys. SI-07 covers integrity verification: Apple's DeviceCheck and App Attest APIs provide hardware-backed attestation that the app binary is genuine and running on a non-compromised device. SC-28 addresses protection at rest: enclave-encrypted data is protected even if the device storage is directly accessed (e.g., via JTAG or chip-off forensics). Architecture decision: prefer Secure Enclave/StrongBox for all sensitive key material; fall back to software KeyStore only when hardware backing is unavailable, and document the reduced assurance.",
-      "Biometric Authentication and Local Identity (IA-02, IA-05, IA-07, IA-12, AC-07): Biometrics on mobile devices provide convenient local authentication bound to hardware security. IA-02 covers user identification and authentication -- biometric authentication (Face ID, Touch ID, fingerprint via BiometricPrompt) verifies the device owner's identity locally before releasing enclave-held keys or authorising sensitive operations. IA-05 governs authenticator management: biometric templates are stored in the secure enclave, never accessible to the OS or applications; the app only receives a success/failure signal. IA-07 ensures the biometric module itself is authenticated and tamper-resistant. IA-12 addresses identity proofing: biometric enrollment is a device-level operation tied to the device owner's identity; the app relies on the platform's enrollment integrity. AC-07 handles unsuccessful authentication attempts: configurable lockout thresholds prevent brute-force attacks on biometric fallback mechanisms (PIN, password). Architecture considerations: never use biometrics as the sole factor for high-value operations -- pair biometric unlock with a server-side token or session that the biometric gates access to. Provide non-biometric fallback (PIN/password) for accessibility. Handle biometric enrollment changes (new fingerprint added) as a security event that may require re-authentication with the server.",
-      "Mobile Payment Security and PCI DSS Scope (SC-12, SC-13, SC-28, AC-03, AU-02, CM-08): Mobile payment applications that store, process, or transmit cardholder data fall within PCI DSS scope. SC-12 and SC-13 mandate encryption of cardholder data using approved algorithms -- for mobile payments, this typically means tokenisation: the actual PAN (Primary Account Number) is replaced with a device-specific token before any network transmission, and the real PAN exists only within a tightly scoped CDE boundary on the device or in the payment processor's environment. SC-28 protects stored payment credentials at rest using enclave-backed encryption. AC-03 enforces access to payment functions -- payment flows should be isolated from general app functionality, with separate API endpoints, authentication tokens, and audit trails. AU-02 defines auditable events for payment transactions: amount, timestamp, token (never PAN), merchant, authorisation result, and any fallback to non-tokenised flow. CM-08 tracks payment-related components including third-party SDKs (payment gateways, card scanners, NFC libraries) that enter PCI scope. Architecture approach: minimise PCI scope by using hosted payment fields (payment processor's iframe/WebView) so the app never handles raw card data. For NFC tap-to-pay, rely on platform payment frameworks (Apple Pay, Google Pay) that manage HCE (Host Card Emulation) within the platform's PCI-validated infrastructure. For hybrid apps handling cardholder data, the WebView displaying card entry fields is in-scope -- ensure no JavaScript bridge can extract card data into the native layer.",
-      "Application Integrity and Resilience (SI-07, SI-06, CM-14, SA-11, CM-07): Client-side integrity is a defence-in-depth layer, not an absolute guarantee -- a sufficiently resourced attacker with physical device access can bypass any client-side check. The goal is to detect commodity malware, automated attacks, and unsophisticated tampering. SI-07 covers software integrity verification: runtime checks should verify the app's code signature, detect repackaging (modified APK/IPA), and identify code injection via dynamic libraries. SI-06 provides security functionality verification: the app should verify that its security functions (encryption, pinning, authentication) are operating correctly and have not been hooked or replaced. CM-14 requires signed components: ensure all app binaries, frameworks, and embedded libraries are code-signed and that signatures are verified at launch. SA-11 covers developer security testing: integrate static analysis (SAST), dynamic analysis (DAST), and mobile-specific tools (MobSF, objection, frida-based tests) into the CI/CD pipeline. CM-07 enforces least functionality: disable debugging interfaces, remove logging of sensitive data, strip debug symbols from release builds, and disable WebView debugging in production. Jailbreak/root detection should be layered: check for known jailbreak artefacts, attempt to write outside the sandbox, detect Substrate/Frida hooks, and verify kernel integrity. Respond proportionally: degrade gracefully (disable payment features) rather than crashing, which creates denial-of-service against legitimate users on managed jailbroken devices.",
-      "Data Protection, Privacy, and Regulatory Compliance (SC-28, PT-02, PT-04, PM-25, AC-04, AC-06): Mobile applications collect rich contextual data -- location, device identifiers, contacts, photos, health data -- that demands rigorous privacy engineering. SC-28 protects sensitive data at rest: use platform encryption (Data Protection/file-based encryption) and supplement with app-level encryption for high-sensitivity data using enclave-held keys. PT-02 establishes authority to process personal data: request only necessary permissions (camera, location, contacts) and only at the point of use, not at app launch. PT-04 covers consent: implement transparent consent flows that explain why each permission is needed and allow granular opt-out. PM-25 mandates data minimisation: avoid collecting device identifiers (IDFA/GAID) unless essential for functionality; use ephemeral identifiers where possible; anonymise analytics data before transmission. AC-04 controls information flow: sensitive data should not leak through pasteboard, app switcher screenshots, keyboard caches, backup files, or system logs. AC-06 enforces least privilege: the app should request the minimum permission set and degrade gracefully when permissions are denied. Regulatory considerations: GDPR requires privacy by design (Art. 25) and data protection impact assessments for high-risk processing; CCPA/CPRA grants consumers deletion rights that the app must honour; Apple App Tracking Transparency (ATT) and Google's Privacy Sandbox impose platform-level consent requirements for cross-app tracking."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Your teams",
+        "trust": "Named accounts, MFA, reviewed changes",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "release",
+        "name": "Release",
+        "trust": "Own identity, no manual changes",
+        "icon": "osa_pipeline"
+      },
+      {
+        "id": "phone",
+        "name": "Customer's phone",
+        "trust": "Unmanaged; may be altered or infected",
+        "icon": "osa_iPhone"
+      },
+      {
+        "id": "servers",
+        "name": "Your servers",
+        "trust": "Deny by default, every request checked",
+        "icon": "osa_server",
+        "protected": true
+      },
+      {
+        "id": "outside",
+        "name": "Stores and providers",
+        "trust": "Contract or platform terms, over TLS",
+        "icon": "osa_saas"
+      }
     ],
-    "assumptions": "The target mobile application runs on iOS 15+ and Android 10+ (API 29+), providing access to modern platform security APIs including Secure Enclave, StrongBox, BiometricPrompt, App Attest, and file-based encryption. The backend infrastructure supports TLS 1.3, token-based authentication (OAuth 2.0 with PKCE), and can validate device attestation tokens. For payment scenarios, a PCI DSS-compliant payment processor or gateway is available to handle tokenisation. The organisation has mobile device management (MDM) or at minimum app-level configuration management for enterprise deployments. Developers have access to mobile-specific security testing tools in the CI/CD pipeline.",
-    "typicalChallenges": "Certificate pinning is the most operationally fragile control: CA rotations, CDN provider changes, and certificate renewals can break pinned connections, causing app-wide outages that require app store updates to fix. Pin backup keys and implement server-driven pin list updates. Secure Enclave key access requires biometric or device passcode authentication, which creates UX friction -- balance security with usability by caching authentication state for short durations. PCI DSS scope for mobile is poorly understood: many organisations incorrectly believe tokenisation removes them from scope entirely, when in reality the tokenisation process itself, the token vault mapping, and any moment where raw cardholder data exists in memory are in-scope. Hybrid apps (WebView-based) create complex security boundaries: the JavaScript bridge between web and native contexts is a high-value attack surface that must be carefully audited. Cross-platform frameworks (React Native, Flutter) abstract platform security APIs, sometimes with reduced capability or delayed support for new platform features. Application integrity checks generate false positives on legitimate enterprise-managed devices with MDM profiles, developer mode enabled, or accessibility services running -- tune detection to distinguish attacker behaviour from legitimate enterprise configurations.",
-    "indications": "Enterprise mobile banking and financial services applications requiring PCI DSS compliance and strong authentication. Healthcare mobile applications handling PHI under HIPAA or patient data under GDPR. Any mobile application processing payment card data via NFC, camera-based card scanning, or manual entry. Government and defence mobile applications with high assurance requirements. Consumer applications handling sensitive personal data (health, financial, identity documents) where a breach would cause significant harm. Mobile applications deployed in high-threat environments where targeted attacks on mobile devices are likely (executive communications, journalism, human rights).",
-    "contraIndications": "Simple content-consumption apps with no sensitive data processing or user authentication -- the overhead of enclave-backed cryptography and integrity checks is disproportionate. Applications targeting very old OS versions (pre-iOS 13, pre-Android 8) where hardware security features are unavailable or limited. Rapid prototyping and MVP phases where security architecture investment should be deferred until product-market fit is validated (but plan for retrofit). Progressive Web Apps (PWAs) that cannot access native platform security APIs -- these should use the Web Crypto API pattern (SP-039) instead. Applications where all sensitive operations are server-side and the mobile client is a thin presentation layer with no local data storage or processing.",
-    "threatResistance": "This pattern provides layered defence against the mobile threat landscape. Man-in-the-middle attacks are countered by TLS 1.3 with certificate pinning (SC-08, SC-17), preventing interception even when the attacker controls the network infrastructure (rogue Wi-Fi, compromised carrier). Cryptographic key extraction is resisted by hardware-backed key storage (SC-12, SC-13) -- keys in the Secure Enclave/StrongBox cannot be extracted even with full OS compromise. Biometric bypass and credential theft are mitigated by hardware-rooted biometric authentication (IA-02, IA-07) that binds identity verification to the physical device. Payment data leakage is prevented by tokenisation and CDE boundary enforcement (SC-28, AC-03), minimising the window where raw cardholder data exists. Reverse engineering and binary tampering are detected by integrity checks (SI-07, CM-14), raising the cost of attack for banking trojans and repackaged malware. Jailbreak/root exploitation is detected and mitigated through platform integrity verification (SI-06), with proportional response that degrades sensitive features without denying service. Privacy violations and over-collection are prevented by data minimisation (PM-25, PT-02) and least-privilege permission requests (AC-06). The residual risks are: a sufficiently resourced attacker with physical device access can eventually bypass all client-side controls (the 'evil maid' problem for mobile); supply chain attacks on mobile SDKs can compromise the app at build time; and platform zero-day vulnerabilities can undermine the hardware security assumptions."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for the app: its suppliers, releases, identity checks and supported phone versions.",
+        "answersFor": [
+          "AC-05",
+          "IA-12",
+          "SA-09",
+          "SA-22",
+          "SR-03"
+        ]
+      },
+      {
+        "id": "privacy",
+        "name": "Privacy Officer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Decides which personal data the app may collect, on what legal basis and for how long.",
+        "answersFor": [
+          "PT-02",
+          "PT-03",
+          "PT-04",
+          "RA-08",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "architect",
+        "name": "Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Decides how keys, certificate pinning, app checks and payment approval work.",
+        "answersFor": [
+          "AC-07",
+          "IA-03",
+          "IA-11",
+          "SC-11",
+          "SC-12",
+          "SC-13",
+          "SC-17",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds the app and its servers, and checks each library before use.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "CM-07",
+          "CM-08",
+          "SA-11",
+          "SC-18",
+          "SC-28",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "tester",
+        "name": "Penetration Tester",
+        "zone": "people",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Attacks the app and its servers together, and reports what gets through.",
+        "answersFor": [
+          "CA-08"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Runs the release pipeline, the gateway and the sign-in service.",
+        "answersFor": [
+          "AC-12",
+          "AU-02",
+          "CM-14",
+          "IA-02",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "SC-08",
+          "SC-23",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Reviews held payments, investigates tampering and removes stolen phones.",
+        "answersFor": [
+          "AU-06",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "release-pipeline",
+        "name": "Release pipeline",
+        "zone": "release",
+        "kind": "service",
+        "icon": "osa_pipeline",
+        "description": "Builds, tests and signs the app. It is the only route to the app stores."
+      },
+      {
+        "id": "signing-key",
+        "name": "Signing key",
+        "zone": "release",
+        "kind": "data-asset",
+        "icon": "osa_key",
+        "description": "Shows that an update comes from you. Kept in an HSM or by the store.",
+        "partOf": "release-pipeline"
+      },
+      {
+        "id": "customer",
+        "name": "Customer",
+        "zone": "phone",
+        "kind": "actor",
+        "role": "customer",
+        "description": "Owns the phone, and approves payments and optional uses of data."
+      },
+      {
+        "id": "app",
+        "name": "Your app",
+        "zone": "phone",
+        "kind": "system",
+        "icon": "osa_mobile_pda",
+        "description": "The iOS or Android app that the customer installs."
+      },
+      {
+        "id": "web-view",
+        "name": "Web view",
+        "zone": "phone",
+        "kind": "system",
+        "icon": "osa_window",
+        "description": "Shows your own web pages inside the app, with few links into the app's code.",
+        "partOf": "app"
+      },
+      {
+        "id": "libraries",
+        "name": "Third-party code",
+        "zone": "phone",
+        "kind": "system",
+        "icon": "osa_supplier",
+        "description": "Libraries from other companies, which run with all the permissions of the app.",
+        "partOf": "app"
+      },
+      {
+        "id": "secure-hardware",
+        "name": "Secure hardware",
+        "zone": "phone",
+        "kind": "system",
+        "icon": "osa_chip",
+        "description": "Holds the phone's keys: the Secure Enclave, StrongBox or a trusted environment."
+      },
+      {
+        "id": "gateway",
+        "name": "API gateway",
+        "zone": "servers",
+        "kind": "service",
+        "icon": "osa_server_gateway",
+        "description": "Receives every request from the app and checks the proof, the signature and the version."
+      },
+      {
+        "id": "sign-in",
+        "name": "Sign-in service",
+        "zone": "servers",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Signs customers in, and keeps the list of phones registered to each one."
+      },
+      {
+        "id": "app-service",
+        "name": "Application service",
+        "zone": "servers",
+        "kind": "service",
+        "icon": "osa_server_application",
+        "description": "Holds the customer's records and decides what each request may do."
+      },
+      {
+        "id": "records",
+        "name": "Customer records",
+        "zone": "servers",
+        "kind": "database",
+        "icon": "osa_server_database",
+        "description": "Accounts, payments and personal data.",
+        "partOf": "app-service"
+      },
+      {
+        "id": "fraud-checks",
+        "name": "Fraud checks",
+        "zone": "servers",
+        "kind": "service",
+        "icon": "osa_radar",
+        "description": "Scores each payment by phone, payee, amount and signs of remote control.",
+        "partOf": "app-service"
+      },
+      {
+        "id": "app-store",
+        "name": "App stores",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_artifact",
+        "description": "Apple's and Google's stores, which deliver the signed app."
+      },
+      {
+        "id": "attestation",
+        "name": "Attestation services",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_authority",
+        "description": "Apple's App Attest and Google's Play Integrity, which vouch for a genuine copy of the app."
+      },
+      {
+        "id": "payment-provider",
+        "name": "Payment provider",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_payment_card",
+        "description": "Takes the card number from the customer and gives you a token."
+      }
+    ],
+    "routes": [
+      {
+        "from": "people",
+        "to": "outside",
+        "through": "release-pipeline"
+      }
+    ],
+    "map": [
+      "app-store . attestation payment-provider . .",
+      "release-pipeline . app app customer secure-hardware",
+      ". . gateway app-service app-service sign-in",
+      "developer tester administrator privacy security-operations .",
+      "architect owner . . . ."
+    ],
+    "phases": [
+      {
+        "id": "build",
+        "name": "Build and publish"
+      },
+      {
+        "id": "start",
+        "name": "Set up the phone"
+      },
+      {
+        "id": "use",
+        "name": "Use the app"
+      },
+      {
+        "id": "pay",
+        "name": "Pay"
+      },
+      {
+        "id": "respond",
+        "name": "Respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "data",
+        "phase": "build",
+        "from": "privacy",
+        "to": "privacy",
+        "does": "Decide what data to collect",
+        "note": "DPIA; purpose and legal basis for each field, phone permission and library",
+        "test": "Pick five fields that the app sends. Expect a recorded purpose, legal basis and deletion date for each.",
+        "icon": "osa_privacy",
+        "controls": [
+          "RA-08",
+          "PT-02",
+          "PT-03",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "check-code",
+        "phase": "build",
+        "from": "developer",
+        "to": "release-pipeline",
+        "does": "Check third-party code",
+        "note": "SBOM; versions pinned by hash; network traffic of each library captured",
+        "test": "Add an unlisted library to a test build. Expect the build to fail.",
+        "see": "SP-058",
+        "icon": "osa_supplier",
+        "controls": [
+          "SR-03",
+          "CM-08",
+          "SA-09",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "test",
+        "phase": "build",
+        "from": "tester",
+        "to": "release-pipeline",
+        "does": "Test the release build",
+        "note": "OWASP MASTG tests: no secrets, debug code or needless open components",
+        "test": "Put a dummy API key in a test build. Expect the pipeline to find the key and stop the release.",
+        "see": "SP-012",
+        "icon": "osa_test",
+        "controls": [
+          "SA-11",
+          "CA-08",
+          "CM-07",
+          "IA-05",
+          "SC-18",
+          "SI-10",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "publish",
+        "phase": "build",
+        "from": "release-pipeline",
+        "to": "app-store",
+        "does": "Publish the signed app",
+        "note": "Signing key in an HSM or held by the store; two people approve each release",
+        "test": "Try to publish a build from a laptop with one approval. Expect no release.",
+        "see": "SP-028",
+        "icon": "osa_artifact",
+        "controls": [
+          "CM-14",
+          "AC-05",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "register",
+        "phase": "start",
+        "from": "app",
+        "to": "sign-in",
+        "does": "Register the phone",
+        "note": "Passkey, then a registered phone or ID check; app proof covers both new keys",
+        "test": "Try to register a phone with the passkey alone. Expect a refusal, and a notice on the phone already registered.",
+        "see": "SP-032",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-12",
+          "IA-08",
+          "IA-05",
+          "SI-07",
+          "SC-12",
+          "SC-13",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "consent",
+        "phase": "start",
+        "from": "app",
+        "to": "customer",
+        "does": "Ask for consent",
+        "note": "Optional uses off until a yes; a no takes as many taps as a yes",
+        "test": "Refuse every optional use and capture the traffic. Expect no call to an analytics or advertising host.",
+        "icon": "osa_approval",
+        "controls": [
+          "PT-04",
+          "PT-03"
+        ]
+      },
+      {
+        "id": "proof",
+        "phase": "use",
+        "from": "app",
+        "to": "attestation",
+        "does": "Request proof of the app",
+        "note": "App Attest or Play Integrity, over a hash of the request and phone's key",
+        "test": "Sign a copy of the app with another key and run it. Expect no valid proof.",
+        "icon": "osa_certificate",
+        "controls": [
+          "SI-07",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "request",
+        "phase": "use",
+        "from": "app",
+        "to": "gateway",
+        "does": "Send a signed request",
+        "note": "TLS 1.2+ with certificate check and pinned keys; signed by the phone's key",
+        "test": "Put a proxy with its own certificate in the path. Expect the app to refuse the connection.",
+        "see": "SP-030",
+        "icon": "osa_api",
+        "controls": [
+          "SC-08",
+          "SC-17",
+          "SC-23",
+          "SC-13",
+          "IA-03",
+          "IA-08"
+        ]
+      },
+      {
+        "id": "check-app",
+        "phase": "use",
+        "from": "gateway",
+        "to": "gateway",
+        "does": "Check the app and the phone",
+        "note": "Hash, signature and version checked; a missing proof counts as a failed one",
+        "test": "Send an old proof again, then send none. Expect a refusal, then lower limits and no new payees.",
+        "icon": "osa_checklist",
+        "controls": [
+          "SI-07",
+          "IA-03",
+          "SA-22"
+        ]
+      },
+      {
+        "id": "authorise",
+        "phase": "use",
+        "from": "gateway",
+        "to": "app-service",
+        "does": "Authorise each request",
+        "note": "Right to the record, input, payment signature and any PIN checked, or refused",
+        "test": "Change the account number in a signed request, then enter six wrong PINs. Expect a refusal, then a block.",
+        "see": "SP-030",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-03",
+          "AC-07",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "keep",
+        "phase": "use",
+        "from": "app",
+        "to": "app",
+        "does": "Keep less data on the phone",
+        "note": "Files unreadable while locked; none in backups, logs or screenshots",
+        "test": "Copy the app's files and a backup from a locked phone. Expect no readable customer data.",
+        "see": "SP-039",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-28",
+          "AC-04",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "approve",
+        "phase": "pay",
+        "from": "customer",
+        "to": "secure-hardware",
+        "does": "Approve each payment",
+        "note": "Amount and payee shown; a biometric lets the hardware key sign both, once",
+        "test": "Change the payee after approval, then add a finger and pay again. Expect the server, then the phone, to refuse.",
+        "see": "SP-033",
+        "icon": "osa_biometric",
+        "controls": [
+          "IA-11",
+          "SC-11",
+          "SC-12"
+        ]
+      },
+      {
+        "id": "card",
+        "phase": "pay",
+        "from": "app",
+        "to": "payment-provider",
+        "does": "Send the card to the provider",
+        "note": "Wallet or provider's own form; no card number in your code, logs or servers",
+        "test": "Pay with a test card, then search your logs, servers and app storage. Expect no card number.",
+        "see": "SP-026",
+        "icon": "osa_payment",
+        "controls": [
+          "SA-09",
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "hold",
+        "phase": "pay",
+        "from": "app-service",
+        "to": "security-operations",
+        "does": "Hold suspicious payments",
+        "note": "Risk rules on new phone, new payee, amount and signs of remote control",
+        "test": "Pay a large sum to a new payee from a phone registered today. Expect a hold and an alert.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "SI-04",
+          "AU-02",
+          "AU-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "remove",
+        "phase": "respond",
+        "from": "security-operations",
+        "to": "sign-in",
+        "does": "Remove a stolen phone",
+        "note": "Phone's public keys and tokens revoked; its replacement registers in full",
+        "test": "Report a test phone stolen. Expect its next request to fail and the customer's other phone to work.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "AC-12",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "old",
+        "phase": "respond",
+        "from": "administrator",
+        "to": "gateway",
+        "does": "Block old app versions",
+        "note": "Server fixed within hours; minimum app version raised after the store release",
+        "test": "Set the minimum above a test phone's version. Expect an update screen and no access to data.",
+        "see": "SP-038",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "SA-22",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps decide what the app collects, and test and publish it. The next register the customer's phone and follow a request from the app to your servers. Payments and the response to theft and flaws come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A mobile application security architecture protects an app that runs on devices outside your control, so the app has to guard its own data and traffic. OSA's SP-050 pattern covers 15 areas, from certificate pinning and secure enclaves to data privacy, with 40 NIST SP 800-53 controls aligned with OWASP MASVS.\n\nThis pattern is for the app you build for your customers, on iOS and Android, and for the servers behind it. You don't manage the phone. It may be out of date, altered or infected. Anyone can download your app, take it apart and run a changed copy. So your servers make every decision that matters, and a check inside the app only informs them.\n\nEach phone makes two keys in its secure hardware, and your server learns the public halves when the customer registers. One signs requests. The other signs payments, and only a biometric releases it. Customers without a biometric use a PIN that your server checks. That protects them less, so their limits are lower. Apple and Google can also confirm that a request came from your genuine app. None of this proves that the phone is free of malware, so the server treats each answer as one signal among several.\n\nBanking malware on Android is the hardest case. The customer is talked into installing an app and turning on its accessibility service. The malware can then draw over your app, read the screen and tap the buttons. The payment comes from the right phone, app and key. The defence left is on the server: hold an unusual payment, and ask the customer by another route.\n\nAn attacker with no malware tries account recovery instead. Adding a phone therefore asks for more proof than signing in does.\n\nCard numbers need little protection if your app never sees them. A wallet or your payment provider's form takes the card, and you keep a token. Treat personal data the same way. Collect what the app needs, and find out what third-party code collects as well.\n\nOWASP's MASVS says what a secure app must do, and its MASTG says how to test it. This pattern adds the servers, payments and privacy decisions around the app. Phones and tablets that you manage for staff belong to SP-024.",
+    "keyControlAreas": [
+      "Decide what data to collect (RA-08, PT-02, PT-03, SI-12): Assess the effect on people's privacy before you build. List every field, phone permission and identifier with its purpose, legal basis and deletion date, and remove any that lacks one. Ask for a permission when the customer first uses the feature, and keep the rest of the app working if they refuse.",
+      "Check third-party code (SR-03, CM-08, SA-09): A library runs with all the app's permissions and can send data to its maker. Record who makes it, what it collects and where that goes. Capture its traffic in a test build, because a privacy manifest on iOS is only the maker's own statement. Limit the maker's use of the data by contract.",
+      "Ask for consent (PT-04, PT-03): In the EU and the UK, an app needs consent before it reads or stores information on the phone for advertising or other optional uses, unless an exemption applies. Start the library after the yes. Make a no as easy as a yes, and let the customer change it later. The CNIL warns that the phone's permission prompt may not give valid consent by itself, so show a screen of your own.",
+      "Test and publish the release build (SA-11, CA-08, CM-07, CM-14, AC-05, IA-05, SC-18): Test the package that customers will get. Automate the MASTG tests that a machine can run. SP-012 says when to add a penetration test. Anyone can read the package, so keep every secret on your servers. Close each component that other apps don't need. In a web view, load your own pages only and offer JavaScript few functions. Two people approve each release, because you can't take one back from customers' phones. Staff use a passkey or security key for the store accounts.",
+      "Register the phone (IA-12, IA-08, IA-05, SI-07, SC-12, SC-13): The customer signs in with a passkey. A passkey can be synchronised, so whoever takes over the customer's Apple or Google account may hold it too. Ask for a second proof: the payment key of a registered phone or, without one, the identity check that opened the account. Never accept a text message, an email or a help desk's word instead. The app then makes two P-256 keys in the Secure Enclave or, on Android, in StrongBox where the phone has it. Have the proof of the app cover both public keys. Android's key attestation also shows what holds them: refuse software. Tell the customer on every other phone and by email.",
+      "Send a signed request (SC-08, SC-17, SC-23, IA-03): Keep the platform's TLS certificate check. The phone's key signs each request with a one-time value, so a copied request or token fails. With pinning, the app also refuses any public key you haven't named. Pins don't protect the API, because an attacker can remove them. A wrong pin cuts off every customer until they update. Pin a backup key, set an end date and rehearse the change. Public certificates last 200 days at most, and 100 from 15 March 2027. If you can't run this reliably, leave pinning out.",
+      "Check the app and the phone (SI-07, IA-03, SA-22): App Attest shows that a request comes from a genuine copy of your app on Apple hardware. Apple says a modified system might get round it. Play Integrity says whether Google Play knows the app and whether the phone is certified. Verify both on your server. Tie each answer to a hash of the request and the phone's key, so a proof from another phone doesn't match. Refuse a wrong hash, a bad signature or a used answer. Some phones support neither service, and either can be down. Let the app retry three times, then treat no answer as a failed one: lower limits and no new payees.",
+      "Authorise each request (AC-03, SI-10): Decide on the server for every call, whatever the app has checked. May this customer act on this account, for this amount? Take prices, limits and roles from the server. Treat links, messages and files that reach the app as hostile input too.",
+      "Keep less data on the phone (SC-28, AC-04, SI-12): Store only what the customer uses offline. On iOS, give those files Complete Protection. On Android, encrypt them with a Keystore key that is refused while the phone is locked (setUnlockedDeviceRequired, which had faults before Android 15). Leave them out of backups. Hide the screen in the app switcher, and keep personal data out of the clipboard, notifications, logs and crash reports. Delete everything at sign-out.",
+      "Approve each payment (IA-11, SC-11, SC-12): Show the amount and the payee, then ask for a biometric. That lets the payment key sign both, once. Ask again before the app adds a payee, raises a limit or changes contact details. Set the rule on the key, because a yes passed to the app's code can be faked: biometryCurrentSet on iOS, and a Class 3 biometric for every use on Android. The phone then cancels the key when a new finger or face is enrolled, and the customer registers again. A key that also accepts the passcode survives, and a thief who has seen the passcode can pay. On Android, refuse touches that pass through another window, and mark the screen as sensitive (accessibilityDataSensitive, from Android 14).",
+      "Check a payment PIN on the server (AC-07, IA-05): Some customers have no biometric, or a phone whose sensor is below Class 3. Let them choose a PIN that differs from the phone's, and refuse common ones. The request key signs the amount and payee, and your server checks the PIN. Count wrong tries per customer, and block at five, the most that EU payment rules allow. A PIN is weaker: people can watch it, and malware can read and reuse it. Set lower limits, and offer a card reader or security key for more. Treat a change from biometric to PIN as a new registration.",
+      "Send the card to the provider (SA-09, AC-04, IA-09): Apple Pay uses a device account number in place of the card's. Google Pay returns a device token or, with PAN_ONLY, the card number itself, so let your provider decrypt the answer. A typed card goes into the provider's own form and straight to the provider. PCI's Council treats the customer's phone as outside your PCI DSS scope and the development of the app as inside.",
+      "Hold suspicious payments (SI-04, AU-02, AU-06): Record the phone, payee, amount and app check of each payment. Read the signals together: a phone registered today, a new payee, a large amount, another app able to control the screen (app access risk in Play Integrity). Call the customer on a number you already had, because a message in the app may reach the attacker first. Check how long the law lets you hold a payment. Tell customers that your staff never ask them to install an app.",
+      "Remove a stolen phone (IR-04, AC-12, IA-02): Offer a phone number and a web page that work without the stolen phone. Ask for less proof to remove a phone than to add one. Revoke its keys and tokens on the server, and leave the customer's other phones working. If the thief may know the passcode, cancel the passkey as well, because the passcode can usually release it. The replacement goes through the full registration. After malware, freeze payments until the customer has reset the phone.",
+      "Block old app versions (SI-02, SA-22): You can't force an update on a customer's phone. If a flaw is under attack, switch off the weak function on the server within minutes and fix it within hours. Then publish the app and raise the oldest version that the gateway accepts. Support phone systems that still receive security fixes: Android 14 to 17 in Google's bulletin of December 2026."
+    ],
+    "assumptions": "You build an app for customers, on iOS, Android or both, in native code or with a cross-platform framework. The app talks to servers that you run. Customers own their phones and decide what else to install. Most get your app from the official stores. Some phones have no StrongBox, and some no longer receive updates. A payment provider handles cards.",
+    "typicalChallenges": "A pinned key is forgotten when a certificate changes, and the app stops for everyone. A marketing library collects more than its maker's page says, and nobody has looked at the traffic. Teams spend months hiding the app's code while the API trusts any account number it is sent. Integrity checks fail for genuine customers with unusual phones, and support has no answer for them. A help desk registers a new phone for any caller who sounds convincing. Blocking every accessibility service shuts out disabled customers, whom the European Accessibility Act protects in consumer banking and online shopping. A cross-platform framework gives access to the phone's keys through a plug-in that somebody has to maintain. Old versions stay in use for years.",
+    "indications": "Use this pattern for an app that customers download and that handles money, health records, identity documents or other personal data. It fits banks, insurers, clinics, shops and public services. An app without payments uses the approval step for its own sensitive actions, such as changing a contact address. It also fits when an agency builds the app for you, and when you are about to add payments or a new library to an app that already exists.",
+    "contraIndications": "Phones and tablets that you manage for staff need SP-024, and the privacy of the staff who carry them is in SP-003. A site that customers open in a browser needs SP-008, and so does a web app installed from one. If the app shows public information, with no account and no tracking, the steps on third-party code, testing and publishing are enough. Taking card payments from other people on a phone needs a listed PCI MPoC solution. To encrypt records so that your own servers can't read them, add SP-039.",
+    "threatResistance": "A stolen token or password gives little without the phone's keys, and those can't be copied out of sound secure hardware. An altered app gains no extra rights, because the server decides. Card numbers stay out of your code and your servers. Some risk remains. Malware that controls the screen can still persuade a customer to approve a payment, and the fraud checks catch only some of these. A PIN protects a customer less than a biometric does. A library can turn hostile in an update. A flaw in the phone's own system can expose what the app shows, until its maker fixes it and the customer updates.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "The API checks who may see each record, whatever the app has done.",
+        "pattern": "SP-030"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Customers have a sign-in service that supports passkeys and can revoke tokens.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Builds come from a pipeline that knows every library in them.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Somebody can review a held payment and reach the customer at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "You own the store accounts and the app's signing key, even if an agency builds the app."
+      }
+    ]
   },
   "examples": {
-    "Financial Services Mobile Banking": [
-      "Generate ECDSA P-256 signing key in Secure Enclave at account enrollment; key is non-extractable and biometric-gated",
-      "All API requests signed with enclave key -- server verifies signature to confirm request originates from enrolled device",
-      "Certificate pinning with backup pins: primary pin for current certificate, backup for next rotation, pin list update via signed server response",
-      "Payment flows use hosted card entry (processor's WebView) -- app never handles raw PAN, minimising PCI scope to SAQ A-EP equivalent",
-      "Jailbreak detection degrades payment features (disables NFC tap-to-pay, requires step-up auth) rather than blocking app entirely",
-      "Biometric re-authentication required for transactions above configurable threshold; hardware-backed session token expires after 5 minutes of inactivity"
+    "Mobile Bank": [
+      "The app makes two keys in secure hardware, and each payment needs a biometric, or a PIN with a lower limit",
+      "The app pins the current key and a backup key, and the team rehearses the change twice a year",
+      "A new phone needs approval on the old one or a fresh identity check, and pays only known payees on its first day",
+      "A payment to a new payee is held when another app can control the screen, and the bank calls the customer"
     ],
-    "Healthcare Patient Application": [
-      "Patient health records encrypted with AES-256-GCM using enclave-backed key before local storage; key released only after biometric auth",
-      "TLS 1.3 with mutual certificate authentication for connections to hospital EHR system; client certificate stored in Keychain/KeyStore",
-      "Minimal permissions: camera only for document scanning (requested at point of use), location only for emergency services (with explicit consent)",
-      "App switcher screenshot protection: sensitive screens show privacy overlay when app moves to background",
-      "HIPAA audit trail: all PHI access events logged with timestamp, user ID, and data category -- never PHI content in logs",
-      "Offline mode: encrypted local cache of recent records available without network; cache auto-purges after configurable period"
+    "Patient App": [
+      "Records come from the clinic's server, and the phone keeps the next appointment only",
+      "The app asks for the camera when the patient scans a letter, and never asks for contacts",
+      "The app switcher shows a plain cover in place of test results",
+      "No advertising library is in the app, and the traffic of each release is checked for unknown hosts"
     ],
-    "Retail Mobile Payments (Hybrid PCI Scope)": [
-      "NFC tap-to-pay via Apple Pay / Google Pay -- PCI scope limited to platform payment framework integration; no direct card data handling",
-      "In-app card-on-file uses payment processor's drop-in UI (Stripe, Adyen); card data enters processor's iframe, never touches app code",
-      "Loyalty and rewards features outside PCI scope: clear architectural boundary between payment CDE and general app functionality",
-      "Receipt storage uses tokenised transaction references; actual payment details retrievable only from processor's PCI-compliant dashboard",
-      "Third-party SDK inventory maintained per CM-08; all payment-adjacent SDKs reviewed for PCI scope implications before integration",
-      "Quarterly mobile-specific penetration testing per PCI DSS Req 11.3 including dynamic analysis of IPC, WebView bridges, and local storage"
+    "Retail App": [
+      "Customers pay with Apple Pay, Google Pay or the provider's card form, and the shop stores tokens",
+      "Location for the store finder is approximate, and the finder also accepts a typed postcode",
+      "Analytics starts after a yes, and the refuse button is as large as the accept button",
+      "Prices and discounts are worked out on the server"
+    ],
+    "App Built by an Agency": [
+      "The contract names OWASP MASVS as the standard and asks for the test results with each release",
+      "The organisation owns the store accounts, the signing key and the source code",
+      "Someone other than the agency tests the app and its servers before launch",
+      "The agency lists every library, and the organisation approves each new one"
     ],
     "Developing Areas": [
-      "Passkeys (FIDO2/WebAuthn on mobile) are displacing traditional passwords and OTP-based MFA. Platform authenticators (Face ID, fingerprint) create passkeys stored in the Secure Enclave with cloud sync via iCloud Keychain or Google Password Manager. This collapses the authentication stack: biometric verification, hardware-backed key, and phishing resistance in a single gesture. Adoption is accelerating but cross-platform passkey portability remains fragmented.",
-      "Post-quantum readiness for mobile is an emerging concern. Current enclave-supported algorithms (ECDSA P-256, ECDH) are vulnerable to future quantum computers. NIST PQC standards (ML-KEM, ML-DSA) are not yet supported by mobile hardware security modules. Organisations should implement crypto-agility: abstract cryptographic operations behind interfaces that can swap algorithms when platform support arrives. See SP-040 Post-Quantum Cryptography.",
-      "On-device machine learning creates new data protection opportunities: processing sensitive data (health metrics, face recognition, voice analysis) entirely on-device avoids transmitting raw data to servers. Apple's Core ML and Google's ML Kit provide on-device inference. However, model updates, federated learning telemetry, and crash reports can leak information about user data -- privacy engineering must extend to the ML pipeline.",
-      "Supply chain security for mobile SDKs is a growing attack vector. Banking trojans distributed through compromised advertising SDKs, analytics libraries with hidden data exfiltration, and dependency confusion attacks on package managers (CocoaPods, Maven) have all been observed in the wild. SR-03 supply chain controls must extend to mobile SDK vetting, version pinning, and runtime SDK behaviour monitoring."
+      "The European Parliament approved the EU's Payment Services Regulation on 15 December 2026, and it was signed the next day. On 24 December it still awaited publication. It applies 21 months after it enters into force, and until then PSD2 and its technical standards stay in force. The new text makes a provider refund a consumer in certain cases where a fraudster posed as that provider. It also stops a provider from requiring a smartphone for approval, unless the customer agreed to a service that runs only in an app.",
+      "The Commission's guidance on the Cyber Resilience Act says that an app installed from a store is a product, and can fall within the Act when supplied commercially. Its worked example is a mobile bank, with the bank's own interface counted as part of the product. SP-012 covers what the Act asks and from when.",
+      "Google's page on developer verification, read on 24 December 2026, says that checks began on 30 September 2026 in Brazil, Indonesia, Singapore and Thailand, for apps installed from participating stores. An app installed straight from a website or a message isn't covered yet. Google plans to cover all apps on certified phones worldwide in 2027.",
+      "Post-quantum keys have reached the phone. iOS 26 can hold ML-KEM and ML-DSA keys in the Secure Enclave, and Android 17 can check an app's signature with ML-DSA beside the older algorithm. SP-040 plans the move.",
+      "The EU is rewriting its rules on consent for reading a device, in the Digital Omnibus. The European Parliament's committees hadn't decided by 24 December 2026, so today's rules apply. Build consent so that you can change the purposes without a new release."
     ]
   },
   "references": [
     {
-      "title": "OWASP Mobile Application Security Verification Standard (MASVS) v2.1",
+      "title": "OWASP Mobile Application Security Verification Standard (MASVS) v2.1.0",
       "url": "https://mas.owasp.org/MASVS/",
-      "note": "The community standard for mobile application security requirements. 24 verification requirements across 8 groups. This pattern's control mappings bridge MASVS to NIST 800-53."
+      "note": "What a secure app must do, in eight groups from storage to privacy. Still the current version in December 2026."
     },
     {
-      "title": "OWASP Mobile Application Security Testing Guide (MASTG)",
+      "title": "OWASP Mobile Application Security Testing Guide (MASTG) v2",
       "url": "https://mas.owasp.org/MASTG/",
-      "note": "Comprehensive testing guide for iOS and Android applications. Provides test cases for every MASVS requirement with platform-specific implementation guidance."
+      "note": "How to test an iOS or Android app against MASVS. Version 2.0.0 of June 2026 split the guide into separate tests that a pipeline can run."
     },
     {
-      "title": "Apple Platform Security Guide",
-      "url": "https://support.apple.com/en-gb/guide/security/welcome/web",
-      "note": "Apple's authoritative documentation on iOS security architecture including Secure Enclave, Data Protection, App Attest, and biometric authentication."
+      "title": "Apple: Establishing your app's integrity",
+      "url": "https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity",
+      "note": "How App Attest works, why the server has to verify the result, and what to do on a phone that doesn't support it."
     },
     {
-      "title": "Android Security Architecture",
-      "url": "https://source.android.com/docs/security",
-      "note": "Google's documentation on Android security architecture including StrongBox, TEE, BiometricPrompt, SafetyNet/Play Integrity, and file-based encryption."
+      "title": "Google: Overview of the Play Integrity API",
+      "url": "https://developer.android.com/google/play/integrity/overview",
+      "note": "What each verdict says about the app and the phone, how to tie one to a request, and why a stored verdict can be passed on for another phone."
     },
     {
-      "title": "PCI DSS v4.0.1 — Requirements for Mobile Payment Applications",
-      "url": "https://www.pcisecuritystandards.org/document_library/",
-      "note": "PCI DSS requirements applicable to mobile payment acceptance. Covers cardholder data protection, tokenisation, and mobile-specific scoping guidance."
+      "title": "Android: Keystore system",
+      "url": "https://developer.android.com/privacy-and-security/keystore",
+      "note": "Keys in StrongBox and the trusted environment, how to require the user for each use, and which keys a new biometric cancels. It says that an attacker inside the app may use a key they can't copy."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. SC, IA, and SI families are primary for mobile security architecture."
+      "title": "Android: Tapjacking",
+      "url": "https://developer.android.com/privacy-and-security/risks/tapjacking",
+      "note": "Settings that block touches through another window and hide a screen from hostile accessibility services."
     },
     {
-      "title": "NIST SP 800-124 Rev 2: Guidelines for Managing the Security of Mobile Devices in the Enterprise",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-124/rev-2/final",
-      "note": "NIST guidance on mobile device security management including threat assessment, security technologies, and deployment lifecycle."
+      "title": "Android: Network security configuration",
+      "url": "https://developer.android.com/privacy-and-security/security-config",
+      "note": "How to pin public keys, with a backup key and an end date, and what goes wrong without them."
+    },
+    {
+      "title": "MITRE ATT&CK for Mobile: Input Injection (T1516)",
+      "url": "https://attack.mitre.org/techniques/T1516/",
+      "note": "How malware uses Android's accessibility service to tap and type in other apps, with the malware families that do it."
+    },
+    {
+      "title": "PCI SSC FAQ 1283: software that runs on a consumer's device",
+      "url": "https://www.pcisecuritystandards.org/faqs/1283/",
+      "note": "Why the customer's own phone is outside your PCI DSS assessment, and the development of the app is inside."
+    },
+    {
+      "title": "European Parliament, Legislative Observatory: payment services regulation, 2023/0210(COD)",
+      "url": "https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2023/0210(COD)",
+      "note": "Where the new regulation stands: the vote, the signature and, in time, its publication. The Council's position, C/2026/6165, has the text."
+    },
+    {
+      "title": "Commission Delegated Regulation (EU) 2018/389: strong customer authentication",
+      "url": "https://publications.europa.eu/resource/celex/32018R0389",
+      "note": "Article 5 (dynamic linking) ties an approval to the amount and the payee. Article 4 limits wrong tries to five. Article 24 covers linking a phone to a customer. Article 9 sets the measures for phones: separate secure environments and detection of altered software."
+    },
+    {
+      "title": "European Commission: guidance on the Cyber Resilience Act",
+      "url": "https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation",
+      "note": "When an app is a product under the Act, and which of its servers count as part of it. The guidance is C/2026/6013, and section 8.3.1 works through a mobile bank."
+    },
+    {
+      "title": "CNIL: Recommendations on mobile applications",
+      "url": "https://www.cnil.fr/en/mobile-applications-cnil-publishes-its-recommendations-better-privacy-protection",
+      "note": "What the French regulator expects from publishers, developers and makers of libraries, on permissions, consent and information."
+    },
+    {
+      "title": "ICO: Guidance on the use of storage and access technologies",
+      "url": "https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/",
+      "note": "The UK rules on reading or storing information on a device, mobile apps included. Final version of April 2026."
     }
   ],
   "relatedPatterns": [
     "SP-003",
+    "SP-008",
+    "SP-012",
     "SP-024",
     "SP-026",
-    "SP-029",
+    "SP-028",
+    "SP-030",
+    "SP-031",
     "SP-032",
     "SP-033",
-    "SP-039"
+    "SP-036",
+    "SP-038",
+    "SP-039",
+    "SP-040",
+    "SP-042",
+    "SP-058"
   ],
   "relatedPatternNames": [
     "Privacy Mobile Device Pattern",
+    "Public Web Server Pattern",
+    "Secure Software Development Lifecycle",
     "iPhone Pattern",
     "PCI Full Environment",
-    "Zero Trust Architecture",
+    "Secure DevOps Pipeline",
+    "API Security",
+    "Security Monitoring and Response",
     "Modern Authentication",
     "Passkey Authentication",
-    "Client-Side Encryption and Data Privacy"
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Client-Side Encryption and Data Privacy",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "Third Party Risk Management",
+    "Software Supply Chain"
   ],
-  "threats": [
-    {
-      "id": "T-MS-001",
-      "name": "Man-in-the-middle attack intercepting mobile app traffic via rogue Wi-Fi or compromised carrier",
-      "mitigatedBy": [
-        "SC-08",
-        "SC-17",
-        "SC-13",
-        "SC-23"
-      ]
-    },
-    {
-      "id": "T-MS-002",
-      "name": "Certificate pinning bypass using proxy tools or compromised device trust store",
-      "mitigatedBy": [
-        "SC-17",
-        "SC-08",
-        "SI-07",
-        "CM-14"
-      ]
-    },
-    {
-      "id": "T-MS-003",
-      "name": "Cryptographic key extraction from device storage or memory",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-13",
-        "IA-07",
-        "SC-28"
-      ]
-    },
-    {
-      "id": "T-MS-004",
-      "name": "Biometric authentication bypass via presentation attack or API hooking",
-      "mitigatedBy": [
-        "IA-02",
-        "IA-07",
-        "SI-06",
-        "AC-07"
-      ]
-    },
-    {
-      "id": "T-MS-005",
-      "name": "Payment cardholder data leakage through insecure local storage or logging",
-      "mitigatedBy": [
-        "SC-28",
-        "AU-02",
-        "AC-03",
-        "SC-12"
-      ]
-    },
-    {
-      "id": "T-MS-006",
-      "name": "Reverse engineering of application binary to extract business logic or credentials",
-      "mitigatedBy": [
-        "SI-07",
-        "CM-14",
-        "SA-11",
-        "CM-07"
-      ]
-    },
-    {
-      "id": "T-MS-007",
-      "name": "Jailbreak or root exploitation undermining platform security guarantees",
-      "mitigatedBy": [
-        "SI-06",
-        "SI-07",
-        "CM-14",
-        "SC-12"
-      ]
-    },
-    {
-      "id": "T-MS-008",
-      "name": "Sensitive data leakage via screenshots, clipboard, keyboard cache, or device backups",
-      "mitigatedBy": [
-        "SC-04",
-        "AC-04",
-        "SC-28",
-        "CM-07"
-      ]
-    },
-    {
-      "id": "T-MS-009",
-      "name": "Insecure inter-process communication exploited via malicious app on same device",
-      "mitigatedBy": [
-        "AC-04",
-        "SC-07",
-        "SI-10",
-        "AC-03"
-      ]
-    },
-    {
-      "id": "T-MS-010",
-      "name": "Supply chain attack via compromised third-party mobile SDK or dependency",
-      "mitigatedBy": [
-        "SR-03",
-        "SR-04",
-        "SA-11",
-        "CM-08"
-      ]
-    },
-    {
-      "id": "T-MS-011",
-      "name": "Location tracking and device fingerprinting enabling user surveillance",
-      "mitigatedBy": [
-        "PM-25",
-        "PT-02",
-        "PT-04",
-        "AC-06"
-      ]
-    },
-    {
-      "id": "T-MS-012",
-      "name": "Offline device exposure when lost or stolen with sensitive data cached locally",
-      "mitigatedBy": [
-        "SC-28",
-        "SC-12",
-        "AC-07",
-        "MP-06"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-003": "SP-003 protects personal data on staff phones and the privacy of staff. This pattern covers the permissions, consent and third-party code of an app you build for customers.",
+    "SP-008": "SP-008 protects a web application that customers open in a browser. This pattern covers the installed app, including a web view that shows your pages.",
+    "SP-012": "SP-012 runs the development process for all software: threats, reviews, tests, flaw reports and the Cyber Resilience Act. This pattern adds the MASTG tests, the hardware keys and the server checks that a mobile app needs.",
+    "SP-024": "SP-024 manages phones and tablets for staff, and stops access from an altered one. This pattern covers customers' phones, which you can't manage.",
+    "SP-026": "SP-026 protects systems that hold card numbers. This pattern keeps the card number out of your app and servers.",
+    "SP-028": "SP-028 runs the pipeline and signs and deploys the release. This pattern adds the store accounts, the app's signing key and a second approval before each upload.",
+    "SP-030": "SP-030 protects the API for every kind of caller. This pattern says what the API must know about a call from a mobile app.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which signals from an app and its payments to send there.",
+    "SP-032": "SP-032 handles sign-in, tokens and how long they last. This pattern adds the phone's own key and what happens when a phone is registered.",
+    "SP-033": "SP-033 introduces and recovers passkeys. This pattern uses one to sign in, asks for a second proof before a phone is added, and keeps separate keys to show which phone is calling.",
+    "SP-036": "SP-036 handles any incident. This pattern adds the removal of a phone and the freeze on payments.",
+    "SP-038": "SP-038 sets the fix times. This pattern says how to meet them when the app is on customers' phones.",
+    "SP-039": "SP-039 encrypts records so that your servers can't read them. This pattern protects data on the phone that your servers can read.",
+    "SP-040": "SP-040 plans the move to post-quantum algorithms. This pattern says which mobile keys can already use them.",
+    "SP-042": "SP-042 assesses suppliers. This pattern says what to ask the makers of libraries and the payment provider.",
+    "SP-058": "SP-058 controls the packages and the proof of what went into a release. This pattern checks what a library collects on the customer's phone."
+  },
   "controls": [
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-06",
-      "name": "Least Privilege",
+      "id": "AC-05",
+      "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AC-07",
       "name": "Unsuccessful Logon Attempts",
       "family": "AC",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AC-17",
-      "name": "Remote Access",
+      "id": "AC-12",
+      "name": "Session Termination",
       "family": "AC",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AT-02",
-      "name": "Literacy Training and Awareness",
-      "family": "AT",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
-      "id": "AU-12",
-      "name": "Audit Record Generation",
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "CM-06",
-      "name": "Configuration Settings",
-      "family": "CM",
-      "emphasis": "standard"
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-07",
       "name": "Least Functionality",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-08",
       "name": "System Component Inventory",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-14",
       "name": "Signed Components",
       "family": "CM",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "IA-07",
-      "name": "Cryptographic Module Authentication",
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-11",
+      "name": "Re-authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "IA-12",
       "name": "Identity Proofing",
       "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
-      "id": "MP-06",
-      "name": "Media Sanitization",
-      "family": "MP",
-      "emphasis": "standard"
-    },
-    {
-      "id": "PM-25",
-      "name": "Minimization of Personally Identifiable Information Used in Testing, Training, and Research",
-      "family": "PM",
-      "emphasis": "important"
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "PT-02",
       "name": "Authority to Process Personally Identifiable Information",
       "family": "PT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PT-03",
+      "name": "Personally Identifiable Information Processing Purposes",
+      "family": "PT",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "PT-04",
       "name": "Consent",
       "family": "PT",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "RA-05",
-      "name": "Vulnerability Monitoring and Scanning",
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
       "family": "RA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SA-08",
-      "name": "Security and Privacy Engineering Principles",
+      "id": "SA-09",
+      "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-11",
       "name": "Developer Testing and Evaluation",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SA-22",
       "name": "Unsupported System Components",
       "family": "SA",
-      "emphasis": "standard"
-    },
-    {
-      "id": "SC-04",
-      "name": "Information in Shared System Resources",
-      "family": "SC",
-      "emphasis": "important"
-    },
-    {
-      "id": "SC-07",
-      "name": "Boundary Protection",
-      "family": "SC",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-11",
+      "name": "Trusted Path",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-17",
       "name": "Public Key Infrastructure Certificates",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SC-18",
+      "name": "Mobile Code",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-23",
       "name": "Session Authenticity",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-28",
       "name": "Protection of Information at Rest",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SI-02",
       "name": "Flaw Remediation",
       "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SI-06",
-      "name": "Security and Privacy Function Verification",
+      "id": "SI-04",
+      "name": "System Monitoring",
       "family": "SI",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-10",
       "name": "Information Input Validation",
       "family": "SI",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SR-03",
       "name": "Supply Chain Controls and Processes",
       "family": "SR",
-      "emphasis": "important"
-    },
-    {
-      "id": "SR-04",
-      "name": "Provenance",
-      "family": "SR",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
     "AC": 5,
-    "AT": 1,
     "AU": 2,
-    "CM": 4,
-    "IA": 4,
-    "MP": 1,
-    "PM": 1,
-    "PT": 2,
+    "CA": 1,
+    "CM": 3,
+    "IA": 7,
+    "IR": 1,
+    "PT": 3,
     "RA": 1,
     "SA": 3,
     "SC": 8,
-    "SI": 4,
-    "SR": 2
-  }
+    "SI": 5,
+    "SR": 1
+  },
+  "threats": [
+    {
+      "id": "T-MS-013",
+      "name": "Malware controls the screen and sends a payment",
+      "description": "The customer installs a hostile Android app and turns on its accessibility service. It draws over your app, reads the screen and taps the buttons, or an attacker does so remotely. Sensitive screens refuse those touches from Android 16, each payment needs the customer's biometric or PIN, and fraud checks hold a payment that looks unusual.",
+      "mitigatedBy": [
+        "IA-11",
+        "SC-11",
+        "SI-04",
+        "SI-07",
+        "AU-02",
+        "AU-06",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A customer who trusts the caller can approve the payment themselves. Malware can read a typed PIN and use it again, and older Android versions block less. A hold and a phone call catch some of these."
+    },
+    {
+      "id": "T-MS-002",
+      "name": "An altered app or a script calls your servers",
+      "description": "An attacker removes the pins and checks from a copy of your app, learns how the API works and writes a script. The script can't produce a registered phone's signature, and a proof relayed from another phone covers a different request. The server authorises each request on its own, so a changed app gains no extra rights.",
+      "mitigatedBy": [
+        "AC-03",
+        "IA-03",
+        "SI-07",
+        "SI-10",
+        "SC-23",
+        "CA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker can use genuine phones and their own accounts to sign requests for a script, or alter a phone in a way that Apple and Google miss. Apple's count of recent keys per phone, limits on the API and fraud checks contain some of this."
+    },
+    {
+      "id": "T-MS-014",
+      "name": "An attacker registers a phone to a customer's account",
+      "description": "With a tricked help desk, a taken-over phone number or the customer's Apple or Google account, the attacker adds a phone and becomes the customer. A new phone needs the passkey and a second proof: approval on a registered phone, or the identity check that opened the account. The customer hears about it on the old phone, and the new one starts with low limits.",
+      "mitigatedBy": [
+        "IA-12",
+        "IA-08",
+        "IA-05",
+        "SI-04",
+        "AU-02",
+        "IR-04",
+        "AC-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A forged document can still pass the identity check, and a customer can be talked into approving the attacker's phone. The notice and the low limits reduce the loss.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.005"
+        }
+      ]
+    },
+    {
+      "id": "T-MS-003",
+      "name": "A phone's key is copied or used by malware",
+      "description": "Malware reads a key from the app's files, or asks the phone to sign for it. A key in secure hardware can't be read out, and each payment signature needs the customer's biometric. A phone reported stolen loses its place on the server.",
+      "mitigatedBy": [
+        "SC-12",
+        "SC-13",
+        "IA-11",
+        "SI-07",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Malware that controls the system can use the request key without copying it, and can show one payee while the customer's finger signs for another. Flaws in some trusted environments have exposed keys, and StrongBox resists more."
+    },
+    {
+      "id": "T-MS-004",
+      "name": "A payment approval is faked or guessed",
+      "description": "A tool on an altered phone changes the app's own answer from no to yes, or a thief tries common PINs. The app doesn't decide here: the hardware releases a signature only after its own check, and the server wants that signature. A newly enrolled finger or face cancels the key. Your server checks a PIN itself and blocks after five wrong tries.",
+      "mitigatedBy": [
+        "IA-11",
+        "SC-12",
+        "IA-03",
+        "IA-12",
+        "AC-07",
+        "IA-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Somebody who knows the phone's passcode can enrol their own finger and register the phone again. The second proof at that step has to stop them. A PIN that was watched works until the customer reports the theft."
+    },
+    {
+      "id": "T-MS-001",
+      "name": "App traffic is read or changed on the network",
+      "description": "The attacker runs a Wi-Fi network or holds a wrongly issued certificate, and places a proxy between the app and your servers. TLS refuses a certificate the phone doesn't trust, and pins refuse any key you didn't name. A captured token fails without the phone's signature.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "SC-17",
+        "SC-23",
+        "IA-03"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-MS-007",
+      "name": "The app runs on a rooted or jailbroken phone",
+      "description": "The owner or an attacker has removed the system's protection, so other software can read the app's memory and change its code. The server sees a failed or missing proof, reduces what the app may do and refuses system versions that no longer get fixes.",
+      "mitigatedBy": [
+        "SI-07",
+        "SA-22",
+        "AC-03",
+        "SI-04",
+        "SC-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Tools exist to pass the checks from an altered phone, which is why the result is one signal among several."
+    },
+    {
+      "id": "T-MS-012",
+      "name": "A lost phone gives up the customer's data",
+      "description": "A thief copies the storage or gets past the lock. Files are unreadable while the phone is locked, few are kept, and the customer can have the phone removed from the server at any hour.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "SI-12",
+        "IA-11",
+        "AC-12",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A thief who has seen the passcode can open the phone and read what the app shows until the customer reports the theft. A payment still needs the biometric, or a PIN that the thief may have watched as well."
+    },
+    {
+      "id": "T-MS-008",
+      "name": "Data leaks through screenshots, backups or logs",
+      "description": "The system saves a picture of the screen for the app switcher, a backup copies the app's files, or a crash report carries a name and an account number. Sensitive screens are covered, files stay out of backups, and tests of each release look for customer data in these places.",
+      "mitigatedBy": [
+        "AC-04",
+        "SC-28",
+        "CM-07",
+        "SI-12",
+        "SA-11"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A customer can still photograph the screen or paste a number into another app."
+    },
+    {
+      "id": "T-MS-009",
+      "name": "Another app or a web page takes control of a function",
+      "description": "A hostile app calls a component you left open, or a link opens your app at a payment with the fields filled in. A script in the web view calls the app's own code. Components are closed, input is checked, and a payment always needs the customer's approval.",
+      "mitigatedBy": [
+        "CM-07",
+        "SI-10",
+        "SC-18",
+        "SA-11",
+        "IA-11"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-MS-010",
+      "name": "Third-party code turns hostile",
+      "description": "An attacker takes over a library, or a harmful package has a name close to a real one, and the next build carries it to every customer. Versions are pinned by hash, new ones are reviewed, and tests compare the app's traffic with the hosts you expect.",
+      "mitigatedBy": [
+        "SR-03",
+        "CM-08",
+        "SA-09",
+        "SA-11",
+        "SI-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Hostile code that waits for a date or a command can pass the tests. The SBOM shows which releases carry it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        }
+      ]
+    },
+    {
+      "id": "T-MS-015",
+      "name": "An attacker publishes a harmful update as you",
+      "description": "The attacker takes over a store account, the pipeline or the signing key, and customers receive the update automatically. Staff sign in with a passkey or security key, the signing key stays in an HSM or with the store, and two people approve each release.",
+      "mitigatedBy": [
+        "CM-14",
+        "AC-05",
+        "SC-12",
+        "IA-02",
+        "IA-09",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two people can approve a build that was altered earlier. SP-028 protects the source and the build.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-MS-006",
+      "name": "Secrets are read from the app's package",
+      "description": "Anyone can unpack the app and search it for passwords, private API keys and addresses of test servers. The pipeline refuses a build that contains one. Private keys stay on your servers, and knowing how the app works opens nothing.",
+      "mitigatedBy": [
+        "IA-05",
+        "CM-07",
+        "SA-11",
+        "AC-03"
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
+      ]
+    },
+    {
+      "id": "T-MS-005",
+      "name": "Card numbers leak from the app",
+      "description": "A form of your own sends the card number through your code, where a log, a crash report or an analytics library copies it. The card goes into a wallet or the provider's form instead, and tests search logs, traffic and storage for a test card.",
+      "mitigatedBy": [
+        "SA-09",
+        "AC-04",
+        "SI-12",
+        "SA-11",
+        "CM-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The provider's library still handles the number on the phone, so its security matters. Malware that reads the screen sees a typed card."
+    },
+    {
+      "id": "T-MS-011",
+      "name": "The app collects more than it needs",
+      "description": "The app asks for contacts, exact location or a fixed identifier because it might be useful later. That can break data protection law, and a breach then exposes more. Each field needs a purpose and a legal basis, features ask for a permission when they are used, and old data is deleted.",
+      "mitigatedBy": [
+        "RA-08",
+        "PT-02",
+        "PT-03",
+        "SI-12",
+        "CM-07"
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-MS-016",
+      "name": "Third-party code collects data without consent",
+      "description": "An advertising or analytics library starts with the app and sends identifiers and behaviour to its maker before the customer has agreed. You remain responsible. The library starts after a yes, its traffic is tested with every use refused, and a contract limits what the maker may do.",
+      "mitigatedBy": [
+        "PT-04",
+        "PT-03",
+        "SR-03",
+        "SA-09",
+        "AC-04",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A maker can change what the library collects from its own servers. Repeat the traffic test on the live app."
+    }
+  ]
 }

@@ -3,423 +3,1547 @@
   "id": "SP-039",
   "slug": "client-side-encryption",
   "title": "Client-Side Encryption and Data Privacy",
-  "description": "Pattern for implementing client-side encryption to protect sensitive user data before it reaches the server. Covers browser-based cryptography via Web Crypto API, key lifecycle management, data anonymisation for aggregates, and the architectural separation of private encrypted data from shareable plaintext. Maps 28 NIST 800-53 controls with emphasis on cryptographic protection, key management, and privacy engineering.",
+  "description": "Security architecture for an application that encrypts a user's data on their own device before the server receives it. Protects stored records against theft from the database, its backups and the staff who run them, and says that it trusts whoever delivers the code. Covers keys, recovery, script security, checks on the served code, and a separate path for figures that users agree to share. Maps 41 NIST 800-53 controls to the steps where they act. Use it for health, financial, legal and other private records that your service stores and has no need to read.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-039",
   "metadata": {
-    "release": "26.02",
+    "release": "26.12",
     "classification": "Data Protection",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-07",
-    "dateModified": "2026-02-07",
+    "dateModified": "2026-12-24",
     "authors": [
       "Spinoza",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Derived from the practical implementation of client-side encryption on opensecurityarchitecture.org, where assessment maturity scores are encrypted with AES-256-GCM in the browser before reaching Cloudflare D1 storage. The server stores only opaque ciphertext it cannot decrypt. This pattern generalises the approach for any application handling sensitive user data -- health records, financial data, personal notes, survey responses -- where the service operator should not have access to the content. Draws on the Signal Protocol's principle that the service provider is a threat actor by default, and on the growing regulatory expectation (GDPR Article 25, DORA) that data protection is built into architecture, not bolted on."
+    "provenance": "First published in February 2026, from a working web application that encrypts its users' records with AES-256-GCM in the browser and stores the ciphertext. The server holds no key that opens those records. That protects stored data only: whoever delivers the browser code can change it, and so read a user's records at the next visit. Draws on data protection by design, which Article 25 of the GDPR requires. Rebuilt as a model in December 2026 against the W3C Web Cryptography and WebAuthn specifications, NIST SP 800-38D and SP 800-57, the OWASP cheat sheets and the 2026 ETH Zurich study of password managers, with a statement of whom the design trusts: the service that delivers the code can still use the key, so the protection covers stored data."
   },
   "diagram": {
-    "svg": "/images/sp-039-client-side-encryption.svg",
-    "png": ""
+    "svg": "/images/drawn/sp-039-client-side-encryption.svg"
   },
-  "content": {
-    "description": "Client-Side Encryption inverts the traditional trust model for web applications. Instead of trusting the server to protect data at rest -- and accepting the risk that a breach, rogue insider, or lawful compulsion exposes everything -- the client encrypts data before it leaves the browser. The server stores ciphertext it cannot read. The user holds the only key.\n\nThe core architecture is straightforward. On first use, the client generates a symmetric encryption key using the Web Crypto API (AES-256-GCM is the standard choice: authenticated encryption providing both confidentiality and integrity). The key is exported as a JWK (JSON Web Key) and stored in the browser's localStorage. All sensitive data is encrypted with this key before any network request. The server receives, stores, and returns opaque ciphertext. The client decrypts on retrieval.\n\nThe encrypted payload follows a versioned format -- for example `enc:v1:{base64-iv}:{base64-ciphertext}` -- enabling the server to detect encrypted vs. legacy plaintext data without being able to read either. Each encryption operation generates a fresh 96-bit IV (Initialisation Vector) from the browser's cryptographic random number generator, ensuring that identical plaintext produces different ciphertext every time.\n\nThe critical architectural decision is what to encrypt and what to leave in plaintext. Not all data should be encrypted. Data needed for server-side operations -- aggregate statistics, search indexes, access control decisions, billing metrics -- must remain readable by the server. The pattern establishes a clean separation: private data (individual scores, notes, personal assessments) is encrypted; aggregate data (anonymous benchmark contributions, usage counts) is transmitted as plaintext in separate API calls under explicit user consent. This dual-path architecture gives users genuine privacy without sacrificing the application's ability to provide value from aggregated data.\n\nKey management is the hardest problem. The user's encryption key exists only in their browser's localStorage. Clearing browser data, switching devices, or losing the device means losing the key -- and with it, access to all encrypted data. This is a feature, not a bug: it means the service operator genuinely cannot recover user data, which is the entire point. But it demands that the application provides key export (download the JWK as a file) and key import (restore from backup file) prominently in the UI. Users must understand that key loss equals data loss, and the application must make backup easy and obvious.\n\nFor applications requiring multi-device access, the pattern extends to key wrapping: the user's data key is encrypted (wrapped) with a key derived from their passphrase using PBKDF2 or Argon2, and the wrapped key is stored on the server. The user enters their passphrase on each device to unwrap the data key. This adds a shared secret (the passphrase) but keeps the data key itself off the server in plaintext.\n\nGDPR Article 25 mandates 'data protection by design and by default'. Client-side encryption is the strongest possible implementation of this principle: the data controller literally cannot access the personal data, making most breach notification scenarios moot for the encrypted content. However, organisations must still document what metadata they can observe (IP addresses, timestamps, payload sizes, access patterns) and apply minimisation principles to that metadata too.",
-    "keyControlAreas": [
-      "Cryptographic Key Lifecycle (SC-12, SC-12(1), SC-13, SC-17): The entire security of client-side encryption rests on the key lifecycle. SC-12 governs key generation: keys must be generated using the Web Crypto API's `generateKey()` with approved algorithms (AES-256-GCM) and the browser's cryptographically secure random number generator -- never from Math.random() or user-derived values without proper key derivation. Key storage in localStorage is acceptable for single-device scenarios but must be documented as a risk: any JavaScript running in the same origin can read localStorage, making XSS the primary threat vector. SC-12(1) addresses key availability: the application must provide key export (JWK download) and key import (JWK upload with validation) to prevent data loss when browsers are cleared or devices are replaced. The export format must include algorithm metadata (`kty: oct`, `alg: A256GCM`) enabling validation on import. SC-13 mandates approved cryptographic algorithms: AES-256-GCM provides authenticated encryption (confidentiality + integrity + authenticity) in a single operation, which is critical because unauthenticated encryption (AES-CBC without HMAC) allows ciphertext manipulation. The 96-bit IV must be generated fresh for every encryption operation using `crypto.getRandomValues()`. SC-17 applies when key wrapping is used for multi-device access: the wrapped key stored server-side should use a key derived from the user's passphrase via an approved KDF (PBKDF2 with >=600,000 iterations or Argon2id), and the wrapping scheme should use AES-KW or AES-GCM.",
-      "Data Flow Separation and Access Enforcement (AC-03, AC-04, AC-21, SC-08, SC-28): The dual-path architecture requires rigorous enforcement of which data flows are encrypted and which are plaintext. AC-03 enforces access rules at the API layer: endpoints that accept encrypted data must store the ciphertext verbatim without parsing; endpoints that accept aggregate plaintext must validate that no personally identifiable information is included. AC-04 controls information flow between the two paths: the client is the enforcement boundary, and the application must never allow encrypted private data to flow into the plaintext aggregate path (or vice versa) without explicit user action. AC-21 governs information sharing decisions: when users choose to contribute data to an aggregate pool (e.g., anonymous benchmarks), the application must clearly explain what is shared, obtain explicit consent, and transmit only the minimum required data in plaintext -- never the encrypted payload. SC-08 protects both paths in transit with TLS, though for the encrypted path, TLS is defence-in-depth since the payload is already encrypted. SC-28 addresses protection at rest: the server stores ciphertext that it cannot decrypt, which is the strongest form of rest protection. However, the server must still protect the ciphertext from deletion, corruption, and unauthorised modification -- integrity even without confidentiality access. Database backups inherit the same protection: they contain ciphertext that is useless without the client-side key.",
-      "Privacy Engineering and Data Minimisation (PT-02, PT-03, PT-04, PM-25, SA-08): Client-side encryption is a privacy engineering pattern that must be situated within the organisation's broader privacy programme. PT-02 establishes the authority to process PII: with client-side encryption, the server processes encrypted PII that it cannot read, but it still processes metadata (timestamps, IP addresses, payload sizes, access frequency) that may constitute personal data under GDPR. PT-03 defines processing purposes: encrypted assessment data is processed solely for user self-service; plaintext benchmark data is processed for anonymous aggregation. These purposes must be documented and enforced. PT-04 governs consent: users must provide informed consent before any plaintext data leaves the client, with clear explanation of what the server can and cannot see. The privacy notice must distinguish between encrypted data (server stores but cannot read) and metadata (server can observe). PM-25 mandates PII minimisation: the aggregate data path must strip all identifying information before transmission -- only numeric scores, never names, notes, or organisational identifiers. SA-08 applies privacy by design principles: client-side encryption should be the default for all sensitive data (not opt-in), the key should be generated transparently, and the encryption should be invisible to the user experience while being documented for transparency.",
-      "Legacy Migration and Version Management (CM-03, CM-06, SA-10, SI-07): Introducing client-side encryption to an existing application with plaintext data requires careful migration. CM-03 governs change control: the migration from plaintext to encrypted storage is a high-impact change that must preserve backward compatibility. The versioned ciphertext format (`enc:v1:` prefix) enables the application to distinguish encrypted from legacy plaintext data and handle both correctly -- old data works as before and gets encrypted on next save. CM-06 defines configuration for the encryption scheme: algorithm (AES-256-GCM), IV length (96 bits), key size (256 bits), encoding (base64), and format version. These must be consistent across all clients and documented for interoperability. SA-10 requires configuration management of the client-side cryptographic code: the encryption/decryption module must be versioned, tested, and reviewed with the same rigour as server-side security code, despite running in the browser. SI-07 verifies the integrity of the cryptographic code delivered to the browser: if an attacker can modify the JavaScript (via compromised CDN, XSS, or supply chain attack), they can exfiltrate keys or bypass encryption entirely. Subresource Integrity (SRI) hashes, Content Security Policy (CSP), and minimising third-party script dependencies are essential mitigations.",
-      "Audit, Compliance, and Incident Response (AU-02, AU-03, AU-06, IR-04, IR-06): Client-side encryption creates a unique audit and compliance posture. AU-02 defines auditable events: key generation (timestamp, algorithm, browser fingerprint), encryption operations (count, not content), key export events, key import events, decryption failures (potential indicator of key mismatch or data corruption), and plaintext data sharing events (benchmark contributions). Note that the server cannot log the content of encrypted data by design. AU-03 specifies record content: audit records must include the operation type, timestamp, data version (enc:v1), payload size, and user identifier -- but never the plaintext content or the encryption key. AU-06 analyses encryption-specific anomalies: repeated decryption failures may indicate key corruption or a tampered ciphertext; a sudden switch from encrypted to plaintext payloads may indicate a bypassed client; unusually large payloads may indicate data exfiltration attempts. IR-04 addresses incident response: a server breach is significantly less impactful because the attacker obtains only ciphertext, but the incident response plan must still address metadata exposure, potential ciphertext manipulation, and the possibility that the attacker modified the JavaScript to capture future keys. IR-06 requires disclosure: even though encrypted data is unreadable, regulators may still require breach notification for the metadata exposure, depending on jurisdiction.",
-      "Browser Security and Client Integrity (SC-07, SI-07, SC-23, AT-02): The browser is the trust boundary, and its integrity determines the encryption's effectiveness. SC-07 defines the boundary: the application's origin (scheme + host + port) is the security perimeter within which the encryption key is accessible. Any JavaScript executing within this origin -- including injected scripts from XSS, compromised dependencies, or browser extensions -- can access localStorage and therefore the encryption key. SI-07 protects the integrity of the cryptographic code: Content Security Policy headers must restrict script sources to the application's own origin and trusted CDNs with SRI hashes; inline scripts must be eliminated or nonced; eval() must be forbidden. Third-party analytics, advertising, and chat widgets are particularly dangerous because they execute arbitrary code within the application's origin. SC-23 ensures session authenticity: the encryption key is scoped to the browser session via localStorage, and the application must never transmit the key to the server (not in headers, not in request bodies, not in error reports). AT-02 covers user awareness: users must understand that their encryption key is stored locally, that clearing browser data deletes it, that export is their responsibility, and that the service cannot recover their data. This is a fundamental shift from the 'forgot password' mental model and must be communicated clearly and repeatedly."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Named accounts, MFA, second reviewer",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "checks",
+        "name": "Independent checks",
+        "trust": "Separate accounts from production",
+        "icon": "osa_radar"
+      },
+      {
+        "id": "delivery",
+        "name": "Code delivery",
+        "trust": "Trusted: decides what code users run",
+        "icon": "osa_pipeline"
+      },
+      {
+        "id": "device",
+        "name": "User's device",
+        "trust": "Trusted: readable data and the key",
+        "icon": "osa_laptop",
+        "protected": true
+      },
+      {
+        "id": "service",
+        "name": "Data services",
+        "trust": "Ciphertext and consented figures only",
+        "icon": "osa_server_application"
+      }
     ],
-    "assumptions": "The target application runs in modern browsers that support the Web Crypto API (all major browsers since 2015: Chrome 37+, Firefox 34+, Safari 11+, Edge 12+). The data being encrypted is structured (JSON, form data) and can be serialised to a string before encryption. The server can store and return opaque string values without parsing them. Users have a single primary device or are willing to manually transfer their encryption key to additional devices. The application does not require server-side search or computation on encrypted data (if it does, techniques like homomorphic encryption or secure enclaves are needed -- see Contra-indications). The application's origin is protected by HTTPS and a strong Content Security Policy.",
-    "typicalChallenges": "The dominant challenge is key management UX. Users accustomed to 'forgot password' flows do not expect that losing their browser data means permanent data loss. The application must make key backup prominent, explain it clearly, and accept that some users will still lose their keys. Multi-device access is the second challenge: without key wrapping via a passphrase (which adds complexity and a shared secret), users must manually export and import their key file on each device. This is acceptable for low-frequency-of-change applications (assessments, configurations) but impractical for real-time collaborative tools. Server-side operations on encrypted data are impossible: you cannot search, sort, filter, or compute aggregates on ciphertext without additional cryptographic techniques (searchable encryption, homomorphic encryption) that add significant complexity and performance overhead. The current pattern uses the clean separation approach instead: anything the server needs to compute on is kept in plaintext (with user consent) or computed client-side. XSS remains the critical vulnerability: because the encryption key is in localStorage accessible to any script in the origin, a single XSS vulnerability defeats the entire encryption scheme. This makes CSP, SRI, and minimal third-party dependencies essential -- not optional. Performance is generally not a concern: AES-256-GCM via Web Crypto API processes megabytes per second even on mobile devices; the encryption/decryption overhead is invisible compared to network latency.",
-    "indications": "This pattern is indicated for any application that handles sensitive user data where the service operator should not -- or does not need to -- read the data. Specific indicators include: applications storing personal health information (patient journals, symptom trackers), financial data (personal budgets, portfolio analysis), security assessments (maturity scores, vulnerability data), personal notes and diaries, survey responses containing opinions or whistleblower reports, legal case notes, and any application where a data breach should not expose user content. It is particularly valuable for small teams and startups that cannot afford dedicated security operations: by making the data unreadable on the server, you eliminate the most damaging breach scenario even if your server security is imperfect. The pattern is also indicated when regulatory compliance (GDPR Article 25, HIPAA, DORA) requires demonstrable data protection by design, and when users or their organisations (CISOs, DPOs) require assurance that the service cannot access their data.",
-    "contraIndications": "Applications requiring server-side search, sorting, or filtering of encrypted data cannot use this pattern without additional cryptographic techniques (searchable encryption, order-preserving encryption) that significantly increase complexity and may weaken the security model. Real-time collaborative applications where multiple users need simultaneous access to the same encrypted data require a shared key distribution mechanism (e.g., group key management, key escrow via a trusted server component) that partially undermines the 'server cannot read data' guarantee. Applications where the service must perform computations on user data (recommendation engines, ML model training on user content, server-generated reports) need the data in plaintext on the server and should use traditional server-side encryption at rest instead. Applications targeting users who cannot manage a key file (elderly users, children, users with cognitive disabilities) may find the key loss risk unacceptable -- though passphrase-based key wrapping can mitigate this. If the threat model includes a compromised browser or malicious browser extensions, client-side encryption provides no protection because the attacker has access to the key and plaintext before encryption.",
-    "threatResistance": "Client-Side Encryption provides strong protection against the most common and damaging data breach scenarios. Server-side data breach is neutralised for encrypted content: attackers who compromise the database, backups, or server infrastructure obtain only ciphertext that is computationally infeasible to decrypt without the user's key (SC-12, SC-13, SC-28). Rogue insider access is eliminated: database administrators, support engineers, and system operators cannot read encrypted user data even with full database access (AC-03, AC-04). Lawful interception and compelled disclosure is limited: the service operator genuinely cannot produce plaintext in response to a subpoena or government request for encrypted data -- they can only produce the ciphertext (note: this may create legal complications in some jurisdictions). Man-in-the-middle attacks on the encrypted payload are defeated: even if TLS were compromised, the AES-GCM authenticated ciphertext cannot be read or tampered with without the key (SC-08, SC-13). Cloud provider access is prevented: the hosting provider (Cloudflare, AWS, Azure) stores only ciphertext and cannot access user content (SC-28). The primary residual risks are: XSS attacks that exfiltrate the key from localStorage (mitigated by CSP and SRI per SI-07); compromised JavaScript delivery that replaces the encryption code (mitigated by SRI and supply chain security per SA-10); and metadata exposure (timestamps, payload sizes, access patterns) that may reveal information about the user even without decrypting the content (mitigated by minimisation per PM-25)."
+    "components": [
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Accountable for what users are promised, how they recover, and what each provider does.",
+        "answersFor": [
+          "AC-05",
+          "SA-05",
+          "SA-08",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "privacy",
+        "name": "Privacy Officer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Decides which data the server may read, why and for how long, and checks the consent.",
+        "answersFor": [
+          "PT-02",
+          "PT-03",
+          "PT-04",
+          "PT-05",
+          "RA-08",
+          "SI-12",
+          "SI-19"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds the client: its encryption, its key handling and the scripts it runs.",
+        "answersFor": [
+          "AC-04",
+          "CM-03",
+          "RA-05",
+          "SA-10",
+          "SA-11",
+          "SC-12",
+          "SC-13",
+          "SC-18",
+          "SI-02",
+          "SI-10",
+          "SR-03"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Runs the code host, the data services and their backups, with a separate account for each.",
+        "answersFor": [
+          "AC-03",
+          "AC-06",
+          "CM-05",
+          "CM-06",
+          "CM-14",
+          "CP-09",
+          "IA-02",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "SC-08",
+          "SC-28"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates every difference in the served code, and leads the response to a breach.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "IR-04",
+          "IR-06",
+          "SI-04",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "release-log",
+        "name": "Public release log",
+        "zone": "checks",
+        "kind": "service",
+        "icon": "osa_log",
+        "description": "An append-only public record of each release: the hash of every file and the security headers."
+      },
+      {
+        "id": "monitor",
+        "name": "Code monitor",
+        "zone": "checks",
+        "kind": "service",
+        "icon": "osa_server_monitor",
+        "description": "Loads the application as a user would, and compares its files and security headers with the release log."
+      },
+      {
+        "id": "pipeline",
+        "name": "Release pipeline",
+        "zone": "delivery",
+        "kind": "service",
+        "icon": "osa_pipeline",
+        "description": "Builds, tests and signs the client code, and publishes it."
+      },
+      {
+        "id": "code-host",
+        "name": "Code host",
+        "zone": "delivery",
+        "kind": "service",
+        "icon": "osa_server_web",
+        "description": "Serves the page and its scripts. It runs in an account of its own, apart from the data."
+      },
+      {
+        "id": "user",
+        "name": "User",
+        "zone": "device",
+        "kind": "actor",
+        "role": "users",
+        "description": "Owns the data, keeps the recovery code and decides what to share."
+      },
+      {
+        "id": "client",
+        "name": "Client application",
+        "zone": "device",
+        "kind": "service",
+        "icon": "osa_window",
+        "description": "The code that runs on the user's device, in a browser or as an installed application. Records are readable here."
+      },
+      {
+        "id": "encryption",
+        "name": "Encryption module",
+        "zone": "device",
+        "kind": "service",
+        "icon": "osa_encrypted_data",
+        "description": "Encrypts and decrypts each record with the browser's own cryptography.",
+        "partOf": "client"
+      },
+      {
+        "id": "key-store",
+        "name": "Key store",
+        "zone": "device",
+        "kind": "data-asset",
+        "icon": "osa_key",
+        "description": "Holds the data key in IndexedDB, marked so that no script can export it once it's stored.",
+        "partOf": "client"
+      },
+      {
+        "id": "data-service",
+        "name": "Data service",
+        "zone": "service",
+        "kind": "service",
+        "icon": "osa_server_database",
+        "description": "Stores and returns encrypted records for the user who owns them."
+      },
+      {
+        "id": "data-api",
+        "name": "Data API",
+        "zone": "service",
+        "kind": "service",
+        "icon": "osa_api",
+        "description": "Checks who is asking and the format of each record, and refuses a record in the old plaintext format.",
+        "partOf": "data-service"
+      },
+      {
+        "id": "records",
+        "name": "Encrypted records",
+        "zone": "service",
+        "kind": "database",
+        "icon": "osa_database",
+        "description": "Ciphertext with its version and key ID, and the backups of both.",
+        "partOf": "data-service"
+      },
+      {
+        "id": "wrapped-keys",
+        "name": "Wrapped keys",
+        "zone": "service",
+        "kind": "data-asset",
+        "icon": "osa_safe",
+        "description": "A copy of each user's data key, encrypted under that user's recovery code or passkey.",
+        "partOf": "data-service"
+      },
+      {
+        "id": "statistics",
+        "name": "Statistics service",
+        "zone": "service",
+        "kind": "service",
+        "icon": "osa_dashboard",
+        "description": "Receives the figures that users agree to share, and publishes totals for groups."
+      }
+    ],
+    "routes": [
+      {
+        "from": "delivery",
+        "to": "service",
+        "through": "client"
+      }
+    ],
+    "map": [
+      "developer security-operations owner privacy administrator .",
+      "release-log monitor . statistics data-service data-service",
+      "pipeline code-host code-host client client user"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Design and release"
+      },
+      {
+        "id": "device-ready",
+        "name": "Set up the user's device"
+      },
+      {
+        "id": "use",
+        "name": "Store, open and share"
+      },
+      {
+        "id": "run",
+        "name": "Operate and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "classify",
+        "phase": "set",
+        "from": "privacy",
+        "to": "privacy",
+        "does": "Choose which data to encrypt",
+        "note": "DPIA and field list: encrypted, readable by the server, or never collected",
+        "test": "Pick ten fields from the live database. Expect each one on the list, and stored in the form the list gives.",
+        "see": "SP-013",
+        "icon": "osa_label",
+        "controls": [
+          "RA-08",
+          "PT-02",
+          "PT-03",
+          "SA-08",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "release",
+        "phase": "set",
+        "from": "developer",
+        "to": "pipeline",
+        "does": "Release reviewed client code",
+        "note": "Second reviewer, signed commit, dependencies pinned by hash, tests passed",
+        "test": "Submit a release with no second reviewer, then one with an altered dependency. Expect both to be refused.",
+        "see": "SP-028",
+        "icon": "osa_code",
+        "controls": [
+          "CM-03",
+          "AC-05",
+          "SA-10",
+          "SA-11",
+          "SR-03",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "publish",
+        "phase": "set",
+        "from": "pipeline",
+        "to": "release-log",
+        "does": "Publish the hash of every file",
+        "note": "Signed list of SHA-384 hashes and headers, sent to an append-only public log",
+        "test": "Rebuild the current release from its source on a clean machine. Expect the same hashes as in the log.",
+        "see": "SP-058",
+        "icon": "osa_repository",
+        "controls": [
+          "SI-07",
+          "SA-10",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "deploy",
+        "phase": "set",
+        "from": "pipeline",
+        "to": "code-host",
+        "does": "Deploy to a separate code host",
+        "note": "Own account, pipeline-only publishing, signature checked, headers set as code",
+        "test": "Change a file on the code host by hand, as its administrator. Expect a refusal and an alert.",
+        "icon": "osa_artifact",
+        "controls": [
+          "CM-05",
+          "CM-14",
+          "CM-06",
+          "AC-06"
+        ]
+      },
+      {
+        "id": "load",
+        "phase": "device-ready",
+        "from": "code-host",
+        "to": "client",
+        "does": "Load the application",
+        "note": "TLS 1.3 and HSTS; strict CSP by hash, Trusted Types; no third-party scripts",
+        "test": "Add an inline script and one from another site to a test copy. Expect the browser to block both.",
+        "see": "SP-008",
+        "icon": "osa_window",
+        "controls": [
+          "SC-18",
+          "CM-06",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "make-key",
+        "phase": "device-ready",
+        "from": "client",
+        "to": "client",
+        "does": "Create the key on the device",
+        "note": "WebCrypto AES-256 key; stored in IndexedDB as non-extractable once wrapped",
+        "test": "Call exportKey on the stored key from the console. Expect InvalidAccessError, and no key in any request.",
+        "icon": "osa_key",
+        "controls": [
+          "SC-12",
+          "SC-13"
+        ]
+      },
+      {
+        "id": "recovery",
+        "phase": "device-ready",
+        "from": "client",
+        "to": "user",
+        "does": "Save a recovery code",
+        "note": "128-bit random code, HKDF; wraps a key copy before the first record is stored",
+        "test": "Close the page before confirming the code, then try to store a record. Expect the application to refuse.",
+        "icon": "osa_backup",
+        "controls": [
+          "SC-12",
+          "IA-05",
+          "SA-05"
+        ]
+      },
+      {
+        "id": "encrypt",
+        "phase": "use",
+        "from": "client",
+        "to": "client",
+        "does": "Encrypt each record",
+        "note": "AES-256-GCM, fresh 96-bit IV; user ID, record ID, record version as AAD",
+        "test": "Save the same text twice. Expect different ciphertext. Swap two records in the database. Expect both refused.",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-13",
+          "AC-04"
+        ]
+      },
+      {
+        "id": "save",
+        "phase": "use",
+        "from": "client",
+        "to": "data-service",
+        "does": "Store the encrypted record",
+        "note": "TLS 1.3; signed-in owner; versioned format required, plaintext refused",
+        "test": "Send a record in plaintext, then one with another user's record ID. Expect both to be refused.",
+        "see": "SP-030",
+        "icon": "osa_safe",
+        "controls": [
+          "SC-28",
+          "AC-03",
+          "SI-10",
+          "CP-09",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "open",
+        "phase": "use",
+        "from": "data-service",
+        "to": "client",
+        "does": "Decrypt and check the record",
+        "note": "GCM tag, record ID and newest known version checked; output encoded",
+        "test": "Return an old version to a device that has seen a newer one, then a plaintext record. Expect both refused.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SI-07",
+          "SC-13",
+          "SI-10",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "restore",
+        "phase": "use",
+        "from": "data-service",
+        "to": "client",
+        "does": "Restore the key on a new device",
+        "note": "Wrapped copy sent after sign-in; code or passkey PRF unwraps it on the device",
+        "test": "Restore with the right code, then a wrong one. Expect readable records, a refusal, and no code in any request.",
+        "see": "SP-033",
+        "icon": "osa_laptop",
+        "controls": [
+          "SC-12",
+          "IA-08",
+          "IA-05",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "share",
+        "phase": "use",
+        "from": "client",
+        "to": "statistics",
+        "does": "Share figures with consent",
+        "note": "Separate endpoint, opt-in; numbers only, with no account ID, cookie or text",
+        "test": "Save a record with sharing off. Expect no request to the endpoint. Turn sharing on. Expect numbers only.",
+        "icon": "osa_approval",
+        "controls": [
+          "PT-04",
+          "PT-05",
+          "SI-19",
+          "SI-10",
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "limit",
+        "phase": "run",
+        "from": "administrator",
+        "to": "data-service",
+        "does": "Limit administrator access",
+        "note": "Approved role for a set time, passkey sign-in, every query recorded",
+        "test": "Open a user's record as an administrator. Expect ciphertext, and a log entry with your name.",
+        "see": "SP-037",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "AC-06",
+          "AU-02",
+          "AU-03",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "compare",
+        "phase": "run",
+        "from": "monitor",
+        "to": "code-host",
+        "does": "Compare the served code",
+        "note": "Files and headers fetched hourly from several networks, matched to the log",
+        "test": "Serve an altered file, then a weaker header, from a test host. Expect an alert within the hour for each.",
+        "icon": "osa_scan",
+        "controls": [
+          "SI-07",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "investigate",
+        "phase": "run",
+        "from": "monitor",
+        "to": "security-operations",
+        "does": "Investigate a code mismatch",
+        "note": "Alert at any hour; release record compared with code host access logs",
+        "test": "Raise a test mismatch at night. Expect a named person to answer and to find who changed the file.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "IR-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "withdraw",
+        "phase": "run",
+        "from": "security-operations",
+        "to": "code-host",
+        "does": "Withdraw the tampered code",
+        "note": "Page offline, good release restored, browser copies cleared, keys replaced",
+        "test": "Run the exercise with a bad copy cached in one browser. Expect that copy gone, and a list of users to give new keys.",
+        "see": "SP-036",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IR-06",
+          "CM-05",
+          "IA-02",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps decide what to encrypt and deliver the code that does it. The next create the key and its recovery copy on the user's device. Records then travel encrypted, and shared figures take a path of their own. The last steps check the delivered code and respond when it changes. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "The user's device encrypts their private data before the server receives it. The server stores ciphertext and holds no key that opens it. Someone who copies the database or an old backup can't read that content. The same holds for an administrator who opens the store, and for the provider that hosts it.\n\nThis design trusts whoever delivers the code. A web server sends the program that uses the key, and can send a different one at any visit. Anyone who can change that program can read a user's records while the page is open, and can copy a key as it is made or restored. That includes your own release team and your hosting provider. So tell users what holds: their stored data is protected against theft and against staff who look at it. Don't tell them that you could never read it. An installed, signed application narrows this trust, because its code changes less often and the device checks the signature first.\n\nSome data has to be readable on the server, such as totals, prices and access rules. Decide field by field. Private content takes the encrypted path. Figures for shared statistics take a second path, in the clear, to a separate service. They leave after the user agrees, with nothing that says who sent them. No request carries both.\n\nThe device makes the key, and stores it so that no script can export it. Browsers clear their storage and people lose phones, so the application makes a recovery copy at the same moment. The user keeps a recovery code or a passkey, and the server stores the data key encrypted under it. A user who loses every device and the code loses the data. Say so before they store anything.\n\nMetadata stays visible: who signed in, when, from where, and how large each record was. Encryption is one factor when you assess a breach. Under the GDPR it can remove the duty to tell the people affected (Article 34). The regulator still has to hear of a breach unless it is unlikely to put anyone at risk (Article 33).",
+    "keyControlAreas": [
+      "State whom the design trusts (SA-08, SA-05, SA-09): Write down who could change the client code: your developers, the pipeline, the code host, and the provider that runs it. Your users trust all of them. Document what the encryption protects, what stays visible and what the user has to keep safe. Avoid the phrase \"zero knowledge\". Researchers found 31 attacks on four password managers that used it, all by a server that misbehaves. If your users need protection from you, give them a signed application whose builds others can check against the source, or code that their browser checks against a public log.",
+      "Choose which data to encrypt (RA-08, PT-02, PT-03, SI-12): In the privacy impact assessment, choose one of three for each field: encrypted on the device, readable by the server, or never collected. Encrypt by default, and give a reason and a legal basis for each readable field. List the metadata too. Keep access times and addresses for as long as security needs them, then delete them. Round record sizes up when the size alone would reveal something.",
+      "Release reviewed client code (CM-03, AC-05, SA-10, SA-11, SR-03, RA-05, SI-02): A second person reviews each change, and nobody releases alone. Use the browser's own cryptography and keep dependencies few, pinned by hash and scanned for known flaws. Have someone who knows cryptography review the key handling. Test for script injection, each refusal in the steps, and a server that returns wrong answers. SP-038 sets the times for fixing a flaw.",
+      "Deploy to a separate code host (CM-05, CM-14, CM-06, AC-06): Put the page and its scripts in an account that the data service can't reach. The pipeline publishes, and people have no standing right to change a file. Accept only builds with a valid signature. Keep the page static, so every user receives the same files. Set the security headers in code.",
+      "Compare the served code (SI-07, SI-04): Publish the hash of every file in each release, with its security headers, in a log that nobody can rewrite. A monitor in a separate account fetches both from several networks. It raises an alert on a difference, and on a log entry with no approved release. OSA recommends an hourly check, because the interval is how long altered code can run unnoticed. Code altered for one chosen user can escape the monitor. A harmful release that passed review matches the log, so make the build repeatable and let others check it against the source. Subresource Integrity (SRI) helps only when a script's host is attacked, since whoever controls the page writes the hash.",
+      "Stop injected scripts (SC-18, SI-10, CM-06): An injected script can read whatever the user reads, and can ask for the recovery code. Encode every value before it goes on the page, including values just decrypted. Set a strict Content Security Policy with hashes and a short list of addresses the page may contact. Turn on Trusted Types, supported in current browsers since February 2026. Allow no analytics, chat or advertising scripts. The W3C warns that a script can hand a key it can't export to another site open in the same browser. Forbid frames and set Cross-Origin-Opener-Policy to same-origin, which closes two such routes.",
+      "Create the key on the device (SC-12, SC-13): Make a random AES-256 key with WebCrypto. Never derive it from something you also hold, such as a staff number or an email address. WebCrypto wraps (encrypts) a key only if it is extractable. So create it as extractable, wrap the recovery copy, store the key in IndexedDB as non-extractable and drop the first one. A script that runs at that moment could copy it, so use a page that shows no stored content. Ask the browser for persistent storage. Avoid localStorage, where any script can copy the raw key. Malware on the device may read even a non-extractable key from disk.",
+      "Save a recovery code (SC-12, IA-05, SA-05): Plan for lost keys, as SC-12(1) asks. Derive the wrapping key from a random code with HKDF, and bind the user ID and key ID to the wrapped copy. NIST asks 64 bits of an account recovery code, where the server limits guesses. A thief who has the wrapped copy guesses without limit, so OSA recommends 128 bits, the strength of an AES-128 key. A passkey with the WebAuthn prf extension can do the same work. Remove the prf result before you send the sign-in response, because toJSON() includes it. If you offer a passphrase, make it differ from the sign-in password, which the server sees. Derive with PBKDF2-HMAC-SHA-256 at 600,000 iterations or more, the figure OWASP gives, or Argon2id. Fix these settings in the client, and refuse weaker ones from the server.",
+      "Encrypt each record (SC-13, SC-28, AC-04): Use AES-256-GCM with a fresh random 96-bit IV each time. NIST limits one key to 2^32 encryptions with random IVs. Store the format version, key ID, IV and ciphertext. Bind the user ID, record ID, record version and format version as additional data, so that a swapped or renamed record fails to open. Encrypt the record whole, or bind the field name too. GCM shows a changed record, and an old or missing one passes. Keep an encrypted list of records with their versions, and let each device remember the newest it has seen.",
+      "Share figures with consent (PT-04, PT-05, SI-19, SI-10, AC-04): Send shared figures to their own service, and show the user the exact numbers first. Sharing is off until the user turns it on. Say that a sent figure can't be found again, so it can't be withdrawn. Leave out the account ID, cookies, names and free text. Drop the network address on arrival and send at a random later time, because a matching address or time links the figures to an account. Send few, since a set of figures can point to one person. Publish a total only for groups above the size set in the impact assessment. Nobody signs in here, so anyone can send false figures. Check ranges and limit rates. Privacy Pass tokens (RFC 9576) can show that a sender has an account without saying which.",
+      "Protect accounts, links and backups (IA-02, IA-08, IA-09, SC-08, AC-03, CP-09): The server returns a record or a wrapped key to its owner alone. Users and administrators sign in with a method that resists phishing. TLS carries the code, so preload HSTS to cover the first visit. Back up the ciphertext and the wrapped keys together, with older versions.",
+      "Record events without content (AU-02, AU-03, AU-06): Record sign-ins, administrator queries, refused records and each download of a wrapped key. Investigate a run of downloads. Keep plaintext, keys, recovery codes and browser fingerprints out of the logs, and out of error reports.",
+      "Replace old plaintext (SI-12, CM-03, SI-10): If the service already holds readable records, encrypt all of a user's records at their next sign-in, including those nobody edits. Set an end date and tell users. After it, delete what is left in plaintext, let the old backups expire, and have both client and server refuse any record without the current format version.",
+      "Withdraw tampered code (IR-04, IR-06): If the served code differs from the log, take the page offline. Restore the last good release, and find who loaded the bad one. A cached file or a service worker can keep bad code running, so send Clear-Site-Data. Its \"cache\" value clears the files. Its \"storage\" value removes the worker, and the key too. Treat the affected users' records, keys and recovery codes as exposed. Give them new keys and codes, encrypt their records again and delete the old wrapped copies. A theft or loss of ciphertext is still an incident. Assess the metadata, readable fields and weak passphrases, and report as the law requires."
+    ],
+    "assumptions": "Your service stores data that users write or upload and that it has no need to read. Users work in current browsers or in an application you publish. Their devices are in reasonable health: this design can't protect data on a device that malware controls. You control the code host and the release process. An attacker may read or change anything in the data service, and may record traffic.",
+    "typicalChallenges": "People expect a \"forgot password\" link, and here nobody can restore a lost key. Safari deletes a site's stored data after seven days of browser use with no click or tap there, and a key with no recovery copy goes with it. Search, reports and support tools all assumed that the server could read the data. Marketing wants an analytics script on the page. Error reports carry decrypted text to a supplier. Sharing between users needs public keys, and the client has to check whose key it was given. Support for passkey-derived keys varies between browsers, systems and passkey providers.",
+    "indications": "Use this pattern when users give you data that you store and have no need to read: health and mood records, personal finances, security assessments, legal notes, private files. It suits a small team in particular, since a stolen database is the breach it would find hardest to survive. It also gives a privacy officer clear evidence of data protection by design, which Article 25 of the GDPR asks for.",
+    "contraIndications": "Choose encryption on the server (SP-013) when the service has to search, sort, analyse or report on the content, or when the law obliges you to produce readable records. A browser version alone is the wrong tool for people who need protection from the operator itself, such as a source who fears the organisation that runs the page. They need an installed, signed application or an independent service. Editing one document together in real time needs group keys, which this pattern leaves out. Think again if losing the data for ever would harm the user more than its disclosure.",
+    "threatResistance": "A stolen database, backup or disk gives up none of the encrypted content, and neither does an administrator's query. A changed, swapped or plaintext record is refused on the device. Injected scripts are blocked in several ways, and can't export the stored key. Four risks remain. Whoever controls the delivered code can read users' records until someone notices. A weak passphrase can be guessed from a stolen wrapped key. Malware on the user's device reads what the user reads. Metadata shows who used the service, when and how much.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "Users have a browser that supports WebCrypto, on a page served over HTTPS."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Users can sign in with a passkey, or with another method that resists phishing.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Client code is built and released by a controlled pipeline.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The domain name and its certificates are protected and watched.",
+        "pattern": "SP-061"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone answers an alert at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
   },
   "examples": {
-    "Security Maturity Assessment Platform": [
-      "Generate AES-256-GCM key via Web Crypto API on first assessment; store JWK in localStorage",
-      "Encrypt all maturity scores and notes before PUT to server; server stores `enc:v1:{iv}:{ct}` verbatim",
-      "Decrypt on load: detect `enc:v1:` prefix, extract IV and ciphertext, decrypt via Web Crypto, render scores",
-      "Benchmark contribution path: user explicitly shares numeric-only scores (no notes, no identity) as plaintext in separate POST",
-      "Key backup panel on dashboard: Export downloads JWK file, Import validates kty/alg before replacing stored key"
+    "Security Assessment Site": [
+      "Scores and notes are encrypted in the browser, and the server sees when an assessment was saved",
+      "One number for each area goes to the statistics service after the user agrees",
+      "Averages appear only for groups above the size set in the impact assessment",
+      "Users print the recovery code before they enter the first score"
     ],
-    "Personal Health Journal": [
-      "Patient generates encryption key on registration; key stored in browser, never transmitted to server",
-      "Symptom entries, mood logs, and medication notes encrypted client-side before sync",
-      "Healthcare provider access via key sharing: patient exports key and provides to clinician directly (out-of-band)",
-      "Aggregate anonymised data (symptom frequency by age group) contributed with informed consent as plaintext",
-      "Multi-device access via passphrase-wrapped key: PBKDF2 derives wrapping key, AES-KW wraps data key, server stores wrapped key"
+    "Health Journal": [
+      "An installed application with signed updates keeps the data key in the phone's secure storage",
+      "A passkey restores the key on a new phone, and a printed code is the second way",
+      "The patient sends chosen entries to a clinician, encrypted to the clinician's own key",
+      "The two compare that key's fingerprint in person the first time"
     ],
-    "Whistleblower Reporting Platform": [
-      "Zero-knowledge architecture: report content encrypted with organisation's public key (asymmetric); reporter has no key to lose",
-      "Only designated compliance officers hold the private decryption key, stored on hardware security module",
-      "Server stores encrypted reports, metadata is minimised to timestamp and category only",
-      "Reporter identity never stored; authentication via anonymous token if follow-up is needed",
-      "Audit log records access to encrypted reports (who decrypted, when) without logging content"
+    "Reporting Channel for Staff": [
+      "Reports are encrypted to a public key, so the reporter has no key to lose",
+      "Two case officers hold the private key offline, and its fingerprint is printed in the staff handbook",
+      "The server keeps no network addresses and records the day, without the time",
+      "The page tells staff to use an outside body if they fear the organisation, which delivers this code"
     ],
-    "Enterprise Survey and Feedback Tool": [
-      "Survey responses encrypted with per-respondent key derived from employee ID + survey-specific salt via PBKDF2",
-      "HR analytics receive only aggregate plaintext statistics (mean scores, distribution) computed client-side before submission",
-      "Individual responses recoverable only by the respondent from their own browser or exported key",
-      "Manager view shows anonymised team aggregates; cannot drill down to individual encrypted responses",
-      "Offboarding: encrypted responses remain in database but are irrecoverable after employee key is deleted"
+    "Personal Finance Planner": [
+      "Accounts, balances and notes are encrypted, and the subscription record stays readable",
+      "Charts and yearly reports are worked out in the browser",
+      "Support staff see error codes and record counts, with no amounts",
+      "Every quarter the team restores a test account from its recovery code"
     ],
     "Developing Areas": [
-      "Key management UX for non-technical users remains the fundamental barrier to client-side encryption adoption. Despite decades of research into usable security, no approach has reconciled the tension between user convenience and cryptographic key responsibility. Key wrapping via passphrases introduces shared secret risk; platform-managed key sync (iCloud Keychain model) shifts trust to the platform vendor; and manual key export requires user discipline that studies consistently show fewer than 20% of users maintain.",
-      "Regulatory acceptance of client-side encryption varies dramatically across jurisdictions and is becoming more contentious. The tension between lawful access requirements (government demand to access encrypted data) and privacy engineering (building systems where the operator cannot access data) is unresolved. The EU, UK, and Australia have each proposed or enacted legislation that could mandate backdoor access, while GDPR Article 25 simultaneously encourages encryption as data protection by design. Organisations deploying CSE must monitor this evolving legal landscape and prepare for scenarios where their architecture conflicts with future legislation.",
-      "Key recovery mechanisms that preserve security guarantees while preventing permanent data loss are an active research area with no production-ready solutions. Social recovery (Shamir secret sharing among trusted contacts), threshold key management, and hardware-backed escrow each solve part of the problem but introduce new trust assumptions. The cryptocurrency wallet recovery ecosystem has explored these approaches extensively, but translating that experience to enterprise data encryption contexts -- where regulatory compliance and audit requirements add constraints -- remains an open challenge.",
-      "Web Crypto API maturity has reached a stable baseline for symmetric encryption (AES-GCM) but gaps remain for advanced use cases. Key agreement protocols, post-quantum algorithms, and streaming encryption are either unsupported or inconsistently implemented across browsers. The lack of a standard secure storage mechanism (beyond localStorage, which is vulnerable to XSS) means that IndexedDB, service workers, and the upcoming File System Access API are being pressed into service as key stores without established security guarantees.",
-      "Client-side encryption for collaborative applications -- where multiple users need concurrent access to shared encrypted data -- is a developing frontier. End-to-end encrypted collaboration (as in Matrix/Element, Tresorit, or Proton Drive) requires group key management, key rotation on membership changes, and conflict resolution for concurrent edits, all without server-side access to plaintext. Current approaches work for messaging and file storage but have not scaled to real-time collaborative editing with acceptable latency and complexity."
+      "Browsers are starting to check web code against public logs. Firefox Nightly had an early prototype of WAICT in May 2026, and WEBCAT, a Freedom of the Press Foundation project, tests the idea with an extension. Until such checks are common, the monitor in this pattern does part of the job.",
+      "WebAuthn Level 3 became a W3C Recommendation on 25 August 2026. Its prf extension gives an application a secret from a passkey, and Chrome, Firefox and Safari have added it. The passkey provider has to support it too, so test for the result and keep the recovery code. A synced passkey adds its provider to the parties your users trust.",
+      "In 2026 researchers in Zurich and Lugano published 31 attacks on four password managers. The weak points were recovery, sharing, the encryption of single items and old formats. Their questions to providers make a good test plan for your own client.",
+      "Web Cryptography Level 2 is still a W3C draft in December 2026, and PBKDF2 is its only password function. A separate community draft, which is no W3C standard, adds Argon2id and post-quantum key exchange. SP-040 covers that move, which matters most where users share data with public keys.",
+      "Law is unsettled. Apple stopped offering its fullest iCloud encryption to new users in the UK in 2025, and a tribunal confirmed in November 2026 that the government had served it a notice. An order could ask you to change your code. In the EU, a proposal that amends the GDPR was still waiting for a committee decision in Parliament in December 2026. Take legal advice for each country you serve."
     ]
   },
   "references": [
     {
-      "title": "W3C Web Crypto API Specification",
-      "url": "https://www.w3.org/TR/WebCryptoAPI/",
-      "note": "The W3C specification for browser-based cryptography. Defines the crypto.subtle interface for key generation, encryption, decryption, signing, and key import/export. The foundation for all client-side encryption implementations."
+      "title": "W3C: Web Cryptography API Level 2",
+      "url": "https://www.w3.org/TR/webcrypto-2/",
+      "note": "The browser's cryptographic functions. Section 6.2 says what a non-extractable key does and doesn't protect. A working draft, last updated on 21 December 2026."
     },
     {
-      "title": "NIST SP 800-38D: Recommendation for GCM Mode",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-38d/final",
-      "note": "NIST specification for Galois/Counter Mode (GCM), the authenticated encryption mode used in AES-GCM. Covers IV requirements, tag length, and security properties."
+      "title": "W3C: Web Authentication Level 3",
+      "url": "https://www.w3.org/TR/webauthn-3/",
+      "note": "Section 10.1.4 defines the prf extension, which gives an application a secret from a passkey. A Recommendation since 25 August 2026."
     },
     {
-      "title": "NIST SP 800-53 Rev 5: Security and Privacy Controls",
-      "url": "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      "note": "The control catalogue referenced throughout this pattern. SC (System and Communications Protection) and PT (PII Processing and Transparency) families are primary."
+      "title": "W3C: Subresource Integrity",
+      "url": "https://www.w3.org/TR/sri/",
+      "note": "What the integrity check on a script covers: a script host that has been attacked. The page that carries the hash is outside its scope."
     },
     {
-      "title": "GDPR Article 25: Data Protection by Design and by Default",
-      "url": "https://gdpr-info.eu/art-25-gdpr/",
-      "note": "EU regulation mandating that data protection is built into processing activities from the design stage. Client-side encryption is the strongest architectural implementation of this requirement."
+      "title": "NIST SP 800-38D: Galois/Counter Mode (GCM) and GMAC",
+      "url": "https://csrc.nist.gov/pubs/sp/800/38/d/final",
+      "note": "The rules for AES-GCM: how to make an IV, and how often one key may be used. NIST is revising it."
     },
     {
-      "title": "Signal Protocol: Technical Documentation",
-      "url": "https://signal.org/docs/",
-      "note": "Signal pioneered the principle that the service operator should be unable to read user messages. While Signal uses a more complex protocol (Double Ratchet for end-to-end messaging), the trust model is the same: the server is an untrusted relay."
+      "title": "NIST SP 800-57 Part 1 Rev. 5: Recommendation for Key Management",
+      "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final",
+      "note": "How to choose, protect, back up, change and retire cryptographic keys."
     },
     {
-      "title": "OWASP: Cryptographic Storage Cheat Sheet",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html",
-      "note": "OWASP guidance on implementing cryptographic storage correctly. Covers algorithm selection, key management, and common implementation mistakes."
+      "title": "OWASP: Password Storage Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html",
+      "note": "Current settings for Argon2id and PBKDF2, including 600,000 iterations with HMAC-SHA-256."
     },
     {
-      "title": "OSA Blog: Client-Side Encryption — Protecting User Data You Never See",
-      "url": "https://www.opensecurityarchitecture.org/blog/client-side-encryption-protecting-user-data-you-never-see",
-      "note": "The practical implementation story behind this pattern, documenting how OSA implemented AES-256-GCM client-side encryption for security maturity assessments."
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "Section 4.2 covers account recovery and asks at least 64 random bits of a saved code. That figure assumes a server that limits guesses."
+    },
+    {
+      "title": "OWASP: Cross Site Scripting Prevention Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html",
+      "note": "How to encode output for each place on a page, and why a Content Security Policy is the second defence."
+    },
+    {
+      "title": "ETH Zurich and USI: Zero Knowledge (About) Encryption",
+      "url": "https://eprint.iacr.org/2026/058",
+      "note": "Attacks on four password managers by a server that misbehaves. Read it before you design recovery, sharing or a change of format."
+    },
+    {
+      "title": "WebKit: Tracking Prevention",
+      "url": "https://webkit.org/tracking-prevention/",
+      "note": "Why Safari deletes IndexedDB data after seven days without use of the site, and how a Home Screen application is exempt."
+    },
+    {
+      "title": "Mozilla: Trustworthy JavaScript for the Open Web",
+      "url": "https://hacks.mozilla.org/2026/05/trustworthy-javascript-for-the-open-web/",
+      "note": "The problem of a server that changes its code for one user, and the work on public logs that answers it. May 2026."
+    },
+    {
+      "title": "GDPR Article 34: Communication of a personal data breach",
+      "url": "https://gdpr-info.eu/art-34-gdpr/",
+      "note": "When you have to tell people about a breach, and how encryption can change the answer. An unofficial copy of the text."
+    },
+    {
+      "title": "EDPB: Data breaches, in the guide for small business",
+      "url": "https://www.edpb.europa.eu/sme/assess-the-risks/data-breaches_en",
+      "note": "What counts as a breach, including lost data, and whom to tell and when."
+    },
+    {
+      "title": "ICO: How do we ensure anonymisation is effective?",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/data-sharing/anonymisation/how-do-we-ensure-anonymisation-is-effective/",
+      "note": "How to test whether shared figures could still point to a person."
     }
   ],
   "relatedPatterns": [
+    "SP-008",
     "SP-013",
-    "SP-032",
+    "SP-028",
     "SP-033",
-    "SP-029"
+    "SP-036",
+    "SP-037",
+    "SP-040",
+    "SP-050",
+    "SP-056",
+    "SP-061"
   ],
   "relatedPatternNames": [
+    "Public Web Server Pattern",
     "Data Security Pattern",
-    "Modern Authentication",
+    "Secure DevOps Pipeline",
     "Passkey Authentication",
-    "Zero Trust Architecture"
+    "Incident Response",
+    "Privileged User Management",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "Mobile Security Architecture",
+    "Backup and Recovery Vault",
+    "Internet Edge"
   ],
-  "threats": [
-    {
-      "id": "T-CE-001",
-      "name": "Server-side data breach exposing user data at rest",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-13",
-        "SC-28"
-      ]
-    },
-    {
-      "id": "T-CE-002",
-      "name": "Rogue insider with database access reading sensitive records",
-      "mitigatedBy": [
-        "AC-03",
-        "AC-04",
-        "SC-28",
-        "AU-02"
-      ]
-    },
-    {
-      "id": "T-CE-003",
-      "name": "Cross-site scripting (XSS) exfiltrating encryption key from localStorage",
-      "mitigatedBy": [
-        "SI-07",
-        "SC-07",
-        "SC-23"
-      ]
-    },
-    {
-      "id": "T-CE-004",
-      "name": "Compromised JavaScript delivery replacing encryption code",
-      "mitigatedBy": [
-        "SI-07",
-        "SA-10",
-        "SC-08"
-      ]
-    },
-    {
-      "id": "T-CE-005",
-      "name": "Key loss from browser data clearing or device loss",
-      "mitigatedBy": [
-        "SC-12",
-        "CP-09",
-        "AT-02"
-      ]
-    },
-    {
-      "id": "T-CE-006",
-      "name": "Metadata analysis inferring sensitive information from access patterns",
-      "mitigatedBy": [
-        "PM-25",
-        "PT-02",
-        "AU-03"
-      ]
-    },
-    {
-      "id": "T-CE-007",
-      "name": "Man-in-the-middle intercepting encrypted payload in transit",
-      "mitigatedBy": [
-        "SC-08",
-        "SC-13",
-        "SC-23"
-      ]
-    },
-    {
-      "id": "T-CE-008",
-      "name": "Lawful compulsion or government demand for user data",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-13",
-        "SC-28",
-        "PT-02"
-      ]
-    },
-    {
-      "id": "T-CE-009",
-      "name": "Cloud provider or hosting infrastructure accessing stored data",
-      "mitigatedBy": [
-        "SC-28",
-        "SC-12",
-        "AC-03"
-      ]
-    },
-    {
-      "id": "T-CE-010",
-      "name": "Ciphertext manipulation or corruption altering encrypted records",
-      "mitigatedBy": [
-        "SC-13",
-        "SI-07",
-        "AU-06"
-      ]
-    },
-    {
-      "id": "T-CE-011",
-      "name": "Weak key derivation from user passphrase in multi-device scenarios",
-      "mitigatedBy": [
-        "SC-12",
-        "SC-13",
-        "IA-05"
-      ]
-    },
-    {
-      "id": "T-CE-012",
-      "name": "Supply chain attack injecting malicious code into cryptographic dependencies",
-      "mitigatedBy": [
-        "SA-10",
-        "SI-07",
-        "SR-03"
-      ]
-    }
-  ],
+  "relatedPatternBoundaries": {
+    "SP-008": "SP-008 covers the web application itself: its server, sessions and scripts. This pattern adds encryption inside the page.",
+    "SP-013": "SP-013 classifies data and encrypts it on the server. This pattern takes the fields the server has no need to read, and encrypts them on the user's device.",
+    "SP-028": "SP-028 secures the pipeline that builds the client. This pattern adds the public hashes and the comparison.",
+    "SP-033": "SP-033 rolls out passkeys for sign-in. This pattern can also use a passkey to wrap the data key.",
+    "SP-036": "SP-036 handles any incident. This pattern adds the withdrawal of tampered code and the replacement of keys.",
+    "SP-037": "SP-037 controls administrators everywhere. This pattern makes the code host their most sensitive system.",
+    "SP-040": "SP-040 plans the move to quantum-safe algorithms. This pattern needs it where users share data with public keys.",
+    "SP-050": "SP-050 builds a secure mobile application. This pattern says how that application encrypts its users' records.",
+    "SP-056": "SP-056 keeps a copy that an attacker can't delete. This pattern puts the encrypted records and wrapped keys in it.",
+    "SP-061": "SP-061 protects the name and the certificate. This pattern depends on both, since they deliver its code."
+  },
   "controls": [
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-04",
       "name": "Information Flow Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-21",
-      "name": "Information Sharing",
+      "id": "AC-05",
+      "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
-      "id": "AT-02",
-      "name": "Literacy Training and Awareness",
-      "family": "AT",
-      "emphasis": "important"
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "detect",
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "CM-06",
       "name": "Configuration Settings",
       "family": "CM",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CP-09",
       "name": "System Backup",
       "family": "CP",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IR-04",
       "name": "Incident Handling",
       "family": "IR",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IR-06",
       "name": "Incident Reporting",
       "family": "IR",
-      "emphasis": "standard"
-    },
-    {
-      "id": "PM-25",
-      "name": "Minimization of Personally Identifiable Information Used in Testing, Training, and Research",
-      "family": "PM",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PT-02",
       "name": "Authority to Process Personally Identifiable Information",
       "family": "PT",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PT-03",
       "name": "Personally Identifiable Information Processing Purposes",
       "family": "PT",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PT-04",
       "name": "Consent",
       "family": "PT",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PT-05",
+      "name": "Privacy Notice",
+      "family": "PT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-05",
+      "name": "System Documentation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SA-08",
       "name": "Security and Privacy Engineering Principles",
       "family": "SA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SA-10",
       "name": "Developer Configuration Management",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "SC-07",
-      "name": "Boundary Protection",
-      "family": "SC",
-      "emphasis": "standard"
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-08",
       "name": "Transmission Confidentiality and Integrity",
       "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "SC-12",
       "name": "Cryptographic Key Establishment and Management",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "high"
     },
     {
       "id": "SC-13",
       "name": "Cryptographic Protection",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "SC-17",
-      "name": "Public Key Infrastructure Certificates",
+      "id": "SC-18",
+      "name": "Mobile Code",
       "family": "SC",
-      "emphasis": "standard"
-    },
-    {
-      "id": "SC-23",
-      "name": "Session Authenticity",
-      "family": "SC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "SC-28",
       "name": "Protection of Information at Rest",
       "family": "SC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SI-07",
       "name": "Software, Firmware, and Information Integrity",
       "family": "SI",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-19",
+      "name": "De-identification",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "SR-03",
       "name": "Supply Chain Controls and Processes",
       "family": "SR",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     }
   ],
   "controlFamilySummary": {
-    "AC": 3,
-    "AT": 1,
+    "AC": 4,
     "AU": 3,
-    "CM": 2,
+    "CM": 4,
     "CP": 1,
-    "IA": 1,
+    "IA": 4,
     "IR": 2,
-    "PM": 1,
-    "PT": 3,
-    "SA": 2,
-    "SC": 6,
-    "SI": 1,
+    "PT": 4,
+    "RA": 2,
+    "SA": 5,
+    "SC": 5,
+    "SI": 6,
     "SR": 1
-  }
+  },
+  "threats": [
+    {
+      "id": "T-CE-001",
+      "name": "Stored records are stolen from the server",
+      "description": "An attacker copies the database, or an old backup of it. Every record in it is ciphertext, and the key that opens it was made on the user's device. The wrapped copies of the keys need a recovery code or a passkey, and the server holds neither.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "SC-13",
+        "AC-03",
+        "IA-08",
+        "IR-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Metadata and the fields you chose to leave readable are exposed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-002",
+      "name": "A member of staff reads users' records",
+      "description": "An administrator opens the database out of curiosity or for money. They see ciphertext, their access is approved for a set time, and each query is recorded under their name.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "AC-06",
+        "IA-02",
+        "AU-02",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone who can also change the client code can read a user's records at the next visit.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-003",
+      "name": "An injected script uses the key",
+      "description": "A flaw in the page lets an attacker's script run in a user's browser. It can decrypt what that user can open, and send it away. Output is encoded, a strict policy blocks unknown scripts, and the stored key can't be exported.",
+      "mitigatedBy": [
+        "SI-10",
+        "SC-18",
+        "SA-11",
+        "CM-06",
+        "SC-12",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A script that gets past these reads records while the page is open. It may also ask for the recovery code, or pass the key to another site in the same browser, so replace both afterwards.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.007"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-004",
+      "name": "Tampered client code reads users' records",
+      "description": "Someone with control of the code host sends a version that decrypts each user's records and passes them on. It can also copy a key as it is made or restored. Only the pipeline can publish, a second person approves each release, and an outside monitor compares the served files with the public log.",
+      "mitigatedBy": [
+        "CM-05",
+        "CM-14",
+        "CM-03",
+        "AC-05",
+        "AC-06",
+        "IA-02",
+        "SI-07",
+        "SI-04",
+        "SA-10",
+        "AU-06",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Records opened before the alert are lost, and a cached copy runs until the browser next checks for a new one. Code sent to one chosen user can escape the monitor, and a harmful release that passes review matches the log. A signed, installed application narrows this risk.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-005",
+      "name": "A user loses the key and the data",
+      "description": "The browser clears its storage, or a phone is lost. The application made a wrapped copy of the key before it stored the first record, and the user can restore it on a new device with the recovery code or a passkey.",
+      "mitigatedBy": [
+        "SC-12",
+        "SA-05",
+        "IA-05",
+        "CP-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A user who loses every device, the passkey and the code loses the data. Nobody can bring it back."
+    },
+    {
+      "id": "T-CE-006",
+      "name": "Metadata reveals private facts",
+      "description": "The server can't read a health journal, yet it sees an entry every night at three. The impact assessment lists what the server can observe, logs hold little and for a short time, and record sizes are rounded.",
+      "mitigatedBy": [
+        "RA-08",
+        "SA-08",
+        "SI-12",
+        "AU-03",
+        "PT-05"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A service has to know who signed in and when. Users should be told that it does."
+    },
+    {
+      "id": "T-CE-007",
+      "name": "Traffic is read or altered on the network",
+      "description": "An attacker between the user and the service reads the traffic, or changes the code as it loads. TLS protects both, HSTS refuses a plain connection, and the records inside are already encrypted.",
+      "mitigatedBy": [
+        "SC-08",
+        "IA-09",
+        "SC-13"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A certificate issued to someone else for your name would let them send their own code. SP-061 watches for one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-008",
+      "name": "A legal order demands users' data",
+      "description": "A court or an agency orders you to hand over a user's records. You can give what you hold: ciphertext, wrapped keys and metadata. You keep little metadata, and the privacy notice says what exists.",
+      "mitigatedBy": [
+        "SC-12",
+        "SC-28",
+        "SI-12",
+        "PT-05",
+        "SI-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An order may require you to change the code so that it captures a user's data. The public log makes a changed release visible, and what the law can demand depends on the country."
+    },
+    {
+      "id": "T-CE-009",
+      "name": "The hosting provider reads stored data",
+      "description": "The provider's staff, or an attacker inside the provider, look at your database and disks. They find ciphertext, and the contract says what they may do and what they must report.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "SA-09",
+        "SI-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A provider that also runs the code host could change the code. Use a different provider for each if that risk matters to you.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-010",
+      "name": "Stored records are altered, swapped or replaced",
+      "description": "An attacker with control of the server changes a record, exchanges two, or returns last month's version. The client checks the tag, the user, the record ID and the version before it shows anything, and refuses plaintext.",
+      "mitigatedBy": [
+        "SC-13",
+        "SI-07",
+        "SI-10",
+        "AC-03",
+        "CP-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The server can still withhold a record. A device that hasn't seen the newest version, such as a new one, will accept an old one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-011",
+      "name": "A recovery passphrase is guessed",
+      "description": "An attacker with the stolen wrapped keys tries millions of passphrases on their own machines. A random 128-bit code can't be guessed. A chosen passphrase gets a slow derivation whose settings are fixed in the client, and wrapped keys go to signed-in owners only.",
+      "mitigatedBy": [
+        "IA-05",
+        "SC-12",
+        "SC-13",
+        "IA-08",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "People choose weak passphrases. Offer a code or a passkey first.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.002"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-012",
+      "name": "A compromised dependency reaches the client",
+      "description": "The attacker changes a package that your client uses, and your next build ships it to every user. Dependencies are few and pinned by hash, each change is reviewed, and scans look for known flaws.",
+      "mitigatedBy": [
+        "SR-03",
+        "SA-10",
+        "CM-03",
+        "RA-05",
+        "SI-02",
+        "SC-18"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A harmful change that looks harmless can pass a review. Each package you remove lowers the risk.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-013",
+      "name": "Private content reaches the server unencrypted",
+      "description": "A new field is added and nobody marks it private, or an error report carries decrypted text to a supplier. The field list decides, the client sends records through one encryption module, and tests look for plaintext in requests. The server refuses fields it doesn't know and records in the wrong format.",
+      "mitigatedBy": [
+        "AC-04",
+        "SI-10",
+        "SA-08",
+        "SA-11",
+        "RA-08",
+        "AU-03",
+        "CM-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The server checks the format alone. It can't tell whether the content was encrypted well, or whether a readable field holds something private."
+    },
+    {
+      "id": "T-CE-014",
+      "name": "Shared figures identify a person",
+      "description": "A total for three people in one small town identifies them. An attacker can also fill a group with false figures and work out the one real figure in it. Figures leave with no name or account, after the user has agreed. Totals appear for groups above a set size, and the service checks ranges and limits rates.",
+      "mitigatedBy": [
+        "SI-19",
+        "SI-10",
+        "PT-04",
+        "PT-03",
+        "PT-02",
+        "PT-05",
+        "RA-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The sender is anonymous, so some false figures will pass. New data published elsewhere can make an old total point to someone."
+    },
+    {
+      "id": "T-CE-015",
+      "name": "Old records stay in plaintext",
+      "description": "The service added encryption later, and records from before it are still readable in the database and in its backups. Every record is encrypted at the next sign-in, and the rest are deleted by a set date.",
+      "mitigatedBy": [
+        "SI-12",
+        "CM-03",
+        "SI-10",
+        "CP-09"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until that date, and until the old backups expire, a thief can read them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.006"
+        }
+      ]
+    },
+    {
+      "id": "T-CE-016",
+      "name": "Malware on the device reads the user's data",
+      "description": "Malware or a hostile browser extension sees what the user sees. The key can't be exported by script, and the documentation tells users to keep the device updated and extensions few. After an infection, the key is replaced on a clean device.",
+      "mitigatedBy": [
+        "SA-05",
+        "SC-12",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The pattern can't stop an attacker who controls the device, and the browser may keep the key unencrypted on its disk.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1176.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1005"
+        }
+      ]
+    }
+  ]
 }

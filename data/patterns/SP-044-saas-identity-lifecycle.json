@@ -1,444 +1,1537 @@
 {
+  "$schema": "../schema/pattern.schema.json",
   "id": "SP-044",
-  "title": "SaaS Identity Lifecycle Management",
   "slug": "saas-identity-lifecycle",
-  "description": "A security architecture pattern for managing the full identity lifecycle across SaaS applications -- from provisioning and role assignment through access reviews and deprovisioning. Addresses privilege creep, contractor access governance, orphaned accounts, and cross-application identity synchronisation in organisations with significant SaaS estates.",
+  "title": "SaaS Identity Lifecycle Management",
+  "description": "A security architecture pattern for managing the full identity lifecycle across SaaS applications, from provisioning and role assignment through access reviews and deprovisioning. It follows staff and contractors from the HR feed through the governance platform and its connectors into each application. When someone leaves, it ends their sessions and revokes their tokens, keys and OAuth grants as well as disabling their accounts. Maps 34 NIST 800-53 controls to the steps where they act. Use it when you run more SaaS applications than one administrator can manage by hand.",
   "url": "https://www.opensecurityarchitecture.org/patterns/saas-identity-lifecycle",
   "metadata": {
-    "release": "2.0",
+    "release": "26.12",
     "status": "active",
     "type": "pattern",
     "classification": "Identity and Access Management",
     "datePublished": "2026-02-13",
-    "dateModified": "2026-02-13",
+    "dateModified": "2026-12-24",
     "authors": [
       "Spinoza",
       "Vitruvius"
     ],
-    "provenance": "Developed in response to community feedback (Reddit r/cybersecurity, SecureSlateHQ) identifying identity lifecycle gaps in SaaS environments as a persistent architectural blind spot. Informed by real-world experience managing identity sprawl across 50+ SaaS applications in financial services and technology organisations."
+    "provenance": "Developed in response to community feedback (Reddit r/cybersecurity, SecureSlateHQ) identifying identity lifecycle gaps in SaaS environments as a persistent architectural blind spot. Informed by real-world experience managing identity sprawl across 50+ SaaS applications in financial services and technology organisations. Rebuilt as a model in December 2026 against RFC 7643, RFC 7644 and RFC 9967 for SCIM, the OpenID Continuous Access Evaluation Profile 1.0, NIST SP 800-63C-4, the NCSC's guidance on using SaaS securely and Delegated Regulation (EU) 2024/1774.",
+    "reviewers": []
   },
   "diagram": {
-    "svg": "/images/sp-044-saas-identity-lifecycle.svg",
-    "png": "/images/sp-044-saas-identity-lifecycle.png"
+    "svg": "/images/drawn/sp-044-saas-identity-lifecycle.svg"
   },
-  "content": {
-    "description": "Most organisations today operate dozens or hundreds of SaaS applications, each with its own identity store, role model, and access management interface. The identity lifecycle -- joining, moving between roles, and leaving -- creates a sprawl of accounts, entitlements, and credentials that no single administrator can track manually.\n\nThe consequences are predictable: orphaned accounts persist for months after employees leave, contractors retain access long after engagements end, role changes accumulate entitlements without removing old ones (privilege creep), and shadow SaaS applications are adopted outside central governance. Each of these conditions represents an exploitable attack surface.\n\nThis pattern addresses the full identity lifecycle in SaaS-heavy environments. It covers automated provisioning from authoritative HR sources, role-based entitlement mapping, periodic access reviews with manager attestation, contractor and temporary access governance, and systematic deprovisioning. It complements SP-032 (Modern Authentication) which handles how users prove their identity, and SP-037 (Privileged User Management) which handles elevated credentials. SP-044 handles the question that comes before both: who should have access to what, when, and for how long.\n\nThe pattern assumes a centralised identity provider (IdP) federated to SaaS applications via SAML or OIDC, with SCIM or equivalent provisioning connectors. Organisations without centralised IdP should implement SP-032 first.",
-    "keyControlAreas": [
-      "Automated Provisioning and Onboarding (AC-02, IA-04, IA-12, PS-07): The foundation of identity lifecycle management is automated provisioning from an authoritative source -- typically the HR information system (HRIS) or equivalent. When a new employee, contractor, or partner is created in the HR system, the identity governance platform should automatically create accounts in the identity provider and downstream SaaS applications based on role templates. AC-02 (Account Management) is critical here, requiring defined account types, assignment of account managers, and establishment of conditions for group and role membership. IA-04 (Identifier Management) ensures unique identifiers are assigned and managed across the lifecycle. IA-12 (Identity Proofing) establishes that identity verification occurs before access is granted, particularly important for remote onboarding where in-person verification is impractical. PS-07 (External Personnel Security) requires that security requirements for contractors and external personnel are established before access is provisioned, including background screening and contractual obligations.",
-      "Role-Based Entitlement Mapping (AC-03, AC-05, AC-06, AC-16, AC-24): Translating business roles (job titles, departments, cost centres) into application-level permissions is where most identity programmes struggle. The pattern requires a role catalogue that maps each business role to a set of SaaS application entitlements. AC-03 (Access Enforcement) ensures that access decisions are based on defined policy, not ad-hoc requests. AC-05 (Separation of Duties) prevents toxic role combinations -- an accounts payable clerk should not also have supplier master data access. AC-06 (Least Privilege) constrains each role to the minimum entitlements required. AC-16 (Security and Privacy Attributes) enables attribute-based access control (ABAC) where entitlements depend on dynamic attributes like department, location, project assignment, or clearance level rather than static role membership alone. AC-24 (Access Control Decisions) supports policy decision points that evaluate multiple attributes in real time.",
-      "Contractor and Temporary Access Governance (IA-08, PS-07, AC-02, AT-02): Contractors, consultants, and temporary workers represent the highest-risk identity population because their access is time-bounded but often not time-limited in practice. IA-08 (Identification and Authentication for Non-Organisational Users) establishes authentication requirements for external users that match or exceed those for employees. PS-07 (External Personnel Security) requires contractual agreements covering security responsibilities, access limitations, and termination obligations. AC-02 mandates that temporary and emergency accounts have automatic expiry dates -- contractor accounts should be created with a defined end date that requires active renewal rather than persisting until someone remembers to remove them. AT-02 (Literacy Training and Awareness) should include contractor-specific security awareness covering the organisation's acceptable use policies and data handling requirements.",
-      "Access Reviews and Recertification (CA-02, CA-07, AU-06): Periodic access reviews are the primary control against privilege creep. CA-02 (Control Assessments) requires regular evaluation of whether access grants remain appropriate. AC-02 requires review of accounts for compliance with account management requirements at a defined frequency. CA-07 (Continuous Monitoring) enables ongoing access monitoring rather than point-in-time reviews alone. The pattern recommends quarterly manager attestation for standard users and monthly review for privileged or sensitive-data access. Reviews should surface changes since the last review period -- new entitlements added, role changes, and cross-application access aggregation that may not be visible in any single application's access report. AU-06 (Audit Record Review, Analysis, and Reporting) supports investigation of access anomalies flagged during reviews.",
-      "Deprovisioning and Offboarding (PS-04, PS-05): Deprovisioning is the most time-critical phase of the identity lifecycle. PS-04 (Personnel Termination) requires that access is revoked promptly upon termination, including retrieval of credentials and disabling all system access. PS-05 (Personnel Transfer) requires review and modification of access when personnel change roles, ensuring old entitlements are removed, not just new ones added. The pattern mandates automated deprovisioning triggered by HR system status changes, with a target of all SaaS access revoked within 1 hour of termination for involuntary departures and 24 hours for voluntary departures. SCIM deprovisioning should disable accounts (not delete them, to preserve audit trails) across all connected SaaS applications simultaneously. Manual deprovisioning checklists are required for SaaS applications without SCIM connectors.",
-      "SaaS Application Inventory and Governance (CM-08, SA-09, PL-04): You cannot govern identity lifecycle for applications you do not know about. CM-08 (System Component Inventory) requires maintaining a current inventory of all SaaS applications with their identity integration status (SCIM-connected, SAML-federated, standalone). SA-09 (External System Services) requires that security requirements are established for each SaaS provider, including identity integration capabilities, data residency, and incident notification obligations. Shadow SaaS discovery -- identifying applications adopted outside central procurement -- should be part of continuous monitoring. PL-04 (Rules of Behaviour) establishes acceptable use policies that require all SaaS adoption to go through the identity governance process.",
-      "Audit Trail and Compliance (AU-02, AU-03, AU-12, PM-14): Every identity lifecycle event must be logged for compliance and forensic purposes. AU-02 (Event Logging) requires logging of account creation, modification, enabling, disabling, and removal events across all SaaS applications. AU-03 (Content of Audit Records) specifies that logs include who made the change, what changed, when, and why (approval reference). AU-12 (Audit Record Generation) ensures consistent log generation across the SaaS estate. PM-14 (Testing, Training, and Monitoring) requires periodic testing of identity lifecycle controls. These audit trails serve multiple compliance requirements simultaneously -- SOX access reviews, GDPR right-to-erasure verification, and SOC 2 CC6.1/CC6.2 access provisioning evidence."
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Separate admin accounts, FIDO2 MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "sources",
+        "name": "Staff records",
+        "trust": "Checked input: can open any account",
+        "icon": "osa_id_card"
+      },
+      {
+        "id": "platform",
+        "name": "Identity platform",
+        "trust": "Tier 0: can make an admin in any app",
+        "icon": "osa_server_identity"
+      },
+      {
+        "id": "apps",
+        "name": "SaaS applications",
+        "trust": "Supplier-run; you control the tenant",
+        "icon": "osa_saas",
+        "protected": true
+      },
+      {
+        "id": "outside",
+        "name": "Connected services",
+        "trust": "Supplier-held OAuth tokens to your data",
+        "icon": "osa_cloud"
+      }
     ],
-    "assumptions": "The organisation uses a centralised identity provider (IdP) for SSO across its SaaS estate. An HR information system (HRIS) or equivalent serves as the authoritative source for employee and contractor identity data. SaaS applications support SAML/OIDC for authentication and ideally SCIM for provisioning. The organisation has a defined role model or is willing to create one. Management is willing to participate in periodic access reviews.",
-    "typicalChallenges": "SaaS applications with no SCIM support require manual provisioning workarounds. Role explosion as the number of unique permission combinations grows with SaaS count. Contractor onboarding often bypasses HR systems, requiring separate authoritative sources. Access reviews suffer from 'rubber stamping' where managers approve all access without genuine review. Shadow SaaS adoption undermines centralised governance. Mergers and acquisitions introduce conflicting identity models that take months to reconcile.",
-    "indications": "Organisation has more than 20 SaaS applications. Audit findings related to orphaned or excessive access. Contractor population exceeds 10% of total workforce. Previous security incidents involving former employee access. Regulatory requirements for access certification (SOX, PCI DSS, DORA). Help desk ticket volume for access provisioning and deprovisioning is high.",
-    "contraIndications": "Small organisations with fewer than 10 SaaS applications may find manual lifecycle management sufficient. Organisations with purely on-premises infrastructure should consider SP-010 (Identity Management) instead. If the organisation has not yet implemented centralised authentication (SP-032), that should come first.",
-    "threatResistance": "SaaS Identity Lifecycle Management addresses the full spectrum of access accumulation and orphaned identity threats. Orphaned accounts after employee departure are eliminated through automated deprovisioning triggered by HR system events, closing the window of opportunity that attackers exploit for persistent access. Privilege creep from role changes is systematically detected through periodic access reviews that surface accumulated entitlements, preventing the gradual accumulation of unnecessary access that insiders or compromised accounts can leverage. Contractor access that persists beyond engagement end dates is controlled through mandatory expiry dates and sponsor attestation, addressing one of the most common audit findings in regulated industries. Shadow SaaS provisioning is contained through application inventory and acceptable use policies, reducing the attack surface of ungoverned identity stores. The pattern's emphasis on audit trails and compliance evidence provides the forensic foundation needed for incident response and regulatory reporting."
+    "components": [
+      {
+        "id": "line-manager",
+        "name": "Manager",
+        "zone": "people",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Approves access for the team, sponsors its contractors and confirms what each person still needs.",
+        "answersFor": [
+          "PS-05",
+          "PS-07"
+        ]
+      },
+      {
+        "id": "hr-team",
+        "name": "Human Resources",
+        "zone": "people",
+        "kind": "actor",
+        "role": "human-resources",
+        "description": "Records every joiner, move and leaver on time, and gives early notice of a dismissal.",
+        "answersFor": [
+          "PS-04"
+        ]
+      },
+      {
+        "id": "identity-admin",
+        "name": "Identity Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Operates the governance platform, its connectors and the removal of a leaver's access.",
+        "answersFor": [
+          "AC-02",
+          "AC-05",
+          "AC-12",
+          "CA-07",
+          "CM-03",
+          "IA-02",
+          "IA-04",
+          "IA-05",
+          "IA-09",
+          "IA-13",
+          "SC-08",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Keeps the register of applications, sets the rules for new ones and tests that removal works.",
+        "answersFor": [
+          "AC-20",
+          "AT-02",
+          "CA-02",
+          "CM-08",
+          "PL-04",
+          "SA-04"
+        ]
+      },
+      {
+        "id": "app-owner",
+        "name": "Application Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Decides who may use the application, with which rights, and which services may connect to it.",
+        "answersFor": [
+          "AC-03",
+          "AC-06",
+          "CA-03",
+          "CM-06",
+          "SA-09",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates unusual access and switches off a compromised connection.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-11",
+          "AU-12",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "staff-records",
+        "name": "Staff records",
+        "zone": "sources",
+        "kind": "system",
+        "icon": "osa_id_card",
+        "description": "Say who works for you, in which job, for whom and until when."
+      },
+      {
+        "id": "hr-system",
+        "name": "HR system",
+        "zone": "sources",
+        "kind": "system",
+        "icon": "osa_database",
+        "description": "Holds employees: job, manager, start date and last day.",
+        "partOf": "staff-records"
+      },
+      {
+        "id": "contractor-register",
+        "name": "Contractor list",
+        "zone": "sources",
+        "kind": "system",
+        "icon": "osa_contract",
+        "description": "Holds everyone else: employer, sponsor and end date.",
+        "partOf": "staff-records"
+      },
+      {
+        "id": "governance-platform",
+        "name": "Governance platform",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_user_identity",
+        "description": "Turns a staff record into rights, and instructs the connectors and the identity provider."
+      },
+      {
+        "id": "role-catalogue",
+        "name": "Role catalogue",
+        "zone": "platform",
+        "kind": "data-asset",
+        "icon": "osa_policy",
+        "description": "Lists the rights that each job gets in each application, and who owns the role.",
+        "partOf": "governance-platform"
+      },
+      {
+        "id": "application-register",
+        "name": "Application register",
+        "zone": "platform",
+        "kind": "data-asset",
+        "icon": "osa_checklist",
+        "description": "Lists every SaaS application, its owner and what it can do on request.",
+        "partOf": "governance-platform"
+      },
+      {
+        "id": "scim-connectors",
+        "name": "Application connectors",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_hub",
+        "description": "Create, change and disable accounts and revoke tokens, one connector for each application."
+      },
+      {
+        "id": "scim-tokens",
+        "name": "Admin tokens",
+        "zone": "platform",
+        "kind": "data-asset",
+        "icon": "osa_key",
+        "description": "Let their holder manage the users of an application, and often its administrators.",
+        "partOf": "scim-connectors"
+      },
+      {
+        "id": "identity-provider",
+        "name": "Identity provider",
+        "zone": "platform",
+        "kind": "service",
+        "icon": "osa_server_identity",
+        "description": "Signs people in, and tells applications when a session has to end."
+      },
+      {
+        "id": "saas-app",
+        "name": "SaaS application",
+        "zone": "apps",
+        "kind": "service",
+        "icon": "osa_saas",
+        "description": "Holds your data, and keeps accounts and access of its own."
+      },
+      {
+        "id": "app-accounts",
+        "name": "Accounts and roles",
+        "zone": "apps",
+        "kind": "data-asset",
+        "icon": "osa_user_identity",
+        "description": "The application's own list of people and what each may do.",
+        "partOf": "saas-app"
+      },
+      {
+        "id": "app-sessions",
+        "name": "Open sessions",
+        "zone": "apps",
+        "kind": "data-asset",
+        "icon": "osa_clock",
+        "description": "Run on after the identity provider has blocked a person.",
+        "partOf": "saas-app"
+      },
+      {
+        "id": "app-tokens",
+        "name": "Tokens and API keys",
+        "zone": "apps",
+        "kind": "data-asset",
+        "icon": "osa_key",
+        "description": "Made by a person inside the application, and valid without a sign-in.",
+        "partOf": "saas-app"
+      },
+      {
+        "id": "app-grants",
+        "name": "OAuth grants",
+        "zone": "apps",
+        "kind": "data-asset",
+        "icon": "osa_link",
+        "description": "Let a connected service read or change data in the application.",
+        "partOf": "saas-app"
+      },
+      {
+        "id": "connected-service",
+        "name": "Connected service",
+        "zone": "outside",
+        "kind": "service",
+        "icon": "osa_cloud",
+        "description": "Another supplier's product that reads or changes your data with a token."
+      }
+    ],
+    "routes": [
+      {
+        "from": "sources",
+        "to": "apps",
+        "through": "governance-platform"
+      }
+    ],
+    "map": [
+      "connected-service saas-app saas-app saas-app saas-app .",
+      "staff-records governance-platform governance-platform scim-connectors identity-provider .",
+      "line-manager hr-team identity-admin security-manager app-owner security-operations"
+    ],
+    "phases": [
+      {
+        "id": "set",
+        "name": "Set up"
+      },
+      {
+        "id": "give",
+        "name": "Give access"
+      },
+      {
+        "id": "operate",
+        "name": "Change and review"
+      },
+      {
+        "id": "leave",
+        "name": "Remove a leaver's access"
+      }
+    ],
+    "flows": [
+      {
+        "id": "protect",
+        "phase": "set",
+        "from": "identity-admin",
+        "to": "governance-platform",
+        "does": "Protect the governance platform",
+        "note": "FIDO2 MFA, tier 0 device; two people to change a role, connector or mapping",
+        "test": "As one administrator, add a right to a role, then edit a connector. Expect both to wait for a second person.",
+        "see": "SP-037",
+        "icon": "osa_chip",
+        "controls": [
+          "AC-05",
+          "CM-03",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "register",
+        "phase": "set",
+        "from": "security-manager",
+        "to": "governance-platform",
+        "does": "Register every application",
+        "note": "Owner, SSO, SCIM, logout and token support; matched to proxy and expense data",
+        "test": "Take ten SaaS names from last month's card expenses. Expect each in the register, with an owner and a decision.",
+        "see": "SP-042",
+        "icon": "osa_search",
+        "controls": [
+          "CM-08",
+          "SA-04",
+          "AC-20",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "sso",
+        "phase": "set",
+        "from": "saas-app",
+        "to": "saas-app",
+        "does": "Require single sign-on",
+        "note": "SAML or OIDC only; local passwords and user app consent off; session limit set",
+        "test": "Sign in with a local password as a test user, then as an administrator. Expect both to be refused.",
+        "see": "SP-032",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "IA-13",
+          "CM-06",
+          "IA-05",
+          "AC-12"
+        ]
+      },
+      {
+        "id": "contractor",
+        "phase": "give",
+        "from": "line-manager",
+        "to": "staff-records",
+        "does": "Set the contractor's end date",
+        "note": "Named sponsor; access ends at the end date, or after 90 days without renewal",
+        "test": "Let a test contractor's date pass without renewal. Expect every account to be disabled that day.",
+        "see": "SP-010",
+        "icon": "osa_contract",
+        "controls": [
+          "PS-07",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "feed",
+        "phase": "give",
+        "from": "staff-records",
+        "to": "governance-platform",
+        "does": "Check each change from HR",
+        "note": "OAuth client or mTLS; job code, dates and ID validated; oversized batch held",
+        "test": "Send a batch that closes more accounts than the limit, then an unknown job code. Expect both held and a named person alerted.",
+        "icon": "osa_filter",
+        "controls": [
+          "SI-10",
+          "IA-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "create",
+        "phase": "give",
+        "from": "scim-connectors",
+        "to": "saas-app",
+        "does": "Give access by job role",
+        "note": "SCIM 2.0 over TLS; one OAuth client per app, short-lived token, permanent ID",
+        "test": "Use one application's connector credential on another application. Expect a refusal.",
+        "see": "SP-057",
+        "icon": "osa_user",
+        "controls": [
+          "AC-02",
+          "AC-03",
+          "IA-04",
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "connect",
+        "phase": "give",
+        "from": "connected-service",
+        "to": "saas-app",
+        "does": "Limit each connected service",
+        "note": "Admin-approved OAuth grant: owner, scopes, source addresses, review date",
+        "test": "Use a connected service's token from another address, then outside its scopes. Expect both to be refused.",
+        "see": "SP-042",
+        "icon": "osa_link",
+        "controls": [
+          "IA-09",
+          "AC-06",
+          "CA-03",
+          "SA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "move",
+        "phase": "operate",
+        "from": "governance-platform",
+        "to": "scim-connectors",
+        "does": "Remove the old job's access",
+        "note": "Old roles revoked first; new manager confirms what is left within 30 days",
+        "test": "Move a test user who also has a right given by hand. Expect the old roles gone and the new manager asked about the rest.",
+        "see": "SP-010",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "PS-05",
+          "AC-02",
+          "AC-06"
+        ]
+      },
+      {
+        "id": "review",
+        "phase": "operate",
+        "from": "app-owner",
+        "to": "governance-platform",
+        "does": "Review access every quarter",
+        "note": "Unused, conflicting and admin rights shown first; no answer removes the right",
+        "test": "Leave a test user's admin role unanswered in a review. Expect the role to be removed when the review closes.",
+        "see": "SP-010",
+        "icon": "osa_checklist",
+        "controls": [
+          "AC-02",
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "report",
+        "phase": "operate",
+        "from": "saas-app",
+        "to": "security-operations",
+        "does": "Report unusual access",
+        "note": "Audit log to the SIEM; alert on new admin, token, OAuth grant or bulk export",
+        "test": "Create a token and an administrator in a test tenant. Expect an alert for each that names who did it.",
+        "see": "SP-031",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-02",
+          "AU-06",
+          "AU-12",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "record",
+        "phase": "leave",
+        "from": "hr-team",
+        "to": "staff-records",
+        "does": "Record the leaving time",
+        "note": "Entered before the last day; an urgent block doesn't wait for the record",
+        "test": "Compare the last 20 leavers' final hour with the time HR entered it. Expect every entry to be earlier.",
+        "icon": "osa_clock",
+        "controls": [
+          "PS-04",
+          "IA-02",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "block",
+        "phase": "leave",
+        "from": "governance-platform",
+        "to": "identity-provider",
+        "does": "Block the leaver's sign-in",
+        "note": "Account disabled, refresh tokens and sign-in session revoked within minutes",
+        "test": "Disable a signed-in test user. Expect a new sign-in and the old refresh token to fail.",
+        "see": "SP-032",
+        "icon": "osa_padlock",
+        "controls": [
+          "PS-04",
+          "AC-02",
+          "AC-12"
+        ]
+      },
+      {
+        "id": "end",
+        "phase": "leave",
+        "from": "identity-provider",
+        "to": "saas-app",
+        "does": "End the sessions in each app",
+        "note": "OIDC back-channel logout or CAEP session-revoked event; else a short limit",
+        "test": "Keep an application open in a browser and a phone app as a test leaver. Expect both to ask for a sign-in.",
+        "see": "SP-032",
+        "icon": "osa_door",
+        "controls": [
+          "AC-12",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "disable",
+        "phase": "leave",
+        "from": "scim-connectors",
+        "to": "saas-app",
+        "does": "Disable the leaver's accounts",
+        "note": "SCIM active=false sent on demand, within the hour; by hand where no SCIM",
+        "test": "Time a test leaver. Expect SCIM accounts disabled within the hour and the manual ones the same day.",
+        "see": "SP-010",
+        "icon": "osa_user",
+        "controls": [
+          "PS-04",
+          "AC-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "revoke",
+        "phase": "leave",
+        "from": "scim-connectors",
+        "to": "saas-app",
+        "does": "Revoke tokens, keys and grants",
+        "note": "Admin API: tokens, API and SSH keys, OAuth grants; shared passwords changed",
+        "test": "Make a token and connect a service as a test user, then remove the user. Expect both to stop working.",
+        "icon": "osa_key",
+        "controls": [
+          "PS-04",
+          "IA-05",
+          "AC-02",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "check",
+        "phase": "leave",
+        "from": "saas-app",
+        "to": "governance-platform",
+        "does": "Check that access has ended",
+        "note": "Sessions, tokens, grants read back; accounts and admin roles matched every day",
+        "test": "Add a local account, an administrator and a token in a test tenant. Expect all three on the exceptions list the next day.",
+        "icon": "osa_shield_check",
+        "controls": [
+          "CA-07",
+          "AC-02",
+          "CM-08",
+          "IA-09",
+          "SC-08"
+        ]
+      }
+    ]
+  },
+  "legend": "Each box is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps protect the governance platform, register the applications and require single sign-on. The next give access to staff, contractors and connected services, then change it, review it and report on it. The last six run in order when someone leaves: record the leaving time, block the sign-in, end the sessions, disable the accounts, revoke tokens, keys and grants, and check. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Most organisations today operate dozens or hundreds of SaaS applications, each with its own identity store, role model, and access management interface. The identity lifecycle (joining, moving between roles, and leaving) creates a sprawl of accounts, entitlements, and credentials that no single administrator can track manually.\n\nThis pattern answers one question: who has access to which SaaS application, when and for how long. SP-032 covers how a person signs in, and SP-037 covers administrators. If your applications don't share one sign-in yet, start with SP-032.\n\nAccess starts from a staff record and passes through one governance platform. The HR system covers employees. A contractor list covers everyone else, with an end date for each. The platform turns a job into rights, and asks for approval when a request goes beyond the job. A connector carries the result to each application, using a standard called SCIM.\n\nDisabling an account is one part of removing a leaver. A session that is already open can run on. So can a personal token, an API key or a connection the person gave to another service. The application keeps those itself, so blocking the person at the identity provider leaves them working. This pattern takes six steps in order: record the leaving time, block the sign-in, end the sessions, disable the accounts, revoke the tokens, keys and grants, and check the result.\n\nPeople who change job often keep the old access. When HR records a move, the old role goes first, and the new manager confirms or removes the rest.\n\nThe route that gives access is a target too. Someone who changes a job title in the HR system, controls the governance platform or steals a connector's token can become an administrator in the applications behind it. Check what the HR feed sends, ask for two people on changes to the platform, and give each connector a narrow credential of its own.\n\nSome access never passes through the identity provider: an application bought on a company card, a local account made on an admin page, a token a developer created. Compare each application's own list with your staff records every day, and give each exception to a named person. The time limits in this pattern are OSA's recommendations, except where the text names a law.",
+    "keyControlAreas": [
+      "Protect the governance platform (AC-05, CM-03, IA-05, IA-09): Treat the platform and its connectors like the identity provider, with separate administrator accounts and devices (SP-037). Ask for two people to change a role, an approval rule, a connector or the mapping from HR. Give each connector a credential for one application, without power over administrator roles where possible. Prefer an OAuth client with short-lived tokens. Keep a long-lived SCIM token in a vault (SP-057). OSA recommends a new one every 90 days, and whenever someone who could read it leaves. Practise stopping every connector at once. Keep a daily copy of the roles and mappings elsewhere, to find and undo an attacker's changes.",
+      "Register every application (CM-08, SA-04, AC-20, PL-04, AT-02): Record each application's owner and data. Record whether it offers single sign-on, SCIM, an audit log, and a way to end a session and revoke a user's tokens. Ask for all five before you buy. Look for unlisted applications each month in web proxy and DNS records, sign-up emails, consent records and card expenses. Adopt, replace or block each one. Tell staff how to ask, and answer quickly.",
+      "Require single sign-on (IA-02, IA-13, CM-06): Let people in through the identity provider, and turn off local passwords and password reset emails. Some applications let administrators keep a password, so test with an administrator's account too. Accept your own directory and named partners only. Turn off users' right to approve connected services alone (SP-032). Keep one emergency administrator account in each application, kept in a vault, with an alert on every use. Compare the settings with your baseline every day. An application without single sign-on needs an owner, a second factor and an end date.",
+      "Set the contractor's end date (PS-07, IA-04): Contractors are often missing from the HR system, so keep a list of them. Record an employer, a sponsor on your staff and an end date for each person, and end all access on that date. OSA recommends that the sponsor renews every 90 days, and that no answer ends the access. When a sponsor leaves, their manager takes over. Require the supplier by contract to report a leaver the same day.",
+      "Check each change from HR (SI-10, SC-08): Accept records from the HR system alone, over an encrypted connection. Check that the job code exists, the dates make sense and a joiner's identifier is new. A job title alone must never give an administrator's role. Hold any batch that changes more accounts than a limit you set, and have a named person decide within the hour. Never hold a single leaver. Alert when the feed is late or empty. HR, the manager or security can have a sign-in blocked before HR records anything. Keeping access after the recorded leaving time takes two people, a reason and an end date.",
+      "Give access by job role (AC-02, AC-03, AC-05, AC-06): Keep a catalogue of roles, each with an owner and only the rights that everyone in the job needs. Never copy a colleague's access. Create the account with a permanent identifier instead of an email address. Anything beyond the role is a request with a reason, an approver and an end date (SP-010). Check across applications for rights that nobody may hold together, such as creating a supplier and paying one. In an emergency, give the access first. OSA recommends 24 hours at most, and a review by the owner the next working day.",
+      "Limit each connected service (CA-03, SA-09, IR-04): A service that connects to your application holds a token that works without a person. Have an administrator approve each connection and record its owner, scopes and data. Give it a service account, so that nobody's departure breaks it. Limit its source addresses where you can. Review the grants every quarter, and remove unused ones. Practise switching one off (SP-036).",
+      "Remove the old job's access (PS-05): When HR records a move, take away the old role before you give the new one. The role catalogue can't see rights given directly in an application, shared folders, tokens or shared passwords. List these for the new manager, who confirms or removes each one. OSA recommends 30 days at most for this, and for any handover. Some applications read a role only at sign-in, so end open sessions too.",
+      "Review access every quarter (AC-06, CA-02): Use one interval for everyone, as SP-010 and SP-037 do. Show unused, new, powerful and conflicting rights first. The manager confirms the need, and the application's owner confirms sensitive roles. Remove a right that nobody confirms. Twice a year, plant a few wrong rights and count how many are caught. EU financial firms have a legal minimum: every six months for systems behind critical or important functions, and yearly for the rest.",
+      "Record the leaving time and block the sign-in (PS-04): HR enters the last working hour in advance, and removal starts by itself. For a dismissal HR calls ahead, and the block goes in as the meeting begins. Keep written steps for doing this by hand. OSA recommends that the block takes minutes, and that SCIM closes every account within the hour, as in SP-010. Count the leavers that HR recorded late, because the daily comparison can't see them.",
+      "End the sessions in each app (AC-12): Use back-channel logout or a CAEP event where the application accepts one, or else its admin API. Back-channel logout can leave a phone app's refresh token working, so revoke that too. Where an application has none of these, set a short session limit. An access token works until it expires. SP-032 sets the limit for your own applications, and Microsoft's default is 60 to 90 minutes.",
+      "Disable the leaver's accounts (AC-02, SI-12): Send the SCIM change on demand, because a connector may run on a timer: Microsoft's can take 20 to 40 minutes. SCIM lets each application decide what \"active: false\" does, so test whether it ends sessions and tokens too. Remove the roles as well, so that a returning person starts without them. An application that creates accounts at first sign-in never hears of a leaver, so treat it as one without SCIM. The owner closes those by hand. Accounts with a local password, sensitive data or administrator rights go within the hour, and the rest that day. OSA recommends deleting the account after 90 days unless the law says otherwise.",
+      "Revoke tokens, keys and grants (IA-05): In each application, revoke the person's access tokens, API and SSH keys, app passwords and the grants they gave to other services. Remove sharing links, guest invitations and mail forwarding rules that lead to a private address. List each shared account with its owner and everyone who knows its password, and change that password when one of them leaves or moves. Before the last day, move the automations that run in the person's name to a service account. Where an application can't list a user's tokens, turn personal tokens off.",
+      "Check that access has ended (CA-07): A successful reply to a connector shows only that the application received the request. Read back the sessions, tokens and grants. Each month, keep a session and a token from a test leaver and try both. Every day, compare each application's accounts and administrator roles with the staff records and with what the platform granted. Report the time from the leaving hour to the last revocation.",
+      "Report unusual access (AU-02, AU-03, AU-06, AU-11, AU-12, SI-04): Send the audit logs of each application and the governance platform to your monitoring (SP-031). Record who changed which right, for whom and on whose approval. Alert on a new administrator, token or grant, a sign-in that avoided the identity provider, a bulk export, and a connector that acts from a new address. Keep the records in your own store."
+    ],
+    "assumptions": "You have an identity provider, and most of your applications accept its sign-in. HR knows who works for you and records changes on time. Some applications support SCIM and some don't. Several can't show you a user's tokens. People will connect services and buy applications without telling you. Managers will take part in reviews if the lists are short.",
+    "typicalChallenges": "Applications without SCIM need work by hand, and that list grows faster than anyone expects. Contractors arrive without passing through HR. Role catalogues grow until there are more roles than people. Managers approve a whole review in one click. A leaver's personal token turns out to run a nightly job that nobody knew about, so somebody asks to keep the account open. A supplier offers single sign-on or SCIM only in a dearer plan. After a merger two HR systems disagree about the same person.",
+    "indications": "Use this pattern when you have 20 or more SaaS applications, when an audit finds accounts of people who have left, or when many of your workers are contractors. It also fits when a regulator asks you to prove who approved each right, when a leaver has used old access, and when nobody can list the services connected to your main applications.",
+    "contraIndications": "With fewer than ten applications, a checklist and the identity provider's own tools may be enough, as long as the list includes tokens and connected services. If each application still has its own passwords, start with SP-032. For identities in general, including customers and systems on your own premises, use SP-010. For the accounts of services and build jobs, use SP-057.",
+    "threatResistance": "The pattern blocks a leaver's sign-in within minutes, closes SCIM accounts within the hour, and checks the sessions and tokens that outlive the account. Contractors' access ends by itself. A false HR record or a stolen connector token reaches less and is seen sooner. Some risk remains. A departure that nobody reports looks like a current employee until the next review. Applications without SCIM depend on a person working through a list. An application that can't list its tokens may still hold one that works. A connected service can still lose the token you gave it, and a leaver keeps any data they copied earlier.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Your main applications accept one sign-in from an identity provider.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Each kind of identity has a source and an owner.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators of the identity platform use separate accounts and devices.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "HR has agreed to give early notice of every dismissal."
+      }
+    ]
   },
   "examples": {
-    "Automated Joiner Flow": [
-      "New employee created in Workday -> Azure AD account provisioned within 15 minutes -> role-based group membership assigned -> SCIM pushes accounts to Salesforce, ServiceNow, Slack, Jira within 1 hour of start date",
-      "Contractor record created in vendor management system with defined engagement end date -> sponsor-approved access template applied -> accounts created with automatic expiry matching contract end date",
-      "Graduate intake: 30 new joiners provisioned simultaneously using cohort-based role template, with department-specific entitlements activated on first day via scheduled provisioning"
+    "Software Company": [
+      "Developers sign in to the code repository through the identity provider, and their access tokens expire after 30 days",
+      "A leaver's tokens and SSH keys are revoked by a script that runs straight after the SCIM change",
+      "Build jobs run under service accounts, so nobody's departure stops a release",
+      "A daily report lists every token whose owner isn't in the staff records"
     ],
-    "Access Review Cycle": [
-      "Quarterly manager attestation via SailPoint or Saviynt: manager reviews all direct reports' SaaS entitlements, must actively confirm or revoke each entitlement within 14-day review window",
-      "Continuous access monitoring flags anomalies: user in Finance department has Jira admin role from previous Engineering rotation — surfaced in next review cycle for manager decision",
-      "Annual privileged access recertification: all users with admin-level access in any SaaS application reviewed by CISO office, not just line manager"
+    "Bank": [
+      "HR sends changes every 15 minutes, and a batch of more than 50 leavers goes to a person who decides within the hour",
+      "The catalogue keeps payment entry and payment release in separate roles, across two applications",
+      "Access to systems behind critical functions is reviewed every quarter, twice as often as the EU rules ask",
+      "For a dismissal, HR phones ahead and access ends as the meeting starts"
     ],
-    "Deprovisioning": [
-      "Involuntary termination: HR status change triggers immediate disable across IdP and all SCIM-connected SaaS applications (target: <1 hour). Manual checklist for non-SCIM applications completed by end of business day",
-      "Voluntary departure: 2-week notice triggers access review — sensitive data access removed immediately, standard access maintained until last day, all accounts disabled on termination date",
-      "Role change (mover): employee transfers from Engineering to Product — old Engineering entitlements (GitHub org membership, AWS console, CI/CD pipeline access) removed within 48 hours, new Product entitlements provisioned same day"
+    "Retailer With Seasonal Staff": [
+      "Two thousand temporary workers join in October from an agency's file, checked line by line",
+      "Every account carries the last day of the season as its expiry",
+      "Shop roles give access to three applications, and nobody can add a fourth without an end date",
+      "The password of the shared social media account changes whenever someone who knows it leaves"
     ],
-    "Shadow SaaS Discovery": [
-      "CASB integration identifies 15 unapproved SaaS applications with corporate email sign-ups — each assessed for risk, high-risk apps blocked, medium-risk apps onboarded to identity governance, low-risk apps documented",
-      "OAuth consent audit: review all third-party applications with OAuth grants to corporate identity — revoke unused or excessive grants, enforce admin consent policy for new grants",
-      "Expense report analysis: SaaS subscription charges on corporate cards cross-referenced with approved application inventory to identify ungoverned subscriptions"
+    "Small Charity": [
+      "The identity provider's own SCIM connectors cover six applications, and a one-page checklist covers three more",
+      "The checklist names the person who removes tokens and connected services in each one",
+      "The director reviews the full list of accounts every quarter",
+      "Volunteers have an end date from the first day"
     ],
     "Developing Areas": [
-      "SaaS sprawl discovery automation is improving but coverage gaps remain significant. CASBs detect traffic-based SaaS usage, SSO logs reveal federated application access, and expense report analysis finds paid subscriptions, but free-tier SaaS applications accessed from personal devices on personal networks remain invisible to all three methods. Estimates suggest 30-40% of SaaS applications in use at a typical enterprise are unknown to IT, and the proliferation of AI-powered tools adopted by individual employees is accelerating the shadow SaaS problem.",
-      "SCIM provisioning adoption across SaaS vendors is uneven and inconsistently implemented. Major platforms (Salesforce, ServiceNow, Google Workspace, Microsoft 365) support SCIM well, but mid-market and vertical SaaS applications frequently offer partial SCIM implementations -- supporting user creation but not group management, or supporting disable but not attribute updates. The result is that organisations with 100+ SaaS applications typically achieve SCIM coverage for 40-60% of their estate, with the remainder requiring manual provisioning workarounds or custom API integrations.",
-      "Offboarding completeness verification -- confirming that all SaaS access has actually been revoked after an employee departure -- lacks reliable automated tooling. SCIM deprovisioning confirms the API call succeeded but does not verify that the user cannot still access the application through cached sessions, API tokens, or OAuth grants created outside the IdP. Emerging identity governance platforms are building post-deprovisioning verification scans, but the absence of a standard API for querying active sessions across SaaS applications means verification remains incomplete.",
-      "SaaS-to-SaaS integration visibility is a growing blind spot in identity governance. When a user grants Zapier access to their Salesforce and Slack accounts via OAuth, or connects a project management tool to a code repository, these SaaS-to-SaaS integrations create trust relationships that bypass centralised identity governance. The OAuth grants persist even after the user's access is revoked from the originating application, creating orphaned integration pathways. Mapping and governing these inter-application connections is an emerging capability that most identity governance platforms do not yet address.",
-      "SaaS Security Posture Management (SSPM) is an emerging market category that extends identity lifecycle management to include configuration monitoring, permission analysis, and compliance verification across SaaS estates. SSPM platforms (Adaptive Shield, Obsidian Security, Valence) provide visibility into SaaS misconfiguration, excessive permissions, and data sharing that identity governance platforms miss. However, the market is fragmented, API coverage varies by SaaS vendor, and integration with existing IGA platforms is still maturing."
+      "SCIM gained events in May 2026. RFC 9967 lets an application and an identity system tell each other about a change to an account as it happens. Until suppliers support it, a connector finds out by asking. Put it in your next request for proposals.",
+      "The standards for ending sessions, CAEP and the Shared Signals Framework, have been final since September 2025. A profile that would make products work together went to public review in July 2026 and returned to its working group in September. Test each pair of products until it is approved.",
+      "The OpenID Foundation has a group, IPSIE, that is writing one profile for enterprise sign-in, sessions and account changes. In December 2026 it had a first draft and no approved specification. Ask suppliers about it, and rely on SCIM and CAEP for now.",
+      "Stolen tokens from connected services remain a way into many customers at once. In June 2026 attackers took the tokens that Klue, a sales tool, held for its customers, and copied customer records from Salesforce. The entry point was a service account credential.",
+      "AI assistants now ask for the same grants as any other connected service. Proposals to manage agents through SCIM are individual drafts at the IETF, and two of them have expired. Until one is adopted, register an agent as a connected service with an owner, narrow scopes and a review date. SP-047 sets its limits."
     ]
   },
   "references": [
     {
-      "title": "NIST SP 800-63-4 Digital Identity Guidelines",
-      "url": "https://pages.nist.gov/800-63-4/",
-      "note": "The authoritative framework for digital identity including identity proofing, authentication, and lifecycle management. Revision 4 (2024) adds significant guidance on identity lifecycle events and federation assurance levels."
+      "title": "NCSC: Using Software as a Service (SaaS) securely",
+      "url": "https://www.ncsc.gov.uk/collection/cloud/using-cloud-services-securely/using-saas-securely",
+      "note": "Goals for each part of a SaaS application you control, including joiners and leavers, single sign-on and service identities."
     },
     {
-      "title": "SCIM (System for Cross-domain Identity Management) Protocol",
-      "url": "https://www.simplecloud.info/",
-      "note": "The standard protocol for automating user provisioning and deprovisioning across SaaS applications. SCIM 2.0 (RFC 7643/7644) defines schemas for Users and Groups with create, read, update, and delete operations."
+      "title": "RFC 7644: SCIM Protocol",
+      "url": "https://www.rfc-editor.org/rfc/rfc7644.html",
+      "note": "How a connector creates, changes and disables accounts, with the rules for the tokens it uses."
     },
     {
-      "title": "ISO/IEC 24760 — IT Security — A Framework for Identity Management",
-      "url": "https://www.iso.org/standard/77582.html",
-      "note": "International standard establishing the framework for identity management including lifecycle states, identity information, and governance requirements."
+      "title": "RFC 7643: SCIM Core Schema",
+      "url": "https://www.rfc-editor.org/rfc/rfc7643.html",
+      "note": "Defines the user record. The application decides what \"active\" means, which is why you test it."
     },
     {
-      "title": "CIS Controls v8.1.2, Control 5: Account Management",
-      "url": "https://www.cisecurity.org/controls/account-management",
-      "note": "Control 5 (Account Management) has six safeguards. They cover a register of every account, a unique password on every asset, deactivating accounts after 45 days without use, separate accounts for administration, a service account register and a central directory for all accounts. Revoking access when people leave or change role is safeguard 6.2, under Control 6 on managing access rights."
+      "title": "RFC 9967: SCIM Profile for Security Event Tokens",
+      "url": "https://www.rfc-editor.org/rfc/rfc9967.html",
+      "note": "The events that report a change to an account as it happens. May 2026."
     },
     {
-      "title": "DORA Article 9 — ICT Security Policies",
-      "url": "https://www.digital-operational-resilience-act.com/Article_9.html",
-      "note": "DORA requires financial entities to implement policies governing the lifecycle of ICT user accounts, including provisioning, modification, and timely deactivation."
+      "title": "OpenID Continuous Access Evaluation Profile 1.0",
+      "url": "https://openid.net/specs/openid-caep-1_0-final.html",
+      "note": "Defines the session-revoked event that tells an application to end a session."
     },
     {
-      "title": "SailPoint Identity Security Platform",
-      "url": "https://www.sailpoint.com/",
-      "note": "Market-leading identity governance platform providing automated provisioning, access reviews, role mining, and lifecycle management across SaaS and on-premises applications."
+      "title": "OpenID Connect Back-Channel Logout 1.0",
+      "url": "https://openid.net/specs/openid-connect-backchannel-1_0.html",
+      "note": "How an identity provider ends a session in an application from server to server."
     },
     {
-      "title": "Gartner: Identity Governance and Administration (IGA)",
-      "url": "https://www.gartner.com/reviews/market/identity-governance-administration",
-      "note": "Gartner's IGA market category covers the tools and processes for managing digital identities and access across the enterprise, including SaaS identity lifecycle."
+      "title": "NIST SP 800-63C-4: Federation and Assertions",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63c.html",
+      "note": "What an application does with an account when the identity provider closes it, and how a provisioning API should be limited."
     },
     {
-      "title": "SOC 2 CC6.1/CC6.2 — Logical and Physical Access Controls",
-      "url": "https://www.aicpa.org/resources/landing/system-and-organization-controls-soc-suite-of-services",
-      "note": "SOC 2 Trust Services Criteria CC6.1 and CC6.2 require organisations to implement logical access controls including provisioning, modification, and removal of access."
+      "title": "Microsoft: Revoke user access in an emergency",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/users/users-revoke-access",
+      "note": "Explains what blocking a user stops, and why an application has to end its own sessions."
+    },
+    {
+      "title": "Microsoft: Enable accidental deletions prevention",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/app-provisioning/accidental-deletions",
+      "note": "One product's way of holding a batch that would remove too many accounts."
+    },
+    {
+      "title": "OWASP Non-Human Identities Top 10: Improper Offboarding",
+      "url": "https://owasp.github.io/www-project-non-human-identities-top-10/2025/1-improper-offboarding/",
+      "note": "How service accounts and keys outlive the people who made them, with attack examples."
+    },
+    {
+      "title": "Google Threat Intelligence: Data theft from Salesforce via Salesloft Drift",
+      "url": "https://cloud.google.com/blog/topics/threat-intelligence/data-theft-salesforce-instances-via-salesloft-drift",
+      "note": "The August 2025 campaign: how stolen tokens were used, what to look for and how to limit a connected app."
+    },
+    {
+      "title": "FINRA: Cybersecurity alert on the Klue OAuth breach",
+      "url": "https://www.finra.org/rules-guidance/guidance/cybersecurity-alert-klue-oauth-breach-and-salesforce-data-exfiltration",
+      "note": "A regulator's account of the June 2026 theft of tokens from a connected service, with the actions to take."
+    },
+    {
+      "title": "CISA AA24-046A: Compromised account of a former employee",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-046a",
+      "note": "A real case where a former employee's account, left open, gave an attacker access to a government body."
+    },
+    {
+      "title": "Delegated Regulation (EU) 2024/1774: ICT risk management under DORA",
+      "url": "https://publications.europa.eu/resource/celex/32024R1774",
+      "note": "Article 21 sets the access rules for EU financial firms: prompt removal, and reviews at least yearly or every six months."
     }
   ],
+  "relatedPatterns": [
+    "SP-010",
+    "SP-021",
+    "SP-031",
+    "SP-032",
+    "SP-036",
+    "SP-037",
+    "SP-042",
+    "SP-057",
+    "SP-062"
+  ],
+  "relatedPatternNames": [
+    "Identity Management Pattern",
+    "Realtime Collaboration Pattern",
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Incident Response",
+    "Privileged User Management",
+    "Third Party Risk Management",
+    "Workload Identity, Secrets and Certificates",
+    "Data Loss and Insider Risk"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 sets the source, the rules and the directory for every identity. This pattern carries them into SaaS applications.",
+    "SP-021": "SP-021 covers guests, channels and apps on the collaboration platform. This pattern covers staff and contractors across all SaaS applications.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which SaaS events to send.",
+    "SP-032": "SP-032 signs people in, issues tokens and ends sessions. This pattern decides who has an account, and calls for the session to end when someone leaves.",
+    "SP-036": "SP-036 handles the incident when a leaver or a connected service misuses access. This pattern supplies the steps that end the access.",
+    "SP-037": "SP-037 controls administrators, including those of the governance platform and of each application. This pattern reviews their roles at the same interval.",
+    "SP-042": "SP-042 assesses the supplier of an application or a connected service. This pattern controls what that service can reach.",
+    "SP-057": "SP-057 stores and changes connector credentials, and gives your own software an identity. This pattern covers the tokens and grants that people create.",
+    "SP-062": "SP-062 watches for people who take data while they still have access. This pattern ends the access."
+  },
   "controls": [
-    {
-      "id": "AC-01",
-      "name": "Policy and Procedures",
-      "family": "AC",
-      "emphasis": "standard"
-    },
     {
       "id": "AC-02",
       "name": "Account Management",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-03",
       "name": "Access Enforcement",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "AC-05",
       "name": "Separation of Duties",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AC-06",
       "name": "Least Privilege",
       "family": "AC",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-16",
-      "name": "Security and Privacy Attributes",
+      "id": "AC-12",
+      "name": "Session Termination",
       "family": "AC",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
-      "id": "AC-17",
-      "name": "Remote Access",
+      "id": "AC-20",
+      "name": "Use of External Systems",
       "family": "AC",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AC-21",
-      "name": "Information Sharing",
-      "family": "AC",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AC-24",
-      "name": "Access Control Decisions",
-      "family": "AC",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "AT-02",
       "name": "Literacy Training and Awareness",
       "family": "AT",
-      "emphasis": "standard"
-    },
-    {
-      "id": "AT-03",
-      "name": "Role-based Training",
-      "family": "AT",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-02",
       "name": "Event Logging",
       "family": "AU",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-03",
       "name": "Content of Audit Records",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "AU-06",
       "name": "Audit Record Review, Analysis, and Reporting",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "AU-12",
       "name": "Audit Record Generation",
       "family": "AU",
-      "emphasis": "important"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CA-02",
       "name": "Control Assessments",
       "family": "CA",
-      "emphasis": "critical"
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CA-03",
+      "name": "Information Exchange",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CA-07",
       "name": "Continuous Monitoring",
       "family": "CA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
       "id": "CM-03",
       "name": "Configuration Change Control",
       "family": "CM",
-      "emphasis": "standard"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "CM-08",
       "name": "System Component Inventory",
       "family": "CM",
-      "emphasis": "important"
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-02",
       "name": "Identification and Authentication (Organizational Users)",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-04",
       "name": "Identifier Management",
       "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "IA-05",
       "name": "Authenticator Management",
       "family": "IA",
-      "emphasis": "important"
-    },
-    {
-      "id": "IA-08",
-      "name": "Identification and Authentication (Non-organizational Users)",
-      "family": "IA",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "IA-09",
       "name": "Service Identification and Authentication",
       "family": "IA",
-      "emphasis": "standard"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
     },
     {
-      "id": "IA-12",
-      "name": "Identity Proofing",
+      "id": "IA-13",
+      "name": "Identity Providers and Authorization Servers",
       "family": "IA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "PL-04",
       "name": "Rules of Behavior",
       "family": "PL",
-      "emphasis": "standard"
-    },
-    {
-      "id": "PM-10",
-      "name": "Authorization Process",
-      "family": "PM",
-      "emphasis": "standard"
-    },
-    {
-      "id": "PM-14",
-      "name": "Testing, Training, and Monitoring",
-      "family": "PM",
-      "emphasis": "standard"
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PS-04",
       "name": "Personnel Termination",
       "family": "PS",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
     },
     {
       "id": "PS-05",
       "name": "Personnel Transfer",
       "family": "PS",
-      "emphasis": "critical"
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
     },
     {
       "id": "PS-07",
       "name": "External Personnel Security",
       "family": "PS",
-      "emphasis": "critical"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-04",
+      "name": "Acquisition Process",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     },
     {
       "id": "SA-09",
       "name": "External System Services",
       "family": "SA",
-      "emphasis": "important"
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
     }
   ],
+  "controlFamilySummary": {
+    "AC": 6,
+    "AT": 1,
+    "AU": 5,
+    "CA": 3,
+    "CM": 3,
+    "IA": 5,
+    "IR": 1,
+    "PL": 1,
+    "PS": 3,
+    "SA": 2,
+    "SC": 1,
+    "SI": 3
+  },
   "threats": [
     {
       "id": "T-SIL-001",
-      "name": "Orphaned accounts persisting after employee departure enabling unauthorised access",
+      "name": "A leaver's account stays open",
+      "description": "HR records a departure late, or one application is missed, and the account works for months. The former employee can use it, and so can anyone who finds its password in a leak. A manager can have the sign-in blocked before HR records anything, and a daily comparison finds any account without a staff record.",
       "mitigatedBy": [
         "PS-04",
         "AC-02",
-        "IA-04"
+        "CA-07",
+        "CA-02",
+        "CM-08"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A departure that nobody reports looks like a current employee until the next review. An application without SCIM waits for a person working through a list.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
       ]
     },
     {
       "id": "T-SIL-002",
-      "name": "Privilege creep from role changes accumulating unnecessary entitlements over time",
+      "name": "Access from earlier jobs is never removed",
+      "description": "Each move adds rights and removes none, until one person can both create a supplier and pay one. That person can misuse them, and so can whoever steals the account. A move takes the old role away first, and the new manager confirms or removes the rest. The quarterly review shows what is unused or in conflict, and planted errors show whether reviewers look.",
       "mitigatedBy": [
         "PS-05",
+        "AC-02",
+        "AC-06",
+        "AC-05",
         "CA-02",
-        "AC-06"
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A move that HR never records, such as a secondment, changes nothing until a manager reports it or the next review finds it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
       ]
     },
     {
       "id": "T-SIL-003",
-      "name": "Contractor access persisting beyond engagement end date",
+      "name": "A contractor keeps access after the contract",
+      "description": "The work ends, the agency tells nobody and the account has no end. Each contractor has a sponsor and an expiry date that every account carries, and silence at renewal ends the access.",
       "mitigatedBy": [
         "PS-07",
         "AC-02",
-        "IA-08"
+        "IA-04",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone who leaves the agency early keeps access until the agency tells you or the 90 days run out.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
       ]
     },
     {
       "id": "T-SIL-004",
-      "name": "Shadow SaaS adoption creating ungoverned identity stores outside central control",
+      "name": "Staff use an application nobody approved",
+      "description": "A team signs up with a company email address and puts customer data in it. Nobody removes leavers from it, and you hear of its breach late. The register is compared with proxy, email and expense records, and staff have a quick way to ask.",
       "mitigatedBy": [
         "CM-08",
-        "SA-09",
-        "PL-04"
-      ]
+        "AC-20",
+        "PL-04",
+        "AT-02",
+        "SA-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A free application used from a personal device leaves none of these traces."
     },
     {
       "id": "T-SIL-005",
-      "name": "Over-provisioned accounts from template-based onboarding granting excessive access",
+      "name": "A job role gives more than the job needs",
+      "description": "A role is copied from a senior colleague, or grows by one right at a time, and every joiner receives all of it. Each role has an owner, holds what everyone in the job needs and changes only with a second person's approval.",
       "mitigatedBy": [
         "AC-06",
         "AC-03",
-        "AC-05"
+        "AC-05",
+        "CM-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some applications offer only two roles, user and administrator.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
       ]
     },
     {
       "id": "T-SIL-006",
-      "name": "Delayed deprovisioning creating exploitable window between termination and access revocation",
+      "name": "A dismissed person acts before removal",
+      "description": "In the hours between the meeting and the last closed account, the person copies files or deletes work. HR gives notice in advance, the sign-in is blocked as the meeting begins, and open sessions are ended before the accounts are disabled.",
       "mitigatedBy": [
         "PS-04",
+        "AC-12",
         "AC-02",
-        "CA-07"
+        "SI-04",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Someone who expects to be dismissed can copy data beforehand. SP-062 covers that.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
       ]
     },
     {
       "id": "T-SIL-007",
-      "name": "Identity attribute desynchronisation across SaaS applications causing access policy drift",
+      "name": "An application holds unknown accounts",
+      "description": "An administrator adds a local account on the application's own page, or an email address passes to a new person who inherits the old account. The identity provider sees neither. Accounts are tied to a permanent identifier, and each application's list is compared with the staff records every day.",
       "mitigatedBy": [
+        "CA-07",
+        "AC-02",
         "IA-04",
-        "AC-16",
-        "CM-03"
-      ]
-    },
-    {
-      "id": "T-SIL-008",
-      "name": "Insider threat exploiting accumulated unnecessary access from multiple role changes",
-      "mitigatedBy": [
-        "CA-02",
-        "AU-06",
-        "AC-06"
+        "CM-06",
+        "AU-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "An application that can't export its accounts has to be checked by hand.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1136.003"
+        }
       ]
     },
     {
       "id": "T-SIL-009",
-      "name": "Account takeover of dormant but active SaaS accounts with weak or unchanged credentials",
+      "name": "An unused account with a password is taken over",
+      "description": "An account made before single sign-on still has its own password, which appears in a breach of another site. The attacker signs in directly and meets no second factor. Local passwords are off, unused accounts are removed, and a sign-in that avoided the identity provider raises an alert.",
       "mitigatedBy": [
+        "IA-02",
         "IA-05",
-        "CA-07",
-        "AC-02"
-      ]
-    },
-    {
-      "id": "T-SIL-010",
-      "name": "Compliance violation from unrecertified access in regulated environments",
-      "mitigatedBy": [
-        "CA-02",
-        "AU-02",
-        "PM-14"
+        "CM-06",
+        "IA-13",
+        "AC-02",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The emergency account in each application still has its own credential.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
       ]
     },
     {
       "id": "T-SIL-011",
-      "name": "Cross-tenant data exposure from misconfigured identity federation in multi-tenant SaaS",
+      "name": "A wrong setting lets outsiders in",
+      "description": "An application accepts sign-ins from any organisation that uses the same identity service, or gives a new user a powerful default role. Each application has a baseline that names whose users it accepts and what a new user may do. The live settings are compared with it every day.",
       "mitigatedBy": [
-        "SA-09",
+        "CM-06",
         "AC-03",
-        "IA-02"
+        "IA-13",
+        "CA-07",
+        "AU-03"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The supplier can add a feature with a weak default before your baseline covers it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
       ]
     },
     {
       "id": "T-SIL-012",
-      "name": "Approval workflow bypass via emergency provisioning without subsequent review",
+      "name": "Emergency access is never taken back",
+      "description": "Someone needs a right at night, gets it without approval, and keeps it. Emergency access is given for 24 hours at most, is recorded with a reason and ends by itself. The owner reviews it the next working day.",
       "mitigatedBy": [
-        "PM-10",
+        "AC-02",
+        "AC-06",
+        "AC-05",
         "AU-02",
-        "AC-02"
+        "AU-03",
+        "CA-07"
+      ],
+      "status": "partially-mitigated",
+      "reason": "A right given by hand inside an application doesn't expire by itself. It stays until the daily comparison or the next review finds it."
+    },
+    {
+      "id": "T-SIL-013",
+      "name": "A leaver's session, token or password still works",
+      "description": "The account is disabled, and the person's phone is still signed in, their personal token still reads the code repository, or they remember a shared password. None of these asks the identity provider again. The sessions, tokens, keys and grants are ended in each application, and shared passwords are changed. The check then tries an old session and an old token.",
+      "mitigatedBy": [
+        "PS-04",
+        "AC-12",
+        "IA-05",
+        "AC-02",
+        "CA-07",
+        "SA-04",
+        "AU-12"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some applications can't end a session or list a user's tokens, and access lasts until each expires.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
       ]
+    },
+    {
+      "id": "T-SIL-014",
+      "name": "Tokens stolen from a connected service are used",
+      "description": "Attackers break into a supplier whose product connects to your application, take its tokens and export your data through the API, as with Salesloft Drift in August 2025. No person signs in, so no second factor appears. Few scopes, fixed source addresses and few connections limit the loss, and an alert on bulk export and a tested switch-off end it.",
+      "mitigatedBy": [
+        "CA-03",
+        "SA-09",
+        "IA-09",
+        "AC-06",
+        "AU-06",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Until you notice, a thief with a valid token can read whatever its scopes allow.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.004"
+        }
+      ]
+    },
+    {
+      "id": "T-SIL-015",
+      "name": "A false or faulty HR record changes access",
+      "description": "An attacker with an HR account changes a job title and receives that job's rights everywhere, or a broken import marks a department as leavers. The feed is authenticated, unknown codes and oversized batches are held for a person, and no job title gives an administrator's role. A mistaken removal can be undone, because accounts are disabled first and deleted later.",
+      "mitigatedBy": [
+        "SI-10",
+        "IA-09",
+        "IA-04",
+        "AC-05",
+        "AC-06",
+        "AC-02",
+        "SC-08",
+        "AU-06"
+      ],
+      "status": "partially-mitigated",
+      "reason": "One believable false record passes the checks and gets ordinary staff access. Real leavers in a held batch keep theirs until a person releases it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1136.003"
+        }
+      ]
+    },
+    {
+      "id": "T-SIL-016",
+      "name": "A connector token is stolen",
+      "description": "A SCIM token copied from a script or a support ticket lets the thief create an administrator in the application and skip your approvals. Each token works for one application, and lives in a vault or lasts minutes. A new administrator raises an alert, and any account that no staff record explains is found within a day.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-09",
+        "SC-08",
+        "CA-07",
+        "AU-06",
+        "SI-04",
+        "AC-06",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Many applications accept only a long-lived SCIM token with full rights over their users.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1136.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        }
+      ]
+    },
+    {
+      "id": "T-SIL-017",
+      "name": "The governance platform is taken over",
+      "description": "With one administrator's session the attacker edits a role or an approval rule, and the connectors deliver the new rights to every application. Administrators use security keys and dedicated devices, and a second person approves each change. The applications report each new administrator to monitoring that the platform doesn't control, and you can stop every connector at once.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-05",
+        "CM-03",
+        "AC-06",
+        "AU-02",
+        "AU-06",
+        "SI-04",
+        "IR-04"
+      ],
+      "status": "partially-mitigated",
+      "reason": "Two administrators who work together, or the platform's own supplier, can still do this. A new right works until somebody acts on the alert.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        }
+      ]
+    },
+    {
+      "id": "T-SIL-018",
+      "name": "Leavers' data stays in every application",
+      "description": "Disabled accounts keep names, photos and messages for years, and each copy can leak in a supplier's breach. Accounts are deleted after a set time, once the files have a new owner, and the audit records are kept in your own store.",
+      "mitigatedBy": [
+        "SI-12",
+        "AU-11",
+        "SA-09",
+        "AC-02"
+      ],
+      "status": "partially-mitigated",
+      "reason": "The supplier's backups keep a copy until they expire."
     }
-  ],
-  "relatedPatterns": [
-    "SP-010",
-    "SP-029",
-    "SP-032",
-    "SP-033",
-    "SP-037",
-    "SP-042"
-  ],
-  "relatedPatternNames": [
-    "Identity Management Pattern",
-    "Zero Trust Architecture",
-    "Modern Authentication",
-    "Passkey Authentication",
-    "Privileged User Management",
-    "Third Party Risk Management"
-  ],
-  "controlFamilySummary": {
-    "AC": 9,
-    "AT": 2,
-    "AU": 4,
-    "CA": 2,
-    "CM": 2,
-    "IA": 6,
-    "PL": 1,
-    "PM": 2,
-    "PS": 3,
-    "SA": 1
-  }
+  ]
 }

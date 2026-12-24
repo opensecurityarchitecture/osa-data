@@ -111,6 +111,19 @@ class Rules(unittest.TestCase):
         self.assertEqual(problems("service caller", ". owner"), {"caller stands in inside"})
         self.assertEqual(problems(*MODEL["map"], zones=[{"id": "outside"}, {"id": "inside"}]), {"one zone is protected"})
 
+    def test_a_threat_strikes_something_the_model_has(self):
+        def problems(first, **second):
+            other = {"id": "T-ONE-002", "at": "call", "steps": ["record"], "mitigatedBy": ["AU-02"], **second}
+            return rules.threat_problems({"architecture": MODEL, "threats": [{"id": "T-ONE-001", "mitigatedBy": ["AC-02", "AU-02"], **first}, other]})
+
+        self.assertEqual(rules.threat_problems({"architecture": MODEL, "threats": GOOD["threats"]}), set())
+        self.assertEqual(problems({"at": "service", "steps": ["call", "record"]}), set())
+        self.assertEqual(problems({"at": "inside", "steps": ["call"]}), set())
+        self.assertEqual(problems({}), {"T-ONE-001: strikes no place", "T-ONE-001: no step against it"})
+        self.assertEqual(problems({"at": "gone", "steps": ["call", "lost"]}), {"T-ONE-001: strikes gone", "T-ONE-001: no step lost"})
+        self.assertEqual(problems({"at": "service", "steps": ["record", "call"]}), {"T-ONE-001: its steps are out of order"})
+        self.assertEqual(problems({"at": "service", "steps": ["call"]}, steps=["call"]), {"T-ONE-002: call has none of its controls"})
+
     def test_a_part_fits_the_box_it_is_drawn_in(self):
         def problems(name, *rows):
             return rules.map_problems({**MODEL, "map": rows, "components": [*MODEL["components"], {"id": "cache", "name": name, "zone": "inside", "partOf": "service"}]})
@@ -177,7 +190,7 @@ class Rules(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
-        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-routes", "model-headings", "model-see", "model-abbreviations"}
+        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-threats", "model-routes", "model-headings", "model-see", "model-abbreviations"}
         self.assertEqual(set(cases) | elsewhere | FORM, set(rules.RULES), "every rule has a case here or in class Form")
 
 

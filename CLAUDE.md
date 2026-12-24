@@ -136,6 +136,7 @@ Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`,
 
 - `threats[].catalogueRefs` — the threat's entries in a named catalogue: `mitre-attack` by default, `capec` or `bsi-elementary` as well. The validator checks ATT&CK ids against `data/mitre-attack/enterprise-attack.json`
 - `threats[].status` — `mitigated`, `partially-mitigated` or `residual`; the last two need `reason`
+- `threats[].at` and `threats[].steps` — where the threat strikes (the id of a component, step or zone) and the steps against it. The website draws them as a layer over the map. SP-026 has them as a trial since December 2026; `model-threats` in `check_patterns.py` checks them
 - `controls[].functions` (`prevent`, `detect`, `respond`), `controls[].tier` (`basic`, `standard`, `advanced`) and `controls[].effort` (`low`, `medium`, `high`)
 - `content.preconditions[]` — the assumptions one by one, each `environment` or `building-block`; a building block names its pattern, and `removesThreats` names the threats it takes over. The validator checks both. `content.assumptions` stays as the prose version
 - `metadata.implementations[]` — places the pattern was built, from implementation reports on osa-data (the issue template of that name)

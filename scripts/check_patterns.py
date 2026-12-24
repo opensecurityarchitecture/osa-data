@@ -122,6 +122,7 @@ RULES = {
     "model-boundaries": "a step between two zones, unless it is from one person to another, names a control that proves who is calling and one that encrypts the link",
     "model-owners": "every control has one actor in the model who answers for it",
     "model-map": "the map gives every part one place, keeps each zone in a block of its own, has room for a part inside another's box, and one zone is the protected one",
+    "model-threats": "where one threat says what it strikes (at) and the steps against it (steps), they all do, with ids the model has, and each step carries one of the threat's controls",
     "model-routes": "each route the pattern names holds: every path of steps between its two places goes through the part it names",
     "model-headings": "a step's heading names the action and what it acts on, with no 'it' or 'them', and no 'the' or 'a' to begin",
     "model-see": "a step points to a pattern that is in use, other than its own",
@@ -340,6 +341,7 @@ def model_findings(pattern: dict) -> dict:
     found["model-owners"] |= {f"{n} actors answer for {cid}" for cid, n in owned.items() if n > 1}
     found["model-owners"] |= {f"{cid} is not listed" for cid in set(owned) - listed}
     found["model-map"] |= map_problems(model)
+    found["model-threats"] |= threat_problems(pattern)
     found["model-routes"] |= route_problems(model)
     found["model-headings"] |= {f"{f['id']}: {f['does']}" for f in model["flows"]
                                 if VAGUE.search(f.get("does", "")) or re.match(r"(?:The|A|An|And|Or|Then)\b", f.get("does", ""))}
@@ -398,6 +400,27 @@ def map_problems(model: dict) -> set:
         (top, bottom), (left, right) = ((min(v), max(v)) for v in zip(*at))
         problems |= {f"{part} stands in {zone}" for part, spots in places.items() if parts.get(part) != zone
                      for r, c in spots if top <= r <= bottom and left <= c <= right}
+    return problems
+
+
+def threat_problems(pattern: dict) -> set:
+    """What is wrong with where the threats strike, and with the steps against them. The website draws them over the map."""
+    model, threats = pattern["architecture"], pattern.get("threats", [])
+    if not any({"at", "steps"} & set(t) for t in threats):
+        return set()
+    flows = {f["id"]: set(f["controls"]) for f in model["flows"]}
+    places = {x["id"] for part in ("zones", "components", "flows") for x in model[part]}
+    problems = set()
+    for threat in threats:
+        name, steps, answers = threat.get("id", "no id"), threat.get("steps", []), set(threat.get("mitigatedBy", []))
+        if threat.get("at") not in places:
+            problems.add(f"{name}: strikes {threat.get('at', 'no place')}")
+        if not steps:
+            problems.add(f"{name}: no step against it")
+        problems |= {f"{name}: no step {s}" for s in steps if s not in flows}
+        problems |= {f"{name}: {s} has none of its controls" for s in steps if s in flows and not flows[s] & answers}
+        if [s for s in flows if s in steps] != [s for s in steps if s in flows]:
+            problems.add(f"{name}: its steps are out of order")
     return problems
 
 

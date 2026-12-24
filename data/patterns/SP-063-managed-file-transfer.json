@@ -4,7 +4,7 @@
   "slug": "managed-file-transfer",
   "title": "Managed File Transfer",
   "summary": "SFTP and AS2 exchange with partners, with signed and encrypted files",
-  "description": "Carries files such as payments, payroll and orders to and from partner organisations automatically, through one service that you run or rent. Each file is signed where it's made, encrypted for one partner and deleted when the receipt arrives. The transfer server holds encrypted files alone, and the keys are in a separate zone, so a breach of the server exposes little. Maps 38 NIST 800-53 controls to the steps where they act. Use it if your systems exchange files with banks, payroll providers, suppliers or customers.",
+  "description": "Carries files such as payments, payroll and orders to and from partner organisations automatically, through one service that you run or rent. Each file is signed where it's made, encrypted for one partner and deleted when the receipt arrives. The transfer server holds encrypted files alone, and the keys that open them are in a separate zone, so a breach of the server exposes little. Maps 38 NIST 800-53 controls to the steps where they act. Use it if your systems exchange files with banks, payroll providers, suppliers or customers.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-063",
   "metadata": {
     "release": "26.12",
@@ -297,7 +297,7 @@
         "from": "administrator",
         "to": "transfer-server",
         "does": "Give each partner one account",
-        "note": "SSH key or client certificate; own folder, listed addresses, no shell or tunnel",
+        "note": "SSH key, client certificate or AS2 signature; own folder; no shell or tunnel",
         "icon": "osa_id_card",
         "controls": [
           "AC-02",
@@ -347,7 +347,7 @@
         "from": "transfer-server",
         "to": "partner-system",
         "does": "Send to the verified partner",
-        "note": "SFTP or AS2; partner's host key or certificate pinned; a changed key stops it",
+        "note": "SFTP host key pinned; AS2 over HTTPS checks certificate and name; else stop",
         "icon": "osa_link",
         "controls": [
           "IA-09",
@@ -426,7 +426,7 @@
         "from": "business-system",
         "to": "business-system",
         "does": "Match the partner's receipt",
-        "note": "Hash, record count and control total equal; alert if none by the deadline",
+        "note": "Count and total equal in status file; AS2 hash checked; alert at the deadline",
         "icon": "osa_checklist",
         "controls": [
           "AU-10",
@@ -441,13 +441,13 @@
         "from": "transfer-server",
         "to": "transfer-server",
         "does": "Delete files after the receipt",
-        "note": "Deleted on receipt, 24 hours at most; file contents left out of backups",
+        "note": "Deleted on receipt or at the agreed limit, normally 24 hours; none in backups",
         "icon": "osa_disposal",
         "controls": [
           "SI-12",
           "CP-09"
         ],
-        "test": "List the files on the transfer server and in last night's backup. Expect none older than 24 hours, and none in the backup.",
+        "test": "List the files on the transfer server and in last night's backup. Expect none past its limit, and none in the backup.",
         "see": "SP-013"
       },
       {
@@ -526,20 +526,20 @@
   "content": {
     "description": "Every weekday, organisations send files to each other without anybody touching them. Payroll goes to the bank, orders go to suppliers, statements come back. A managed file transfer service does this on a schedule, for every partner, from one place. That makes it valuable to an attacker: one server faces the internet and holds files from everyone you deal with.\n\nCriminals have noticed. The CL0P group used unknown flaws in Accellion FTA in 2020 and 2021, in GoAnywhere MFT in early 2023 and in MOVEit Transfer from May 2023. It claimed about 130 victims in ten days from the GoAnywhere campaign. CISA's list of exploited flaws also has transfer products from Cleo, CrushFTP, Wing FTP and SolarWinds. Plan for a day when your product has a flaw that nobody can fix yet.\n\nThis pattern assumes that the transfer server will be breached, and gives it little worth taking. The server stores and forwards encrypted files. The keys that open them are in a separate checking zone. There, a file checker encrypts each outgoing file for one partner, and decrypts and inspects each incoming one. The checker opens every connection, so the transfer server has no route inward. Files are deleted when the partner's receipt arrives.\n\nThe second danger is a file that goes to the wrong place or says the wrong thing. The payroll system signs each file, so a change on the way shows. A partner's keys come into use after a call to a number in the contract and a second person's approval.\n\nThe design is the same if you rent the service. Your provider then runs the transfer zone, and you keep the checking zone and the keys. SP-019 covers people who share a file by hand. SP-030 covers partners who call an API.",
     "keyControlAreas": [
-      "Agree each exchange in writing (CA-03, SA-09): Write one page for each exchange before anybody connects. NIST SP 800-47 describes such agreements. Name the owner on each side, the data and its class, the direction, the format, the usual size and the deadline. Add two contacts for each side with telephone numbers, how fast each side reports a breach, and what happens to the data afterwards. Review the page once a year, and close the account when nobody will sign it. If you rent the service, the provider needs an agreement too. It covers where files are held, who can reach them and how you hear about a flaw.",
-      "Register the partner's keys (SC-12, IA-05, AC-05, CM-03, IA-02): A partner has up to three keys: one for its sign-in, one that identifies its server and one that encrypts files. A criminal who replaces any of them can take your files or pose as your partner. Send keys by any route, then compare the fingerprints by telephone, on a number taken from the agreement. Treat every message about a new key, address or server as a request to be checked, even from a contact you know. The key custodian enters the change and the service owner approves it, each with a second factor that resists phishing. Keep your own private keys in hardware, use a separate pair for each purpose, and run old and new keys side by side during a change.",
-      "Give each partner one account (AC-02, AC-03, AC-06, CM-07): Partners share nothing. Each has its own account, folder and key, and a list of the network addresses it calls from. It can upload to one folder and collect from another. Turn off the shell, port forwarding and every protocol the partner doesn't use, including plain FTP. Prefer keys and certificates to passwords. Disable an account that has carried no file for 90 days, and ask its owner why.",
-      "A transfer zone that holds only encrypted files (SC-07, SC-28, SC-13): Put the transfer server in its own network segment, built as SP-016 describes. It accepts connections from partners and from the checking zone, and starts connections to listed partners alone. If the product has a proxy of its own, put that in front as one more layer. A CrushFTP flaw that attackers used in July 2025 affected servers without that proxy. Encrypt the content of each file as well as the connection, and choose file names that give nothing away. An AS2 server decrypts the messages it receives, so a file inside needs its own encryption. OpenPGP does this, and RFC 9580 is its current standard. Some partners can't encrypt files. Encrypt theirs to your public key as they arrive, collect them within minutes, and record the exception in the agreement.",
+      "Agree each exchange in writing (CA-03, SA-09): Write one page for each exchange before anybody connects. NIST SP 800-47 describes such agreements. Name the owner on each side, the data and its class, the direction, the format, the usual size and the deadline. Add two contacts for each side with telephone numbers, how fast each side reports a breach, and what happens to the data afterwards. Agree that each side refuses an unsigned file. Review the page once a year, and close the account when nobody will sign it. If you rent the service, the provider needs an agreement too. It covers where files are held, who can reach them and how you hear about a flaw.",
+      "Register the partner's keys (SC-12, IA-05, AC-05, CM-03, IA-02): A partner has up to four keys: for its sign-in, its server, the files you encrypt to it and the signatures you check. A criminal who replaces any of them can take your files or pose as your partner. Send keys by any route, then compare the fingerprints by telephone, on a number taken from the agreement. Treat every message about a new key, address or server as a request to be checked, even from a contact you know. The key custodian enters the change and the service owner approves it, each with a second factor that resists phishing. Keep your own private keys in hardware, use a separate pair for each purpose, and run old and new keys side by side during a change.",
+      "Give each partner one account (AC-02, AC-03, AC-06, CM-07): Each partner has its own account, folder and key, and a list of the network addresses it calls from. It can upload to one folder and collect from another. Turn off the shell, port forwarding and every protocol the partner doesn't use, including plain FTP. Prefer keys and certificates to passwords. Disable an account that has carried no file for 90 days, and ask its owner why.",
+      "A transfer zone that holds only encrypted files (SC-07, SC-28, SC-13): Put the transfer server in its own network segment, built as SP-016 describes. It accepts connections from partners and from the checking zone, and starts connections to listed partners and the log platform alone. It keeps its own SSH, TLS and AS2 keys, so an attacker there can sign in to partners as you. If the product has a proxy of its own, put that in front. Encrypt the content of each file as well as the connection, and choose file names that give nothing away. An AS2 server decrypts the messages it receives, so a file inside needs its own encryption. OpenPGP does this, and RFC 9580 is its current standard. Agree SHA-256 and AES for AS2, because RFC 4130 recommends SHA-1. Some partners can't encrypt files. Encrypt theirs to your public key as they arrive, collect them within minutes, and record the exception in the agreement.",
       "Sign and hand over the file (AU-10, SI-07): The system that makes a file signs it, after its own approvals. The signature covers the content, the number of records and the control total, such as the sum of all payments. The file checker verifies it, and so can the bank. From then on, a changed account number breaks the signature, whoever changed it. Keep the signing key away from the people who run the transfer server.",
       "Encrypt for one partner (AC-04, SC-13): The file checker compares each file with the agreement: this system, this type, this class, this size, this partner. It holds anything else and tells the owner. It then encrypts the file with that partner's key alone. If the file later lands in another partner's folder, that partner can't open it.",
       "Send to the verified partner (IA-09, SC-08): SFTP runs over SSH, where your side has to know the partner's host key in advance. RFC 4251 warns that accepting an unknown key at the first connection leaves you open to somebody in the middle. Load the key from the register and stop when it differs. For AS2 over HTTPS, check the certificate and the name in it. Apply the same care in the other direction, and give partners your own fingerprints through the agreement.",
-      "Decrypt and inspect every file (SI-03, SI-10, SC-39, SI-07): A partner you trust can be breached, so its files get the same checks as a stranger's. The checker collects a file, verifies the signature, and decrypts it with a key that stays in the hardware. It looks at the real type of the content, scans it, and compares each field with the agreed schema. Refuse macros, archives inside archives and anything the agreement leaves out. The NCSC warns that a hostile file can attack the software that decrypts or reads it. So open each file in a container with no network, and delete the container afterwards.",
-      "Match the partner's receipt (AU-10, SI-07, SI-04): A transfer that ends without an error proves little. AS2 can return a signed receipt with a hash of what arrived, which shows that the partner's server has the file. A bank's status file goes further and says which payments it accepted. Receipts come in by the same route as any other file. The business system compares each one with what it sent, by hash, count and total. Give every file a number of its own, so that a file sent twice is processed once. When no receipt has come by the deadline, a person calls the partner.",
-      "Delete files after the receipt (SI-12, CP-09): A breach reaches the files that are on the server that day. Delete an outgoing file when its receipt arrives: the server sees an AS2 receipt itself, and the file checker gives the order for the rest. Delete an incoming file when the checker has it and the hash matches. Delete everything after 24 hours in any case. A file that is still waiting then is deleted too, and the business system sends it again from the original. Back up the server's settings, accounts and schedules, and leave the files out. The business system keeps the records that the law or an auditor asks for.",
-      "Report unusual transfers (SI-04, AU-02, AU-06, AU-09): Record every sign-in, transfer, refusal and change of setting, and send the records to SP-031's platform as they happen, over an encrypted connection. An attacker who owns the server will edit whatever stays on it. Look for a partner that signs in from a new place, a bulk read of the store, and a new administrator, key or schedule. A new file in the web folder deserves a call at night: CL0P put a web shell on MOVEit servers. Compare the server's list of transfers with the file checker's. A difference means that one of them is wrong.",
-      "Fix new flaws within hours (SI-02, SI-05, RA-05, CM-06): Take alerts from the vendor and from CISA's list of exploited flaws, and page somebody when your product appears. Block the attack within minutes and fix the flaw within hours, as SP-038 sets out. Where no fix exists, switch the server off and use the standby route. Keep the administration console on the administration network. In 2025 Fortra told GoAnywhere customers to take theirs off the internet at once. Scan the server from outside, and keep a test copy so that an urgent update can be tried first.",
-      "Isolate the transfer server (IR-04, IR-06, CP-10, SC-07): Close both directions, keep a copy of memory and disk, and use the file checker's records to list what the server held. If each file was encrypted, the list shows which partners need a warning and which files are safe. The administrator then rebuilds the server from a clean image and saved settings, and replaces its keys. If you rent the service, suspend your own keys and accounts there, and ask the provider for its records. Tell partners by telephone, and agree new fingerprints the same way as the first. SP-036 runs the incident and holds the legal deadlines for reporting it.",
-      "Switch to the standby route (CP-02, CP-04, SC-05): A flood, a crash or your own decision can stop the service on payday. In June 2026 CISA listed a flaw in SolarWinds Serv-U that lets a stranger crash it. Limit connections for each partner and at the network edge. For each file with a deadline, write down another way: the bank's own portal, a second service or an agreed delay. Keep two approvers on that route, because criminals like a hurried exception. Keep partners' telephone numbers and cut-off times on paper. Rehearse with a real partner on the schedule that SP-034 sets."
+      "Decrypt and inspect every file (SI-03, SI-10, SC-39, SI-07): A partner you trust can be breached, so its files get the same checks as a stranger's. The hardware unlocks a file's session key and never releases the private key. A container with no network then decrypts the file and verifies the signature inside. The checker looks at the real type of the content, scans it, and compares each field with the agreed schema. Refuse macros, archives inside archives and anything the agreement leaves out. The NCSC warns that a hostile file can attack the software that decrypts or reads it. So delete the container after each file.",
+      "Match the partner's receipt (AU-10, SI-07, SI-04): A transfer that ends without an error proves little. AS2 can return a signed receipt with a hash of what arrived, which shows that the partner's server has the file. A bank's status file goes further and says which payments it accepted. The transfer server compares the hash in an AS2 receipt, and the file checker verifies the signature on it. The business system compares the count and total in a status file. Give every file a number of its own, so that a file sent twice is processed once. When no receipt has come by the deadline, a person calls the partner.",
+      "Delete files after the receipt (SI-12, CP-09): A breach reaches the files that are on the server that day. Delete an outgoing file when its receipt arrives: the server sees an AS2 receipt itself, and the file checker gives the order for the rest. Delete an incoming file when the checker has it and the hash matches. Delete everything else after 24 hours, or after the longer limit that the agreement sets for a partner who is closed at weekends. Warn the owner before a waiting file is deleted. The business system can send an outgoing file again, and only the partner can resend an incoming one. Back up the server's settings, accounts and schedules, and leave the files out. The business system keeps the records that the law or an auditor asks for.",
+      "Report unusual transfers (SI-04, AU-02, AU-06, AU-09): Record every sign-in, transfer, refusal and change of setting, and send the records to SP-031's platform as they happen, over an encrypted connection. The file checker sends its own too. An attacker who owns the server will edit whatever stays on it. Look for a partner that signs in from a new place, a bulk read of the store, and a new administrator, key or schedule. A new file in the web folder deserves a call at night: CL0P put a web shell on MOVEit servers. Compare the server's list of transfers with the file checker's.",
+      "Fix new flaws within hours (SI-02, SI-05, RA-05, CM-06): Take alerts from the vendor and from CISA's list of exploited flaws, and page somebody when your product appears. Block the attack within minutes and fix the flaw within hours, as SP-038 sets out. Where no fix exists, switch the server off and use the standby route. Keep the administration console on the administration network. Scan the server from outside, and keep a test copy so that an urgent update can be tried first. Patch the file checker as fast.",
+      "Isolate the transfer server (IR-04, IR-06, CP-10, SC-07): Close both directions, keep a copy of memory and disk, and use the file checker's records to list what the server held. If each file was encrypted, the list shows which partners need a warning and which files could be read. The administrator then rebuilds the server from a clean image and saved settings, and replaces its keys. If you rent the service, suspend your own keys and accounts there, and ask the provider for its records. Telephone the partners, have them block the server's old keys, and agree new fingerprints the same way as the first. SP-036 runs the incident and holds the legal deadlines for reporting it.",
+      "Switch to the standby route (CP-02, CP-04, SC-05): A flood, a crash or your own decision can stop the service on payday. Limit connections for each partner and at the network edge. For each file with a deadline, write down another way: the bank's own portal, a second service or an agreed delay. Keep two approvers on that route, because criminals like a hurried exception. Keep partners' telephone numbers and cut-off times on paper. Rehearse with a real partner on the schedule that SP-034 sets."
     ],
     "assumptions": "An attacker may take full control of the transfer server, through a flaw that nobody knew about. A partner may be breached without knowing it. The business systems that make files are run to a good standard, because a file that is wrong before it's signed stays wrong. Most partners can use SFTP or AS2 and can encrypt a file. Each exchange has an owner in the business who knows what a normal file looks like.",
     "typicalChallenges": "Partners limit what you can do. Some support only passwords, some can't encrypt a file, and some change a server without telling anyone. Many exchanges are older than the people who run them, so finding an owner for each one takes longer than building the service. Vendors offer checking and encryption inside the transfer product itself, which is simpler to run and puts the keys where the attacker arrives. A checking zone of your own costs money and needs people who understand keys. Deleting files within a day worries teams who have used the server as an archive.",
@@ -604,12 +604,12 @@
     "Small Organisation Renting the Service": [
       "A provider runs the transfer server, and the contract names how fast it reports a breach",
       "A small job on the organisation's own server encrypts each file before it leaves",
-      "The private key stays in the cloud account's key service, out of the provider's reach",
+      "The private key stays in the cloud account's secrets store, out of the provider's reach",
       "The owner and the accountant approve each new partner together"
     ],
     "Developing Areas": [
-      "OpenSSH has used a key exchange that resists quantum computers by default since version 10.0, in April 2025. Ask your vendor and partners when theirs will. A file recorded on the network today could be opened later. SP-040 covers the move.",
-      "Since 11 September 2026, the EU's Cyber Resilience Act makes manufacturers report a flaw that attackers are using within 24 hours of learning about it. The report goes to the authorities. Ask your transfer vendor to tell you at the same time.",
+      "OpenSSH has used a key exchange that resists quantum computers by default since version 9.0, in April 2022. For OpenPGP files, RFC 9980 defined one in June 2026. Ask your vendor and partners when theirs will. A file recorded on the network today could be opened later. SP-040 covers the move.",
+      "Since 11 September 2026, the EU's Cyber Resilience Act makes manufacturers report a flaw that attackers are using within 24 hours of learning about it. The report goes to the authorities. The maker also has to tell affected users, so ask your transfer vendor how it will reach you.",
       "In the United States, Nacha's rules have asked every business that sends ACH payments to look for fraudulent ones since June 2026. A signed file with matched totals gives you part of the evidence.",
       "Banks in the euro area have had to offer a check of the payee's name against the account since October 2025. A business that sends payments as a package may opt out. Keep the check on, or check new payees before they enter the file."
     ]
@@ -688,7 +688,7 @@
     {
       "title": "OpenSSH release notes",
       "url": "https://www.openssh.com/releasenotes.html",
-      "note": "Version 10.0 made a quantum-resistant key exchange the default. April 2025."
+      "note": "Version 9.0 made a quantum-resistant key exchange the default in April 2022. Version 10.0 changed it to ML-KEM in April 2025."
     },
     {
       "title": "European Commission: Cyber Resilience Act, reporting obligations",
@@ -1192,7 +1192,7 @@
     {
       "id": "T-MFT-001",
       "name": "A flaw in the transfer product gives up every partner's files",
-      "description": "An attacker uses a flaw that nobody knew about, places a web shell on the transfer server and copies its store. The files there are encrypted, the keys are in another zone, and each file is deleted when its receipt arrives. The attacker finds ciphertext, and no more than a day of it.",
+      "description": "An attacker uses a flaw that nobody knew about, places a web shell on the transfer server and copies its store. The files there are encrypted, the keys are in another zone, and each file is deleted when its receipt arrives. The attacker finds ciphertext, and normally no more than a day of it.",
       "mitigatedBy": [
         "SC-28",
         "SC-13",
@@ -1201,7 +1201,8 @@
         "SI-02",
         "SI-05",
         "RA-05",
-        "IR-04"
+        "IR-04",
+        "SI-04"
       ],
       "status": "partially-mitigated",
       "reason": "Files from partners who can't encrypt can be read as they arrive. An attacker who stays collects more each day, and sees who trades with whom.",
@@ -1238,7 +1239,7 @@
     {
       "id": "T-MFT-003",
       "name": "A payment file is altered before it reaches the bank",
-      "description": "An intruder or an insider changes account numbers in a file that waits to be sent. The payment system signed the file with its count and total, so the file checker and the bank both see the change.",
+      "description": "An intruder or an insider changes account numbers in a file that waits to be sent. The payment system signed the file with its count and total. The file checker refuses a changed file, and so does a bank that checks the signature.",
       "mitigatedBy": [
         "AU-10",
         "SI-07",
@@ -1246,7 +1247,7 @@
         "SC-28"
       ],
       "status": "partially-mitigated",
-      "reason": "A payment that is false before the file is signed passes every check in this pattern.",
+      "reason": "A payment that is false before the file is signed passes every check. Anyone can encrypt a file to the bank's public key, so a bank that skips the signature check accepts a false one.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1277,7 +1278,7 @@
       "name": "A stolen partner key opens the partner's account",
       "description": "A criminal copies the private key from a partner's server and signs in with it. The account accepts listed addresses, uploads to one folder and collects from one other, where the files are encrypted. A forged upload fails the signature check, because the partner signs files with a different key.",
       "mitigatedBy": [
-        "IA-09",
+        "IA-05",
         "AC-02",
         "AC-03",
         "AC-06",
@@ -1328,14 +1329,15 @@
     {
       "id": "T-MFT-008",
       "name": "The transfer server becomes a route into the network",
-      "description": "An attacker on the transfer server looks for the next system. The checking zone starts every connection, so the server finds no open port inward. It can call listed partners alone, and runs nothing it doesn't need.",
+      "description": "An attacker on the transfer server looks for the next system. The checking zone starts every connection, so the server finds no open port inward. It can call listed partners and the log platform alone, and runs nothing it doesn't need.",
       "mitigatedBy": [
         "SC-07",
         "AC-04",
         "CM-07",
         "CM-06"
       ],
-      "status": "mitigated"
+      "status": "partially-mitigated",
+      "reason": "The file checker reads what the server answers, so a flaw in the checker's transfer client could still let an attacker through."
     },
     {
       "id": "T-MFT-009",
@@ -1352,10 +1354,9 @@
     {
       "id": "T-MFT-010",
       "name": "Old files stay on the server for years",
-      "description": "Nobody deletes delivered files, and the server becomes an archive that nobody protects as one. A later breach then reaches years of payroll. Deletion follows the receipt, with a limit of 24 hours, and backups leave the contents out.",
+      "description": "Nobody deletes delivered files, and the server becomes an archive that nobody protects as one. A later breach then reaches years of payroll. Deletion follows the receipt, with a limit that is normally 24 hours, and backups leave the contents out.",
       "mitigatedBy": [
         "SI-12",
-        "CP-09",
         "CA-03"
       ],
       "status": "mitigated"
@@ -1381,7 +1382,8 @@
         "SC-05",
         "CP-02",
         "CP-04",
-        "CP-10"
+        "CP-10",
+        "CP-09"
       ],
       "status": "partially-mitigated",
       "reason": "The standby route is slower, so it covers the files that matter most.",
@@ -1405,7 +1407,7 @@
         "AU-09"
       ],
       "status": "partially-mitigated",
-      "reason": "The key custodian and the service owner acting together could still approve a false partner."
+      "reason": "The key custodian and the service owner acting together could still approve a false partner. The key custodian also runs the file checker, where files are open."
     },
     {
       "id": "T-MFT-014",

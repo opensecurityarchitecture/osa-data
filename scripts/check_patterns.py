@@ -92,7 +92,7 @@ RULES = {
     "critical-is-a-minority": "at most half the controls are critical",
     "critical-has-threat": "every critical control mitigates a threat",
     "control-has-threat": "every control mitigates a threat",
-    "threat-id": "every threat has an id of its own, in the form T-XXX-001",
+    "threat-id": "every threat has an id of its own in the whole library, in the form T-XXX-001",
     "threat-described": "every threat has a description",
     "threat-has-two-controls": "every threat has at least two controls",
     "threat-controls-listed": "a threat names controls the pattern lists",
@@ -109,7 +109,7 @@ RULES = {
     "threat-status": "every threat says whether the pattern stops it (status)",
     "related-boundaries": "relatedPatternBoundaries says for each related pattern, and for no other, where the hand-over is",
     "format": "a pattern that uses a field of a later format says so in formatVersion (docs/pattern-format.md)",
-    "threat-stops": "where one threat says what stops it (stoppedBy), they all do: each set takes its controls from mitigatedBy, none holds another, and a mitigated threat has at least one",
+    "threat-stops": "from format 1.1 on, every threat says what stops it (stoppedBy): each set takes its controls from mitigatedBy, none holds another, and a mitigated threat has at least one",
     "part-types": "where one part names its type, they all do, unless a part's own pieces have types; and every type is in data/part-types.json, or `own` for a part no other pattern has",
     "patterns-in-use": "the pattern names no archived pattern",
     "plain-words": "the text leaves out dashes and the words OSA avoids",
@@ -380,7 +380,7 @@ def graph_findings(pattern: dict) -> dict:
     if typed:
         found["part-types"] = {f"{c['id']} has no type" for c in parts if c["id"] not in typed | whole}
         found["part-types"] |= {c["type"] for c in parts if "type" in c} - part_types()
-    if stopped:
+    if stopped or pattern.get("formatVersion", "1.0") != "1.0":
         found["threat-stops"] = {f"{t['id']} does not say" for t in threats if "stoppedBy" not in t}
         for t in stopped:
             found["threat-stops"] |= stop_problems(t)
@@ -613,10 +613,19 @@ def number_problems(ids, reserved: dict) -> list:
             "remove the line. If not, take the next free number" for pid in sorted(set(ids) & set(reserved))]
 
 
+def shared_threats(patterns: dict) -> list:
+    """The threat ids that two patterns use, so that an id names one threat wherever it is quoted."""
+    users = collections.defaultdict(list)
+    for pid, pattern in patterns.items():
+        for threat in pattern.get("threats", []):
+            users[threat["id"]].append(pid)
+    return [f"{', '.join(pids)}: all use {tid}. Give each pattern letters of its own" for tid, pids in sorted(users.items()) if len(set(pids)) > 1]
+
+
 def check() -> list:
     new, fixed = compare(scan(), read_record())
     reserved = json.loads(RESERVED.read_text(encoding="utf-8"))["numbers"]
-    return new + fixed + number_problems((path.name[:6] for path in PATTERNS.glob("SP-*.json")), reserved)
+    return new + fixed + shared_threats(load_patterns()) + number_problems((path.name[:6] for path in PATTERNS.glob("SP-*.json")), reserved)
 
 
 def prune() -> int:

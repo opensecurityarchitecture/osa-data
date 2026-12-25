@@ -136,7 +136,7 @@ A new pattern is a draft. It leaves draft when `metadata.reviewers` names a pers
 - `content.keyControlAreas[]` — key areas with inline NIST references
 - `examples{}`, `references[]`, `relatedPatterns[]`
 
-Fields of format 1.1 (December 2026, `docs/pattern-format.md`), which join a pattern to the others in one graph. Every pattern has the first two. SP-026, SP-029 and SP-057 have the third, and the rest follow in batches. A new pattern starts with all three:
+Fields of format 1.1 (December 2026, `docs/pattern-format.md`), which join a pattern to the others in one graph. Every pattern has all three, and a new pattern starts with them:
 
 - `formatVersion` — `1.1`. A file without it follows 1.0
 - `architecture.components[].type` — what kind of part this is, from `data/part-types.json`, the same in every pattern, or `own` for a part no other pattern has. When a second pattern needs that part, add a type and give it to both

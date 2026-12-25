@@ -45,7 +45,7 @@ A proof is about the model. The real system has facts the model takes as given: 
 
 ## What the format adds for it
 
-Version 1.1 of the [pattern format](pattern-format.md) records three facts the graph lacked. Every pattern says what type its parts are. SP-026, SP-029 and SP-057 say which controls stop each threat, and the rest follow in batches. Until then the question answers "not yet" for them and says what is missing.
+Version 1.1 of the [pattern format](pattern-format.md) records three facts the graph lacked. Every pattern has all three since 25 December 2026.
 
 | Fact | Question it answers | Command |
 |---|---|---|
@@ -56,17 +56,17 @@ Version 1.1 of the [pattern format](pattern-format.md) records three facts the g
 
 `fewest` and `enough` ask different things. The first takes one control that acts against each threat. The second takes whole sets, each of which stops one.
 
-## What the trial showed
+## What the ratings showed
 
-Two AI raters each read all 45 threats of the three patterns, without seeing the other's answers. They agreed on 41 of them. The patterns' own text settled the rest. Both raters are the same model, so the agreement shows that the rules are clear. Whether an answer is right still takes a person who knows the subject.
+Two AI raters each read all 892 threats of the 57 patterns, without seeing the other's answers. They agreed on 837 of them. The patterns' own text settled the rest. Both raters are the same model, so the agreement shows that the rules are clear. Whether an answer is right still takes a person who knows the subject.
 
-- 12 of the 45 threats have a set of controls that stops them. For the other 33, the controls stop some of it, find it or limit the damage.
-- Each of the 12 has one set only. If one control in that set fails, the rest of the list finds the attack or limits the damage, and nothing else stops it.
-- Four threats were marked `mitigated` and had nothing that stops them. They now say what remains, and a rule keeps it so. Russell judged the fourth, a mishandled response to a breach: a plan and exercises reduce the harm, and nothing stops it.
+- 195 of the 892 threats have a set of controls that stops them. For the other 697, the controls stop some of it, find it or limit the damage.
+- 185 of the 195 have one set only. If one control in that set fails, the rest of the list finds the attack or limits the damage, and nothing else stops it. Ten have a second set.
+- SC-07, IA-02 and SC-12 are in the most sets: the boundary, the sign-in and the keys.
+- 52 threats were marked `mitigated` and had nothing that stops them. They now say what remains, and a rule keeps it so. Russell judged one of them, a mishandled response to a breach: a plan and exercises reduce the harm, and nothing stops it.
 - A fourth field, for the reason one pattern names another, was tried and dropped. The preconditions already hold 208 such links, across every pattern.
 - SP-026 asks for a second factor and shows no sign-in service, so `fails` can't tell what a sign-in outage does to it.
 
 ## What comes next
 
-1. The other patterns get their sets in batches. Two raters read each threat separately, and a third settles the differences.
-2. The next gap is already in sight: what depends on what. `fails` counts the steps at the part that failed, and at anything that runs on it. What later steps then lose is unknown, because the steps have an order and nothing says which one depends on which. In the same way, SP-056 says in its text that most services depend on the company sign-in, and its model has no link between them. Proof needs those links.
+The next gap is in sight: what depends on what. `fails` counts the steps at the part that failed, and at anything that runs on it. What later steps then lose is unknown, because the steps have an order and nothing says which one depends on which. In the same way, SP-056 says in its text that most services depend on the company sign-in, and its model has no link between them. Proof needs those links.

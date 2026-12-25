@@ -92,7 +92,7 @@ RULES = {
     "critical-is-a-minority": "at most half the controls are critical",
     "critical-has-threat": "every critical control mitigates a threat",
     "control-has-threat": "every control mitigates a threat",
-    "threat-id": "every threat has an id of its own, in the form T-XXX-001",
+    "threat-id": "every threat has an id of its own in the whole library, in the form T-XXX-001",
     "threat-described": "every threat has a description",
     "threat-has-two-controls": "every threat has at least two controls",
     "threat-controls-listed": "a threat names controls the pattern lists",
@@ -613,10 +613,19 @@ def number_problems(ids, reserved: dict) -> list:
             "remove the line. If not, take the next free number" for pid in sorted(set(ids) & set(reserved))]
 
 
+def shared_threats(patterns: dict) -> list:
+    """The threat ids that two patterns use, so that an id names one threat wherever it is quoted."""
+    users = collections.defaultdict(list)
+    for pid, pattern in patterns.items():
+        for threat in pattern.get("threats", []):
+            users[threat["id"]].append(pid)
+    return [f"{', '.join(pids)}: all use {tid}. Give each pattern letters of its own" for tid, pids in sorted(users.items()) if len(set(pids)) > 1]
+
+
 def check() -> list:
     new, fixed = compare(scan(), read_record())
     reserved = json.loads(RESERVED.read_text(encoding="utf-8"))["numbers"]
-    return new + fixed + number_problems((path.name[:6] for path in PATTERNS.glob("SP-*.json")), reserved)
+    return new + fixed + shared_threats(load_patterns()) + number_problems((path.name[:6] for path in PATTERNS.glob("SP-*.json")), reserved)
 
 
 def prune() -> int:

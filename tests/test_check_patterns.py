@@ -94,6 +94,11 @@ class Rules(unittest.TestCase):
         self.assertEqual(found("Safety system"), {"tester stands in Safety system"})
         self.assertEqual(found("User zone"), set())
 
+    def test_a_threat_id_belongs_to_one_pattern(self):
+        one, two = {"threats": [{"id": "T-ONE-001"}, {"id": "T-ONE-002"}]}, {"threats": [{"id": "T-ONE-002"}]}
+        self.assertEqual(rules.shared_threats({"SP-901": one}), [])
+        self.assertEqual(rules.shared_threats({"SP-901": one, "SP-902": two}), ["SP-901, SP-902: all use T-ONE-002. Give each pattern letters of its own"])
+
     def test_a_part_stands_inside_its_whole(self):
         caller, service, owner = MODEL["components"]
 

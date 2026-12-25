@@ -11,7 +11,7 @@ Three optional additions join each pattern to the others in one graph. [pattern-
 | Field | Where | What it says |
 |---|---|---|
 | `formatVersion` | The pattern | The version this file follows |
-| `type` | A component other than a person | What kind of part this is, from `data/part-types.json`. A sign-in service is `sign-in-service` in every pattern, whatever its name there |
+| `type` | A component other than a person | What kind of part this is, from `data/part-types.json`. A sign-in service is `sign-in-service` in every pattern, whatever its name there. A type is one that two patterns or more share. A part that only its own pattern has is `own` |
 | `stoppedBy` | A threat | The sets of controls that each stop the threat alone. Every control in a set is needed, and each set is another way to do it |
 
 ### How to write `stoppedBy`

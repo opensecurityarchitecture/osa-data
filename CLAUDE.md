@@ -136,10 +136,10 @@ A new pattern is a draft. It leaves draft when `metadata.reviewers` names a pers
 - `content.keyControlAreas[]` — key areas with inline NIST references
 - `examples{}`, `references[]`, `relatedPatterns[]`
 
-Fields of format 1.1 (December 2026, `docs/pattern-format.md`), which join a pattern to the others in one graph. SP-026, SP-029 and SP-057 have them as a trial, and a new pattern starts with them:
+Fields of format 1.1 (December 2026, `docs/pattern-format.md`), which join a pattern to the others in one graph. Every pattern has the first two. SP-026, SP-029 and SP-057 have the third, and the rest follow in batches. A new pattern starts with all three:
 
 - `formatVersion` — `1.1`. A file without it follows 1.0
-- `architecture.components[].type` — what kind of part this is, from `data/part-types.json`, the same in every pattern. Add a type there when a pattern needs one
+- `architecture.components[].type` — what kind of part this is, from `data/part-types.json`, the same in every pattern, or `own` for a part no other pattern has. When a second pattern needs that part, add a type and give it to both
 - `threats[].stoppedBy` — the sets of controls that each stop the threat alone. An empty list says none does, and a `mitigated` threat has at least one
 
 Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`, November 2026). Every pattern has had them since December 2026, apart from `implementations`, which waits for the first report:

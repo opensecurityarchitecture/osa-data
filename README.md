@@ -10,7 +10,7 @@ Each pattern names the controls that matter for a kind of system, says which are
 
 ## What's here
 
-- **63 pattern files** in `data/patterns/`: SP-000 to SP-054, SP-056 to SP-062 and SP-999. SP-000 is the style reference and SP-999 is a rendering test.
+- **64 pattern files** in `data/patterns/`: SP-000 to SP-054, SP-056 to SP-063 and SP-999. SP-000 is the guide to writing a pattern and SP-999 is a rendering test.
 - **317 controls** in `data/controls/`: NIST SP 800-53 Rev 5, across 20 families. That is all 300 controls of Release 5.2.0 and the 17 withdrawn ones that OSA's older patterns still name. Each control file lists its clauses in every framework under `compliance_mappings`, and NIST's enhancements of the control under `enhancements`, each with its statement and baselines. Frameworks are mapped to the controls, not to the enhancements. The 17 controls NIST has withdrawn are marked `withdrawn`, with the controls they moved into under `incorporated_into`. NIST's Rev 4 catalogue already lists 15 of them as withdrawn, and Rev 5 withdrew AU-15 and SC-19.
 - **122 framework coverage files** in `data/framework-coverage/`. For each clause of a framework: the controls that address it, a coverage estimate, the rationale and the gaps.
 - **NIST's own text** in `data/nist/sp800-53-rev5.json`: every control and enhancement of SP 800-53 Release 5.2.0 with its name, statement, discussion, related controls and baselines, built from NIST's published files.
@@ -137,7 +137,7 @@ Claude Code keeps the copy a person installed until the plugin's version changes
 
 ## Contributing
 
-Corrections to patterns and mappings are welcome, and so are new framework mappings. Please open an issue first for anything large. To ask for a framework, use the framework request template. Problems with the website can be reported here too.
+Corrections to patterns and mappings are welcome, and so are new patterns and framework mappings. To write a pattern, start with the [Pattern Style Guide](https://www.opensecurityarchitecture.org/patterns/sp-000/), which says what a pattern holds, how to word it and how to send it. Please open an issue first for anything large. To ask for a framework, use the framework request template. Problems with the website can be reported here too.
 
 A new framework mapping needs three things:
 

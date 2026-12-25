@@ -33,7 +33,7 @@ LINKS = {
     "then": "a step comes before the next one in the pattern's order",
     "uses": "a pattern lists a control, or a step carries it out",
     "critical": "a control is critical in a pattern",
-    "covers": "a step is covered in depth by another pattern",
+    "covered-by": "a step is covered in depth by another pattern",
     "related": "a pattern names another as related",
     "names": "a threat names a control that acts against it",
     "is": "a threat is an example of an attack technique",
@@ -167,7 +167,7 @@ def _links_of_step(g, pid, f):
     for control in f["controls"]:
         g.link(here, "uses", control)
     if "see" in f:
-        g.link(here, "covers", f["see"])
+        g.link(here, "covered-by", f["see"])
 
 
 def _links_of_threat(g, here, t, places):

@@ -2,7 +2,7 @@
 """Every pattern as part of one graph, and the questions it answers.
 
     python3 scripts/pattern_graph.py                      what the graph holds
-    python3 scripts/pattern_graph.py --out graph.json     write it, for any other program
+    python3 scripts/pattern_graph.py json > graph.json    print it, for any other program
     python3 scripts/pattern_graph.py ask reach T1078 nis2
     python3 scripts/pattern_graph.py ask                  the questions, with what each takes
 
@@ -105,13 +105,6 @@ def from_files(patterns, controls):
 
 def _pattern(g, p):
     pid, model = p["id"], p["architecture"]
-    here = lambda id: f"{pid}/{id}"
-    step = lambda id: f"{pid}/step/{id}"
-
-    def has(id, type, name, **more):
-        g.add(id, type, name, pattern=pid, **more)
-        g.link(pid, "has", id)
-
     for c in p["controls"]:
         g.link(pid, "uses", c["id"])
         if c.get("emphasis") == "critical":
@@ -119,45 +112,74 @@ def _pattern(g, p):
     for other in p.get("relatedPatterns", []):
         g.link(pid, "related", other)
     for z in model["zones"]:
-        has(f"{pid}/zone/{z['id']}", "zone", z["name"], protected=bool(z.get("protected")))
+        _has(g, pid, _zone(pid, z["id"]), "zone", z["name"], protected=bool(z.get("protected")))
     for c in model["components"]:
-        has(here(c["id"]), "part", c["name"], kind=c["kind"])
+        _has(g, pid, _part(pid, c["id"]), "part", c["name"], kind=c["kind"])
     for c in model["components"]:
-        g.link(here(c["id"]), "in", f"{pid}/zone/{c['zone']}")
-        for field, kind in (("partOf", "part-of"), ("runsOn", "runs-on")):
-            if field in c:
-                g.link(here(c["id"]), kind, here(c[field]))
-        if "role" in c:
-            g.add(f"role/{c['role']}", "role", c["role"].replace("-", " "))
-            g.link(here(c["id"]), "plays", f"role/{c['role']}")
-        for control in c.get("answersFor", []):
-            g.link(here(c["id"]), "answers-for", control)
-    before = None
+        _links_of_part(g, pid, c)
     for f in model["flows"]:
-        has(step(f["id"]), "step", f["does"])
-        g.link(step(f["id"]), "from", here(f["from"]))
-        g.link(step(f["id"]), "to", here(f["to"]))
-        for control in f["controls"]:
-            g.link(step(f["id"]), "uses", control)
-        if "see" in f:
-            g.link(step(f["id"]), "covers", f["see"])
-        if before:
-            g.link(before, "then", step(f["id"]))
-        before = step(f["id"])
-    places = {c["id"]: here(c["id"]) for c in model["components"]}
-    places.update({f["id"]: step(f["id"]) for f in model["flows"] if f["id"] not in places})
-    places.update({z["id"]: f"{pid}/zone/{z['id']}" for z in model["zones"] if z["id"] not in places})
+        _has(g, pid, _step(pid, f["id"]), "step", f["does"])
+        _links_of_step(g, pid, f)
+    for a, b in zip(model["flows"], model["flows"][1:]):
+        g.link(_step(pid, a["id"]), "then", _step(pid, b["id"]))
+    places = {}
+    for things, named in ((model["zones"], _zone), (model["flows"], _step), (model["components"], _part)):
+        places.update({x["id"]: named(pid, x["id"]) for x in things})
     for t in p.get("threats", []):
-        has(here(t["id"]), "threat", t["name"], status=t.get("status"))
-        for control in t.get("mitigatedBy", []):
-            g.link(here(t["id"]), "names", control)
-        if "at" in t:
-            g.link(here(t["id"]), "strikes", places[t["at"]])
-        for ref in t.get("catalogueRefs", []):
-            # ATT&CK's own ids stand alone, as the site uses them. Another catalogue's name goes in front
-            technique = ref["id"] if ref["catalogue"] == "mitre-attack" else f"{ref['catalogue']}/{ref['id']}"
-            g.add(technique, "technique", ref["id"], catalogue=ref["catalogue"])
-            g.link(here(t["id"]), "is", technique)
+        _has(g, pid, _part(pid, t["id"]), "threat", t["name"], status=t.get("status"))
+        _links_of_threat(g, _part(pid, t["id"]), t, places)
+
+
+def _part(pattern, id):
+    return f"{pattern}/{id}"
+
+
+def _step(pattern, id):
+    return f"{pattern}/step/{id}"
+
+
+def _zone(pattern, id):
+    return f"{pattern}/zone/{id}"
+
+
+def _has(g, pattern, id, type, name, **more):
+    g.add(id, type, name, pattern=pattern, **more)
+    g.link(pattern, "has", id)
+
+
+def _links_of_part(g, pid, c):
+    here = _part(pid, c["id"])
+    g.link(here, "in", _zone(pid, c["zone"]))
+    for field, kind in (("partOf", "part-of"), ("runsOn", "runs-on")):
+        if field in c:
+            g.link(here, kind, _part(pid, c[field]))
+    if "role" in c:
+        g.add(f"role/{c['role']}", "role", c["role"].replace("-", " "))
+        g.link(here, "plays", f"role/{c['role']}")
+    for control in c.get("answersFor", []):
+        g.link(here, "answers-for", control)
+
+
+def _links_of_step(g, pid, f):
+    here = _step(pid, f["id"])
+    g.link(here, "from", _part(pid, f["from"]))
+    g.link(here, "to", _part(pid, f["to"]))
+    for control in f["controls"]:
+        g.link(here, "uses", control)
+    if "see" in f:
+        g.link(here, "covers", f["see"])
+
+
+def _links_of_threat(g, here, t, places):
+    for control in t.get("mitigatedBy", []):
+        g.link(here, "names", control)
+    if "at" in t:
+        g.link(here, "strikes", places[t["at"]])
+    for ref in t.get("catalogueRefs", []):
+        # ATT&CK's own ids stand alone, as the site uses them. Another catalogue's name goes in front
+        technique = ref["id"] if ref["catalogue"] == "mitre-attack" else f"{ref['catalogue']}/{ref['id']}"
+        g.add(technique, "technique", ref["id"], catalogue=ref["catalogue"])
+        g.link(here, "is", technique)
 
 
 # The questions. Each takes the graph first and answers with plain lists and dicts.
@@ -224,20 +246,22 @@ def _least(sets):
 
 def only_through(g, pattern, part):
     """What the pattern's other parts reach only through this one: the parts that lose every path when it is out."""
-    here, start = f"{pattern}/{part}", collections.defaultdict(set)
+    here, after = _part(pattern, part), collections.defaultdict(set)
     for s in g.out(pattern, "has"):
         if g.nodes[s]["type"] == "step":
-            start[g.out(s, "from")[0]].add(g.out(s, "to")[0])
+            after[g.out(s, "from")[0]].add(g.out(s, "to")[0])
+    lost = {a: sorted(_reached(after, a) - _reached(after, a, here) - {here}) for a in sorted(after) if a != here}
+    return {a: b for a, b in lost.items() if b}
 
-    def reached(a, without=None):
-        seen, todo = {a}, [a]
-        while todo:
-            for b in start[todo.pop()] - seen - {without}:
-                seen.add(b)
-                todo.append(b)
-        return seen - {a}
-    lost = {a: sorted(reached(a) - reached(a, here) - {here}) for a in list(start) if a != here}
-    return {a: b for a, b in sorted(lost.items()) if b}
+
+def _reached(after, start, without=None):
+    """Everything a path of steps leads to, leaving one part out."""
+    seen, todo = {start}, [start]
+    while todo:
+        new = after.get(todo.pop(), set()) - seen - {without}
+        seen |= new
+        todo += new
+    return seen - {start}
 
 
 def shared(g, *patterns):
@@ -303,9 +327,10 @@ def main(argv):
         except NotYet as gap:
             print(f"Not yet: {gap}.")
         return 0
-    if argv[:1] == ["--out"] and len(argv) == 2:
-        pathlib.Path(argv[1]).write_text(json.dumps(written(g), ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    elif argv:
+    if argv == ["json"]:
+        print(json.dumps(written(g), ensure_ascii=False, separators=(",", ":")))
+        return 0
+    if argv:
         print(__doc__)
         return 2
     for what, count in (("nodes", collections.Counter(n["type"] for n in g.nodes.values())), ("links", collections.Counter(k for _, k, _ in g.links))):

@@ -64,7 +64,7 @@ skills/                   # skill files for AI agents, and the plugin manifest t
 .claude-plugin/           # marketplace file, which offers the skills to Claude Code as a plugin
 ```
 
-The patterns are one graph, and each pattern is a view onto it. `python3 scripts/pattern_graph.py ask` lists the questions it answers, and `--out graph.json` writes it as plain nodes and links for any other program. `docs/pattern-graph.md` says where this leads.
+The patterns are one graph, and each pattern is a view onto it. `python3 scripts/pattern_graph.py ask` lists the questions it answers, and `json` prints it as plain nodes and links for any other program. `docs/pattern-graph.md` says where this leads.
 
 The one-off scripts that built the first mappings and diagrams, from January to March 2026, left `scripts/` in October 2026. They are in the history of that folder.
 

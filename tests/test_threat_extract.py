@@ -654,10 +654,35 @@ class Parts(unittest.TestCase):
             ("SAP", "NetWeaver"): "enterprise", ("VMware", "vCenter Server"): "enterprise", ("Microsoft", "SharePoint"): "enterprise",
             ("Microsoft", "Windows"): "os", ("Apple", "Multiple Products"): "os", ("Google", "Chromium V8"): "os",
             ("Siemens", "SIMATIC"): "ot", ("Hikvision", "Multiple Cameras"): "ot",
+            ("Apple", "iOS and iPadOS"): "os", ("Cisco", "IOS and IOS XE"): "edge", ("Samba", "Samba"): "os",
+            ("SolarWinds", "Web Help Desk"): "enterprise", ("SolarView", "Compact"): "ot", ("Samsung", "MagicINFO 9 Server"): "enterprise",
+            ("Edimax", "IC-7100 IP Camera"): "ot", ("D-Link", "DIR-859 Router"): "edge", ("Aviatrix", "Controllers"): "edge",
+            ("Wing FTP Server", "Wing FTP Server"): "enterprise", ("Craft CMS", "Craft CMS"): "web",
             ("Acme", "Widget"): "other",
         }
         for (vendor, product), want in examples.items():
             self.assertEqual(t.exposure_class(rules, vendor, product), want, "%s %s" % (vendor, product))
+
+    def test_keywords_match_whole_words(self):
+        """A keyword found inside another word sorted these wrongly until 25 December 2026:
+        'ics' in Graphics and Analytics, 'ray' in Liferay, 'ios' in Nagios, 'solar' in Solaris."""
+        rules = t.load_exposure_rules()
+        for (vendor, product), want in {
+            ("Arm", "Mali Graphics Processing Unit (GPU)"): "os", ("Hitachi Vantara", "Pentaho Business Analytics (BA) Server"): "enterprise",
+            ("Liferay", "Portal and DXP"): "web", ("Nagios", "Nagios XI"): "web", ("Oracle", "Solaris"): "enterprise", ("MariaDB", "MariaDB"): "devai",
+        }.items():
+            self.assertEqual(t.exposure_class(rules, vendor, product), want, "%s %s" % (vendor, product))
+
+    def test_industry_keywords(self):
+        """Hospitality is not a hospital, a tool is not a utility, and finance is also written 'financial, energy'."""
+        rules = json.loads((t.CURATED / "sector-rules.json").read_text(encoding="utf-8"))
+        described = {
+            "G0001": "Targeted the hospitality and retail sectors.", "G0002": "Encrypted the files of hospitals.",
+            "G0003": "Known for novel malware families and utilities.", "G0004": "Targeted companies in the utilities industries.",
+            "G0005": "Targeted the financial, energy and mining sectors.", "G0006": "Acts for financial gain.",
+        }
+        found = {s["id"]: [g["id"] for g in s["groups"]] for s in t.groups_by_sector(rules, described)}
+        self.assertEqual(found, {"fs": ["G0005"], "energy": ["G0004", "G0005"], "health": ["G0002"], "retail": ["G0001"]})
 
 
 if __name__ == "__main__":

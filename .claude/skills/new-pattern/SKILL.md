@@ -42,6 +42,7 @@ Write it before the prose. It shows which controls do the work, and which steps 
 - Tell one story in order: set up, use, operate, respond. Follow the traffic: a step runs along the route its traffic takes, and an answer comes back through the part in between.
 - `does` is the bold line. Any manager understands it: "Send the payment", "Isolate the card systems". `note` is the technical line, for a practitioner: "TLS 1.2+ with certificate check; schema, amount and order ID validated".
 - `test` is something a person can try, then "Expect ...". It has to be able to fail.
+- Name a zone that holds a person for a place or a group: "User zone", "Response team". A zone named for systems or tools holds parts alone. An outside tester or supplier stands in a zone outside yours.
 - A step between two zones names a control that proves who is calling and one that encrypts the link. Both must be true of that step. If they aren't, the design is wrong, so change the design.
 - A check made outside the system, such as a telephone call to a partner, is no step of its own. Draw what follows it, and put the call in that step's `note`.
 - An actor's description says what that person is accountable for, in one exact sentence.

@@ -126,6 +126,7 @@ RULES = {
     "model-has-critical": "every critical control acts at a step of the model",
     "model-boundaries": "a step between two zones, unless it is from one person to another, names a control that proves who is calling and one that encrypts the link",
     "model-owners": "every control has one actor in the model who answers for it",
+    "model-people": "a zone that holds a person is named for a place or a group, such as User zone, and not for systems or tools",
     "model-map": "the map gives every part one place, keeps each zone in a block of its own, has room for a part inside another's box, and one zone is the protected one",
     "model-threats": "where one threat says what it strikes (at) and the steps against it (steps), they all do, with ids the model has, and each step carries one of the threat's controls",
     "model-routes": "each route the pattern names holds: every path of steps between its two places goes through the part it names",
@@ -352,6 +353,7 @@ def model_findings(pattern: dict) -> dict:
     found["model-owners"] |= {f"nobody answers for {cid}" for cid in listed - set(owned)}
     found["model-owners"] |= {f"{n} actors answer for {cid}" for cid, n in owned.items() if n > 1}
     found["model-owners"] |= {f"{cid} is not listed" for cid in set(owned) - listed}
+    found["model-people"] |= people_among_systems(model)
     found["model-map"] |= map_problems(model)
     found["model-threats"] |= threat_problems(pattern)
     found["model-routes"] |= route_problems(model)
@@ -394,6 +396,12 @@ def stop_problems(threat: dict) -> set:
     if threat.get("status") == "mitigated" and not ways:
         problems.add(f"{threat['id']}: mitigated, and nothing stops it")
     return problems
+
+
+def people_among_systems(model: dict) -> set:
+    """The people in a zone whose name says it holds systems or tools."""
+    things = {z["id"]: z["name"] for z in model["zones"] if re.search(r"\b(?:systems?|tools?)\b", z.get("name", ""), re.I)}
+    return {f"{c['id']} stands in {things[c['zone']]}" for c in model["components"] if "role" in c and c["zone"] in things}
 
 
 def link_problems(model: dict) -> set:

@@ -49,6 +49,39 @@ def load_schema(schema_path: Path) -> dict:
         return json.load(f)
 
 
+def number_faults(register: dict, coverage: dict) -> list:
+    """Each framework has one permanent number. `register` is `numbers` in data/framework-numbers.json,
+    `coverage` gives the framework_id and framework_number of each coverage file."""
+    problems = []
+    expected = [f"FM-{n:03d}" for n in range(1, len(register) + 1)]
+    if list(register) != expected:
+        odd = next((f"{have} where {want} belongs" for have, want in zip(register, expected) if have != want), "")
+        problems.append(f"framework-numbers.json: the numbers must run from FM-001 in order, with none left out ({odd})")
+    holders = {}
+    for number, entry in register.items():
+        framework = entry.get("framework_id")
+        if framework in holders:
+            problems.append(f"framework-numbers.json: {framework} has two numbers, {holders[framework]} and {number}")
+        holders[framework] = number
+        if entry.get("retired"):
+            if framework in coverage:
+                problems.append(f"framework-numbers.json: {number} is retired, but {framework} has a coverage file")
+            missing = [field for field in ("name", "replaced_by", "note") if not entry.get(field)]
+            if missing:
+                problems.append(f"framework-numbers.json: {number} is retired and needs {', '.join(missing)}")
+            elif register.get(entry["replaced_by"], {"retired": True}).get("retired"):
+                problems.append(f"framework-numbers.json: {number} is replaced by {entry['replaced_by']}, which is not a number in use")
+        elif framework not in coverage:
+            problems.append(f"framework-numbers.json: {number} is for {framework}, which has no coverage file. "
+                            f"If OSA has retired the mapping, keep the number and give it `retired`, `name`, `replaced_by` and `note`")
+    for framework, number in coverage.items():
+        if framework not in holders:
+            problems.append(f"{framework}: no number in framework-numbers.json. The next free one is FM-{len(register) + 1:03d}")
+        elif holders[framework] != number:
+            problems.append(f"{framework}: its coverage file says {number}, framework-numbers.json says {holders[framework]}")
+    return problems
+
+
 def consistency_checks() -> list:
     """Things written in two places must agree. Each check here caught a real slip
     (1 November 2026): a pattern title that differed from the manifest's, manifest
@@ -119,6 +152,11 @@ def consistency_checks() -> list:
             for tid in pre.get("removesThreats", []):
                 if tid not in threat_ids:
                     problems.append(f"{entry['id']}: a precondition removes threat {tid}, which the pattern does not list")
+
+    # Each framework's permanent number: in its coverage file and in the register
+    numbered = [json.load(open(p, encoding="utf-8")) for p in sorted((DATA_DIR / "framework-coverage").glob("*.json"))]
+    problems += number_faults(json.load(open(DATA_DIR / "framework-numbers.json", encoding="utf-8"))["numbers"],
+                              {c.get("framework_id"): c.get("framework_number") for c in numbered})
 
     # Each mapping: the coverage file's pairs and the control files' pairs are the same
     control_manifest = json.load(open(DATA_DIR / "controls" / MANIFEST, encoding="utf-8"))
@@ -409,7 +447,7 @@ def main():
         for line in problems:
             print(f"  FAIL: {line}")
         if not problems:
-            print("  OK: patterns match their manifest, and every mapping's coverage file matches the control files")
+            print("  OK: patterns match their manifest, every framework has its number, and every mapping's coverage file matches the control files")
         errors += len(problems)
 
     # What a pattern has to meet beyond its form. The gaps older patterns still

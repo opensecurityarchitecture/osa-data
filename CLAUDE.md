@@ -186,6 +186,14 @@ A pattern's `architecture` describes it as data (December 2026; SP-056 was the f
 - `check_patterns.py` checks the model. Each step joins components that exist and names controls the pattern lists. Every critical control acts at a step. A step between two zones names a control that proves who is calling (IA-02, IA-03, IA-08 or IA-09) and one that encrypts the link (SC-08 or SC-13).
 - The shape follows FINOS CALM 1.3: zones and components are its nodes, and a flow is a relationship that connects two of them. `partOf` and `runsOn` are its other two.
 
+## The Pattern Graph
+
+Each pattern is a view onto one graph (Russell, 25 December 2026). `docs/pattern-graph.md` holds the direction and its principles. Read it before you add a field to the pattern format.
+
+- `scripts/pattern_graph.py` builds the graph from the files each time and answers questions of it. The graph itself is not kept in the repository.
+- A new field starts with a question the graph can't answer without it. Write the question into `scripts/pattern_graph.py` and its test first.
+- `tests/test_pattern_graph.py` lists the questions that still wait for a fact. When you record the fact, answer the question and take it off that list.
+
 ## Drawings
 
 The website draws each pattern from its model (`architecture`): the map, the steps and the tile. SP-000, SP-999 and the five archived patterns keep pictures drawn by hand, and SP-000 describes the conventions of that time. An ArchiMate view a partner contributed is in `data/archimate/`.
@@ -209,7 +217,10 @@ python3 scripts/pattern_tools.py icons [word]
 python3 scripts/pattern_tools.py limits
 python3 scripts/pattern_tools.py new SP-NNN "Title"
 
-# Test the pattern rules and the builder of the threat figures
+# Ask the patterns as one graph
+python3 scripts/pattern_graph.py ask
+
+# Test the pattern rules, the pattern graph and the builder of the threat figures
 python3 -m unittest discover -s tests
 
 # Website build (from workspace root ~/osa/)

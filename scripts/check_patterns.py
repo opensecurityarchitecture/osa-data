@@ -45,6 +45,7 @@ RESERVED = PATTERNS / "_reserved.json"
 ABBREVIATIONS = ROOT / "data" / "abbreviations.json"
 ICONS = ROOT / "data" / "icons.json"
 PART_TYPES = ROOT / "data" / "part-types.json"
+OWN = "own"
 
 # SP-000 is the style guide and SP-999 tests the page's rendering. Nobody applies a deprecated pattern
 SKIP_IDS = {"SP-000", "SP-999"}
@@ -109,7 +110,7 @@ RULES = {
     "related-boundaries": "relatedPatternBoundaries says for each related pattern, and for no other, where the hand-over is",
     "format": "a pattern that uses a field of a later format says so in formatVersion (docs/pattern-format.md)",
     "threat-stops": "where one threat says what stops it (stoppedBy), they all do: each set takes its controls from mitigatedBy, none holds another, and a mitigated threat has at least one",
-    "part-types": "where one part names its type, they all do, unless a part's own pieces have types; and every type is in data/part-types.json",
+    "part-types": "where one part names its type, they all do, unless a part's own pieces have types; and every type is in data/part-types.json, or `own` for a part no other pattern has",
     "patterns-in-use": "the pattern names no archived pattern",
     "plain-words": "the text leaves out dashes and the words OSA avoids",
     "sentence-length": f"no sentence has more than {LONGEST_SENTENCE} words",
@@ -179,7 +180,8 @@ def icons() -> frozenset:
 
 @functools.cache
 def part_types() -> frozenset:
-    return frozenset(json.loads(PART_TYPES.read_text(encoding="utf-8"))["types"])
+    """The types in data/part-types.json, and `own` for a part that no other pattern has."""
+    return frozenset(json.loads(PART_TYPES.read_text(encoding="utf-8"))["types"]) | {OWN}
 
 
 @functools.cache
@@ -532,14 +534,19 @@ def compare(found: dict, record: dict) -> tuple:
 
 
 def what_a_reader_sees(pattern: dict) -> dict:
-    """The pattern without its date, its area, the names sync_nist.py writes, and its line on the pattern list."""
+    """The pattern without its date, its area, the names sync_nist.py writes, its line on the pattern list,
+    and the fields that only a program reads."""
     copy = json.loads(json.dumps(pattern))
     for field in ("dateModified", "classification"):
         copy.get("metadata", {}).pop(field, None)
     for control in copy.get("controls", []):
         control.pop("name", None)
-    copy.pop("relatedPatternNames", None)
-    copy.pop("summary", None)
+    for threat in copy.get("threats", []):
+        threat.pop("stoppedBy", None)
+    for part in copy.get("architecture", {}).get("components", []):
+        part.pop("type", None)
+    for field in ("formatVersion", "relatedPatternNames", "summary"):
+        copy.pop(field, None)
     return copy
 
 

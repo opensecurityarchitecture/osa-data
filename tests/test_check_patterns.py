@@ -82,6 +82,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(found(person, app), set())
         self.assertEqual(found(person, store, app), {"app has no type"})
         self.assertEqual(found(store, {"id": "x", "type": "sundial"}), {"sundial"})
+        self.assertEqual(found(store, {"id": "x", "type": "own"}), set())
         # A box that only holds other parts takes its meaning from them
         self.assertEqual(found(person, app, {**store, "partOf": "app"}), set())
 
@@ -381,6 +382,15 @@ class Dates(unittest.TestCase):
         renamed = copy.deepcopy(GOOD)
         renamed["controls"][0]["name"] = "Another Name"
         self.assertIsNone(self.problem(renamed))
+
+    def test_fields_that_only_a_program_reads_need_no_new_date(self):
+        model = {"components": [{"id": "logs", "name": "Logs"}]}
+        before = changed(architecture=model)
+        after = changed(formatVersion="1.1", architecture={"components": [{"id": "logs", "name": "Logs", "type": "log-store"}]},
+                        threats=[{**t, "stoppedBy": []} for t in GOOD["threats"]])
+        self.assertIsNone(self.problem(after, before))
+        after["architecture"]["components"][0]["name"] = "Log store"
+        self.assertIsNotNone(self.problem(after, before))
 
 
 class NewPattern(unittest.TestCase):

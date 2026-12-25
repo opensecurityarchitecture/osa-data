@@ -46,7 +46,7 @@ Write it before the prose. It shows which controls do the work, and which steps 
 - A check made outside the system, such as a telephone call to a partner, is no step of its own. Draw what follows it, and put the call in that step's `note`.
 - An actor's description says what that person is accountable for, in one exact sentence.
 - Give the pattern a `routes` entry where its text says "only", "single" or "no direct route".
-- A part other than a person has a `type` from `data/part-types.json`, so that the sign-in service is the same thing in every pattern. Read the list before you name a part. Add a type when none fits.
+- A part other than a person has a `type` from `data/part-types.json`, so that the sign-in service is the same thing in every pattern. Read the list before you name a part. When none fits, the part is `own`. If another pattern has the same part as `own`, add a type and give it to both.
 - `python3 scripts/pattern_tools.py icons` lists the icons and how each is used. One icon keeps one meaning. If none fits, ask for a new one in osa-website.
 - An abbreviation in a technical line needs an entry in `data/abbreviations.json`, in plain words.
 

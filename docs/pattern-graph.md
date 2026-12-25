@@ -45,11 +45,11 @@ A proof is about the model. The real system has facts the model takes as given: 
 
 ## What the format adds for it
 
-Version 1.1 of the [pattern format](pattern-format.md) records three facts the graph lacked. Three patterns carry them so far, as a trial: SP-026, SP-029 and SP-057. For any other pattern the question answers "not yet" and says what is missing.
+Version 1.1 of the [pattern format](pattern-format.md) records three facts the graph lacked. Every pattern says what type its parts are. SP-026, SP-029 and SP-057 say which controls stop each threat, and the rest follow in batches. Until then the question answers "not yet" for them and says what is missing.
 
 | Fact | Question it answers | Command |
 |---|---|---|
-| The type of each part, the same in every pattern | What stops if the signing keys fail? | `ask fails signing-keys` |
+| The type of each part, the same in every pattern | What stops, in every pattern, if the sign-in service fails? | `ask fails sign-in-service` |
 | Which controls stop a threat together, and which can stand in for each other | Which threats are no longer stopped if one control is missing? | `ask without SP-026 SC-07` |
 | The same | Which few controls stop every threat that can be stopped? | `ask enough SP-026` |
 | The version of the format | Can my program read this file? | `formatVersion` in the file |
@@ -68,6 +68,5 @@ Two AI raters each read all 45 threats of the three patterns, without seeing the
 
 ## What comes next
 
-1. The founders judge the trial on the three patterns.
-2. The other patterns follow in batches. Two raters read each threat separately, and a third settles the differences.
-3. The next gap is already in sight: what depends on what. `fails` counts the steps at the part that failed, and at anything that runs on it. What later steps then lose is unknown, because the steps have an order and nothing says which one depends on which. In the same way, SP-056 says in its text that most services depend on the company sign-in, and its model has no link between them. Proof needs those links.
+1. The other patterns get their sets in batches. Two raters read each threat separately, and a third settles the differences.
+2. The next gap is already in sight: what depends on what. `fails` counts the steps at the part that failed, and at anything that runs on it. What later steps then lose is unknown, because the steps have an order and nothing says which one depends on which. In the same way, SP-056 says in its text that most services depend on the company sign-in, and its model has no link between them. Proof needs those links.

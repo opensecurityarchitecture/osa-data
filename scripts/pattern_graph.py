@@ -101,7 +101,8 @@ def from_files(patterns, controls, part_types=None):
                 g.add(f"{framework}/{clause}", "clause", clause, framework=framework)
                 g.link(c["id"], "meets", f"{framework}/{clause}")
     for p in patterns:
-        g.add(p["id"], "pattern", p["title"], status=p["metadata"].get("status"), format=p.get("formatVersion", "1.0"))
+        g.add(p["id"], "pattern", p["title"], status=p["metadata"].get("status"), format=p.get("formatVersion", "1.0"),
+              typed=any("type" in c for c in p["architecture"]["components"]))
     for id, t in (part_types or {}).items():
         g.add(f"type/{id}", "part-type", t["name"], means=t["means"])
         if "covered_by" in t:
@@ -163,7 +164,8 @@ def _links_of_part(g, pid, c):
     for field, kind in (("partOf", "part-of"), ("runsOn", "runs-on")):
         if field in c:
             g.link(here, kind, _part(pid, c[field]))
-    if "type" in c:
+    # `own` is no type: two patterns' own parts have nothing in common
+    if c.get("type", "own") != "own":
         g.link(here, "typed", f"type/{c['type']}")
     if "role" in c:
         g.add(f"role/{c['role']}", "role", c["role"].replace("-", " "))
@@ -327,8 +329,7 @@ def fails(g, part_type):
     down = collections.defaultdict(set)
     for part in g.back(f"type/{part_type}", "typed"):
         down[g.nodes[part]["pattern"]] |= _goes_down_with(g, part)
-    typed = {g.nodes[a]["pattern"] for a, kind, _ in g.links if kind == "typed"}
-    return {"patterns": {p: _without_parts(g, p, parts) for p, parts in sorted(down.items())}, "not_recorded": len(g.of("pattern")) - len(typed)}
+    return {"patterns": {p: _without_parts(g, p, parts) for p, parts in sorted(down.items())}, "not_recorded": sum(not p["typed"] for p in g.of("pattern"))}
 
 
 def _goes_down_with(g, part):

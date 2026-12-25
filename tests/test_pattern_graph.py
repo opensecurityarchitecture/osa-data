@@ -129,6 +129,12 @@ class MadeUp(unittest.TestCase):
         self.assertEqual(pg.fails(g, "log")["patterns"]["SP-902"]["controls"], ["AU-06"])
         self.assertRaises(ValueError, pg.fails, g, "sundial")
 
+    def test_two_parts_of_their_own_have_nothing_in_common(self):
+        g = pg.from_files([with_parts(SHOP, firewall={"type": "own"}), with_parts(SIGN_IN, log={"type": "log"})], CONTROLS, {"log": {"name": "Log", "means": ""}})
+        self.assertEqual(g.loose_ends(), [])
+        self.assertRaises(ValueError, pg.fails, g, "own")
+        self.assertEqual(pg.fails(g, "log")["not_recorded"], 0)
+
     def test_fails_takes_down_what_runs_on_the_part(self):
         # The store runs on the shop
         g = pg.from_files([with_parts(SHOP, shop={"type": "app"}), SIGN_IN], CONTROLS, {"app": {"name": "App", "means": ""}})
@@ -182,7 +188,7 @@ class Library(unittest.TestCase):
         self.assertFalse(set(pg.uncovered(self.g)) & known)
 
     def test_a_pattern_of_a_later_format_answers_every_question(self):
-        later = [p["id"] for p in self.g.of("pattern") if p["format"] != "1.0"]
+        later = sorted({self.g.nodes[t]["pattern"] for t in self.g.nodes if "ways" in self.g.nodes[t]})
         self.assertTrue(later)
         for p in later:
             threats = [t for t in self.g.out(p, "has") if self.g.nodes[t]["type"] == "threat"]
@@ -191,9 +197,10 @@ class Library(unittest.TestCase):
             for t in answer["stops"]:
                 self.assertTrue(any(set(self.g.out(w, "takes")) <= set(answer["controls"]) for w in self.g.out(t, "stopped-by")), t)
 
-    def test_the_list_of_part_types_holds_what_the_patterns_use(self):
+    def test_a_type_of_part_is_one_that_two_patterns_share(self):
         for t in self.g.of("part-type"):
-            self.assertTrue(self.g.back(t["id"], "typed"), f"no pattern has a part of {t['id']}")
+            patterns = {self.g.nodes[part]["pattern"] for part in self.g.back(t["id"], "typed")}
+            self.assertGreater(len(patterns), 1, f"{t['id']} is a type of {patterns or 'no pattern'}: give those parts the type own")
             self.assertTrue(t["means"].endswith("."), t["id"])
 
 

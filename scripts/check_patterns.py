@@ -109,7 +109,7 @@ RULES = {
     "threat-status": "every threat says whether the pattern stops it (status)",
     "related-boundaries": "relatedPatternBoundaries says for each related pattern, and for no other, where the hand-over is",
     "format": "a pattern that uses a field of a later format says so in formatVersion (docs/pattern-format.md)",
-    "threat-stops": "where one threat says what stops it (stoppedBy), they all do: each set takes its controls from mitigatedBy, none holds another, and a mitigated threat has at least one",
+    "threat-stops": "from format 1.1 on, every threat says what stops it (stoppedBy): each set takes its controls from mitigatedBy, none holds another, and a mitigated threat has at least one",
     "part-types": "where one part names its type, they all do, unless a part's own pieces have types; and every type is in data/part-types.json, or `own` for a part no other pattern has",
     "patterns-in-use": "the pattern names no archived pattern",
     "plain-words": "the text leaves out dashes and the words OSA avoids",
@@ -380,7 +380,7 @@ def graph_findings(pattern: dict) -> dict:
     if typed:
         found["part-types"] = {f"{c['id']} has no type" for c in parts if c["id"] not in typed | whole}
         found["part-types"] |= {c["type"] for c in parts if "type" in c} - part_types()
-    if stopped:
+    if stopped or pattern.get("formatVersion", "1.0") != "1.0":
         found["threat-stops"] = {f"{t['id']} does not say" for t in threats if "stoppedBy" not in t}
         for t in stopped:
             found["threat-stops"] |= stop_problems(t)

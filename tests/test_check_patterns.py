@@ -70,6 +70,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(found(**stops), {})
         self.assertEqual(found(threats=stops["threats"]), {"format": {"1.1"}})
         self.assertEqual(found(formatVersion="1.1", threats=[stops["threats"][0], two]), {"threat-stops": {"T-ONE-002 does not say"}})
+        self.assertEqual(found(formatVersion="1.1", threats=[one, two]), {"threat-stops": {"T-ONE-001 does not say", "T-ONE-002 does not say"}})
         self.assertEqual(found(formatVersion="1.1", threats=[stops["threats"][0], {**two, "stoppedBy": [{"controls": ["AC-03"]}]}]), {"threat-stops": {"T-ONE-002: AC-03 is not in mitigatedBy"}})
         for ways in ([["AC-02"], ["AC-02", "AC-03"]], [["AC-02"], ["AC-02"]]):
             self.assertEqual(found(formatVersion="1.1", threats=[{**one, "stoppedBy": [{"controls": way} for way in ways]}, stops["threats"][1]]), {"threat-stops": {"T-ONE-001: one set holds another"}})

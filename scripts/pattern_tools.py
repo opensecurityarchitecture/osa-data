@@ -91,13 +91,13 @@ def new(pid: str, title: str) -> None:
         sys.exit(f"{pid} {title}: " + (f"the number is taken by {taken[0]}" if taken else "give a number such as SP-063 and a title"))
     flow = {"id": "", "phase": "", "from": "", "to": "", "does": "", "note": "", "icon": "", "controls": [], "test": "Expect "}
     write(path, {
-        "$schema": "../schema/pattern.schema.json", "id": pid, "slug": slug, "title": title, "summary": "", "description": "",
+        "$schema": "../schema/pattern.schema.json", "formatVersion": "1.1", "id": pid, "slug": slug, "title": title, "summary": "", "description": "",
         "url": f"https://www.opensecurityarchitecture.org/patterns/{pid.lower()}",
         "metadata": {"release": "", "classification": "", "status": "draft", "type": "pattern", "datePublished": today, "dateModified": today,
                      "authors": [], "reviewers": [], "provenance": ""},
         "diagram": {"svg": f"/images/drawn/{pid.lower()}-{slug}.svg"},
         "architecture": {"zones": [{"id": "", "name": "", "trust": "", "protected": True}],
-                         "components": [{"id": "", "name": "", "zone": "", "kind": "", "icon": "", "description": ""},
+                         "components": [{"id": "", "name": "", "zone": "", "kind": "", "type": "", "icon": "", "description": ""},
                                         {"id": "", "name": "", "zone": "", "kind": "actor", "role": "", "description": "", "answersFor": []}],
                          "routes": [], "map": [], "phases": [{"id": "", "name": ""}], "flows": [flow]},
         "legend": LEGEND,
@@ -105,7 +105,7 @@ def new(pid: str, title: str) -> None:
         "examples": {"Developing Areas": []}, "references": [{"title": "", "url": "https://", "note": ""}],
         "relatedPatterns": [], "relatedPatternNames": [], "relatedPatternBoundaries": {},
         "controls": [{"id": "", "name": "", "family": "", "emphasis": "", "functions": [], "tier": "", "effort": ""}], "controlFamilySummary": {},
-        "threats": [{"id": "T-XXX-001", "name": "", "description": "", "mitigatedBy": [], "status": "", "reason": "", "catalogueRefs": []}],
+        "threats": [{"id": "T-XXX-001", "name": "", "description": "", "mitigatedBy": [], "stoppedBy": [], "status": "", "reason": "", "catalogueRefs": []}],
     })
     print(f"{path.relative_to(rules.PATTERNS.parent.parent)}: fill it in, then run fill {pid}")
 

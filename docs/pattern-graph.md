@@ -13,6 +13,12 @@ Donald Knuth's work points the way.
 - **Exact answers to covering problems.** Which controls act against every threat, and which few are enough, are questions of the kind [Volume 4](https://www-cs-faculty.stanford.edu/~knuth/taocp.html) of The Art of Computer Programming treats.
 - **Optimise when there is a reason to.** The whole graph loads in under a second, so it needs no database.
 
+### Towards proof
+
+Formal methods are the long-term aim: show by proof that a design stops the threats it names. A pattern is a finite model, so a question about it can be settled completely. The first proofs are here already. `check_patterns.py` shows from the steps that every path to SP-026's card systems goes through the administration gateway. The sets of controls that stop a threat are a logical formula, which a solver can take as it stands.
+
+A proof is about the model. The real system has facts the model takes as given: the firewall runs the rules it was given, the steps drawn are all the steps there are, nobody holds the door open for a stranger. So a result reads "this design stops these threats, if these facts hold". The facts become a list to check, and each step's `test` is the start of it. People belong in the model too: what each role can do is recorded, so the graph can say what still holds when one of them is deceived or turns against the organisation.
+
 ## Principles
 
 1. The pattern files are the source. The graph is built from them each time, and nobody edits it.
@@ -37,14 +43,31 @@ Donald Knuth's work points the way.
 | Which attack techniques has no pattern covered? | `ask uncovered` |
 | Which threats lose most if a control is missing? | `ask weakest SC-12` |
 
-## What it can't answer yet
+## What the format adds for it
 
-Three facts are missing from the format. Two have a question that waits for them, and the tests expect that question to fail until its fact is recorded.
+Version 1.1 of the [pattern format](pattern-format.md) records three facts the graph lacked. Three patterns carry them so far, as a trial: SP-026, SP-029 and SP-057. For any other pattern the question answers "not yet" and says what is missing.
 
-| Missing | Question that waits | Proposal |
+| Fact | Question it answers | Command |
 |---|---|---|
-| Which parts are the same kind of thing. The sign-in service has a different name in several patterns | `fails`: what stops everywhere if sign-in fails? | A part names its type, from one list in the data. The list also says which pattern covers that type in depth, which joins one view to the next |
-| Whether a threat's controls work together or stand in for each other | `without`: which threats are no longer stopped if one control is missing? | A threat lists the sets of controls that stop it, each set enough by itself. Its other controls detect it or limit the damage |
-| Which version of the format a file follows | None. A program that reads the files needs it | A version number in the schema and the list of patterns, with a note of what each version added |
+| The type of each part, the same in every pattern | What stops if the signing keys fail? | `ask fails signing-keys` |
+| Which controls stop a threat together, and which can stand in for each other | Which threats are no longer stopped if one control is missing? | `ask without SP-026 SC-07` |
+| The same | Which few controls stop every threat that can be stopped? | `ask enough SP-026` |
+| The version of the format | Can my program read this file? | `formatVersion` in the file |
 
-These are proposals. The next step tries them on three patterns, so that the founders can judge the result before the other patterns follow.
+`fewest` and `enough` ask different things. The first takes one control that acts against each threat. The second takes whole sets, each of which stops one.
+
+## What the trial showed
+
+Two AI raters each read all 45 threats of the three patterns, without seeing the other's answers. They agreed on 41 of them. The patterns' own text settled the rest. Both raters are the same model, so the agreement shows that the rules are clear. Whether an answer is right still takes a person who knows the subject.
+
+- 12 of the 45 threats have a set of controls that stops them. For the other 33, the controls stop some of it, find it or limit the damage.
+- Each of the 12 has one set only. If one control in that set fails, the rest of the list finds the attack or limits the damage, and nothing else stops it.
+- Four threats were marked `mitigated` and had nothing that stops them. They now say what remains, and a rule keeps it so. Russell judged the fourth, a mishandled response to a breach: a plan and exercises reduce the harm, and nothing stops it.
+- A fourth field, for the reason one pattern names another, was tried and dropped. The preconditions already hold 208 such links, across every pattern.
+- SP-026 asks for a second factor and shows no sign-in service, so `fails` can't tell what a sign-in outage does to it.
+
+## What comes next
+
+1. The founders judge the trial on the three patterns.
+2. The other patterns follow in batches. Two raters read each threat separately, and a third settles the differences.
+3. The next gap is already in sight: what depends on what. `fails` counts the steps at the part that failed, and at anything that runs on it. What later steps then lose is unknown, because the steps have an order and nothing says which one depends on which. In the same way, SP-056 says in its text that most services depend on the company sign-in, and its model has no link between them. Proof needs those links.

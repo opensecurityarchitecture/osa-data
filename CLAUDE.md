@@ -133,7 +133,8 @@ SP-000, the Pattern Style Guide, tells people outside OSA the same things. It ke
 - `metadata.status` — `active`, `draft`, `published`, `reserved`, `deprecated`
 - `metadata.classification` — the pattern's area in the Capability Landscape, one of the twelve names in `check_patterns.py` (`AREAS`). Until 24 December 2026 the 56 patterns had 23 different words here, and nothing read them
 - `metadata.type` — `pattern`, `module`, `reference`
-- `metadata.authors` — use aliases (Aurelius, Vinylwasp, Spinoza, Vitruvius)
+- `metadata.authors` — the founders, by alias (Aurelius, Vinylwasp, Spinoza, Vitruvius)
+- `metadata.contributors` — people and organisations outside the founders, each with a `name` and the `contribution`. The pattern's page names them
 - `controls[]` — NIST 800-53 control mappings with `emphasis` (critical/important/standard)
 - `threats[]` — threat catalogue with `mitigatedBy` control references
 - `content.keyControlAreas[]` — key areas with inline NIST references

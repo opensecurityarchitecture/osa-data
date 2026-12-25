@@ -86,6 +86,14 @@ class Rules(unittest.TestCase):
         # A box that only holds other parts takes its meaning from them
         self.assertEqual(found(person, app, {**store, "partOf": "app"}), set())
 
+    def test_a_person_stands_in_a_place_and_not_among_systems(self):
+        def found(name):
+            tester = {"id": "tester", "role": "penetration-tester", "zone": "inside"}
+            return rules.people_among_systems({"zones": [{"id": "inside", "name": name}], "components": [tester, {"id": "gateway", "zone": "inside"}]})
+        self.assertEqual(found("Supporting systems"), {"tester stands in Supporting systems"})
+        self.assertEqual(found("Safety system"), {"tester stands in Safety system"})
+        self.assertEqual(found("User zone"), set())
+
     def test_a_part_stands_inside_its_whole(self):
         caller, service, owner = MODEL["components"]
 
@@ -216,7 +224,7 @@ class Rules(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
-        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-threats", "model-routes", "model-headings", "model-see", "model-abbreviations",
+        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-people", "model-map", "model-threats", "model-routes", "model-headings", "model-see", "model-abbreviations",
                      "format", "threat-stops", "part-types"}
         self.assertEqual(set(cases) | elsewhere | FORM, set(rules.RULES), "every rule has a case here or in class Form")
 

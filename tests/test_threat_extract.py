@@ -30,7 +30,8 @@ TODAY = dt.date(2026, 12, 13)
 NOW = "2026-12-13T06:40:00Z"
 
 # Words that appear in the recorded answers and must never reach a file.
-SOURCE_WORDS = ("Example Victim", "script", "alert(", "onion", "alphalocker", "betacrew", "stolen payroll")
+SOURCE_WORDS = ("Example Victim", "script", "alert(", "onion", "alphalocker", "betacrew", "stolen payroll",
+                "Hacking", "Ransomware", "Phishing", "Betrug")
 
 PRODUCTS = (
     ("Fortinet", "FortiOS", "edge"), ("Microsoft", "Windows", "os"), ("JetBrains", "TeamCity", "devai"),
@@ -111,12 +112,48 @@ def leak_posts(first, last):
     return json.dumps(rows).encode()
 
 
+def bacs_week(year, week, change=None):
+    """One week as the BACS's file gives it: a line for each category, named in four
+    languages, with a count for each status."""
+    n = year * 53 + week
+    late = (year, week) >= (2026, 40)
+    lines = [
+        ("Phishing", "Phishing <script>alert(5)</script>", {"done": 100 + 10 * (n % 7), "duplicate": 5}),
+        ("Spam", "Example Victim text", {"done": 40, "open": 999}),
+        ("Hacking", "Hacking (other)", {"done": 3 + n % 4 + (20 if late else 0)}),
+        ("Malware", "Ransomware", {"done": 2, "duplicate": 1}),
+    ]
+    if change:
+        lines = change(year, week, lines)
+    names = lambda en: {"de": "Betrug " + en, "fr": en, "it": en, "en": en}
+    return {"date": names("Week %d/%d" % (week, year)),
+            "data": [{"main": names(main), "statistic": names(statistic), "status": status} for main, statistic, status in lines]}
+
+
+def bacs_reports(year, week):
+    """What the script should count for a made-up week: its reports, and those that are attacks."""
+    n = year * 53 + week
+    attack = 3 + n % 4 + (20 if (year, week) >= (2026, 40) else 0) + 3
+    return 145 + 10 * (n % 7) + attack, attack
+
+
+def bacs_file(until, change=None):
+    """Every week from the first of 2024 to the one that holds a day, the newest first as the BACS lists none in particular."""
+    weeks, d = [], dt.date(2024, 1, 1)
+    while d <= until:
+        year, week, _ = d.isocalendar()
+        weeks.append(bacs_week(year, week, change))
+        d += dt.timedelta(days=7)
+    return json.dumps(weeks[::-1]).encode()
+
+
 class Answers:
-    """A folder of recorded answers for one run."""
+    """A folder of recorded answers for one run. The BACS answers unless a test says otherwise."""
 
     def __init__(self, folder, today=TODAY):
         self.folder, self.today, self.index = Path(folder), today, {}
         self.folder.mkdir(parents=True, exist_ok=True)
+        self.bacs()
 
     def put(self, url, body=None, **entry):
         if body is not None:
@@ -133,6 +170,11 @@ class Answers:
 
     def kev(self, url=t.KEV_URLS[0]):
         return self.put(url, kev_catalogue(self.today - dt.timedelta(days=1)))
+
+    def bacs(self, body=None, **entry):
+        if entry:
+            return self.put(t.BACS_URL, **entry)
+        return self.put(t.BACS_URL, body if body is not None else bacs_file(self.today))
 
     def leak(self, start, body=None):
         end = self.today - dt.timedelta(days=1)
@@ -203,8 +245,9 @@ class Extract(unittest.TestCase):
         series = {s["id"]: s for s in self.files["series.json"]["series"]}
         end = TODAY - dt.timedelta(days=1)
         for s in series.values():
-            self.assertEqual(s["end"], end.isoformat())
-            self.assertEqual(len(s["values"]), (end - t.SERIES_START).days + 1)
+            if s["source"] != "bacs":
+                self.assertEqual(s["end"], end.isoformat())
+            self.assertEqual(len(s["values"]), (dt.date.fromisoformat(s["end"]) - t.SERIES_START).days + 1)
         # 1 January 2023 has two published records in the made-up list; the rejected and the broken one are left out
         self.assertEqual(series["cve_published"]["values"][0], 1 + dt.date(2023, 1, 1).toordinal() % 3)
         cve = next(s for s in self.files["signals.json"]["sources"] if s["id"] == "cve_list")
@@ -261,7 +304,8 @@ class Extract(unittest.TestCase):
         new = {s["id"]: s["values"] for s in files["series.json"]["series"]}
         for key in old:
             self.assertEqual(new[key][:len(old[key])], old[key], key)
-            self.assertEqual(len(new[key]), len(old[key]) + 1)
+            # a day more for the daily counts, and the same weeks on a Monday for the weekly ones
+            self.assertEqual(len(new[key]), len(old[key]) + (0 if key.startswith("ch_") else 1))
 
     def test_error_page_keeps_the_last_figures(self):
         def prepare(a):
@@ -347,6 +391,122 @@ class Extract(unittest.TestCase):
         with self.assertRaises(SystemExit):
             t.run(web, TODAY, NOW, None, self.root)
 
+    # ---- the BACS's weekly reports
+
+    def national(self, files):
+        return {m["id"]: m for m in files["signals.json"]["national"][0]["metrics"]}
+
+    def test_weekly_counts_stand_on_the_last_day_of_their_week(self):
+        series = {s["id"]: s for s in self.files["series.json"]["series"]}
+        at = lambda d: (d - t.SERIES_START).days
+        # The run is on Sunday 13 December 2026. Week 50 ends that day and week 49 on 6 December.
+        self.assertEqual(series["ch_reports"]["end"], "2026-12-06")
+        self.assertEqual(sum(series["ch_reports"]["values"][:at(dt.date(2024, 1, 7))]), 0)
+        for year, week in ((2024, 1), (2025, 52), (2026, 1), (2026, 49)):
+            last = dt.date.fromisocalendar(year, week, 7)
+            reports, attack = bacs_reports(year, week)
+            self.assertEqual(series["ch_reports"]["values"][at(last)], reports, (year, week))
+            self.assertEqual(series["ch_attack_reports"]["values"][at(last)], attack, (year, week))
+            self.assertEqual(sum(series["ch_reports"]["values"][at(last) - 6:at(last)]), 0)
+
+    def test_four_weeks_against_the_years_the_file_covers(self):
+        national = self.files["signals.json"]["national"]
+        self.assertEqual([(n["country"], n["source"], n["unlisted"]) for n in national], [("CH", "bacs", 0)])
+        self.assertEqual(national[0]["reference_period"], {"start": "2024-01-01", "end": "2025-12-31"})
+        weeks = [bacs_reports(2026, w) for w in (46, 47, 48, 49)]
+        for mid, part in (("ch_reports", 0), ("ch_attack_reports", 1)):
+            m = self.national(self.files)[mid]
+            self.assertEqual(m["window"], {"days": 28, "start": "2026-11-09", "end": "2026-12-06"})
+            self.assertEqual(m["value"], sum(w[part] for w in weeks))
+            # every run of four full weeks inside 2024 and 2025: 49 of them end in 2024 and 52 in 2025
+            self.assertEqual(m["reference"]["windows"], 101)
+            self.assertEqual(m["status"], t.status(m["value"], m["reference"]))
+            self.assertEqual((m["four_weeks"][0]["end"], m["four_weeks"][-1]), ("2024-01-28", {"end": "2026-12-06", "value": m["value"]}))
+        # the made-up file has twenty more attack reports a week from week 40 of 2026
+        self.assertEqual(self.national(self.files)["ch_attack_reports"]["status"], "above_max")
+        source = next(s for s in self.files["signals.json"]["sources"] if s["id"] == "bacs")
+        self.assertEqual((source["class"], source["status"], source["latest_data"]), ("confirmed", "fresh", "2026-12-06"))
+
+    def test_a_week_counts_from_the_tuesday_after_it_ends(self):
+        ends = {}
+        for today in (dt.date(2026, 12, 13), dt.date(2026, 12, 14), dt.date(2026, 12, 15), dt.date(2026, 12, 21), dt.date(2026, 12, 22)):
+            web = Answers(self.root / ("settle-%s" % today), today).web()
+            ends[today.isoformat()] = t.collect_bacs(web, today)["source"]["latest_data"]
+        self.assertEqual(ends, {"2026-12-13": "2026-12-06", "2026-12-14": "2026-12-06", "2026-12-15": "2026-12-13",
+                                "2026-12-21": "2026-12-13", "2026-12-22": "2026-12-20"})
+
+    def test_the_bacs_does_not_answer_and_keeps_its_last_figures(self):
+        def prepare(a):
+            a.cve().kev().leak(self.refresh_start(a.today)).bacs(b"<html><body>Wartungsarbeiten</body></html>")
+        files, problems, failed, _ = self.next_day("no-bacs", prepare)
+        self.assertEqual((len(problems), failed), (1, False))
+        self.assertIn("bacs", problems[0])
+        source = next(s for s in files["signals.json"]["sources"] if s["id"] == "bacs")
+        self.assertEqual((source["status"], source["stale_since"], source["latest_data"]), ("stale", "2026-12-14", "2026-12-06"))
+        self.assertEqual(files["signals.json"]["national"], self.files["signals.json"]["national"])
+
+    def test_a_first_run_without_the_bacs_leaves_switzerland_out(self):
+        answers = Answers(self.root / "never-answers").cve().kev().leak(t.LEAK_HISTORY_START).bacs(error="timeout")
+        files, problems, failed = t.run(answers.web(), TODAY, NOW, None, self.root)
+        self.assertTrue(failed)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("left out", problems[0])
+        self.assertEqual([s["id"] for s in files["signals.json"]["sources"]], ["cve_list", "cisa_kev", "ransomlook"])
+        self.assertEqual(files["signals.json"]["national"], [])
+        self.assertEqual(len(files["series.json"]["series"]), 12)
+        self.assertEqual(files["signals.json"]["metrics"], self.files["signals.json"]["metrics"])
+        t.write_files(files, self.root / "never")
+        self.assertEqual(t.check(self.root / "never"), [])
+
+    def test_a_run_from_before_the_bacs_was_read_is_taken_as_the_last_run(self):
+        # The files as the script wrote them before it read the BACS: three sources and no national figures.
+        files = copy.deepcopy(self.files)
+        signals = files["signals.json"]
+        signals["schema_version"] = files["series.json"]["schema_version"] = files["leak-groups.json"]["schema_version"] = "1.0.0"
+        signals["sources"] = [s for s in signals["sources"] if s["id"] != "bacs"]
+        del signals["national"]
+        files["series.json"]["series"] = [s for s in files["series.json"]["series"] if s["source"] != "bacs"]
+        t.write_files(files, self.root / "before")
+        previous = t.load_previous(self.root / "before")
+        self.assertIsNotNone(previous)
+        today = TODAY + dt.timedelta(days=1)
+        answers = Answers(self.root / "before-answers", today).cve().kev().leak(self.refresh_start(today))
+        files, problems, failed = t.run(answers.web(), today, NOW, previous, self.root)
+        self.assertEqual((problems, failed), ([], False))
+        self.assertEqual(self.national(files)["ch_reports"], self.national(self.files)["ch_reports"])
+
+    def test_a_week_that_cannot_be_read_is_not_a_count(self):
+        def no_count(year, week, lines):
+            return [(m, s, {"done": "many"}) if (year, week, m) == (2025, 10, "Spam") else (m, s, c) for m, s, c in lines]
+
+        def renamed(year, week, lines):
+            return [("Phishing attempts" if m == "Phishing" and year == 2026 else m, s, c) for m, s, c in lines]
+
+        whole = json.loads(bacs_file(TODAY))
+        cases = {
+            "an error page": b"<html><body><h1>503</h1></body></html>",
+            "an empty list": b"[]",
+            "a count that is no number": bacs_file(TODAY, no_count),
+            "a week left out": json.dumps(whole[:30] + whole[31:]).encode(),
+            "a week named twice": json.dumps(whole + whole[:1]).encode(),
+            "a week named in another form": json.dumps([dict(w, date={"en": "KW 1/2024"}) if i == 0 else w for i, w in enumerate(whole)]).encode(),
+            "a file that starts in 2025": json.dumps(whole[:-60]).encode(),
+            "a category the lists do not have": bacs_file(TODAY, renamed),
+            "no week for a month": bacs_file(TODAY - dt.timedelta(days=35)),
+        }
+        for name, body in cases.items():
+            web = Answers(self.root / ("bad-bacs-" + name.replace(" ", "-"))).bacs(body).web()
+            with self.assertRaises(t.SourceError, msg=name):
+                t.collect_bacs(web, TODAY)
+
+    def test_a_few_reports_in_a_new_category_are_counted_and_shown(self):
+        def new_category(year, week, lines):
+            return lines + [("Quantum fraud", "new in 2026", {"done": 1})] if year == 2026 else lines
+        got = t.collect_bacs(Answers(self.root / "new-category").bacs(bacs_file(TODAY, new_category)).web(), TODAY)
+        self.assertEqual(got["national"], {"CH": {"unlisted": 4}})
+        self.assertEqual(got["series"]["ch_reports"]["values"][-1], bacs_reports(2026, 49)[0] + 1)
+        self.assertEqual(got["series"]["ch_attack_reports"]["values"][-1], bacs_reports(2026, 49)[1])
+
     # ---- the check the publishing job runs
 
     def tampered(self, name, change):
@@ -373,6 +533,24 @@ class Extract(unittest.TestCase):
         def name(files):
             files["leak-groups.json"]["first_seen"]["alphalocker"] = "2021-01-01"
         self.assertTrue(self.tampered("name", name))
+
+    def test_check_finds_changed_national_figures(self):
+        def figure(files):
+            files["signals.json"]["national"][0]["metrics"][0]["value"] += 1
+        self.assertTrue(any("national" in p for p in self.tampered("national-figure", figure)))
+
+        def weekday(files):
+            series = next(s for s in files["series.json"]["series"] if s["id"] == "ch_reports")
+            series["values"][-2] = 1
+        self.assertTrue(any("last of a week" in p for p in self.tampered("national-weekday", weekday)))
+
+        def half(files):
+            files["series.json"]["series"].pop()
+        self.assertTrue(self.tampered("national-half", half))
+
+        def unnamed(files):
+            files["signals.json"]["sources"].pop()
+        self.assertTrue(self.tampered("national-unnamed", unnamed))
 
     def test_check_finds_a_series_cut_short(self):
         def change(files):

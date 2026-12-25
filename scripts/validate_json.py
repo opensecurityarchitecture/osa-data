@@ -299,6 +299,10 @@ def threat_checks() -> list:
     problems += found
     countries, found = threat_form(folder / "country-facts.json", "threat-country-facts.schema.json")
     problems += found
+    bacs, found = threat_form(folder / "bacs-categories.json", "threat-bacs-categories.schema.json")
+    problems += found
+    categories = bacs.get("attack", []) + bacs.get("other", [])
+    problems += [f"bacs-categories.json: the category {c!r} is listed twice" for c in sorted(set(categories)) if categories.count(c) > 1]
     expected = Path(__file__).parent.parent / "tests" / "threat_extract" / "expected-signals.json"
     if expected.exists():
         problems += threat_form(expected, "threat-signals.schema.json")[1]

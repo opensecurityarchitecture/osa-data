@@ -13,6 +13,11 @@ Three sources, each read as its publisher gives it:
   ransomlook   RansomLook's list of leak-site posts, counted by the day the
                tracker found a post
 
+A fourth source counts for one country and is read once the three are:
+
+  bacs         the reports the Swiss Federal Office for Cybersecurity (BACS)
+               receives each week, counted on the week's last day
+
 Three files come out. This script writes them and nobody edits them:
 
   series.json       a count for every day since 1 January 2023
@@ -26,7 +31,8 @@ text it reads. Titles of leak-site posts name organisations that criminals
 claim as victims, and none of that reaches the files.
 
 A source that fails keeps its last figures and is marked "stale". A failure
-never shows as zero.
+never shows as zero. The BACS's figures are left out for as long as the BACS
+has never answered, so that one country's source cannot stop the others.
 
 Usage:
     python3 scripts/build_threat_extract.py collect --out DIR [--previous DIR]
@@ -67,11 +73,12 @@ REPO = Path(__file__).resolve().parent.parent
 CURATED = REPO / "data" / "threat-intelligence"
 SCHEMAS = REPO / "data" / "schema"
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 SERIES_START = dt.date(2023, 1, 1)
 REFERENCE_START = dt.date(2023, 1, 1)
 REFERENCE_END = dt.date(2025, 12, 31)
 WINDOW_DAYS = 28
+WEEK_DAYS = 7
 EXPOSURE_DAYS = 90
 YOUNG_GROUP_DAYS = 180
 LEAK_HISTORY_START = dt.date(2021, 1, 1)
@@ -82,6 +89,11 @@ KEV_MIN_ENTRIES = 1000
 CVE_MIN_PUBLISHED = 250000
 CVE_MAX_BYTES = 6 << 30
 CVE_RECORD_MAX_BYTES = 32 << 20
+BACS_MIN_WEEKS = 100
+BACS_FIRST_WEEK_END = dt.date(2024, 1, 7)
+# A week counts from the Tuesday after it ends, so that the reports of its last days are in.
+BACS_SETTLE_DAYS = 2
+BACS_NEWEST_WEEK_DAYS = 21
 USER_AGENT = os.environ.get("OSA_BUILD_USER_AGENT") or "osa-data-build/1.0"
 
 SIGNALS_FILE = "signals.json"
@@ -122,7 +134,16 @@ SOURCES = {
         "licence": "CC BY 4.0",
         "licence_url": "https://creativecommons.org/licenses/by/4.0/",
     },
+    "bacs": {
+        "class": "confirmed",
+        "name": "Federal Office for Cybersecurity (BACS), Switzerland",
+        "url": "https://www.bacs.admin.ch/en/current-figures",
+        "licence": "Terms of use of the Swiss federal authorities",
+        "licence_url": "https://www.admin.ch/en/terms-and-conditions",
+    },
 }
+# A source for one country. It is left out of the files until it has answered once.
+OPTIONAL_SOURCES = ("bacs",)
 
 CVE_ASSET = "{day}_all_CVEs_at_midnight.zip.zip"
 CVE_URL = "https://github.com/CVEProject/cvelistV5/releases/latest/download/{asset}"
@@ -131,15 +152,24 @@ KEV_URLS = (
     "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json",
 )
 LEAK_URL = "https://www.ransomlook.io/api/posts/period/{start}/{end}"
+# The file behind the charts on the BACS's page of current figures.
+BACS_URL = "https://www.report.ncsc.admin.ch/public/media/stat/case_per_week_v2.json"
 
 # The series a source's history is judged by, and every series it fills.
-HEADLINE = {"cve_list": "cve_published", "cisa_kev": "kev_added", "ransomlook": "leak_posts"}
+HEADLINE = {"cve_list": "cve_published", "cisa_kev": "kev_added", "ransomlook": "leak_posts", "bacs": "ch_reports"}
 EXPOSURE_CLASSES = ("edge", "web", "devai", "enterprise", "os", "ot")
 SERIES_OF = {
     "cve_list": ("cve_published",),
     "cisa_kev": ("kev_added", "kev_triage") + tuple("kev_" + c for c in EXPOSURE_CLASSES) + ("kev_other",),
     "ransomlook": ("leak_posts", "leak_posts_young"),
+    "bacs": ("ch_reports", "ch_attack_reports"),
 }
+# What an authority counts for its own country, week by week. Each figure stands against
+# the years the authority's file covers in full.
+NATIONAL = (
+    {"country": "CH", "source": "bacs", "reference": (dt.date(2024, 1, 1), dt.date(2025, 12, 31)),
+     "metrics": ("ch_reports", "ch_attack_reports")},
+)
 METRICS = (
     # id, the series it sums, whether 2023 to 2025 can be its reference
     ("cve_published", ("cve_published",), True),
@@ -154,6 +184,7 @@ RE_DAY = re.compile(r"^(19|20)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 RE_CVE_FILE = re.compile(r"^cves/\d{4}/\d+xxx/CVE-\d{4}-\d{4,}\.json$")
 RE_CVE_ID = re.compile(r"^CVE-\d{4}-\d{4,}$")
 RE_KEV_VERSION = re.compile(r"^\d{4}\.\d{2}\.\d{2}$")
+RE_BACS_WEEK = re.compile(r"^Week ([1-9]|[1-4]\d|5[0-3])/(20\d{2})$")
 
 
 class SourceError(Exception):
@@ -628,6 +659,92 @@ def collect_leak(web, today, previous=None, full=False):
     }
 
 
+# ---------------------------------------------------------------- the BACS's weekly reports
+
+def load_bacs_rules():
+    doc = json.loads((CURATED / "bacs-categories.json").read_text(encoding="utf-8"))
+    return {"statuses": tuple(doc["statuses"]), "attack": frozenset(doc["attack"]),
+            "listed": frozenset(doc["attack"]) | frozenset(doc["other"])}
+
+
+def bacs_reports(item, rules):
+    """(category, reports) of one line of a week, or None when the line cannot be read."""
+    try:
+        category, counts = item["main"]["en"], item["status"]
+        found = [counts.get(s, 0) for s in rules["statuses"]]
+    except (KeyError, TypeError, AttributeError):
+        return None
+    if not isinstance(category, str) or any(isinstance(n, bool) or not isinstance(n, int) or n < 0 for n in found):
+        return None
+    return category, sum(found)
+
+
+def bacs_week(row, rules):
+    """What the script keeps of one week: its last day, its reports, those in a category
+    that counts as an attack and those in a category bacs-categories.json does not list.
+    The names of the categories are compared with the lists and left behind here."""
+    try:
+        found = RE_BACS_WEEK.match(row["date"]["en"])
+        last = dt.date.fromisocalendar(int(found.group(2)), int(found.group(1)), WEEK_DAYS)
+        lines = [bacs_reports(item, rules) for item in row["data"]]
+    except (KeyError, TypeError, AttributeError, ValueError):
+        return None
+    if not lines or None in lines:
+        return None
+    return {"end": last, "reports": sum(n for _, n in lines),
+            "attack": sum(n for category, n in lines if category in rules["attack"]),
+            "unlisted": sum(n for category, n in lines if category not in rules["listed"])}
+
+
+def read_bacs(body, rules):
+    """Every week of the BACS's file, in the order of the weeks."""
+    try:
+        rows = json.loads(body)
+    except ValueError:
+        raise SourceError("the BACS's answer is not JSON")
+    if not isinstance(rows, list) or len(rows) < BACS_MIN_WEEKS:
+        raise SourceError("the BACS's file lists fewer than the %d weeks it has held since 2026" % BACS_MIN_WEEKS)
+    weeks = [bacs_week(row, rules) for row in rows]
+    unread = sum(1 for w in weeks if w is None)
+    if unread:
+        raise SourceError("%d of %d weeks could not be read, and a week left out is not a count" % (unread, len(rows)))
+    weeks.sort(key=lambda w: w["end"])
+    if weeks[0]["end"] > BACS_FIRST_WEEK_END:
+        raise SourceError("the BACS's file starts after the first week of 2024")
+    if any((b["end"] - a["end"]).days != WEEK_DAYS for a, b in zip(weeks, weeks[1:])):
+        raise SourceError("the weeks of the BACS's file do not follow one another")
+    return weeks
+
+
+def collect_bacs(web, today):
+    """The reports of each full week, counted on the week's last day. The file holds every
+    week, so each run counts them all again."""
+    weeks = read_bacs(web.read(BACS_URL, 32 << 20), load_bacs_rules())
+    settled = today - dt.timedelta(days=BACS_SETTLE_DAYS)
+    weeks = [w for w in weeks if w["end"] <= settled]
+    if not weeks or (today - weeks[-1]["end"]).days > BACS_NEWEST_WEEK_DAYS:
+        raise SourceError("the BACS's file has no full week in the last %d days" % BACS_NEWEST_WEEK_DAYS)
+    end = weeks[-1]["end"]
+    latest = weeks[-(WINDOW_DAYS // WEEK_DAYS):]
+    reports, unlisted = sum(w["reports"] for w in latest), sum(w["unlisted"] for w in latest)
+    # A category the BACS renames or adds is not in the lists. A few reports there are
+    # counted and shown. More than one in a hundred means the lists need a person.
+    if unlisted * 100 > reports:
+        raise SourceError("%d of the %d reports of the last four weeks are in categories that bacs-categories.json does not list"
+                          % (unlisted, reports))
+    if not any(w["attack"] for w in weeks):
+        raise SourceError("the BACS's file has no report in a category that bacs-categories.json counts as an attack")
+
+    def by_day(key):
+        return {"end": end, "values": as_values({w["end"]: w[key] for w in weeks}, end)}
+
+    return {
+        "series": {"ch_reports": by_day("reports"), "ch_attack_reports": by_day("attack")},
+        "source": {"latest_data": iso(end), "records": sum(w["reports"] for w in weeks)},
+        "national": {"CH": {"unlisted": unlisted}},
+    }
+
+
 # ---------------------------------------------------------------- figures
 
 def quantile(ordered, q):
@@ -651,11 +768,16 @@ def number(x):
     return int(x) if x == int(x) else x
 
 
-def reference(values, days):
-    """Where the windows of 2023 to 2025 stood: every run of `days` days inside the reference period."""
-    sums = sorted(window_sums(values, days, REFERENCE_START + dt.timedelta(days=days - 1), REFERENCE_END))
+def spread(sums):
+    """Where a set of windows stood: the lowest, the quartiles and the highest."""
+    sums = sorted(sums)
     return {"windows": len(sums), "min": sums[0], "p25": number(quantile(sums, 0.25)), "median": number(quantile(sums, 0.5)),
             "p75": number(quantile(sums, 0.75)), "max": sums[-1]}
+
+
+def reference(values, days):
+    """Where the windows of 2023 to 2025 stood: every run of `days` days inside the reference period."""
+    return spread(window_sums(values, days, REFERENCE_START + dt.timedelta(days=days - 1), REFERENCE_END))
 
 
 def status(value, ref):
@@ -750,6 +872,48 @@ def derive_leak(series):
     }
 
 
+def week_ends(first, last):
+    """The last day of every week, a Sunday, from one day to another."""
+    d = first + dt.timedelta(days=(6 - first.weekday()) % WEEK_DAYS)
+    out = []
+    while d <= last:
+        out.append(d)
+        d += dt.timedelta(days=WEEK_DAYS)
+    return out
+
+
+def weekly_figure(values, end, start, stop):
+    """The count of four full weeks at the end of every week since `start`, and where the
+    latest stands against every run of four full weeks between `start` and `stop`."""
+    ends = week_ends(start + dt.timedelta(days=WINDOW_DAYS - 1), end)
+    sums = [sum(values[index(d) + 1 - WINDOW_DAYS:index(d) + 1]) for d in ends]
+    ref = spread(s for d, s in zip(ends, sums) if d <= stop)
+    return {"window": window(end, WINDOW_DAYS), "value": sums[-1], "reference": ref,
+            "ratio_to_median": round(sums[-1] / ref["median"], 2) if ref["median"] else None, "status": status(sums[-1], ref),
+            "four_weeks": [{"end": iso(d), "value": s} for d, s in zip(ends, sums)]}
+
+
+def derive_national(series, detail):
+    """What an authority counts for its own country, worked out from its weekly counts
+    alone. A country whose source has never answered is left out."""
+    out = []
+    for n in NATIONAL:
+        if any(mid not in series for mid in n["metrics"]):
+            continue
+        start, stop = n["reference"]
+        out.append({"country": n["country"], "source": n["source"],
+                    "reference_period": {"start": iso(start), "end": iso(stop)},
+                    "metrics": [{"id": mid, **weekly_figure(series[mid]["values"], series[mid]["end"], start, stop)}
+                                for mid in n["metrics"]],
+                    **detail.get(n["country"], {})})
+    return out
+
+
+def national_detail(signals):
+    """What signals.json holds for a country beyond what the weekly counts give."""
+    return {n["country"]: {"unlisted": n["unlisted"]} for n in signals.get("national", [])}
+
+
 def reference_total(values):
     return sum(values[index(REFERENCE_START):index(REFERENCE_END) + 1])
 
@@ -787,9 +951,12 @@ def refuse_changed_history(sid, got, previous):
 
 
 def fall_back(sid, previous, today, error):
-    """What the last run had for a source that failed today, marked stale."""
+    """What the last run had for a source that failed today, marked stale. None for a
+    source of one country that no earlier run holds: it is left out."""
     old = previous and next((s for s in previous["signals"]["sources"] if s["id"] == sid), None)
     if not old or any(k not in previous["series"] for k in SERIES_OF[sid]):
+        if sid in OPTIONAL_SOURCES:
+            return None
         raise SystemExit("%s failed and there is no earlier run to fall back on: %s" % (sid, error))
     since = old.get("stale_since") or iso(today)
     got = {
@@ -805,6 +972,8 @@ def fall_back(sid, previous, today, error):
     if sid == "ransomlook":
         got["groups"] = {"first_seen": previous["groups"]["first_seen"]}
         got["latest"] = previous["signals"]["leak"]["latest"]
+    if sid == "bacs":
+        got["national"] = national_detail(previous["signals"])
     return got
 
 
@@ -815,8 +984,9 @@ def read_sources(web, today, now, previous, workdir, cve_cache, full, accept_cha
         "cve_list": lambda: collect_cve(web, today, workdir, cve_cache),
         "cisa_kev": lambda: collect_kev(web, today),
         "ransomlook": lambda: collect_leak(web, today, previous, full),
+        "bacs": lambda: collect_bacs(web, today),
     }
-    read, problems, failed = {"series": {}, "sources": []}, [], False
+    read, problems, failed = {"series": {}, "sources": [], "national": {}}, [], False
     for sid, collector in collectors.items():
         try:
             got = collector()
@@ -825,14 +995,19 @@ def read_sources(web, today, now, previous, workdir, cve_cache, full, accept_cha
             got["series"] = {key: {"source": sid, **s} for key, s in got["series"].items()}
             got["source"] = {"id": sid, **SOURCES[sid], "fetched_at": now, "status": "fresh", **got["source"]}
         except SourceError as e:
-            problems.append("%s: %s" % (sid, e))
             got = fall_back(sid, previous, today, e)
+            if got is None:
+                problems.append("%s: %s. No earlier run holds it, so its figures are left out" % (sid, e))
+                failed = True
+                continue
+            problems.append("%s: %s" % (sid, e))
             failed = failed or isinstance(e, HistoryChanged) or got["too_long"]
         read["series"].update(got["series"])
         read["sources"].append(got["source"])
         for key in ("kev", "groups", "latest"):
             if key in got:
                 read[key] = got[key]
+        read["national"].update(got.get("national", {}))
     return read, problems, failed
 
 
@@ -855,8 +1030,9 @@ def run(web, today, now, previous=None, workdir=None, cve_cache=None, full=False
         "kev": kev,
         "exposure": derive_exposure(series, exposure_triage, exposure_recent),
         "leak": {**derive_leak(series), "latest": read["latest"]},
+        "national": derive_national(series, read["national"]),
     }
-    order = [k for sid in SERIES_OF for k in SERIES_OF[sid]]
+    order = [k for sid in SERIES_OF for k in SERIES_OF[sid] if k in series]
     series_file = {
         "schema_version": SCHEMA_VERSION,
         "about": ABOUT_SERIES,
@@ -1054,19 +1230,36 @@ def series_problems(doc):
         elif end < REFERENCE_END:
             problems.append("%s: %s ends before the reference period does" % (SERIES_FILE, s["id"]))
         series[s["id"]] = {"source": s["source"], "end": end, "values": s["values"]}
-    wanted = [k for sid in SERIES_OF for k in SERIES_OF[sid]]
-    if [s["id"] for s in doc["series"]] != wanted:
-        problems.append("%s: the series are not %s" % (SERIES_FILE, ", ".join(wanted)))
+    # Every series of a source, in this script's order. A source of one country is there
+    # with all its series or with none.
+    held = {s["source"] for s in doc["series"]}
+    wanted = [(sid, k) for sid in SERIES_OF if sid in held or sid not in OPTIONAL_SOURCES for k in SERIES_OF[sid]]
+    if [(s["source"], s["id"]) for s in doc["series"]] != wanted:
+        problems.append("%s: the series are not %s" % (SERIES_FILE, ", ".join(k for _, k in wanted)))
     if problems:
         return series, problems
     kinds = tuple("kev_" + c for c in EXPOSURE_CLASSES + ("other",))
-    for key in ("leak_posts_young", "kev_triage") + kinds:
-        whole = "leak_posts" if key.startswith("leak") else "kev_added"
+    parts = [(key, "leak_posts" if key.startswith("leak") else "kev_added") for key in ("leak_posts_young", "kev_triage") + kinds]
+    if "bacs" in held:
+        parts.append(("ch_attack_reports", "ch_reports"))
+        problems += weekly_problems(series, SERIES_OF["bacs"])
+    for key, whole in parts:
         if any(a > b for a, b in zip(series[key]["values"], series[whole]["values"])):
             problems.append("%s: %s is larger than %s on some day" % (SERIES_FILE, key, whole))
     if [sum(values) for values in zip(*(series[k]["values"] for k in kinds))] != series["kev_added"]["values"]:
         problems.append("%s: the kinds of system do not add up to kev_added" % SERIES_FILE)
     return series, problems
+
+
+def weekly_problems(series, keys):
+    """Weekly counts stand on the last day of their week, and a source's series end with the same week."""
+    problems = []
+    for key in keys:
+        if series[key]["end"].weekday() != 6 or series[key]["end"] != series[keys[0]]["end"]:
+            problems.append("%s: %s does not end with the last day of the same week as %s" % (SERIES_FILE, key, keys[0]))
+        if any(v and (i + SERIES_START.weekday()) % WEEK_DAYS != 6 for i, v in enumerate(series[key]["values"])):
+            problems.append("%s: %s has a count on a day that is not the last of a week" % (SERIES_FILE, key))
+    return problems
 
 
 def figure_problems(signals, series):
@@ -1080,6 +1273,8 @@ def figure_problems(signals, series):
         problems.append("the exposure figures differ from what the daily counts give")
     if {k: v for k, v in signals["leak"].items() if k != "latest"} != derive_leak(series):
         problems.append("the leak-site shares differ from what the daily counts give")
+    if signals.get("national", []) != derive_national(series, national_detail(signals)):
+        problems.append("the national figures differ from what the weekly counts give")
     latest = signals["leak"]["latest"]
     young = next(m for m in signals["metrics"] if m["id"] == "leak_posts_young")
     largest = latest["largest_young_group"]
@@ -1093,7 +1288,8 @@ def figure_problems(signals, series):
 def source_problems(signals):
     """Sources that are not described as this script describes them."""
     problems = []
-    if [s["id"] for s in signals["sources"]] != list(SOURCES):
+    ids = [s["id"] for s in signals["sources"]]
+    if ids != [sid for sid in SOURCES if sid in ids or sid not in OPTIONAL_SOURCES]:
         problems.append("the sources are not %s" % ", ".join(SOURCES))
     for s in signals["sources"]:
         fixed = {"id": s["id"], **SOURCES.get(s["id"], {})}
@@ -1115,6 +1311,8 @@ def check(folder):
     if problems:
         return problems
     problems = ["%s: %s" % (SIGNALS_FILE, p) for p in figure_problems(signals, series) + source_problems(signals)]
+    if {s["id"] for s in signals["sources"]} != {s["source"] for s in series.values()}:
+        problems.append("%s names sources that %s has no series of, or the other way round" % (SIGNALS_FILE, SERIES_FILE))
     if (signals["about"], docs[SERIES_FILE]["about"], docs[GROUPS_FILE]["about"]) != (ABOUT_SIGNALS, ABOUT_SERIES, ABOUT_GROUPS):
         problems.append("the 'about' texts are not this script's")
     return problems
@@ -1226,6 +1424,11 @@ def command_collect(args, parser):
         ref = m.get("reference")
         print("%-24s %7d in the %d days to %s%s" % (m["id"], m["value"], m["window"]["days"], m["window"]["end"],
               "   median %s, highest %s: %s" % (ref["median"], ref["max"], m["status"]) if ref else ""))
+    for n in files[SIGNALS_FILE]["national"]:
+        for m in n["metrics"]:
+            ref = m["reference"]
+            print("%-24s %7d in the four weeks to %s   median %s, highest %s: %s"
+                  % (m["id"], m["value"], m["window"]["end"], ref["median"], ref["max"], m["status"]))
     for p in problems:
         print("STALE: " + p)
     return 3 if failed else 0

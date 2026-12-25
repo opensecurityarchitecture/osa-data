@@ -35,6 +35,7 @@ LINKS = {
     "critical": "a control is critical in a pattern",
     "covered-by": "a step is covered in depth by another pattern",
     "related": "a pattern names another as related",
+    "needs": "a pattern relies on another, which one of its preconditions names",
     "names": "a threat names a control that acts against it",
     "is": "a threat is an example of an attack technique",
     "strikes": "a threat lands on a part, a step or a zone",
@@ -111,6 +112,8 @@ def _pattern(g, p):
             g.link(pid, "critical", c["id"])
     for other in p.get("relatedPatterns", []):
         g.link(pid, "related", other)
+    for other in sorted({c["pattern"] for c in p.get("content", {}).get("preconditions", []) if "pattern" in c}):
+        g.link(pid, "needs", other)
     for z in model["zones"]:
         _has(g, pid, _zone(pid, z["id"]), "zone", z["name"], protected=bool(z.get("protected")))
     for c in model["components"]:
@@ -264,6 +267,18 @@ def _reached(after, start, without=None):
     return seen - {start}
 
 
+def needs(g, pattern):
+    """What has to be in place first: the patterns the preconditions name, and theirs in turn, in order.
+
+    Patterns that rely on each other come together, as one group."""
+    direct = {n["id"]: set(g.out(n["id"], "needs")) for n in g.of("pattern")}
+    under = {p: _reached(direct, p) for p in {pattern, *_reached(direct, pattern)}}
+    groups = {tuple(sorted({p, *(q for q in under[p] if p in under[q])})) for p in under}
+    # A group needs everything that the groups before it need, and those groups too, so counting puts them in order
+    order = sorted(groups, key=lambda group: (len(under[group[0]] | set(group)), group))
+    return {"directly": sorted(direct[pattern]), "order": [list(group) for group in order]}
+
+
 def shared(g, *patterns):
     """What two or more patterns have in common, and what they need together."""
     each = {p: {"controls": set(g.out(p, "uses")), "roles": {r for a in g.out(p, "has") for r in g.out(a, "plays")},
@@ -299,12 +314,7 @@ def without(g, pattern, control):
     raise NotYet("a threat lists its controls, and nothing says which of them are needed together and which can stand in for each other")
 
 
-def needs(g, pattern):
-    """The patterns to put in place first."""
-    raise NotYet("a related pattern has a sentence and no type, so 'depends on' and 'see also' look alike")
-
-
-QUESTIONS = {f.__name__: f for f in (reach, duties, fewest, only_through, shared, uncovered, weakest, fails, without, needs)}
+QUESTIONS = {f.__name__: f for f in (reach, duties, fewest, only_through, needs, shared, uncovered, weakest, fails, without)}
 
 
 def written(g):

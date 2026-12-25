@@ -32,19 +32,19 @@ Donald Knuth's work points the way.
 | What is the Key Custodian accountable for, everywhere? | `ask duties key-custodian` |
 | Which few controls act against every threat in SP-026? | `ask fewest SP-026` |
 | What do SP-026's people reach only through the gateway? | `ask only_through SP-026 gateway` |
+| What has to be in place before SP-026? | `ask needs SP-026` |
 | What do two patterns need together? | `ask shared SP-026 SP-029` |
 | Which attack techniques has no pattern covered? | `ask uncovered` |
 | Which threats lose most if a control is missing? | `ask weakest SC-12` |
 
 ## What it can't answer yet
 
-Four facts are missing from the format. Three have a question that waits for them, and the tests expect that question to fail until its fact is recorded.
+Three facts are missing from the format. Two have a question that waits for them, and the tests expect that question to fail until its fact is recorded.
 
 | Missing | Question that waits | Proposal |
 |---|---|---|
 | Which parts are the same kind of thing. The sign-in service has a different name in several patterns | `fails`: what stops everywhere if sign-in fails? | A part names its type, from one list in the data. The list also says which pattern covers that type in depth, which joins one view to the next |
 | Whether a threat's controls work together or stand in for each other | `without`: which threats are no longer stopped if one control is missing? | A threat lists the sets of controls that stop it, each set enough by itself. Its other controls detect it or limit the damage |
-| Why one pattern names another | `needs`: which patterns come first? | A related pattern has a type beside its sentence: this pattern needs it, or it goes deeper, or it is another way to do the same job |
 | Which version of the format a file follows | None. A program that reads the files needs it | A version number in the schema and the list of patterns, with a note of what each version added |
 
 These are proposals. The next step tries them on three patterns, so that the founders can judge the result before the other patterns follow.

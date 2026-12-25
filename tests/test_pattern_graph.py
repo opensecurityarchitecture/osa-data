@@ -87,6 +87,14 @@ class MadeUp(unittest.TestCase):
         # Two ways to the log, so neither is the only one
         self.assertEqual(pg.only_through(self.g, "SP-902", "service"), {})
 
+    def test_needs_puts_first_what_the_others_rely_on(self):
+        def relies_on(pattern, *others):
+            return {**pattern, "content": {"preconditions": [{"kind": "building-block", "pattern": p} for p in others]}}
+        a, b = relies_on(SHOP, "SP-902"), relies_on(SIGN_IN, "SP-901")
+        self.assertEqual(pg.needs(pg.from_files([a, SIGN_IN], CONTROLS), "SP-901"), {"directly": ["SP-902"], "order": [["SP-902"], ["SP-901"]]})
+        self.assertEqual(pg.needs(pg.from_files([a, b], CONTROLS), "SP-901"), {"directly": ["SP-902"], "order": [["SP-901", "SP-902"]]})
+        self.assertEqual(pg.needs(self.g, "SP-901"), {"directly": [], "order": [["SP-901"]]})
+
     def test_shared_says_what_is_common_and_what_is_needed_together(self):
         answer = pg.shared(self.g, "SP-901", "SP-902")
         self.assertEqual(answer["controls"]["all"], ["IA-02"])
@@ -130,7 +138,7 @@ class Library(unittest.TestCase):
     def test_the_questions_still_to_answer(self):
         """Each of these waits for something the patterns don't record. When a change records it, answer
         the question in scripts/pattern_graph.py and move it out of this list."""
-        for question, given in ((pg.fails, ["sign-in"]), (pg.without, ["SP-026", "SC-12"]), (pg.needs, ["SP-026"])):
+        for question, given in ((pg.fails, ["sign-in"]), (pg.without, ["SP-026", "SC-12"])):
             with self.assertRaises(pg.NotYet, msg=question.__name__):
                 question(self.g, *given)
 

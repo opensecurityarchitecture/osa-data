@@ -33,10 +33,13 @@ LINKS = {
     "then": "a step comes before the next one in the pattern's order",
     "uses": "a pattern lists a control, or a step carries it out",
     "critical": "a control is critical in a pattern",
-    "covered-by": "a step is covered in depth by another pattern",
+    "typed": "a part is of a type, the same in every pattern",
+    "covered-by": "a step, or a type of part, is covered in depth by a pattern",
     "related": "a pattern names another as related",
     "needs": "a pattern relies on another, which one of its preconditions names",
     "names": "a threat names a control that acts against it",
+    "stopped-by": "a threat is stopped by a way, which is a set of controls",
+    "takes": "a way to stop a threat takes this control, along with the others in the way",
     "is": "a threat is an example of an attack technique",
     "strikes": "a threat lands on a part, a step or a zone",
     "meets": "a control relates to a clause of a framework",
@@ -44,7 +47,7 @@ LINKS = {
 
 
 class NotYet(Exception):
-    """The patterns don't yet record what the question needs. The message says what is missing."""
+    """The pattern doesn't record what the question needs. The message says what is missing."""
 
 
 class Graph:
@@ -86,10 +89,10 @@ def build(root=ROOT):
     in_use = {e["id"] for e in listed if e.get("status") != "deprecated"}
     patterns = [p for p in (_read(f) for f in sorted((root / "patterns").glob("SP-*.json"))) if p["id"] in in_use and "architecture" in p]
     controls = [c for c in (_read(f) for f in sorted((root / "controls").glob("[A-Z]*.json"))) if "id" in c]
-    return from_files(patterns, controls)
+    return from_files(patterns, controls, _read(root / "part-types.json")["types"])
 
 
-def from_files(patterns, controls):
+def from_files(patterns, controls, part_types=None):
     g = Graph()
     for c in controls:
         g.add(c["id"], "control", c["name"], withdrawn=bool(c.get("withdrawn")))
@@ -98,7 +101,11 @@ def from_files(patterns, controls):
                 g.add(f"{framework}/{clause}", "clause", clause, framework=framework)
                 g.link(c["id"], "meets", f"{framework}/{clause}")
     for p in patterns:
-        g.add(p["id"], "pattern", p["title"], status=p["metadata"].get("status"))
+        g.add(p["id"], "pattern", p["title"], status=p["metadata"].get("status"), format=p.get("formatVersion", "1.0"))
+    for id, t in (part_types or {}).items():
+        g.add(f"type/{id}", "part-type", t["name"], means=t["means"])
+        if "covered_by" in t:
+            g.link(f"type/{id}", "covered-by", t["covered_by"])
     for p in patterns:
         _pattern(g, p)
     return g
@@ -156,6 +163,8 @@ def _links_of_part(g, pid, c):
     for field, kind in (("partOf", "part-of"), ("runsOn", "runs-on")):
         if field in c:
             g.link(here, kind, _part(pid, c[field]))
+    if "type" in c:
+        g.link(here, "typed", f"type/{c['type']}")
     if "role" in c:
         g.add(f"role/{c['role']}", "role", c["role"].replace("-", " "))
         g.link(here, "plays", f"role/{c['role']}")
@@ -176,6 +185,13 @@ def _links_of_step(g, pid, f):
 def _links_of_threat(g, here, t, places):
     for control in t.get("mitigatedBy", []):
         g.link(here, "names", control)
+    if "stoppedBy" in t:
+        g.nodes[here]["ways"] = len(t["stoppedBy"])
+    for i, way in enumerate(t.get("stoppedBy", []), 1):
+        g.add(f"{here}/way/{i}", "way", " + ".join(way["controls"]))
+        g.link(here, "stopped-by", f"{here}/way/{i}")
+        for control in way["controls"]:
+            g.link(f"{here}/way/{i}", "takes", control)
     if "at" in t:
         g.link(here, "strikes", places[t["at"]])
     for ref in t.get("catalogueRefs", []):
@@ -301,20 +317,69 @@ def weakest(g, control):
     return [{"threat": t, "others": n} for t, n in sorted(left.items(), key=lambda x: (x[1], x[0]))]
 
 
-# The questions the patterns can't answer yet. Each says what is missing, and tests/test_pattern_graph.py
-# expects exactly these, so a fix here has to change the test too.
-
 def fails(g, part_type):
-    """What stops across every pattern when one kind of part fails, such as the sign-in service."""
-    raise NotYet("a part has a name of its own in each pattern, and nothing says that two are the same kind of thing")
+    """What stops in each pattern when every part of one type fails, such as the sign-in service.
+
+    It gives the steps at those parts, and the controls that no other step carries out. The steps have
+    an order and no recorded dependence on each other, so what later steps lose is not in the answer."""
+    if f"type/{part_type}" not in g.nodes:
+        raise ValueError(f"no part type is called {part_type}. data/part-types.json has the list")
+    down = collections.defaultdict(set)
+    for part in g.back(f"type/{part_type}", "typed"):
+        down[g.nodes[part]["pattern"]] |= _goes_down_with(g, part)
+    typed = {g.nodes[a]["pattern"] for a, kind, _ in g.links if kind == "typed"}
+    return {"patterns": {p: _without_parts(g, p, parts) for p, parts in sorted(down.items())}, "not_recorded": len(g.of("pattern")) - len(typed)}
+
+
+def _goes_down_with(g, part):
+    """The part, the whole it is a piece of (a step goes to the whole), and all that runs on either."""
+    down, todo = set(), [part]
+    while todo:
+        one = todo.pop()
+        if one not in down:
+            down.add(one)
+            todo += [*g.out(one, "part-of"), *g.back(one, "runs-on")]
+    return down
+
+
+def _without_parts(g, pattern, parts):
+    steps = [s for s in g.out(pattern, "has") if g.nodes[s]["type"] == "step"]
+    lost = [s for s in steps if parts & {*g.out(s, "from"), *g.out(s, "to")}]
+    still = {c for s in steps if s not in lost for c in g.out(s, "uses")}
+    return {"parts": sorted(parts), "steps": lost, "controls": sorted({c for s in lost for c in g.out(s, "uses")} - still)}
 
 
 def without(g, pattern, control):
-    """The threats a pattern no longer stops when one control is missing."""
-    raise NotYet("a threat lists its controls, and nothing says which of them are needed together and which can stand in for each other")
+    """The threats a pattern no longer stops when one control is missing: every way to stop them takes it."""
+    return [t for t, ways in _ways(g, pattern).items() if ways and all(control in way for way in ways)]
 
 
-QUESTIONS = {f.__name__: f for f in (reach, duties, fewest, only_through, needs, shared, uncovered, weakest, fails, without)}
+def enough(g, pattern):
+    """The fewest controls that stop every threat of a pattern that its controls can stop."""
+    threats = {t: ways for t, ways in _ways(g, pattern).items() if ways}
+    best = [frozenset().union(*(min(ways, key=len) for ways in threats.values()))]
+
+    def go(left, chosen):
+        left = [ways for ways in left if not any(way <= chosen for way in ways)]
+        if not left:
+            best[0] = min(best[0], chosen, key=lambda s: (len(s), sorted(s)))
+        elif len(chosen) < len(best[0]):
+            for way in sorted(min(left, key=len), key=lambda way: (len(way - chosen), sorted(way))):
+                if len(chosen | way) <= len(best[0]):
+                    go(left, chosen | way)
+    go(list(threats.values()), frozenset())
+    return {"controls": sorted(best[0]), "stops": sorted(threats), "stopped_by_none": sorted(set(_ways(g, pattern)) - set(threats))}
+
+
+def _ways(g, pattern):
+    """Each threat of a pattern with the sets of controls that stop it."""
+    threats = [t for t in g.out(pattern, "has") if g.nodes[t]["type"] == "threat"]
+    if not all("ways" in g.nodes[t] for t in threats):
+        raise NotYet(f"{pattern} lists each threat's controls, and does not say which are needed together and which can stand in for each other (stoppedBy)")
+    return {t: [frozenset(g.out(w, "takes")) for w in g.out(t, "stopped-by")] for t in threats}
+
+
+QUESTIONS = {f.__name__: f for f in (reach, duties, fewest, enough, without, weakest, only_through, fails, needs, shared, uncovered)}
 
 
 def written(g):
@@ -336,6 +401,9 @@ def main(argv):
             print(json.dumps(QUESTIONS[argv[1]](g, *argv[2:]), indent=2, ensure_ascii=False))
         except NotYet as gap:
             print(f"Not yet: {gap}.")
+        except ValueError as wrong:
+            print(wrong)
+            return 1
         return 0
     if argv == ["json"]:
         print(json.dumps(written(g), ensure_ascii=False, separators=(",", ":")))

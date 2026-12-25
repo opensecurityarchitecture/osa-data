@@ -42,6 +42,18 @@ SIGN_IN = {
         "components": [part("person", "one", "actor", role="administrator", answersFor=["IA-02", "AU-06"]), part("service", "one"), part("spare", "one"), part("log", "one")],
         "flows": [step("a", "person", "service", "IA-02"), step("b", "person", "spare", "IA-02"), step("c", "service", "log", "AU-06"), step("d", "spare", "log", "AU-06")]},
     "threats": [threat("T-SI-001", "IA-02", "AU-06", technique="T1078")]}
+def ways(*sets):
+    return [{"controls": s} for s in sets]
+
+
+STOPS = {**SHOP, "threats": [threat("T-1", "AC-02", "IA-02", "SC-07", stoppedBy=ways(["AC-02", "IA-02"])),
+                             threat("T-2", "IA-02", "SC-07", "SC-28", stoppedBy=ways(["SC-07"], ["IA-02", "SC-28"])), threat("T-3", "SC-28", "SC-07", stoppedBy=[])]}
+
+
+def with_parts(pattern, **more):
+    """The pattern with fields added to the parts named."""
+    model = pattern["architecture"]
+    return {**pattern, "architecture": {**model, "components": [{**c, **more.get(c["id"], {})} for c in model["components"]]}}
 
 
 class MadeUp(unittest.TestCase):
@@ -87,6 +99,41 @@ class MadeUp(unittest.TestCase):
         # Two ways to the log, so neither is the only one
         self.assertEqual(pg.only_through(self.g, "SP-902", "service"), {})
 
+    def test_shared_says_what_is_common_and_what_is_needed_together(self):
+        answer = pg.shared(self.g, "SP-901", "SP-902")
+        self.assertEqual(answer["controls"]["all"], ["IA-02"])
+        self.assertEqual(len(answer["controls"]["together"]), 5)
+        self.assertEqual(answer["roles"]["all"], ["role/administrator"])
+
+    def test_without_counts_a_threat_only_when_no_other_way_is_left(self):
+        g = pg.from_files([STOPS, SIGN_IN], CONTROLS)
+        self.assertEqual(pg.without(g, "SP-901", "AC-02"), ["SP-901/T-1"])
+        # SC-07 stops T-2 alone, and so do IA-02 and SC-28 together: T-2 can do without any one of them
+        self.assertEqual(pg.without(g, "SP-901", "SC-07"), [])
+        self.assertEqual(pg.without(g, "SP-901", "IA-02"), ["SP-901/T-1"])
+
+    def test_enough_takes_whole_sets(self):
+        # One control acts against T-1 and T-2, and it takes three to stop both
+        g = pg.from_files([STOPS, SIGN_IN], CONTROLS)
+        self.assertEqual(pg.enough(g, "SP-901"), {"controls": ["AC-02", "IA-02", "SC-07"], "stops": ["SP-901/T-1", "SP-901/T-2"], "stopped_by_none": ["SP-901/T-3"]})
+
+    def test_fails_takes_the_whole_down_with_its_piece(self):
+        types = {"firewall": {"name": "Firewall", "means": "", "covered_by": "SP-902"}, "log": {"name": "Log", "means": ""}}
+        shop = with_parts(SHOP, firewall={"type": "firewall"})
+        g = pg.from_files([shop, with_parts(SIGN_IN, log={"type": "log"})], CONTROLS, types)
+        self.assertEqual(g.loose_ends(), [])
+        answer = pg.fails(g, "firewall")
+        self.assertEqual(answer["patterns"], {"SP-901": {"parts": ["SP-901/firewall", "SP-901/gateway"], "steps": ["SP-901/step/enter", "SP-901/step/run"], "controls": ["AC-02", "IA-02"]}})
+        self.assertEqual(answer["not_recorded"], 0)
+        # Steps a and b still carry IA-02 when the log is out
+        self.assertEqual(pg.fails(g, "log")["patterns"]["SP-902"]["controls"], ["AU-06"])
+        self.assertRaises(ValueError, pg.fails, g, "sundial")
+
+    def test_fails_takes_down_what_runs_on_the_part(self):
+        # The store runs on the shop
+        g = pg.from_files([with_parts(SHOP, shop={"type": "app"}), SIGN_IN], CONTROLS, {"app": {"name": "App", "means": ""}})
+        self.assertEqual(pg.fails(g, "app")["patterns"]["SP-901"]["parts"], ["SP-901/shop", "SP-901/store"])
+
     def test_needs_puts_first_what_the_others_rely_on(self):
         def relies_on(pattern, *others):
             return {**pattern, "content": {"preconditions": [{"kind": "building-block", "pattern": p} for p in others]}}
@@ -95,11 +142,10 @@ class MadeUp(unittest.TestCase):
         self.assertEqual(pg.needs(pg.from_files([a, b], CONTROLS), "SP-901"), {"directly": ["SP-902"], "order": [["SP-901", "SP-902"]]})
         self.assertEqual(pg.needs(self.g, "SP-901"), {"directly": [], "order": [["SP-901"]]})
 
-    def test_shared_says_what_is_common_and_what_is_needed_together(self):
-        answer = pg.shared(self.g, "SP-901", "SP-902")
-        self.assertEqual(answer["controls"]["all"], ["IA-02"])
-        self.assertEqual(len(answer["controls"]["together"]), 5)
-        self.assertEqual(answer["roles"]["all"], ["role/administrator"])
+    def test_a_pattern_that_lacks_the_fact_says_so(self):
+        for question, given in ((pg.without, ["AC-02"]), (pg.enough, [])):
+            with self.assertRaises(pg.NotYet, msg=question.__name__):
+                question(self.g, "SP-901", *given)
 
     def test_weakest_puts_the_threat_with_the_fewest_other_controls_first(self):
         self.assertEqual([x["others"] for x in pg.weakest(self.g, "AC-02")], [1, 1])
@@ -135,12 +181,20 @@ class Library(unittest.TestCase):
         known = {n["id"].split(".")[0] for n in self.g.of("technique")}
         self.assertFalse(set(pg.uncovered(self.g)) & known)
 
-    def test_the_questions_still_to_answer(self):
-        """Each of these waits for something the patterns don't record. When a change records it, answer
-        the question in scripts/pattern_graph.py and move it out of this list."""
-        for question, given in ((pg.fails, ["sign-in"]), (pg.without, ["SP-026", "SC-12"])):
-            with self.assertRaises(pg.NotYet, msg=question.__name__):
-                question(self.g, *given)
+    def test_a_pattern_of_a_later_format_answers_every_question(self):
+        later = [p["id"] for p in self.g.of("pattern") if p["format"] != "1.0"]
+        self.assertTrue(later)
+        for p in later:
+            threats = [t for t in self.g.out(p, "has") if self.g.nodes[t]["type"] == "threat"]
+            answer = pg.enough(self.g, p)
+            self.assertEqual(len(answer["stops"]) + len(answer["stopped_by_none"]), len(threats))
+            for t in answer["stops"]:
+                self.assertTrue(any(set(self.g.out(w, "takes")) <= set(answer["controls"]) for w in self.g.out(t, "stopped-by")), t)
+
+    def test_the_list_of_part_types_holds_what_the_patterns_use(self):
+        for t in self.g.of("part-type"):
+            self.assertTrue(self.g.back(t["id"], "typed"), f"no pattern has a part of {t['id']}")
+            self.assertTrue(t["means"].endswith("."), t["id"])
 
 
 if __name__ == "__main__":

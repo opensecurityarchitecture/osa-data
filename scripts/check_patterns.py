@@ -44,6 +44,7 @@ OPEN_ITEMS = Path(__file__).parent / "pattern_open_items.json"
 RESERVED = PATTERNS / "_reserved.json"
 ABBREVIATIONS = ROOT / "data" / "abbreviations.json"
 ICONS = ROOT / "data" / "icons.json"
+PART_TYPES = ROOT / "data" / "part-types.json"
 
 # SP-000 is the style guide and SP-999 tests the page's rendering. Nobody applies a deprecated pattern
 SKIP_IDS = {"SP-000", "SP-999"}
@@ -106,6 +107,9 @@ RULES = {
     "text-names-controls": "every control is named in a key control area",
     "threat-status": "every threat says whether the pattern stops it (status)",
     "related-boundaries": "relatedPatternBoundaries says for each related pattern, and for no other, where the hand-over is",
+    "format": "a pattern that uses a field of a later format says so in formatVersion (docs/pattern-format.md)",
+    "threat-stops": "where one threat says what stops it (stoppedBy), they all do: each set takes its controls from mitigatedBy, none holds another, and a mitigated threat has at least one",
+    "part-types": "where one part names its type, they all do, unless a part's own pieces have types; and every type is in data/part-types.json",
     "patterns-in-use": "the pattern names no archived pattern",
     "plain-words": "the text leaves out dashes and the words OSA avoids",
     "sentence-length": f"no sentence has more than {LONGEST_SENTENCE} words",
@@ -174,6 +178,11 @@ def icons() -> frozenset:
 
 
 @functools.cache
+def part_types() -> frozenset:
+    return frozenset(json.loads(PART_TYPES.read_text(encoding="utf-8"))["types"])
+
+
+@functools.cache
 def in_use() -> frozenset:
     return frozenset(load_patterns())
 
@@ -236,6 +245,7 @@ def findings(pattern: dict, withdrawn: set) -> dict:
                                   for word in AMERICAN.findall(HTML.sub(" ", text))}
     found.update(form_findings(pattern))
     found.update(model_findings(pattern))
+    found.update(graph_findings(pattern))
     return {rule: items for rule, items in found.items() if items}
 
 
@@ -351,6 +361,37 @@ def model_findings(pattern: dict) -> dict:
     found["model-abbreviations"] |= {form for form in ABBREVIATION.findall(CONTROL_ID.sub("", lines))
                                    if not {form, form.removesuffix("s")} & spelled_out()}
     return found
+
+
+def graph_findings(pattern: dict) -> dict:
+    """The items that miss a rule about the fields of format 1.1, which join a pattern to the others in one graph."""
+    parts = [c for c in pattern.get("architecture", {}).get("components", []) if "role" not in c]
+    threats = pattern.get("threats", [])
+    typed = {c["id"] for c in parts if "type" in c}
+    whole = {c["partOf"] for c in parts if "partOf" in c and c["id"] in typed}
+    stopped = [t for t in threats if "stoppedBy" in t]
+    found = {"format": set(), "threat-stops": set(), "part-types": set()}
+    if (typed or stopped) and pattern.get("formatVersion", "1.0") == "1.0":
+        found["format"].add("1.1")
+    if typed:
+        found["part-types"] = {f"{c['id']} has no type" for c in parts if c["id"] not in typed | whole}
+        found["part-types"] |= {c["type"] for c in parts if "type" in c} - part_types()
+    if stopped:
+        found["threat-stops"] = {f"{t['id']} does not say" for t in threats if "stoppedBy" not in t}
+        for t in stopped:
+            found["threat-stops"] |= stop_problems(t)
+    return found
+
+
+def stop_problems(threat: dict) -> set:
+    """What is wrong with the sets of controls that stop one threat."""
+    ways = [frozenset(way["controls"]) for way in threat["stoppedBy"]]
+    problems = {f"{threat['id']}: {cid} is not in mitigatedBy" for way in ways for cid in way - set(threat.get("mitigatedBy", []))}
+    if any(a <= b for i, a in enumerate(ways) for j, b in enumerate(ways) if i != j):
+        problems.add(f"{threat['id']}: one set holds another")
+    if threat.get("status") == "mitigated" and not ways:
+        problems.add(f"{threat['id']}: mitigated, and nothing stops it")
+    return problems
 
 
 def link_problems(model: dict) -> set:

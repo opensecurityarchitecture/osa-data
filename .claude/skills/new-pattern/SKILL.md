@@ -46,6 +46,7 @@ Write it before the prose. It shows which controls do the work, and which steps 
 - A check made outside the system, such as a telephone call to a partner, is no step of its own. Draw what follows it, and put the call in that step's `note`.
 - An actor's description says what that person is accountable for, in one exact sentence.
 - Give the pattern a `routes` entry where its text says "only", "single" or "no direct route".
+- A part other than a person has a `type` from `data/part-types.json`, so that the sign-in service is the same thing in every pattern. Read the list before you name a part. Add a type when none fits.
 - `python3 scripts/pattern_tools.py icons` lists the icons and how each is used. One icon keeps one meaning. If none fits, ask for a new one in osa-website.
 - An abbreviation in a technical line needs an entry in `data/abbreviations.json`, in plain words.
 
@@ -56,6 +57,8 @@ Write it before the prose. It shows which controls do the work, and which steps 
 - `functions` say what the control does here: prevent, detect, respond. `tier` is `basic` where a small organisation starts. `effort` is the work it takes.
 - A threat is specific to this architecture. Its name says what goes wrong: "Stored card numbers are stolen". Its description says how the attack works and what in this pattern stops it.
 - `mitigatedBy` lists what stops, detects or contains the threat, and nothing else.
+- `stoppedBy` lists the sets of controls that each stop the threat alone. Test each set by itself: with every other control missing, does the attack in your description fail every time? `docs/pattern-format.md` has the rules. An empty list is a proper answer, and the usual one. A failure of people or process always gets one. A second set still stops the threat when the first one fails, so look for one.
+- The attacker in `reason` is the one in the description. When `reason` names another, such as two people working together, say so in the description or make it a threat of its own.
 - Few threats are fully mitigated. Where something remains, `status` is `partially-mitigated` or `residual`, and `reason` says what remains.
 - Give the ATT&CK Enterprise technique where one fits exactly, and leave it out where none does. Look the id up in `data/mitre-attack/enterprise-attack.json`: ids change between versions.
 
@@ -64,6 +67,7 @@ Write it before the prose. It shows which controls do the work, and which steps 
 - Short sentences, one idea each, active voice, everyday words, British spelling. "You" is the reader's organisation.
 - Say what a thing is or does. Leave out "not X but Y", figures of speech, lists of three for rhythm and closing aphorisms, in headings and in the body.
 - A control area explains what its steps have no room for. Where an area matches one step, give both the same name.
+- A pattern this one relies on goes in `content.preconditions`, as a `building-block` that names it. The graph reads the order of the patterns from there.
 - `relatedPatternBoundaries` says where each hand-over is: "SP-013 classifies and protects data of every kind. This pattern applies it to card data."
 - Point to the pattern that owns a subject instead of restating its numbers: fix times SP-038, privileged access SP-037, incident response SP-036, monitoring SP-031, backup SP-056, certificates and secrets SP-057, identity lifecycle SP-010, suppliers SP-042.
 - `examples` has four settings of three or four short lines, then `Developing Areas`: four or five short paragraphs on what is changing, each true today.

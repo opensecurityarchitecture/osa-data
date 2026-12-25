@@ -53,6 +53,7 @@ data/
 │   └── sp800-53-rev5.json               # SP 800-53 Release 5.2.0 as NIST publishes it. Generated, not edited
 ├── templates/policies/                  # Policy templates; each statement is tagged with SP 800-53 controls
 ├── icons.json                           # The icons a model may name, in step with osa-website
+├── part-types.json                      # The kinds of part the models are made of, the same in every pattern
 ├── abbreviations.json                   # The abbreviations in the models' technical lines, spelled out
 ├── verticals/
 │   └── financial-services.json          # FS vertical profile with threat profiles
@@ -134,6 +135,12 @@ A new pattern is a draft. It leaves draft when `metadata.reviewers` names a pers
 - `threats[]` — threat catalogue with `mitigatedBy` control references
 - `content.keyControlAreas[]` — key areas with inline NIST references
 - `examples{}`, `references[]`, `relatedPatterns[]`
+
+Fields of format 1.1 (December 2026, `docs/pattern-format.md`), which join a pattern to the others in one graph. SP-026, SP-029 and SP-057 have them as a trial, and a new pattern starts with them:
+
+- `formatVersion` — `1.1`. A file without it follows 1.0
+- `architecture.components[].type` — what kind of part this is, from `data/part-types.json`, the same in every pattern. Add a type there when a pattern needs one
+- `threats[].stoppedBy` — the sets of controls that each stop the threat alone. An empty list says none does, and a `mitigated` threat has at least one
 
 Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`, November 2026). Every pattern has had them since December 2026, apart from `implementations`, which waits for the first report:
 

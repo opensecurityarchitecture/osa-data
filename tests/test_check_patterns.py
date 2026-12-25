@@ -60,6 +60,31 @@ class Rules(unittest.TestCase):
     def test_a_sound_pattern_has_no_findings(self):
         self.assertEqual(self.found(GOOD), {})
 
+    def test_the_fields_of_format_1_1(self):
+        """What joins a pattern to the others: the type of each part, and what stops each threat."""
+        one, two = GOOD["threats"]
+        stops = {"formatVersion": "1.1", "threats": [{**one, "stoppedBy": [{"controls": ["AC-02", "AC-03"]}]}, {**two, "stoppedBy": []}]}
+
+        def found(**fields):
+            return {rule: items for rule, items in rules.graph_findings(changed(**fields)).items() if items}
+        self.assertEqual(found(**stops), {})
+        self.assertEqual(found(threats=stops["threats"]), {"format": {"1.1"}})
+        self.assertEqual(found(formatVersion="1.1", threats=[stops["threats"][0], two]), {"threat-stops": {"T-ONE-002 does not say"}})
+        self.assertEqual(found(formatVersion="1.1", threats=[stops["threats"][0], {**two, "stoppedBy": [{"controls": ["AC-03"]}]}]), {"threat-stops": {"T-ONE-002: AC-03 is not in mitigatedBy"}})
+        for ways in ([["AC-02"], ["AC-02", "AC-03"]], [["AC-02"], ["AC-02"]]):
+            self.assertEqual(found(formatVersion="1.1", threats=[{**one, "stoppedBy": [{"controls": way} for way in ways]}, stops["threats"][1]]), {"threat-stops": {"T-ONE-001: one set holds another"}})
+        self.assertEqual(found(formatVersion="1.1", threats=[stops["threats"][0], {**stops["threats"][1], "status": "mitigated"}]), {"threat-stops": {"T-ONE-002: mitigated, and nothing stops it"}})
+
+    def test_every_part_has_a_type_once_one_has(self):
+        def found(*components):
+            return rules.graph_findings(changed(formatVersion="1.1", architecture={"components": [*components]}))["part-types"]
+        person, store, app = {"id": "owner", "role": "administrator"}, {"id": "logs", "type": "log-store"}, {"id": "app"}
+        self.assertEqual(found(person, app), set())
+        self.assertEqual(found(person, store, app), {"app has no type"})
+        self.assertEqual(found(store, {"id": "x", "type": "sundial"}), {"sundial"})
+        # A box that only holds other parts takes its meaning from them
+        self.assertEqual(found(person, app, {**store, "partOf": "app"}), set())
+
     def test_a_part_stands_inside_its_whole(self):
         caller, service, owner = MODEL["components"]
 
@@ -190,7 +215,8 @@ class Rules(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(self.found(pattern).get(rule), items)
         self.assertEqual(self.found(GOOD, {"AU-02"}), {"controls-current": {"AU-02"}})
-        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-threats", "model-routes", "model-headings", "model-see", "model-abbreviations"}
+        elsewhere = {"controls-current", "model-links", "model-has-critical", "model-boundaries", "model-owners", "model-map", "model-threats", "model-routes", "model-headings", "model-see", "model-abbreviations",
+                     "format", "threat-stops", "part-types"}
         self.assertEqual(set(cases) | elsewhere | FORM, set(rules.RULES), "every rule has a case here or in class Form")
 
 

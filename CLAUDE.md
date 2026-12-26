@@ -139,6 +139,7 @@ SP-000, the Pattern Style Guide, tells people outside OSA the same things. It ke
 - `controls[]` — NIST 800-53 control mappings with `emphasis` (critical/important/standard)
 - `threats[]` — threat catalogue with `mitigatedBy` control references
 - `content.keyControlAreas[]` — key areas with inline NIST references
+- A link in the text is written `[words](https://address)`, in `content` or `examples['Developing Areas']`, and its address is one of `references[]`. The site links a pattern's number (`SP-030`) by itself
 - `examples{}`, `references[]`, `relatedPatterns[]`
 
 Fields of format 1.1 (December 2026, `docs/pattern-format.md`), which join a pattern to the others in one graph. Every pattern has all three, and a new pattern starts with them:

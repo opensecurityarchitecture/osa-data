@@ -47,7 +47,7 @@
       {
         "id": "services",
         "name": "Services and support",
-        "trust": "Accept only customer sign-in's tokens",
+        "trust": "Customer token or staff sign-in needed",
         "icon": "osa_server_application"
       },
       {
@@ -162,8 +162,11 @@
         "zone": "teams",
         "kind": "actor",
         "role": "service-owner",
-        "description": "Decides what a customer may do at each level of proof, and answers for lost customers as well as lost accounts.",
+        "description": "Decides what customers and support staff may do, and answers for losses to fraud and for customers who give up.",
         "answersFor": [
+          "AC-03",
+          "AC-05",
+          "AC-06",
           "AC-14",
           "CP-02",
           "RA-03",
@@ -181,7 +184,6 @@
         "description": "Runs the customer sign-in service, its directory, its tokens and its logs.",
         "answersFor": [
           "AC-02",
-          "AC-03",
           "AC-04",
           "AC-07",
           "AC-12",
@@ -191,6 +193,7 @@
           "CM-03",
           "CM-06",
           "CP-09",
+          "IA-02",
           "IA-04",
           "IA-05",
           "IA-08",
@@ -212,10 +215,7 @@
         "role": "service-desk",
         "description": "Helps customers with their accounts, and sends every recovery through the same checks a customer would meet.",
         "answersFor": [
-          "AC-05",
-          "AC-06",
           "AT-03",
-          "IA-02",
           "IA-12"
         ]
       },
@@ -304,6 +304,7 @@
         "icon": "osa_filter",
         "controls": [
           "SC-05",
+          "AC-07",
           "IA-09",
           "SC-08"
         ],
@@ -316,7 +317,7 @@
         "from": "edge",
         "to": "sign-in",
         "does": "Open an account",
-        "note": "Few fields; same reply for any address; no use until a code confirms the address",
+        "note": "Few fields; same reply for any address; a code first, then passkey or password",
         "icon": "osa_user_customer",
         "controls": [
           "IA-08",
@@ -333,14 +334,14 @@
         "from": "outside-sign-in",
         "to": "sign-in",
         "does": "Accept an outside sign-in",
-        "note": "OIDC; matched on issuer and subject, not email; joined after sign-in",
+        "note": "OIDC issuer and subject, or a wallet's OpenID4VP answer; never matched by email",
         "icon": "osa_link",
         "controls": [
           "IA-08",
           "IA-13",
           "SC-08"
         ],
-        "test": "Open an account with a colleague's email. Let the colleague sign in with Google. Expect two accounts, or a request to prove both.",
+        "test": "Start an account with a colleague's email, then let them sign in with Google. Expect nothing from your account to appear in theirs.",
         "see": "SP-032"
       },
       {
@@ -396,7 +397,7 @@
         "from": "sign-in",
         "to": "application",
         "does": "Open the service",
-        "note": "ID token: signature, issuer, audience, nonce; owner checked for every record",
+        "note": "ID token: key, issuer, audience, expiry, nonce; owner checked for each record",
         "icon": "osa_id_card",
         "controls": [
           "SC-23",
@@ -413,7 +414,7 @@
         "from": "customer",
         "to": "browser",
         "does": "Confirm a risky change",
-        "note": "New address, payout, export, sharing: fresh passkey, with the change on screen",
+        "note": "New address, payout, export, sharing: fresh passkey, checked by the server",
         "icon": "osa_approval",
         "controls": [
           "IA-11"
@@ -446,7 +447,7 @@
         "from": "edge",
         "to": "sign-in",
         "does": "Recover an account",
-        "note": "Two separate proofs; other addresses told; sessions ended; risky changes wait",
+        "note": "Two separate proofs; every address told; sessions end; risky changes wait a day",
         "icon": "osa_lifecycle",
         "controls": [
           "IA-05",
@@ -463,7 +464,7 @@
         "from": "support-agent",
         "to": "console",
         "does": "Open a support case",
-        "note": "Staff MFA; masked record; opens for a case, not by searching for a name",
+        "note": "Staff MFA; masked record; opens from a case that the customer started",
         "icon": "osa_checklist",
         "controls": [
           "AC-06",
@@ -504,7 +505,7 @@
           "IA-09",
           "SC-08"
         ],
-        "test": "Change an address on a test account. Expect the time, device, level of proof and old value in the log within a minute.",
+        "test": "Change an address on a test account. Expect the time, device and level of proof in the log within a minute, and neither address.",
         "see": "SP-031"
       },
       {
@@ -538,32 +539,32 @@
           "IA-02",
           "SC-08"
         ],
-        "test": "Freeze a test account that is signed in on two devices. Expect both to be signed out within five minutes, and orders held.",
+        "test": "Freeze a test account that is signed in on two devices. Expect both to ask for a sign-in at the next page, and orders held.",
         "see": "SP-036"
       }
     ]
   },
   "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
   "content": {
-    "description": "Customer identity and access management (CIAM) looks after the accounts of the people you serve. It covers how a customer signs up, signs in, recovers a lost account, decides what you may do with their data, and leaves. You didn't hire these people, and their phones and computers are their own. So the design has to work without a managed laptop, a training course or a desk where somebody can show a badge.\n\nMost attacks on customer accounts need no flaw in your software. A program tries passwords that leaked from other sites. A criminal asks for a password reset, or persuades a support agent to help. Between April and September 2023 an attacker [opened 18,222 accounts at 23andMe](https://www.priv.gc.ca/en/opc-actions-and-decisions/investigations/investigations-into-businesses/2025/pipeda-2025-001/) with reused passwords. A feature that shares data between relatives then showed the attacker details of almost 7 million people. The UK's regulator [fined the company £2.31 million](https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2025/06/23andme-fined-for-failing-to-protect-uk-users-genetic-data/).\n\nThis pattern treats the life of an account as one design, because an attacker looks for its weakest part. Customers sign in with a passkey first. Each action has a level of proof: a visitor can browse and buy as a guest, and a change of payout account asks for a passkey at that moment. Recovery asks for as much proof as signing in. Support staff can start a recovery, and the customer completes it.\n\nLimits on programs come before the sign-in page, and a separate team looks for takeovers across all accounts. Consent, export and closure are part of the same design, since the service that knows the customer has to carry out their choices.\n\nUse the pattern for an online shop, a bank, a health portal, a public service or a subscription, whether you run the sign-in service yourself or buy it. SP-010 covers the identities of your staff and partners. SP-032 has the details of tokens and protocols, and SP-033 of passkeys. SP-030 protects the APIs behind the service, and SP-061 the edge in front of it. Start with steps 1 and 6.",
+    "description": "Customer identity and access management (CIAM) looks after the accounts of the people you serve. It covers how a customer signs up, signs in, recovers a lost account, decides what you may do with their data, and leaves. You didn't hire these people, and their phones and computers are their own. So the design has to work without a managed laptop, a training course or a desk where somebody can show a badge.\n\nMost attacks on customer accounts need no flaw in your software. A program tries passwords that leaked from other sites. A criminal asks for a password reset, or persuades a support agent to help. Between April and September 2023 an attacker [opened 18,222 accounts at 23andMe](https://www.priv.gc.ca/en/opc-actions-and-decisions/investigations/investigations-into-businesses/2025/pipeda-2025-001/) with reused passwords. A feature that shares data between relatives then showed the attacker details of almost 7 million people. The UK's regulator [fined the company £2.31 million](https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2025/06/23andme-fined-for-failing-to-protect-uk-users-genetic-data/).\n\nThis pattern treats the life of an account as one design, because an attacker looks for its weakest part. Customers are offered a passkey first. Each action has a level of proof: a visitor can browse and buy as a guest, and a change of payout account asks for a passkey at that moment. Recovery asks for at least as much proof as signing in. Support staff can start a recovery, and the customer completes it.\n\nLimits on programs come before the sign-in page, and a separate team looks for takeovers across all accounts. Consent, export and closure are part of the same design, since the service that knows the customer has to carry out their choices.\n\nUse the pattern for an online shop, a bank, a health portal, a public service or a subscription, whether you run the sign-in service yourself or buy it. SP-010 covers the identities of your staff and partners. SP-032 has the details of tokens and protocols, and SP-033 of passkeys. SP-030 protects the APIs behind the service, and SP-061 the edge in front of it. Start with steps 1 and 6.",
     "keyControlAreas": [
-      "Levels of proof (AC-14, IA-11, RA-03): List what a customer can do, and give each action a level: guest, signed in, or confirmed with a passkey at that moment. Put the lasting changes in the top level: a new address, a new payout account, an export, a sharing right, a new passkey. The application asks for a level, and the sign-in service obtains it. [RFC 9470](https://www.rfc-editor.org/rfc/rfc9470) defines the message for this. Write down why each guest action is safe without an account.",
-      "Limits on automated traffic (SC-05, SI-04): Count attempts for each account, device, network and phone prefix, and for the whole site. A limit for each address alone misses an attack spread over thousands of them. New York's Attorney General [found more than 1.1 million stolen customer accounts at 17 companies](https://ag.ny.gov/publications/business-guide-credential-stuffing-attacks), and called bot detection one of the most effective safeguards. Use signals the customer never sees, and challenge the attempts that look automated. A picture puzzle shuts people out, and [WCAG 2.2 asks for a way in without one](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html).",
-      "Opening an account (IA-08, SI-11, PT-02, PT-05): Ask for the fields you need today. Say what each is for, beside the field. Give the same reply whether or not the address has an account, after the same time, so that nobody can test a list of names. The account does nothing until a code confirms the address. This also stops an attacker opening an account in someone's name and waiting for them. Researchers [found this weakness in at least 35 of 75 popular services](https://arxiv.org/abs/2205.10174).",
-      "Checking a legal identity (IA-12): Most services never need to know who a customer is in law. A bank, a betting site or a health service does. Buy the check from a specialist or accept a wallet, store the result and the date, and leave the picture of the passport with the specialist. SP-052 covers wallets.",
-      "Outside sign-in (IA-08, IA-13, SA-09): Match an outside account by its issuer and its subject number. Never match by email address, because the address may belong to someone else by now. Join it to an existing account after the customer has signed in to both. Offer a second way in, so that a customer who loses the outside account keeps yours.",
-      "Identity data (SC-28, IA-04, AC-04, CP-09): Give each customer a random ID, and let every other system use that. Names, addresses and hashes stay in the directory, encrypted with a key that the other databases don't have. Hash passwords with a slow, salted function such as Argon2id. The key and the backup of the directory need as much care as the directory.",
-      "Passkeys and passwords (IA-05, IA-08): Offer a passkey at sign-up and after each password sign-in. The [FIDO Alliance's index for 2026](https://fidoalliance.org/passkey-index-2026/) reports that 93% of passkey sign-ins succeed, against 78% of traditional multi-factor ones. The UK's NCSC [names passkeys as the default for consumers](https://www.ncsc.gov.uk/guidance/authentication-methods-choosing-the-right-type). Where a password remains, follow [NIST's rules](https://pages.nist.gov/800-63-4/sp800-63b.html): 15 characters when it is the only factor, no rules on symbols, no regular change, and a check against leaked passwords. Remove the password once a customer has two passkeys and agrees.",
-      "Codes by text message (IA-05, SC-05): Keep these for customers who have nothing better, and tell them so. NIST lists the telephone network as a restricted method. Numbers move to new owners: Princeton researchers [found that 171 of 259 available numbers](https://recyclednumbers.cs.princeton.edu/) were still tied to someone's account at a popular site. Ask the operator about a recent SIM change first. Limit messages by country and number range too, because fraudsters [earn a share of the cost of each message](https://www.twilio.com/docs/verify/preventing-toll-fraud).",
-      "Risk checks (IA-10, AC-07): Compare each sign-in with the customer's usual device, place, speed and time. A difference asks for more proof. A good score never removes a proof that the action needs. When attempts fail, slow down the device or the network that makes them. Locking the account would let anyone lock a customer out.",
-      "Sessions (SC-23, AC-12, IA-09, SC-08): Encrypt every connection, and have the application accept tokens from your own sign-in service alone. Bind the session to the device where the browser allows it, and keep the token out of reach of scripts. Show each customer their devices and sessions, with a button that ends them. End all of them after a recovery, a new password or a freeze.",
-      "Records and sharing (AC-03, AC-21): Check on every request that the record belongs to this customer. Then look at the features that show one customer's data to another. Ask what a thief with one account could collect through them in a day, and limit that. The 23andMe case turned on such a feature.",
-      "Helpers and shared accounts (AC-21, AC-02): People share accounts with a partner, a parent or a carer. Give a helper their own sign-in, with listed rights and an end date, so that nobody has to share a password. Plan for the day it goes wrong. A customer can remove a helper alone, and no message goes to the person removed unless the customer chooses it.",
-      "Consent and closure (PT-03, PT-04, SI-12): Keep the purpose, the wording and the time of each consent. Under the [GDPR](https://publications.europa.eu/resource/celex/32016R0679) it must be as easy to withdraw as to give. Send a withdrawal to every system that uses the data, and check that each one has acted. Close an account on the same terms: a fresh passkey, an export, a short wait, then deletion that each system confirms. Keep what the law requires, and tell the customer what that is.",
-      "Recovery (IA-05, IA-12, AC-12): Recovery is a second front door, so give it the same lock. NIST asks for two recovery codes by different routes, or one code and another factor, when the account has two factors. A code sent by text lasts 10 minutes, and one sent by email 24 hours. Tell every address you hold. Then hold the riskiest changes for 72 hours, so that the real owner has time to object. The 72 hours are OSA's figure.",
-      "Support staff (AC-05, AC-06, AT-03, IA-02): Support sees a masked record, and only with a case open. The console can send the customer to recovery. It can't show a code, add an address or remove a passkey. In one case that New York's Attorney General found, attackers [had support staff send them the code](https://ag.ny.gov/publications/business-guide-credential-stuffing-attacks). Train with real recordings. SP-048 covers faked voices.",
-      "Monitoring and response (AU-02, AU-03, AU-06, AU-12, IR-04, IR-06): Slow attacks look like ordinary failures, one account at a time. Join sign-ins, changes, recoveries, support cases and orders, and look across all accounts. Take a claim of stolen data seriously: 23andMe [dismissed one as a hoax in August 2023](https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2025/06/23andme-fined-for-failing-to-protect-uk-users-genetic-data/), two months before it confirmed the breach. Practise ending every session and resetting every password in an hour. Signals such as [RISC](https://openid.net/specs/openid-risc-1_0-final.html) let you tell another company that an account was taken over.",
-      "Running the service (CM-03, CM-06, SA-09, SA-11, CP-02): When sign-in stops, the business stops. Keep the settings of the sign-in service as code, with a second person's approval for each change. Test the flows of sign-up and recovery for abuse before each release. If you buy the service, agree how you export the directory and the password hashes, so that you can leave. Decide what customers can still do while sign-in is down."
+      "Levels of proof (AC-14, IA-11, RA-03): List what a customer can do, and give each action a level: guest, signed in, or confirmed with a passkey at that moment. Put lasting changes in the top level: a new address, payout account, export, sharing right or passkey. The application checks the level and the time in the token before it acts, and [RFC 9470](https://www.rfc-editor.org/rfc/rfc9470) defines how it asks for more. A customer without a passkey gives every other proof the account has, and gets lower limits. Treat store credit like a stored card. Write down why each guest action is safe.",
+      "Limits on automated traffic (SC-05, AC-07, IA-09, SI-04): Count attempts for each account, device, network and phone prefix, and for the whole site, because an attack uses thousands of networks. Put every way in behind the same limits, older APIs and partners' routes included. The sign-in service checks the edge service's certificate, so that nobody goes round them. New York's Attorney General [found more than 1.1 million stolen customer accounts at 17 companies](https://ag.ny.gov/publications/business-guide-credential-stuffing-attacks), and called bot detection one of the most effective safeguards. Challenge the attempts that look automated, and avoid puzzles, which shut some people out. [WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html) requires another way in beside most of them, and advises against the picture tests it allows.",
+      "Opening an account (IA-08, SI-11, PT-02, PT-05): Ask for the fields you need today, and say beside each what it is for. Give the same reply, after the same time, whether or not the address has an account. The account does nothing until a code confirms the address. The customer chooses a passkey or password after entering the code, so an attacker who started the account can't have set one already. Delete an unconfirmed sign-up within a day. A later change of address needs a code as well. Researchers [found weaknesses of this kind in at least 35 of 75 popular services](https://arxiv.org/abs/2205.10174).",
+      "Checking a legal identity (IA-12): A bank, a betting site or a health service needs to know who a customer is in law. Most services don't. Buy the check from a specialist or accept a wallet (SP-052). Store the result and the date, and keep the passport picture out of your own systems. A UK bank has to keep copies [for five years after the relationship ends](https://www.legislation.gov.uk/uksi/2017/692/regulation/40). A specialist can hold them under contract, and the bank still answers for them.",
+      "Outside sign-in (IA-08, IA-13, SA-09): Match an outside account by its issuer and its subject number. An email address may belong to someone else by now, so never match by it, and confirm it yourself unless that company runs the mailbox. Join two accounts after the customer has signed in to both. Offer a second way in, so that a customer who loses the outside account keeps yours.",
+      "Identity data (SC-28, IA-04, AC-04, CP-09): Give each customer a random ID, and let every other system use that. Names, addresses and hashes stay in the directory, encrypted with a key that the other databases don't have. Hash passwords with a slow, salted function such as Argon2id. The key and the backup need as much care as the directory. Keep an old address for a short time after a change, so that you can undo a theft.",
+      "Passkeys and passwords (IA-05, IA-08): Offer a passkey at sign-up and after a password sign-in. A leaked password must never be enough to add one. Ask for every proof the account has and a code sent to a confirmed address, tell every address, and hold risky changes for a day. The [FIDO Alliance's index for 2026](https://fidoalliance.org/passkey-index-2026/) reports that 93% of passkey sign-ins succeed, against 78% of traditional multi-factor ones. The UK's NCSC [names passkeys as the default for consumers](https://www.ncsc.gov.uk/guidance/authentication-methods-choosing-the-right-type). Where a password remains, follow [NIST's rules](https://pages.nist.gov/800-63-4/sp800-63b.html): 15 characters when it is the only factor, no rules on symbols, no regular change, and a check against leaked passwords. Offer to remove the password once a customer has a passkey that is backed up, or two.",
+      "Codes by text message (IA-05, SC-05): Keep these for customers who have nothing better, and tell them the risk. A code by text is never the only proof, for a sign-in or a recovery. NIST lists the telephone network as a restricted method. Numbers move to new owners: Princeton researchers [found that 171 of 259 available numbers](https://recyclednumbers.cs.princeton.edu/) were still tied to someone's account at a popular site. Ask the operator about a recent SIM change first. Limit messages by country and number range, because fraudsters [earn a share of the cost of each message](https://www.twilio.com/docs/verify/preventing-toll-fraud).",
+      "Risk checks (IA-10, AC-07): Compare each sign-in with the customer's usual device, place, speed and time. A difference asks for more proof. A good score never removes a proof that the action needs. When attempts fail, slow down the device or network that makes them, since a quick lock would let anyone shut a customer out. [NIST sets an outer limit](https://pages.nist.gov/800-63-4/sp800-63b.html) of 100 failures in a row, and then the password stops working. A passkey still does.",
+      "Sessions (SC-23, AC-12, IA-09, SC-08): Encrypt every connection, and accept tokens from your own sign-in service alone. Bind the session to the device where the browser allows it, and keep the token out of reach of scripts. Show each customer their devices and sessions, with a button that ends them. End all of them after a recovery, a new password or a freeze. SP-032 says how each application learns of it.",
+      "Records and sharing (AC-03, AC-21): Check on every request that the record belongs to this customer. Some features show one customer's data to another, as at 23andMe. Ask what a thief with one account could collect through them in a day, and limit that.",
+      "Helpers and shared accounts (AC-21, AC-02): Give a partner, parent or carer their own sign-in, with listed rights and an end date, so that nobody has to share a password. A customer can remove a helper alone, and chooses whether to tell them. The old address always hears of a change of address, because that is how an owner learns of a theft. So someone who has to leave quietly opens a new account, and trained staff explain how.",
+      "Consent and closure (PT-03, PT-04, SI-12): Keep the purpose, wording and time of each consent. Under the [GDPR](https://publications.europa.eu/resource/celex/32016R0679) it must be as easy to withdraw as to give. Send a withdrawal to every system that uses the data, and check that each has acted. To close an account, ask for a fresh passkey, offer an export, wait a short time and delete. Each system confirms. Keep what the law requires, and tell the customer what that is.",
+      "Recovery (IA-05, IA-12, AC-12): When the account has a passkey or two factors, [NIST asks for two recovery codes](https://pages.nist.gov/800-63-4/sp800-63b.html) by different routes, or one code and a factor that still works. So set up a second route early, such as a printed code. Someone who has neither repeats the identity check that opened the account. If there was none, offer a new account. Tell every address you hold, and hold risky changes for a day, so that the owner can object. SP-033 recommends the same, and says how long each code lasts.",
+      "Support staff (AC-05, AC-06, AT-03, IA-02): Support sees a masked record, and only with a case open. The console can start a recovery. It can't show a code, add an address or remove a passkey. In one case that New York's Attorney General found, attackers [had support staff send them the code](https://ag.ny.gov/publications/business-guide-credential-stuffing-attacks). Train with recordings of real attempts. SP-048 covers faked voices.",
+      "Monitoring and response (AU-02, AU-03, AU-06, AU-12, IR-04, IR-06): Join sign-ins, changes, recoveries, support cases and orders, and look across all accounts. A slow attack looks ordinary in each one. Take a claim of stolen data seriously: 23andMe [dismissed one as a hoax in August 2023](https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2025/06/23andme-fined-for-failing-to-protect-uk-users-genetic-data/), two months before it confirmed the breach. Practise ending every session and resetting every password in an hour. Tell each customer affected, and the regulator by the deadlines in SP-036. Signals such as [RISC](https://openid.net/specs/openid-risc-1_0-final.html) let you tell another company that an account was taken over.",
+      "Running the service (CM-03, CM-06, SA-09, SA-11, CP-02): Keep the settings of the sign-in service as code, with a second person's approval for each change. Test sign-up and recovery for abuse before each release. SP-032 protects its signing keys and its administrators. If you buy the service, run its sign-in page on your own domain, because a passkey stays with the domain it was made for. Agree how you export the password hashes and the public keys, so that you can leave. Decide what customers can still do while sign-in is down."
     ],
     "assumptions": "Customers use their own devices, and many of them share a device or an email address with somebody. Some have no smartphone, and some have a disability that rules out certain checks. You know which laws apply to your customers' data and which actions need a legal identity. Your staff sign in through a separate service. The online service can check a token and the owner of each record.",
     "tradeOffs": [
@@ -588,11 +589,11 @@
       {
         "choice": "Delay risky changes after a recovery",
         "gain": "The real owner sees the warning and can stop a thief before anything leaves.",
-        "cost": "An honest customer with a new phone waits up to three days for a payout or an export.",
+        "cost": "A real customer with a new phone waits a day for a payout or an export.",
         "chooseWhen": "Use it where a loss can't be reversed, and let customers shorten the wait by visiting a branch or using a wallet."
       }
     ],
-    "typicalChallenges": "The marketing team wants fewer steps, the fraud team wants more, and nobody owns the number of customers lost to each. Measure both and give them to one owner. Old accounts have no confirmed address, a password from years ago and a telephone number that has changed hands. Move them when their owners next sign in, and close the ones nobody uses. Several brands often hold the same customer three times. Support staff are judged by the length of a call, which rewards the short cut that an attacker asks for. And a passkey in one company's cloud doesn't always reach a customer's other devices, so ask each customer to add a second one.",
+    "typicalChallenges": "The marketing team wants fewer steps, the fraud team wants more, and nobody owns the number of customers lost to each. Measure both and give them to one owner. Old accounts have no confirmed address, a password from years ago and a telephone number that has changed hands. Move them when their owners next sign in, and close the ones nobody uses. Several brands often hold the same customer more than once. Support staff are judged by the length of a call, which rewards the short cut that an attacker asks for. And a passkey in one company's cloud doesn't always reach a customer's other devices, so ask each customer to add a second one.",
     "indications": "Use this pattern when people outside your organisation hold accounts with you: customers, patients, citizens, students, members or subscribers. It fits a new service, a move from passwords to passkeys, several brands joining one sign-in, and the review after a wave of takeovers. It also helps when you choose a product for customer identity, because the steps and their tests make a list of questions for the supplier.",
     "contraIndications": "Staff, contractors and business partners belong in SP-010, where someone can vouch for them and a manager approves their access. Don't put customers and staff in one directory: they need different rules, and a flaw in one would reach the other. If your service has nothing to protect, offer it without an account. For a national identity scheme or a service that issues credentials, start with SP-052.",
     "threatResistance": "A leaked password meets a limit, a list of leaked passwords and a second proof. A copied sign-in page gets nothing from a customer who uses a passkey. An account opened in someone else's name stays closed. A thief with a stolen session can look around, and has to show a passkey before changing anything that lasts. The weakest places are the ones people need when things go wrong: recovery, codes by text message, and support. The pattern slows those down and warns the owner. It can't help a customer whose own device is under someone else's control, though the record of devices and helpers can show it.",
@@ -606,6 +607,11 @@
         "kind": "building-block",
         "statement": "Staff have accounts of their own with phishing-resistant sign-in, in a separate directory.",
         "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The sign-in service's signing keys, tokens and administrators are protected.",
+        "pattern": "SP-032"
       },
       {
         "kind": "building-block",
@@ -631,9 +637,9 @@
       "Support can start a recovery, and refunds go to the card that paid"
     ],
     "Retail Bank": [
-      "A new customer's identity is checked once by a specialist, and the bank keeps the result",
-      "Each new payee needs a passkey on a registered phone, with the name and amount on screen",
-      "After a recovery, new payees wait 72 hours or a visit to a branch",
+      "A specialist checks each new customer's identity, and keeps the copies the law asks for",
+      "Each new payee needs a passkey on a registered phone, with the payee's name on screen",
+      "After a recovery, new payees wait a day or a visit to a branch",
       "The fraud team can freeze an account and end its sessions at any hour"
     ],
     "Health Portal": [
@@ -649,11 +655,11 @@
       "Two people get an alert when failures double within an hour"
     ],
     "Developing Areas": [
-      "The EU Digital Identity Wallet will reach customers' phones. Private services that must use strong authentication, small companies aside, [have to accept it](https://publications.europa.eu/resource/celex/32024R1183) by 24 December 2027 when a customer asks. Plan the link between a wallet and an existing account now.",
+      "EU countries had until 24 December 2026 to offer a Digital Identity Wallet. Private services that must use strong authentication, small companies aside, [have to accept it](https://publications.europa.eu/resource/celex/32024R1183) by 24 December 2027 when a customer asks. Plan the link between a wallet and an existing account now.",
       "European data protection authorities [drafted advice in December 2025](https://www.edpb.europa.eu/public-consultations/recommendations-22025-on-the-legal-basis-for-requiring-the-creation-of-user_en) on when an online shop may insist on an account. The consultation closed in February 2026. A guest route prepares you for either result.",
       "A customer may let an AI agent shop or book for them. An agent that borrows the customer's session has all the customer's rights. Give it a sign-in of its own, with listed rights and a limit, as you would a helper. SP-047 covers the agent.",
-      "Companies can now warn each other about stolen accounts. The OpenID Foundation finished its shared signals standards in August 2025, and a provider can use them to say that an email address or a number has a new owner.",
-      "Chrome on Windows can, since version 145, [bind a session to the device](https://developer.chrome.com/blog/dbsc-windows-announcement), so that a copied cookie stops working elsewhere within minutes. Browsers without this keep the ordinary cookie, so keep the passkey check for every risky change."
+      "Companies can now warn each other about stolen accounts. The OpenID Foundation's shared signals standards have been final since September 2025. A provider can use them to say that an email address or a number has a new owner.",
+      "Chrome brought [sessions bound to the device](https://developer.chrome.com/blog/dbsc-windows-announcement) to Windows in version 145. The site gives the cookie a short life, and a thief on another computer can't renew it. A browser without this keeps the ordinary cookie, so ask for the passkey before every risky change."
     ]
   },
   "references": [
@@ -685,7 +691,7 @@
     {
       "title": "New York Attorney General: Business Guide for Credential Stuffing Attacks",
       "url": "https://ag.ny.gov/publications/business-guide-credential-stuffing-attacks",
-      "note": "Safeguards ranked by how well they worked at 17 companies, with the ways round them."
+      "note": "The most effective safeguards at 17 companies, and how attackers got round others."
     },
     {
       "title": "OWASP Credential Stuffing Prevention Cheat Sheet",
@@ -698,9 +704,9 @@
       "note": "How a reset keeps quiet about which accounts exist."
     },
     {
-      "title": "OWASP Automated Threats to Web Applications",
-      "url": "https://owasp.org/www-project-automated-threats-to-web-applications/",
-      "note": "Names for each kind of automated abuse, false accounts and card testing among them."
+      "title": "UK Money Laundering Regulations 2017, Regulation 40",
+      "url": "https://www.legislation.gov.uk/uksi/2017/692/regulation/40",
+      "note": "Which copies of an identity check a bank keeps, and for five years from when."
     },
     {
       "title": "Sudhodanan and Paverd: Pre-hijacked Accounts",
@@ -740,7 +746,7 @@
     {
       "title": "W3C: Accessible Authentication in WCAG 2.2",
       "url": "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html",
-      "note": "Why a sign-in may not depend on a puzzle or a memory test alone."
+      "note": "What a sign-in has to offer beside a puzzle or a memory test, and which tests are let through."
     },
     {
       "title": "Regulation (EU) 2016/679, GDPR",
@@ -750,7 +756,7 @@
     {
       "title": "Regulation (EU) 2024/1183, European Digital Identity",
       "url": "https://publications.europa.eu/resource/celex/32024R1183",
-      "note": "Article 5f says which private services have to accept a wallet."
+      "note": "Article 5f says which private services have to accept a wallet: 36 months from the implementing acts, which took effect on 24 December 2024."
     },
     {
       "title": "EDPB Recommendations 2/2025, Version for Consultation",
@@ -1306,12 +1312,15 @@
     {
       "id": "T-CID-001",
       "name": "Leaked passwords open accounts",
-      "description": "A program tries names and passwords that leaked from other sites. Many people use one password everywhere, so some fit. Here attempts are limited, leaked passwords are refused, and a sign-in from a new device needs a second proof.",
+      "description": "A program tries names and passwords that leaked from other sites. Many people use one password everywhere, so some fit. The thief then adds a passkey of their own and stays. Here every way in has the same limits, leaked passwords are refused, and a sign-in from a new device needs a second proof. A password alone can't add a passkey.",
       "mitigatedBy": [
         "IA-05",
         "IA-10",
+        "IA-11",
+        "AC-07",
         "SC-05",
         "IA-08",
+        "IA-09",
         "SI-04",
         "AU-06",
         "AU-02",
@@ -1338,8 +1347,6 @@
         "IA-08",
         "IA-05",
         "IA-11",
-        "IA-09",
-        "SC-08",
         "SI-04"
       ],
       "stoppedBy": [],
@@ -1373,11 +1380,11 @@
     {
       "id": "T-CID-004",
       "name": "An account is opened in the victim's name",
-      "description": "An attacker opens an account with the victim's email address and a password, then waits. Later the victim signs in through Google, and a careless service joins the two. Here an account with no confirmed address can't be used, and two accounts are joined only after a sign-in to both.",
+      "description": "An attacker opens an account with the victim's email address and a password, then waits. Later the victim confirms the address or signs in through Google, and a careless service lets both people in. Here the password is chosen after the code, so the attacker's sign-up holds nothing. Two accounts are joined after a sign-in to both.",
       "mitigatedBy": [
         "IA-08",
-        "IA-13",
-        "AC-12"
+        "IA-05",
+        "IA-13"
       ],
       "stoppedBy": [
         {
@@ -1386,18 +1393,12 @@
           ]
         }
       ],
-      "status": "mitigated",
-      "catalogueRefs": [
-        {
-          "catalogue": "mitre-attack",
-          "id": "T1078"
-        }
-      ]
+      "status": "mitigated"
     },
     {
       "id": "T-CID-005",
       "name": "Recovery gives the account to a thief",
-      "description": "A thief who can read the customer's mail says that the passkey is lost. If one code by email is enough, the account changes hands. Here recovery takes two separate proofs, every address is told, and risky changes wait 72 hours.",
+      "description": "A thief who can read the customer's mail says that the passkey is lost. If one code by email is enough, the account changes hands. Here recovery takes two separate proofs, every address is told, and risky changes wait a day.",
       "mitigatedBy": [
         "IA-05",
         "IA-12",
@@ -1420,7 +1421,7 @@
     {
       "id": "T-CID-006",
       "name": "A telephone number changes hands",
-      "description": "A criminal persuades the operator to move the victim's number to a new SIM card, or simply receives a number that someone else gave up. Codes by text message then reach the wrong person. Here a code by text is never the only proof for a recovery, and a recent SIM change blocks it.",
+      "description": "A criminal persuades the operator to move the victim's number to a new SIM card, or simply receives a number that someone else gave up. Codes by text message then reach the wrong person. Here a code by text is never the only proof, and a recent SIM change blocks it.",
       "mitigatedBy": [
         "IA-05",
         "IA-10",
@@ -1463,7 +1464,7 @@
     {
       "id": "T-CID-008",
       "name": "A stolen session is used elsewhere",
-      "description": "Malware on the customer's computer copies the session cookie, and the thief carries on without signing in. Here the session is tied to the device where the browser allows it, and each risky change asks for a passkey.",
+      "description": "Malware on the customer's computer copies the session cookie, or someone on the same network reads it. The thief carries on without signing in. Here every connection is encrypted, the session is tied to the device where the browser allows it, and each risky change asks for a passkey.",
       "mitigatedBy": [
         "SC-23",
         "SC-08",
@@ -1490,7 +1491,7 @@
     {
       "id": "T-CID-009",
       "name": "One account shows other customers' data",
-      "description": "A feature lets customers find friends, relatives or colleagues. A thief with a few thousand accounts collects data about millions through it. That happened at 23andMe in 2023. Here sharing needs a separate yes, shows few fields and has a daily limit for each account.",
+      "description": "A feature lets customers find friends, relatives or colleagues. A thief with enough accounts collects data about millions through it. That happened at 23andMe in 2023. Here sharing needs a separate yes, shows few fields and has a daily limit for each account.",
       "mitigatedBy": [
         "AC-21",
         "AC-03",
@@ -1598,7 +1599,7 @@
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "A large attack from the customer's own network, such as a mobile operator's shared address, slows real customers too.",
+      "reason": "A large attack from the customer's own network, such as a mobile operator's shared address, slows real customers too. A thief who reaches NIST's limit of 100 failures switches off a password, and a customer without a passkey has to recover the account.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1624,12 +1625,11 @@
     {
       "id": "T-CID-016",
       "name": "Someone close controls the account",
-      "description": "A partner or relative knows the customer's phone code, or set up the account for them. They read messages and move money while every check says that the customer is there. Here the customer can see each device and helper, remove one alone, and ask support for a private way to start again.",
+      "description": "A partner or relative knows the customer's phone code, or set up the account for them. They read messages and move money while every check says that the customer is there. Here the customer can see each device and helper, and remove one alone. Trained staff explain how to start again with a new account, and nothing goes to the old addresses.",
       "mitigatedBy": [
         "AC-21",
         "AC-02",
         "AC-12",
-        "IA-12",
         "AT-03"
       ],
       "stoppedBy": [],

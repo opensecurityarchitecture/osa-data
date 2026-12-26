@@ -391,6 +391,10 @@ class Numbers(unittest.TestCase):
         for wrong in ({"by": "Claude"}, {"title": ""}, {"summary": "Short."}, {"area": "Elsewhere"}):
             self.assertIn("its entry", rules.number_problems([], {"SP-901": {**entry, **wrong}})[0])
 
+    def test_the_manifest_counts_every_pattern_file(self):
+        manifest = json.loads((rules.PATTERNS / "_manifest.json").read_text())
+        self.assertEqual(manifest["total_patterns"], len(list(rules.PATTERNS.glob("SP-*.json"))))
+
 
 class Dates(unittest.TestCase):
     today = datetime.date(2026, 3, 1)

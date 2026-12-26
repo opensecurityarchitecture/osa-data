@@ -93,7 +93,7 @@ def new(pid: str, title: str) -> None:
     write(path, {
         "$schema": "../schema/pattern.schema.json", "formatVersion": "1.1", "id": pid, "slug": slug, "title": title, "summary": "", "description": "",
         "url": f"https://www.opensecurityarchitecture.org/patterns/{pid.lower()}",
-        "metadata": {"release": "", "classification": "", "status": "draft", "type": "pattern", "datePublished": today, "dateModified": today,
+        "metadata": {"version": "0.1", "release": "", "classification": "", "status": "draft", "type": "pattern", "datePublished": today, "dateModified": today,
                      "authors": [], "reviewers": [], "provenance": ""},
         "diagram": {"svg": f"/images/drawn/{pid.lower()}-{slug}.svg"},
         "architecture": {"zones": [{"id": "", "name": "", "trust": "", "protected": True}],

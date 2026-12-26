@@ -48,6 +48,7 @@ data/
 ├── archimate/                           # ArchiMate views of patterns
 ├── framework-coverage/                  # One file per framework: its clauses and the controls mapped to each
 ├── framework-numbers.json               # The permanent number of each framework (FM-001), retired ones included
+├── versions.json                        # Every version of every pattern and mapping, with what changed. scripts/versions.py writes it
 ├── mitre-attack/                        # ATT&CK Enterprise and CTID's SP 800-53 mapping. Generated, not edited
 ├── nist/
 │   └── sp800-53-rev5.json               # SP 800-53 Release 5.2.0 as NIST publishes it. Generated, not edited
@@ -120,7 +121,7 @@ The `new-pattern` skill in `.claude/skills/` walks through it, and `review-patte
 1. Take the next free number. One a founder has taken for a draft that is not here yet is in `data/patterns/_reserved.json`, with its title, line and area, and the site lists it as reserved.
 2. Create `data/patterns/SP-NNN-short-title.json`, the model first.
 3. Run `python3 scripts/pattern_tools.py fill SP-NNN`. It writes what follows from the rest: the names of controls as NIST has them, the counts, the titles of related patterns and the entry in `_manifest.json`.
-4. Run `python3 scripts/check_patterns.py` and `python3 scripts/validate_json.py`, then look at the drawings.
+4. Run `python3 scripts/versions.py`, `python3 scripts/check_patterns.py` and `python3 scripts/validate_json.py`, then look at the drawings.
 5. The site does the rest from this repository: the page, the pictures, the tile, the cards, the API and the place in the Capability Landscape, which `metadata.classification` names.
 
 A new pattern is a draft. It leaves draft when `metadata.reviewers` names a person besides its authors, which CI checks.
@@ -168,6 +169,19 @@ Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`,
 - **Change:** with `--base`, each pattern is compared with the commit the pull request starts from. A change to what a reader sees needs a new `metadata.dateModified`. A new pattern is a draft, and leaving draft takes a reviewer besides the authors.
 - `scripts/pattern_open_items.json` holds the exceptions. `open` is for gaps waiting to be fixed: it is empty, and never add to it. `kept` is for a finding that is right as it stands, with the reason. `--prune` takes off what has been fixed.
 - A fault that repeats across patterns is a rule waiting to be written. Measure it on all of them first, and set the limit where the library is.
+
+## Versions
+
+Every pattern and framework mapping has a version, such as SP-026 3.0 or FM-028 4.0 (asked for by Russell on 26 December 2026). People cite it in audits, and programs use it to see that something has changed.
+
+- The first number goes up when the facts change: a pattern's controls, their weight, its steps or its threats, or a mapping's clauses, matches or coverage figures. The second goes up when anything else a reader sees changes. A draft is 0.x, and becomes 1.0 when it leaves draft.
+- Run `python3 scripts/versions.py` before you commit a change to a pattern or a mapping. It compares the files with `origin/main`, writes `metadata.version` and `metadata.dateModified`, and adds the entry to `data/versions.json`. Run it again after a further change: it measures from `origin/main` each time, so one pull request makes one version.
+- Give the reason where the change alone doesn't tell it: `python3 scripts/versions.py --why FM-028 "Rated again from the 2023 edition."` The site prints it, so write it for a reader.
+- After another pull request has changed the same item, merge `main` into your branch and run the script again.
+- CI runs `scripts/versions.py --check` and fails a change that has no new version.
+- An earlier version names the commit and the file that hold it, and the site links to them on GitHub.
+- `metadata.release` is the month of `dateModified`. Programs read it, so it stays.
+- The record before 27 December 2026 was worked out from this repository's history: a version for each edition of a pattern, and one for each time a mapping changed, all numbered by the same rule. A mapping's file had a label of its own until then, so an old file may name another number.
 
 ## Fix Times
 
@@ -221,6 +235,9 @@ When creating issues in any OSA repo, **always add them to the "OSA Delivery Boa
 ```bash
 # Validate all JSON against schemas
 python3 scripts/validate_json.py
+
+# Give what you changed its new version, and record what changed
+python3 scripts/versions.py [--why FM-028 "The reason, in a sentence."]
 
 # Check the patterns against the pattern rules alone
 python3 scripts/check_patterns.py

@@ -177,6 +177,7 @@ A new framework also raises the framework count in `README.md`, `CLAUDE.md`, `sk
 ## 7. Validate and check
 
 ```bash
+python3 scripts/versions.py                   # the mapping's version, and the record of what changed
 python3 scripts/validate_json.py              # ends with 0 errors
 ```
 

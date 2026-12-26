@@ -64,8 +64,9 @@
         "zone": "people",
         "kind": "actor",
         "role": "security-architect",
-        "description": "Assesses each product's risks, and decides what its hardware and its cloud have to resist.",
+        "description": "Assesses each product's risks, sets what its hardware and cloud have to resist, and decides who may sign and who may command.",
         "answersFor": [
+          "AC-05",
           "CA-08",
           "RA-03",
           "SA-08",
@@ -81,7 +82,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "developer",
-        "description": "Writes the firmware, and answers for its tests, its parts list and what it leaves out.",
+        "description": "Writes the firmware, and answers for its tests, its settings and what it leaves out.",
         "answersFor": [
           "AC-07",
           "CM-06",
@@ -104,7 +105,6 @@
         "description": "Runs signing, factory identities, the update service and the device cloud.",
         "answersFor": [
           "AC-03",
-          "AC-05",
           "AC-06",
           "CM-03",
           "CM-05",
@@ -190,7 +190,7 @@
         "kind": "system",
         "type": "own",
         "icon": "osa_site-factory",
-        "description": "Loads signed firmware on the production line, and has each device make its own key."
+        "description": "Loads signed firmware on the production line, has each device make its own key, and locks the debug port."
       },
       {
         "id": "update",
@@ -199,7 +199,7 @@
         "kind": "service",
         "type": "update-service",
         "icon": "osa_server_distribution",
-        "description": "Keeps every signed release, and offers each device the newest one for its model."
+        "description": "The only source of updates for devices in use. It keeps every signed release, and offers each device the newest for its model."
       },
       {
         "id": "platform",
@@ -256,7 +256,7 @@
         "kind": "system",
         "type": "device-security-chip",
         "icon": "osa_chip",
-        "description": "Makes and keeps the device's private key, and holds the public key that checks firmware.",
+        "description": "Makes the device's private key and never gives it out. A chip of its own, or a protected part of the processor.",
         "partOf": "device"
       },
       {
@@ -307,9 +307,9 @@
     ],
     "routes": [
       {
-        "from": "people",
+        "from": "make",
         "to": "field",
-        "through": "signing"
+        "through": "update"
       }
     ],
     "map": [
@@ -363,7 +363,7 @@
         "from": "developer",
         "to": "pipeline",
         "does": "Submit firmware for release",
-        "note": "SBOM made; debug port closed; test accounts and unused services removed",
+        "note": "SBOM made; tests passed; test accounts and unused services removed",
         "icon": "osa_code",
         "controls": [
           "CM-07",
@@ -373,7 +373,7 @@
           "IA-02",
           "SC-08"
         ],
-        "test": "Connect to a finished device's debug port, then scan its network ports. Expect no console, and only the services you listed.",
+        "test": "Scan a finished device's ports and try each test account. Expect only the services you listed, and every sign-in refused.",
         "see": "SP-058"
       },
       {
@@ -415,17 +415,18 @@
         "from": "factory",
         "to": "platform",
         "does": "Give each device an identity",
-        "note": "Key made in the chip, never exported; certificate and serial number recorded",
+        "note": "Key made in the chip; certificate and serial recorded; debug port locked last",
         "icon": "osa_id_card",
         "controls": [
           "IA-03",
           "IA-04",
           "SC-12",
           "SR-11",
+          "SR-09",
           "IA-09",
           "SC-08"
         ],
-        "test": "Take two finished devices. Expect different keys and set-up codes, and no way to read out either private key.",
+        "test": "Take two finished devices. Expect different keys and set-up codes, a locked debug port, and no way to read out either private key.",
         "see": "SP-057"
       },
       {
@@ -449,12 +450,13 @@
         "from": "owner",
         "to": "device",
         "does": "Pair the owner with the device",
-        "note": "Code from the label and a button press; no shared password; guesses slowed",
+        "note": "Press a button, enter the label code; link encrypted; no shared password",
         "icon": "osa_link",
         "controls": [
           "IA-05",
           "AC-07",
-          "CM-06"
+          "CM-06",
+          "SC-08"
         ],
         "test": "Pair with the code from another unit, then guess codes for an hour. Expect every try refused, and longer waits."
       },
@@ -464,7 +466,7 @@
         "from": "device",
         "to": "platform",
         "does": "Connect with a certificate",
-        "note": "Mutual TLS 1.3; one device, one message area; no port open to the internet",
+        "note": "Mutual TLS 1.3; renews by itself; own messages only; no port open to internet",
         "icon": "osa_cloud",
         "controls": [
           "IA-03",
@@ -473,7 +475,7 @@
           "SC-13",
           "SC-08"
         ],
-        "test": "Use one device's certificate to read another device's messages. Expect a refusal and an alert.",
+        "test": "Read another device's messages. Expect a refusal. Connect with an expired certificate. Expect a renewal or an update, and nothing else.",
         "see": "SP-057"
       },
       {
@@ -587,11 +589,12 @@
         "from": "owner",
         "to": "device",
         "does": "Erase the device before resale",
-        "note": "Keys destroyed, settings cleared, owner unlinked; firmware version kept",
+        "note": "Data keys destroyed, settings cleared, owner unlinked; firmware version kept",
         "icon": "osa_disposal",
         "controls": [
           "MP-06",
-          "SC-28"
+          "SC-28",
+          "AC-03"
         ],
         "test": "Reset a used device and pair it with a new owner. Expect no old data, and the old owner's app refused."
       },
@@ -616,34 +619,35 @@
   },
   "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
   "content": {
-    "description": "A connected product is a device with software in it that you make and sell: a camera, a door lock, a heat pump, a router, a machine sensor. It runs for years on a network you don't control, and anyone can buy one and take it apart. This pattern shows how to design such a product, make it, support it and end its life safely.\n\nThree things protect each device. A public key fixed in its hardware lets it start only the firmware that you signed. An identity of its own, made in the factory, means that a key taken from one device opens no other. And signed updates let you fix flaws for as long as you promised.\n\nThe cloud service behind the devices is part of the product, and it reaches all of them at once. In February 2022 an intruder in the management network of Viasat's KA-SAT service [sent destructive commands to a large number of modems](https://www.viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview/), and tens of thousands dropped off the network. Here two people approve a command to many devices, and it goes to 1% of them first. The cloud also checks, for every request, that the person asking owns the device.\n\nThe law now asks for much of this. The EU's Cyber Resilience Act [applies in full from 11 December 2027](https://publications.europa.eu/resource/celex/32024R2847), and since 11 September 2026 manufacturers have had to report flaws under attack within 24 hours. In the UK, consumer products have needed [safe passwords, a contact for reports and a published support period](https://www.legislation.gov.uk/uksi/2023/1007) since 29 April 2024.\n\nThe pattern covers the device, the factory, the cloud service and the link to the owner's app. SP-058 covers the build and the parts from others, SP-050 the app itself, and SP-067 the owner's account. If you install such devices in a plant, use SP-023. If you connect them to your office Wi-Fi, use SP-006. Start with steps 3, 5 and 14.",
+    "description": "A connected product is a device with software in it that you make and sell: a camera, a door lock, a heat pump, a router, a machine sensor. It runs for years on a network you don't control, and anyone can buy one and take it apart. This pattern shows how to design such a product, make it, support it and end its life safely.\n\nThree things protect each device. A public key fixed in its hardware lets it start only the firmware that you signed. An identity of its own, made in the factory, means that a key taken from one device opens no other. And signed updates let you fix flaws for as long as you promised.\n\nThe cloud service behind the devices is part of the product, and it reaches all of them at once. In February 2022 an intruder in the management network of Viasat's KA-SAT service [sent destructive commands to a large number of modems](https://www.viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview/), and tens of thousands dropped off the network. Here two people approve a command to many devices, and it goes to 1% of them first. The cloud also checks, for every request, that the person asking owns the device.\n\nThe law now asks for much of this. The EU's Cyber Resilience Act [applies in full from 11 December 2027](https://publications.europa.eu/resource/celex/32024R2847), and since 11 September 2026 manufacturers have had to report flaws under attack within 24 hours. In the UK, consumer products have needed [safe passwords, a contact for reports and a published support period](https://www.legislation.gov.uk/uksi/2023/1007) since 29 April 2024.\n\nThe pattern covers the device, the factory, the cloud service and the link to the owner's app. SP-058 covers the build and the parts from others, SP-050 the app itself, and SP-067 the owner's account. If you install such devices in a plant, use SP-023. If you connect them to your office Wi-Fi, use SP-006. Start with steps 5, 6 and 14. The first two depend on the hardware, which you can't change after the sale.",
     "keyControlAreas": [
-      "Risk assessment (RA-03, SA-08): Write down what the device does, who could misuse it and how long people will keep it. The Cyber Resilience Act [asks for this assessment](https://publications.europa.eu/resource/celex/32024R2847) for each product, with a reason for every requirement you mark as not applicable. Decide here what the device must still do when the cloud is out of reach.",
-      "Release checks (CM-07, CA-08, SA-11): Close the debug port, and remove test accounts and services that nobody needs. Before a new model ships, have people who didn't build it attack a finished device, its app and its cloud. OSA recommends a repeat every year while the model is on sale.",
-      "Parts lists (CM-08, SR-04): Keep the SBOM of every version still in support, next to the serial numbers that run it. When a flaw is found in a shared library, you can then name the affected models the same day. SP-058 makes the list and matches it with new flaws.",
-      "Release signing (SC-12, CM-14, AC-05, CM-05): Keep the signing key in an HSM, use one key for each product line, and have two people approve a release. CERT/CC [reported in 2024](https://kb.cert.org/vuls/id/455367) that many computers had been sold trusting a test key, though the key's own name said it should not be trusted. Put a second public key in each device too, so that you can change keys if you lose the first. Nobody who approves releases should also approve commands to devices.",
-      "Published releases (SI-12, SI-05): Publish a security fix by itself where you can, so that nobody has to accept new features to get it. The Act has you [keep each security update available for ten years](https://publications.europa.eu/resource/celex/32024R2847), or for the rest of the support period if that is longer. Say in a public notice what each one fixes.",
-      "Device identity (IA-03, IA-04, IA-09): Have the security chip make the key pair on the production line, so that the private key never leaves it. The certificate names the model and the serial number. Compare the number of certificates with the number of devices packed: an extra one points to a copy. The device checks the cloud's certificate as well.",
-      "Factory and suppliers (SR-10, SR-11, SR-09): Keep the line that loads firmware apart from the office network. Take devices from packed boxes and compare their firmware with the signed release. In June 2025 the FBI [warned of a botnet of millions of home devices](https://www.ic3.gov/PSA/2025/PSA250605), some of them infected before anyone bought them. If another company makes your product, put these checks in the contract, as SP-042 describes.",
-      "Secure start (SI-07, CP-10): Code in read-only memory checks the first stage, and each stage checks the next. A counter in hardware refuses an older version, because an old release is signed too and may hold a known flaw. Keep a second good copy, so that a failed check leads to a repair and the device still works.",
-      "Passwords and pairing (IA-05, AC-07, CM-06): Ship no password that two devices share. The owner shows that they hold the device, with a code on the label and a button, and then sets a password or signs in with the app. The UK's rules [forbid passwords based on a counter or on public information](https://www.legislation.gov.uk/uksi/2023/1007). Make each wrong guess cost more time.",
-      "Network connections (SC-07, SC-08, SC-13): The device opens the connection to the cloud, and listens on no port that the internet can reach. Both ends show a certificate over TLS 1.3. Each device may write and read its own messages alone, so a copied certificate shows one device's data. SP-065 covers the message stream behind the gateway.",
-      "Software defences (SI-10, SI-16, AC-06): Check every message for size, type and allowed values, whether it comes from the network, a radio or your own cloud. Give each service in the device only the rights it needs, and turn on the processor's memory protection. Use a memory-safe language for new code that reads outside data.",
-      "Owners and their devices (AC-03, IA-08): Take the owner from the checked token and the device from the registry, and compare the two for each request. A serial number is printed on the box, so it proves nothing. In April 2025 CISA [described a cloud service for home energy devices](https://www.cisa.gov/news-events/ics-advisories/icsa-25-105-04) where a stranger could take over other people's devices. SP-067 covers the owner's sign-in and recovery.",
-      "Commands to many devices (AC-05, AC-06, IA-02, SC-05): Give staff access to the device cloud through SP-037. A command to more than a handful of devices needs a second approver, starts with 1% and has an hourly limit. Build no command that erases or disables a device from afar. Limit new connections too, because after an outage every device calls at once.",
-      "Data (PT-03, SC-28): Collect what the product needs to work, and process it in the device where you can. Say what you collect, and why, before the owner pairs it. Encrypt stored keys, passwords and recordings with a key that stays in the security chip. SP-013 covers the records you keep in the cloud.",
-      "Monitoring of devices in use (SI-04, AU-02, AU-12): Record failed starts, refused updates, failed sign-ins and changes to settings, and send counts to the cloud. The Act lets owners turn this recording off. Alert when one identity appears in two places, and when a group of devices starts to send unusual traffic.",
-      "Flaw reports (RA-05, IR-04): Publish a security.txt file, a policy and an address that needs no account. The UK's rules [have you say when a reporter gets a receipt and progress updates](https://www.legislation.gov.uk/uksi/2023/1007). OSA suggests a receipt within two working days and an update every two weeks. Thank the person, and agree the date of publication with them.",
-      "Reports to the authorities (IR-06): The first warning is due within 24 hours of learning that attackers use a flaw, more details within 72 hours, and a final report within 14 days of the fix. A severe incident has the same first two limits, and a final report a month later. One report through [ENISA's platform](https://www.enisa.europa.eu/topics/product-security/vulnerability-services/eu-incident-response-and-cyber-crisis-management/single-reporting-platform-srp) reaches the authorities. The duty covers products already sold, so register before you need the account. Tell the affected owners too.",
-      "Updates (SI-02, CM-03): Turn automatic updates on by default, and let the owner delay them or turn them off. Send an update to 1% of devices, wait for their health reports, then go on in steps. For a flaw under attack, shorten the wait to hours. The signed notice with each update names the model and the version, so a device can refuse one that isn't for it. SP-038 sets the fix times.",
-      "Resale and disposal (MP-06): One reset destroys the keys that encrypt the owner's data, clears the settings and unlinks the account in the cloud. The firmware stays at its newest version. Let the owner do this from the app as well, for a device that is lost or already sold.",
-      "Support period (SA-22, SA-05, CP-02): The Act sets [at least five years](https://publications.europa.eu/resource/celex/32024R2847), or the expected life of a product that is used for less. Show the month and year at the point of sale. In the UK you may extend a published period, and never shorten it. In May 2025 the FBI [warned that criminals use routers past their end of life](https://www.ic3.gov/PSA/2025/PSA250507) to hide their traffic. So send a last update, say what will stop, and let the device keep its basic functions without the cloud."
+      "Risk assessment (RA-03, SA-08): Write down what the device does, who could misuse it and how long it will be used. The Cyber Resilience Act [asks for this assessment](https://publications.europa.eu/resource/celex/32024R2847), with a reason for each requirement left out. Decide what the device must do without the cloud.",
+      "Release checks (CM-07, CA-08, SA-11): Remove debug functions, test accounts and unused services from the firmware. Before a new model ships, have people who didn't build it attack a finished device, its app and its cloud. OSA recommends a repeat every year until support ends.",
+      "Parts lists (CM-08, SR-04): Keep the SBOM of every version in support, next to the serial numbers that run it. You can then name the models with a new flaw the same day. SP-058 makes the list.",
+      "Release signing (SC-12, CM-14, AC-05, CM-05): Keep the signing key in an HSM, with one key for each product line and two people to approve a release. CERT/CC [reported in 2024](https://kb.cert.org/vuls/id/455367) that many computers on sale trusted a test key, though its name warned against it. Put a second public key in each device, and keep its private key offline elsewhere. If the first is stolen, a release signed with the second makes devices refuse the first. Nobody who approves releases also approves commands to devices.",
+      "Published releases (SI-12, SI-05): Publish security fixes without new features where you can. The Act has you [keep each one available for ten years](https://publications.europa.eu/resource/celex/32024R2847), or for the rest of the support period if longer. Publish a notice of what it fixes.",
+      "Device identity (IA-03, IA-04, IA-09): The security chip makes the key pair on the production line, and the private key never leaves it. The certificate names the model and serial number. Keep the certificate authority's key out of the factory, and have it answer only for serial numbers you ordered. Compare the certificates issued with the devices packed: an extra one points to a copy.",
+      "Certificate renewal (SC-12, IA-05): The factory's certificate proves which device it is, and [has no end date, as RFC 8995 advises](https://www.rfc-editor.org/rfc/rfc8995). With it the device gets a second one, which it uses every day and renews by itself. After two years in a box the second one has expired. The device may then use the first to get a new certificate or a signed update, and nothing else. The cloud's certificates end too, so give each device two root certificates with different end dates. A device with no working clock checks the cloud's name and signature, then asks for the time.",
+      "Factory and suppliers (SR-10, SR-11, SR-09): Keep the line that loads firmware apart from the office network. After the last test, the station turns on the signature check and locks the debug port for good. Pack no device until both are recorded. Open some packed boxes and compare the firmware with the signed release. In June 2025 the FBI [warned of millions of infected home devices](https://www.ic3.gov/PSA/2025/PSA250605), some infected before the sale. Put these checks in an outside factory's contract, as SP-042 describes.",
+      "Secure start (SI-07, CP-10): Read-only code checks the first stage with a public key set in the processor, and each stage checks the next. A counter in hardware refuses an older version, because an old release is signed too and may hold a known flaw. Keep a second good copy for repairs. When a new version has proved itself, first write it over the old copy, then raise the counter. In the other order, the device refuses its spare copy. Some counters have few steps, so raise them only for security fixes.",
+      "Passwords and pairing (IA-05, AC-07, CM-06): Ship no password that two devices share. The owner presses a button and types the code on the label, then signs in with the app or sets a password. Use a key exchange made for short codes, such as SPAKE2+, so that a neighbour who records the pairing can't read the Wi-Fi password. A device with an owner refuses another until it is reset. The UK's rules [forbid passwords made from a counter, public information or a plain serial number](https://www.legislation.gov.uk/uksi/2023/1007). Slow down repeated guesses.",
+      "Network connections (SC-07, SC-08, SC-13): The device opens the connection to the cloud, and listens on no port that the internet can reach. Both ends show a certificate over TLS 1.3. Each device may read and write only its own messages, so a copied certificate shows one device's data.",
+      "Software defences (SI-10, SI-16, AC-06): Check every message for size, type and allowed values, even from your own cloud. Give each service in the device only the rights it needs, and turn on memory protection. Write new code that reads outside data in a memory-safe language.",
+      "Owners and their devices (AC-03, IA-08): Take the owner from the checked token and the device from the registry, and compare them for each request. A serial number is printed on the box and proves nothing. In April 2025 CISA [described a cloud service for home energy devices](https://www.cisa.gov/news-events/ics-advisories/icsa-25-105-04) where a stranger could take over other people's devices.",
+      "Commands to many devices (AC-05, AC-06, IA-02, SC-05): Staff reach the device cloud through SP-037. A command to more than a handful of devices needs a second approver and starts with 1%. It goes on when those devices report that they still work. An hourly limit counts single commands too. Build no command that erases or disables a device. After an outage all devices call at once, so limit new connections and have each wait a random time.",
+      "Data (PT-03, SC-28): Collect what the product needs to work, and process it in the device where you can. Say what you collect and why before pairing. Encrypt stored keys, passwords and recordings with a key that stays in the security chip.",
+      "Monitoring of devices in use (SI-04, AU-02, AU-12): Record failed starts, refused updates, failed sign-ins and changes to settings, and send counts to the cloud. The Act [lets owners turn this off](https://publications.europa.eu/resource/celex/32024R2847). Alert when one identity appears in two places, a group sends unusual traffic, or devices stop asking for updates. The gateway refuses a suspect identity until someone has checked it.",
+      "Flaw reports (RA-05, IR-04): Publish a security.txt file, a policy and an address that needs no account. The UK's rules [have you say when a reporter gets a receipt and progress updates](https://www.legislation.gov.uk/uksi/2023/1007). OSA suggests a receipt within two working days and an update every two weeks. Agree the publication date with the reporter. If the flaw is in another maker's part, the Act has you [tell that maker](https://publications.europa.eu/resource/celex/32024R2847).",
+      "Reports to the authorities (IR-06): The first warning is due within 24 hours of learning that attackers use a flaw, more details within 72 hours, and a final report within 14 days of a fix or workaround. A severe incident has the same first two limits, and a final report within a month of the second. One report through [ENISA's platform](https://www.enisa.europa.eu/topics/product-security/vulnerability-services/eu-incident-response-and-cyber-crisis-management/single-reporting-platform-srp) reaches the authorities. The duty covers products already sold, so register two people now. Tell affected owners too.",
+      "Updates (SI-02, CM-03): Turn automatic updates on by default, and let the owner delay them or turn them off. OSA recommends sending an update to 1% of devices, waiting for their health reports, then going on in steps. For a flaw under attack, block the attack in the cloud within minutes where you can, and get the fix out within hours. A device may lie in its box for a year, so have it look for an update during set-up. A signed notice names the model and version, and the device refuses any other. SP-038 sets the fix times.",
+      "Resale and disposal (MP-06): One reset on the device destroys the keys that encrypt the owner's data, and clears the settings. The device keeps its newest firmware and its identity. It reports the reset when it next connects, and the cloud unlinks the last owner before it accepts a new one. For a lost or sold device, the owner can unlink it in the app and delete its cloud data.",
+      "Support period (SA-22, SA-05, CP-02): The Act has you [match the period to how long people will use the product](https://publications.europa.eu/resource/celex/32024R2847), with a minimum of five years unless its life is shorter. Check that the chip and its software will be supported for as long. Show the month and year at the point of sale. In the UK you may [extend a published period, and never shorten it](https://www.legislation.gov.uk/uksi/2023/1007). In May 2025 the FBI [warned that criminals hide their traffic behind routers past their end of life](https://www.ic3.gov/PSA/2025/PSA250507). So send a last update, say what will stop, and keep the basic functions working. Keep the cloud's domain name too, because its next holder could answer your devices."
     ],
     "tradeOffs": [
       {
         "choice": "Install updates automatically",
         "gain": "Most devices get a fix within days, including those whose owners never open the app.",
-        "cost": "A restart can come at a bad moment, and a faulty update reaches many homes before anyone notices.",
+        "cost": "A restart can come at a bad moment, and a fault that shows late can reach many homes.",
         "chooseWhen": "Choose this for consumer products, and let the owner set the time where a restart could stop work or hurt someone."
       },
       {
@@ -663,7 +667,7 @@
     "typicalChallenges": "Another company often designs the board, writes half of the firmware and runs the factory, and you still answer for the result. A security chip adds cost to every device. Old models have no room for a second copy, or for modern cryptography. Sales teams promise a long life, and nobody budgets for ten years of fixes. A supplier stops fixing its chip software while your product is still on sale. Owners never open the app again, so you have no address to warn them.",
     "indications": "Use this pattern when you sell, or put your name on, a device that connects to a network, directly or through a phone or a gateway. It suits home products, office equipment, building systems, energy devices and industrial sensors, from the first design to the last update.",
     "contraIndications": "If you only buy and use such devices, use SP-006 and SP-017 for an office and SP-023 for a plant. The Cyber Resilience Act leaves out medical devices, vehicles, aircraft products and ships' equipment, which have safety rules of their own. Read those first, and take from here what they leave open. For software sold without a device, SP-012 and SP-058 fit better. A battery sensor too small for signed updates needs a gateway in front of it, and a plan to replace it.",
-    "threatResistance": "An attacker who buys one device and takes it apart gets that device alone. Altered or old firmware doesn't start, and a stranger's account opens nobody else's device. A harmful command stops at the first 1%. Some risk remains. A flaw in the read-only start code can't be fixed after sale. A backdoor that a supplier hid in the signed firmware runs like the rest. Devices that are switched off, or whose owners refuse updates, keep their flaws. After support ends, so does the protection.",
+    "threatResistance": "An attacker who buys one device and takes it apart gets that device alone. Altered or old firmware doesn't start, and a stranger's account opens nobody else's device. A harmful command needs two approvers, and reaches 1% of devices first. Some risk remains. A flaw in the read-only start code can't be fixed after sale. A backdoor that a supplier hid in the signed firmware runs like the rest. Devices that are switched off, or whose owners refuse updates, keep their flaws. After support ends, new flaws stay open.",
     "preconditions": [
       {
         "kind": "building-block",
@@ -694,7 +698,7 @@
   "examples": {
     "Smart Lock Manufacturer": [
       "The lock opens with a key or a code when the cloud or the home network is down",
-      "A new owner pairs by holding the inside button, and the last owner's app stops working at once",
+      "A new owner resets the lock from the inside; the last owner gets a message, and their app stops working",
       "Two people approve any command that goes to more than ten locks",
       "Updates install at night, and the owner can move them to another hour"
     ],
@@ -707,7 +711,7 @@
     "Small Maker of Machine Sensors": [
       "Six people make one model, and buy a processor with secure start built in",
       "A cloud provider's device service holds the certificates and carries the messages",
-      "The two founders approve each release, and the signing key stays in the provider's HSM",
+      "The two founders approve each release with a key in the provider's HSM, and two engineers approve commands to many devices",
       "A web page gives the reporting address, the policy and the date support ends"
     ],
     "Router Brand with an Outside Factory": [
@@ -717,11 +721,11 @@
       "Two years before support ends, owners get a notice and a list of what will stop"
     ],
     "Developing Areas": [
-      "The standards that will show how to meet the Cyber Resilience Act are still being written. The Commission asked for 41 of them, and on 10 November 2026 it [gave the authors three more months](https://digital-strategy.ec.europa.eu/en/policies/cra-standardisation) for all the product-specific ones. Until yours is ready, design from the Act's own list and from ETSI EN 303 645.",
+      "The standards that will show how to meet the Cyber Resilience Act are still being written. The Commission asked for 41 of them, and on 10 November 2026 it [gave the authors three more months](https://digital-strategy.ec.europa.eu/en/policies/cra-standardisation) for all the product-specific ones and some of the general ones. Until yours is ready, design from the Act's own list and from ETSI EN 303 645. Routers, smart locks, security cameras, baby monitors and alarms [are on the Act's list of important products](https://publications.europa.eu/resource/celex/32024R2847). An outside body has to assess those, unless you apply such a standard in full or hold a suitable EU certificate.",
       "Wireless products that reach the internet already have security duties in the EU, under the Radio Equipment Directive, since 1 August 2025. The Commission has [ended those rules from 11 December 2027](https://single-market-economy.ec.europa.eu/sectors/electrical-and-electronic-engineering-industries-eei/radio-equipment-directive-red_en), when the Cyber Resilience Act takes over.",
-      "Labels are starting to count abroad. Since 4 December 2025 the UK [accepts a valid Japanese JC-STAR label or a Singapore cybersecurity label](https://www.legislation.gov.uk/uksi/2023/1007) as proof that a product meets its three rules.",
+      "Two foreign security labels now count in the UK. Since 4 December 2025 it [accepts a valid STAR-1 label from Japan's JC-STAR scheme, or any level of Singapore's Cybersecurity Labelling Scheme](https://www.legislation.gov.uk/uksi/2023/1007), as proof that a product meets its three rules.",
       "A device sold today may still be in use when a quantum computer can forge its signatures, and nobody can change a key fixed in hardware. Ask chip suppliers now for parts that can check a post-quantum signature. SP-040 covers the choice.",
-      "NIST revised its advice for manufacturers, IR 8259, in April 2026. It now treats the device, its app and the service behind it as one product, as this pattern does."
+      "NIST [revised its advice for manufacturers, IR 8259](https://csrc.nist.gov/pubs/ir/8259/r1/final), in April 2026. It now treats the device, its app and the service behind it as one product, as this pattern does."
     ]
   },
   "references": [
@@ -738,7 +742,7 @@
     {
       "title": "ETSI EN 303 645 V3.1.3: Baseline Requirements for Consumer IoT",
       "url": "https://www.etsi.org/deliver/etsi_en/303600_303699/303645/03.01.03_60/en_303645v030103p.pdf",
-      "note": "The European baseline that the UK's rules point to. Current version, September 2024."
+      "note": "The European baseline for consumer products, in its current version of September 2024. The UK's rules still name version 2.1.1, of June 2020."
     },
     {
       "title": "NIST IR 8259 Rev. 1: Foundational Cybersecurity Activities for IoT Product Manufacturers",
@@ -778,7 +782,7 @@
     {
       "title": "RFC 8995: Bootstrapping Remote Secure Key Infrastructure",
       "url": "https://www.rfc-editor.org/rfc/rfc8995",
-      "note": "How a network can recognise a new device by the certificate its manufacturer gave it."
+      "note": "How a network can recognise a new device by the certificate its manufacturer gave it, and why that certificate has no end date."
     },
     {
       "title": "ENISA: Single Reporting Platform",
@@ -1495,7 +1499,7 @@
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "You raise the counter only after a release has proved itself. Until then an attacker can still go back one version.",
+      "reason": "The counter rises only after a release has proved itself, so until then an attacker can go back to the last one. A device that was offline for months can be given any genuine release newer than its own.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1559,7 +1563,7 @@
     {
       "id": "T-CNP-006",
       "name": "A harmful command reaches every device",
-      "description": "An intruder gets into the network that manages the devices and sends a command that disables them all. This happened to Viasat's modems in February 2022. Here such a command doesn't exist, others need a second approver, and each starts with 1% of devices.",
+      "description": "An intruder gets into the network that manages the devices and sends commands that disable them. This happened to Viasat's modems in February 2022. Here such a command doesn't exist, others need a second approver, and each starts with 1% of devices.",
       "mitigatedBy": [
         "AC-05",
         "AC-06",
@@ -1585,7 +1589,7 @@
     {
       "id": "T-CNP-007",
       "name": "One extracted key opens every device",
-      "description": "An attacker opens one device, connects to its debug port and reads a key. If all devices share that key, they can now pose as any of them. Here each device has a key of its own, made in a chip that doesn't give it out, and the debug port is closed.",
+      "description": "An attacker opens one device, connects to its debug port and reads a key. If all devices share that key, they can now pose as any of them. Here each device has a key of its own, made in a chip that doesn't give it out, and the factory locks the debug port.",
       "mitigatedBy": [
         "IA-03",
         "SC-12",
@@ -1804,11 +1808,12 @@
     },
     {
       "id": "T-CNP-018",
-      "name": "A cloud outage stops the devices",
-      "description": "The device cloud fails, or millions of devices reconnect at the same moment and keep it down. Doors stay shut and heating stops. Here the device keeps its basic functions by itself, and waits a random time before it calls again.",
+      "name": "A cloud outage or an expired certificate stops the devices",
+      "description": "The device cloud fails, a certificate that every device trusts runs out, or millions of devices reconnect at once and keep the cloud down. Doors stay shut and heating stops. Here the device keeps its basic functions by itself, waits a random time before it calls again, and holds a second root certificate.",
       "mitigatedBy": [
         "CP-02",
         "SC-05",
+        "SC-12",
         "SA-08",
         "RA-03"
       ],

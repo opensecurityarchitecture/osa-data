@@ -5,7 +5,7 @@
   "slug": "serverless-application",
   "title": "Serverless Application",
   "summary": "Cloud functions: least-privilege roles, trigger policies, event checks, limits",
-  "description": "Protects an application built from cloud functions: small pieces of code that the platform starts for a request, a message, a new file or a set time. Each function has a role of its own and a named source for its trigger. It checks every event, processes it once and keeps nothing for the next caller. Limits hold back a flood, and records leave before the copy is gone. Maps 41 NIST 800-53 controls to the steps where they act. Use it on AWS, Google Cloud, Azure or your own Knative cluster, for a whole application or a few functions that join other systems.",
+  "description": "Protects an application built from cloud functions: small pieces of code that the platform starts for a request, a message, a new file or a set time. Each function has a role of its own and a named source for its trigger. It checks every event, drops repeats and keeps nothing for the next caller. Limits hold back a flood, and records leave before the copy is gone. Maps 41 NIST 800-53 controls to the steps where they act. Use it on AWS, Google Cloud, Azure or your own Knative cluster, for a whole application or a few functions that join other systems.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-066",
   "metadata": {
     "release": "26.12",
@@ -185,6 +185,15 @@
         "description": "Holds files from outside, and announces each new one with an event."
       },
       {
+        "id": "failed",
+        "name": "Failed events",
+        "zone": "sources",
+        "kind": "service",
+        "type": "message-queue",
+        "icon": "osa_queue",
+        "description": "A dead-letter queue: events that failed every try, moved here by the queue or the platform, and kept with their data until someone deals with them."
+      },
+      {
         "id": "function",
         "name": "Functions",
         "zone": "runtime",
@@ -259,15 +268,6 @@
         "type": "secrets-store",
         "icon": "osa_safe",
         "description": "Passwords and keys for the few systems that still need one."
-      },
-      {
-        "id": "failed",
-        "name": "Failed events",
-        "zone": "stored",
-        "kind": "service",
-        "type": "message-queue",
-        "icon": "osa_queue",
-        "description": "A dead-letter queue: events that failed every try, kept with their data until someone deals with them."
       }
     ],
     "routes": [
@@ -279,9 +279,9 @@
     ],
     "map": [
       "gateway . . . . secrets",
-      "queue . function function . database",
-      "uploads . workflow . . failed",
-      ". . pipeline logs . .",
+      "uploads . function function . database",
+      "queue . workflow . . .",
+      "failed . pipeline logs . .",
       ". developer platform-engineer service-owner security-operations ."
     ],
     "phases": [
@@ -309,7 +309,7 @@
         "from": "platform-engineer",
         "to": "pipeline",
         "does": "Assign one role to each function",
-        "note": "Named actions and resources, no wildcards; an app that shares one role is split",
+        "note": "As code: named actions and resources, no wildcards; split an app's shared role",
         "icon": "osa_id_card",
         "controls": [
           "AC-06",
@@ -341,7 +341,7 @@
         "from": "service-owner",
         "to": "pipeline",
         "does": "Set limits for each function",
-        "note": "Cap on copies, timeout, retries; share for vital ones; output apart from input",
+        "note": "Cap on copies or requests; timeout; retries; reserve; output apart from input",
         "icon": "osa_clock",
         "controls": [
           "SC-05",
@@ -349,7 +349,7 @@
           "IA-02",
           "SC-08"
         ],
-        "test": "Send one function ten times its normal events. Expect it to stay near its cap, and the other functions to keep their speed."
+        "test": "Send one function ten times its normal events. Expect it to stay near its limit, and the other functions to keep their speed."
       },
       {
         "id": "submit",
@@ -475,7 +475,7 @@
         "from": "function",
         "to": "database",
         "does": "Read only the records needed",
-        "note": "User ID from a checked token; role accepted from the function's network only",
+        "note": "User ID from a checked token; sensitive data: role tied to one private network",
         "icon": "osa_database",
         "controls": [
           "AC-03",
@@ -485,7 +485,7 @@
           "IA-09",
           "SC-08"
         ],
-        "test": "Ask as one user for another's record. Then use the function's role from your own computer. Expect two refusals."
+        "test": "Ask as one user for another's record, then use the role from your computer. Expect two refusals, or an alert where no network rule applies."
       },
       {
         "id": "clear",
@@ -503,7 +503,7 @@
       {
         "id": "fail",
         "phase": "handle",
-        "from": "function",
+        "from": "queue",
         "to": "failed",
         "does": "Set failed events aside",
         "note": "After the last retry; encrypted; few readers; alert on arrival; deletion date",
@@ -511,9 +511,7 @@
         "controls": [
           "SC-28",
           "SC-24",
-          "SI-12",
-          "IA-09",
-          "SC-08"
+          "SI-12"
         ],
         "test": "Send an event that can't be processed. Expect it in the failed queue, an alert, and none of its data in the logs."
       },
@@ -574,34 +572,34 @@
   },
   "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
   "content": {
-    "description": "A serverless application is a set of small functions that a cloud platform runs when something happens: a customer's request, a message in a queue, a new file, a time of day. The platform starts copies when events arrive and removes them afterwards, and you look after no servers. Three things are left to you: the code, the role each function runs with, and the trigger that starts it.\n\nControl of any one of them can be enough. Someone who can change the code can do whatever the role allows. Someone who can change the role gives the same code more power, and someone who can change the trigger decides who may start it. This pattern puts the three into one change, approved by a second person and released by the pipeline.\n\nEvery event is input from someone else, whichever way it came. The name of an uploaded file can carry a command. A trigger that names a service and leaves out the account can accept an event from a stranger's bucket. So each trigger names its source, and each function checks what it was sent.\n\nA break-in here can be over in minutes, and the copy it happened in is gone. In May 2022 an attacker took a function's temporary credentials and used them from elsewhere. The role had few rights, so most calls were refused, yet the attacker still sent phishing mail through the customer's cloud account. Here each function has a small role, the database accepts it only from the function's own network, and its use from outside raises an alert.\n\nThe pattern covers functions that run for one event, edge functions, the workflow service that joins them, and the managed services around them, on AWS, Google Cloud, Azure or your own Knative cluster. A service that runs all the time in a cluster belongs to SP-059, and calls between such services to SP-005. SP-030 covers the client's route to the gateway, and SP-028 the pipeline. Start with steps 1 and 2.",
+    "description": "A serverless application is a set of small functions that a cloud platform runs when something happens: a customer's request, a message in a queue, a new file, a time of day. The platform starts copies when events arrive and removes them afterwards, and you look after no servers. Three things are left to you: the code, the role each function runs with, and the trigger that starts it.\n\nControl of any one of them can be enough. Someone who can change the code can do whatever the role allows. Someone who can change the role gives the same code more power, and someone who can change the trigger decides who may start it. This pattern puts the three into one change, approved by a second person and released by the pipeline.\n\nEvery event is input from someone else, whichever way it came. The name of an uploaded file can carry a command. A trigger that names a service and leaves out the account can accept an event from a stranger's bucket. So each trigger names its source, and each function checks what it was sent.\n\nA break-in here can be over in minutes, and the copy it happened in is gone. In May 2022 an attacker took a function's temporary credentials and used them from elsewhere. The role had few rights, so most calls were refused, yet the attacker still sent phishing mail through the customer's cloud account. Here each function has a small role, a database with sensitive data accepts it only from the function's own network, and its use from outside raises an alert.\n\nThe pattern covers functions that run for one event, edge functions, the workflow service that joins them, and the managed services around them, on AWS, Google Cloud, Azure or your own Knative cluster. A service that runs all the time in a cluster belongs to SP-059, and calls between such services to SP-005. SP-030 covers the client's route to the gateway, and SP-028 the pipeline. Start with steps 1 and 2.",
     "keyControlAreas": [
-      "One small role for each function (AC-06): Name the actions, tables and queues the function needs, with no wildcards. When twenty functions share a role, a flaw in one gives an attacker the rights of all twenty. On Azure, the functions in one app share its settings and its identity, so put functions with different needs in separate apps. Replace the default role too. Google's default service account may be able to edit the whole project, depending on your organisation's policy.",
-      "A named source for each trigger (AC-03, CM-06): Name the exact source and the account that owns it. On AWS a bucket's identifier holds no account number, so once a bucket is deleted, a stranger can create one with the same name. Google's event triggers call with a service account: let it start one function. Where the function collects messages from a queue, control who may write to the queue. Knative accepts any sender in the cluster until you turn on sender identity, which v1.24 still marks alpha, and write an event policy. Until then, rely on the network rules of SP-059.",
-      "The function's own web address (AC-03, IA-09, SC-07, CM-07): Several platforms give a function an address on the internet. Turn it off, or accept the gateway's identity alone, so that nobody goes round the gateway. An access key in the address is a shared password, so never rely on it alone. A partner's webhook that can't sign in is the exception. Send it through the gateway too, and have the function check the sender's signature and the time first.",
-      "Limits on load and cost (SC-05, SC-06): Functions grow with the number of events, and the bill grows with them. Cap the copies of each function, or of each app on Azure, and reserve some for the vital ones. On AWS all functions in an account and Region share 1,000 at a time by default, so a flood at one can stop the others. Google Cloud caps each version at 100 by default. Knative sets no cap, and some edge platforms offer none, so limit the requests there. Budget alerts come hours late, and few budgets stop anything.",
-      "Loops (SC-05, SC-24): A function that writes to the place that triggers it starts itself again. Keep input and output in separate buckets and queues. AWS stops some loops after about 16 rounds, for certain services only. Elsewhere, refuse an event older than an agreed age.",
-      "One review for code, role and trigger (CM-03, AC-05, SA-11): Keep all three in one repository, and have a second person approve each change. On Azure, whoever holds the key to the storage account behind an app may be able to change its code. In 2024 researchers showed that the right to update a Google function gave the rights of the account that built it. Google has changed this for new projects.",
-      "Deployment (CM-05, CM-14, SI-07, CA-07, IA-02): Give the right to deploy to the pipeline's identity, and take it from people. Two exceptions remain: a responder may stop a function without changing its code, and emergency access goes through SP-037. The pipeline checks the signature, because the platform's own check varies. AWS can refuse an unsigned .zip package once you change its default from Warn to Enforce. Google's signature policy covers containers and has to exempt functions built from source. On Knative the cluster checks, as in SP-059. Compare what runs with the repository every day.",
-      "Packages and layers (SR-03, SR-04, SI-07): A package, a layer or a monitoring extension runs with the function's role and sees every event. Pin packages by hash and take them from the registry in SP-058. Check a layer from another account, copy it into your own and name the exact version.",
-      "Runtime and patches (SI-02, SA-22, RA-05, SA-09): The provider patches the servers and, unless you choose otherwise, the language runtime. Your packages are yours to patch, and so is everything in a container image. A flaw in React Server Components (CVE-2025-55182) was published on 3 December 2025, and two days later CISA listed it as used in attacks. Functions on a retired runtime keep running on AWS and Azure without fixes, so move each one before its end date. SP-038 sets the fix times.",
+      "One small role for each function (AC-06): Name the actions, tables and queues the function needs, with no wildcards. On Azure, the functions in one app share its settings and its identity, so put functions with different needs in separate apps, each with its own storage account. Replace the default role too: Google's may be able to edit the whole project.",
+      "A named source for each trigger (AC-03, CM-06): Name the exact source and the account that owns it. On AWS a bucket's identifier holds no account number, so a stranger can reuse the name of a deleted bucket. Google's event triggers call with a service account: let it start one function. Where the function collects messages from a queue, control who may write to it. Knative accepts any sender in the cluster until you turn on sender identity, which v1.24 still marks alpha, and write an event policy. Until then, rely on the network rules of SP-059.",
+      "The function's own web address (AC-03, IA-09, SC-07, CM-07): Several platforms give a function an address on the internet. Turn it off, or accept the gateway's identity alone. An access key in the address is only a shared password. A partner's webhook that can't sign in also goes through the gateway, and the function checks its signature and time first. On Knative, keep the address inside the cluster, and let the network rules admit the gateway alone.",
+      "Limits on load and cost (SC-05, SC-06): Cap the copies of each function, or of the whole app on some Azure plans. Reserve some for the vital functions, or give those an account or app of their own. On AWS all functions in an account and Region share 1,000 at a time by default, so a flood at one can stop the others. Knative sets no cap until you do. Some edge platforms offer none, so limit the requests there. Budget alerts can come hours late, and few stop anything.",
+      "Loops (SC-05, SC-24): A function that writes to the place that triggers it starts itself again. Keep input and output in separate buckets and queues. AWS stops some loops after about 16 rounds. Elsewhere, refuse an event older than an agreed age.",
+      "One review for code, role and trigger (CM-03, AC-05, SA-11): Keep all three in one repository, and have a second person approve each change. On Azure, the storage account behind an app can hold its code and its access keys, so restrict who may write to it or read its keys. On Google Cloud, the right to update a function can give the rights of the account that builds it. Give the build an account of its own, with few rights.",
+      "Deployment (CM-05, CM-14, SI-07, CA-07, IA-02): Only the pipeline's identity may deploy, with two exceptions: a responder may stop a function without changing its code, and emergency access goes through SP-037. The pipeline checks the signature. Code that goes around the pipeline misses that check, so turn on the platform's own where it has one. AWS refuses an unsigned .zip package once you add a signing configuration and set it to Enforce. Google's policy covers containers and has to exempt functions built from source. On Knative the cluster checks, as in SP-059. Compare what runs with the repository daily.",
+      "Packages and layers (SR-03, SR-04, SI-07): A package, a layer or a monitoring extension runs with the function's role and sees every event. Take packages from the registry in SP-058. Check a layer from another account, copy it into your own and name the exact version.",
+      "Runtime and patches (SI-02, SA-22, RA-05, SA-09): The provider patches the servers and, unless you choose otherwise, the language runtime. Your packages are yours to patch, and so is everything in a container image or on your own cluster. Functions on a retired runtime keep running on AWS and Azure without fixes, and Google may disable them, so move each one before its end date. SP-038 sets the fix times.",
       "Event checks (SI-10, SI-11): Check every event against a schema, your own queue's included: size, type and allowed values. Pass its fields as parameters, so that a file name never becomes part of a command, path or query. Send the caller a short error and log the details.",
-      "The user's own records (AC-03): For a request, take the user's ID from the token that the function has checked, and ask the database for that user's records. A queued event has no token. Check the user's right before it goes into the queue, and let that sender alone write there.",
-      "Repeats and order (SC-23, SC-24): Most sources deliver an event at least once, so a function will get some twice. The CloudEvents format gives each event a source and an ID that are unique together. Save both in the same transaction as the result, and drop a repeat. For a payment or an email, pass the ID to the other service, so that it can drop the repeat. Use a version number to stop an old event overwriting a newer value.",
-      "Secrets (IA-05, SC-28): Anyone who may read a function's settings can read a password stored there. Keep the value in the secrets store and a reference in the settings. A value loaded when a copy starts stays until that copy ends, so fetch it again when the other system refuses it.",
-      "Reused copies (SC-04): After an event, the platform may keep the copy for the next one, with its global variables and temporary files. Keep a caller's data in local variables, and delete temporary files before returning. AWS by default gives each copy one event at a time. Google Cloud, Azure, Knative and edge platforms can give it many at once, in the same memory. For the most sensitive work, set the limit to one.",
-      "Network path (SC-07, AC-04, SC-08): On most platforms a function can reach the whole internet by default. Attach those that read sensitive data to a private network with a list of permitted destinations, and have the database accept their role from that network alone. A copied credential then fails on the thief's computer. Functions outside that network, edge functions among them, get no route to sensitive data and call the API. A few managed services can't check the caller's network: list them, and rely on the alert there. On Knative, events travel unencrypted inside the cluster until you turn encryption on.",
+      "The user's own records (AC-03): For a request, take the user's ID from the checked token, and ask the database for that user's records. A queued event has no token, so check the user's right before it enters the queue, and let that sender alone write there.",
+      "Repeats and order (SC-23, SC-24): Most sources deliver an event at least once, so a function will get some twice. The CloudEvents format gives each event a source and an ID that are unique together. Save both in the same transaction as the result, and drop a repeat. Pass the ID to a payment or email service, so that it can drop the repeat. Use a version number to stop an old event overwriting a newer value.",
+      "Secrets (IA-05, SC-28): Anyone who may read a function's settings can read a password stored there. Keep the value in the secrets store and a reference in the settings. Old versions keep their settings, so change any password that was ever there. After a change, fetch the value again, or restart the copies where the platform loads it.",
+      "Reused copies (SC-04): After an event, the platform may keep the copy for the next one, with its global variables and temporary files. Keep a caller's data in local variables, and delete temporary files before returning. AWS by default gives each copy one event at a time. Google Cloud, Azure, Knative and edge platforms can give it many at once, in the same memory. For the most sensitive work, set the limit to one, on a platform that lets you.",
+      "Network path (SC-07, AC-04, SC-08): By default most functions can reach the whole internet. Attach those that read sensitive data to a private network with a list of permitted destinations, and have the database and the secrets store accept their role from that network alone. Leave this rule off the queue: AWS collects messages with the same role, from outside the function. Other functions, edge functions among them, get no route to sensitive data and call the API. Without a private network, or where a managed service can't check one, a copied credential works until it expires or you block it. Narrow the role there, and rely on the alert. Knative sends events unencrypted until you turn encryption on.",
       "Workflows (AC-06, SC-24, SI-12): Let the workflow's role start the functions on its list and nothing else. Its history can keep the input and output of each step, for 90 days on AWS, so pass a record's ID and let the function fetch the rest. Write an undo step for each step that changes something.",
-      "Failed events (SC-28, SI-12, SC-24): They hold the same data as live ones, so give them the same encryption and fewer readers. Set a deletion date later than the source queue's, because on some queues the clock starts when the event was first sent. An event sent again goes through the same checks.",
-      "Records that outlive the copy (AU-12, AU-02, AU-03, AU-09, AU-11): Nothing stays behind to examine, so send each record out during the run. AWS leaves function starts out of its audit trail until you turn them on, and its edge functions write their logs in the Region where they ran. Azure's telemetry drops records above 20 a second unless you exempt a type. Leave the event's content out, and keep the records as long as SP-031 says.",
-      "Detection and response (SI-04, AU-06, IR-04): Alert when a role is used from outside its network, and when cost or errors jump. To stop a function, turn off its triggers and close its address. Setting the cap to zero works on AWS, but on Knative and some Azure plans zero means no cap. Then block its credentials. On AWS, deny every session issued before now. On Google Cloud, disable the service account. An Azure token can last 24 hours, so give an identity its rights directly at each resource and remove them there. Change an Azure app's master key too. OSA's target is 15 minutes.",
+      "Failed events (SC-28, SI-12, SC-24): Set a failed queue for each source, because some platforms otherwise drop the event. Give it the same encryption as live events and fewer readers. Set a deletion date later than the source queue's, because on some queues the clock starts when the event was first sent. An event sent again goes through the same checks.",
+      "Records that outlive the copy (AU-12, AU-02, AU-03, AU-09, AU-11): Nothing stays behind to examine, so send each record out during the run. AWS leaves function starts out of its audit trail until you turn them on. Azure's telemetry drops records above 20 a second on each server unless you exempt a type. Leave the event's content out, and keep the records as long as SP-031 says.",
+      "Detection and response (SI-04, AU-06, IR-04): Alert when a role is used from outside its network or the platform, and when cost or errors jump. To stop a function, first turn off its triggers and close its address. Queued events wait, and callers get an error. A cap of zero works on AWS, but on Knative and some Azure plans zero means no cap. Then block the credentials already issued. On AWS, deny every session issued before now. On Google Cloud, disable the service account. An Azure token can last 24 hours, so give an identity its rights directly at each resource and remove them there. Change an Azure app's master key too. On Knative, remove the function's account from each service that accepts it. OSA's target is 15 minutes.",
       "Forgotten functions (CM-08, CM-07): List each function with its owner, runtime, trigger and last use. OSA recommends removing one that hasn't run for 90 days. An old version may keep an address of its own, so close it with the release that replaces it."
     ],
     "assumptions": "You can change the functions' code, roles and triggers, and the application is described as code. The provider keeps its own servers patched and its customers apart, and SP-042 covers how you check that. Developers and platform engineers are separate people, or a second person approves in a small team. Your data has classes, so you know which functions handle sensitive records.",
     "typicalChallenges": "Teams give one broad role to every function because a narrow one takes several tries to get right. An old application keeps passwords in its settings, and nobody knows which functions read them. A private network adds cost, and a function there needs a route for each outside service. One customer action can pass through ten functions, so without a shared event ID nobody can follow it. Caps set too low refuse real customers, and caps set too high protect nothing. A step that sends an email or a payment is hard to undo.",
     "indications": "Use this pattern when your code runs as functions in a cloud, at the edge or on your own cluster, and events start them. It fits a whole application, a few functions that join other systems, and the scheduled jobs that run a cloud account. It also fits the functions that an AI agent calls as tools.",
-    "contraIndications": "Work that runs for hours at full load, or needs a fixed machine, is better on a container platform (SP-059) or a server. An application that must answer within a few milliseconds every time may suffer when a new copy starts. A system that has to keep working while the cloud is out of reach, such as plant control, needs something local.",
-    "threatResistance": "An outsider can't start a function from an account you haven't named, and a flaw in one function gives the rights of that one alone. Credentials copied from it open no sensitive data from another network. A flood stops at the cap. Some risk remains. While attackers can run code inside a function, they can do whatever its role allows, from the right network. A harmful package stays hidden until someone finds it. A flood still slows the function it hits. Some calls to outside services can happen twice. And a few managed services accept a role from anywhere, so there you depend on the alert.",
+    "contraIndications": "Work that runs for hours at full load, or needs a fixed machine, is better on a container platform (SP-059) or a server. Some plans, Azure's Consumption plan among them, offer no private network, so choose another for functions that read sensitive data. An application that must answer within a few milliseconds every time may suffer when a new copy starts. A system that has to keep working while the cloud is out of reach, such as plant control, needs something local.",
+    "threatResistance": "On the large clouds, an outsider can't start a function from an account you haven't named. On Knative that rests on your network rules. A flaw in one function gives the rights of that one alone, and credentials copied from it open no sensitive data from another network. A flood stops at the limit. Some risk remains. While attackers can run code inside a function, they can do whatever its role allows, from the right network. A harmful package stays hidden until someone finds it. A flood still slows the function it hits. Some calls to outside services can happen twice. Without a private network, and at a few managed services, a copied role works from anywhere, so there you depend on the alert.",
     "preconditions": [
       {
         "kind": "building-block",
@@ -620,12 +618,17 @@
       },
       {
         "kind": "building-block",
+        "statement": "Each function can get an identity from its platform, and a store keeps the secrets.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
         "statement": "Someone watches the alerts and has the authority to stop a function.",
         "pattern": "SP-031"
       },
       {
         "kind": "environment",
-        "statement": "The platform can name who may start a function, cap its copies and record each start."
+        "statement": "The platform can name who may start a function, limit its copies or its requests, and record each start."
       }
     ]
   },
@@ -658,7 +661,7 @@
       "One copy now often serves several callers at once, on platforms where that used to be rare. AWS has added two such options, managed instances and web functions. Look for user data in global variables before you switch one on.",
       "Functions can now wait. With AWS's durable functions one piece of work can run for up to a year, and Azure offers something similar. The saved state then outlives several releases, so keep personal data out of it and test an old run against new code.",
       "AI agents call functions as tools, and Azure Functions can offer them through the Model Context Protocol (MCP). The agent's request is one more event from a stranger. SP-047 covers the agent.",
-      "Two end dates need a plan. Amazon Linux 2 reached the end of its support on 30 June 2026, and functions built on it need a newer runtime. Azure retires its Linux Consumption plan on 30 September 2028.",
+      "Two end dates need a plan. Amazon Linux 2 reached the end of its support on 30 June 2026. AWS still fixes serious flaws in its last runtimes built on it, and retires them on 30 June 2027. Azure retires its Linux Consumption plan on 30 September 2028.",
       "Knative is building sender identity and encrypted delivery into its event system. When they are stable, a function on your own cluster will be able to check who sent an event, as it can in the large clouds."
     ]
   },
@@ -1308,7 +1311,7 @@
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "One unsafe line in old code is enough, and a flaw in the library that reads the file can act before your check.",
+      "reason": "One unsafe line in old code is enough, and a flaw in the library that reads the file can act before your check. An attacker who gets in can stay in a reused copy and read later events until it ends.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1332,15 +1335,9 @@
         "CM-07",
         "CA-07"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "AC-03"
-          ]
-        }
-      ],
+      "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "A partner's webhook that can't sign in has to stay open. There the check of its signature is the only one.",
+      "reason": "A webhook that can't sign in still reaches the function through the gateway, and the check of its signature is the only one. On Knative, anything the network rules let in can call the function.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1362,13 +1359,7 @@
         "CA-07",
         "SI-10"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "AC-03"
-          ]
-        }
-      ],
+      "stoppedBy": [],
       "status": "partially-mitigated",
       "reason": "On Knative the check of the sender is still marked alpha. A cluster without it accepts events from whatever its network rules let through.",
       "catalogueRefs": [
@@ -1385,7 +1376,7 @@
     {
       "id": "T-SLS-004",
       "name": "Stolen credentials are used elsewhere",
-      "description": "Through a flaw in the code, an attacker reads the function's temporary credentials and uses them from a rented server. This happened in May 2022. Here the role is small, sensitive data accepts it from one network only, and use from outside raises an alert.",
+      "description": "An attacker reads a function's temporary credentials, often through a flaw in its code, and uses them from elsewhere. One such theft in May 2022 ended in a phishing campaign. Here the role is small, sensitive data accepts it from one network only, and use from outside raises an alert.",
       "mitigatedBy": [
         "AC-06",
         "SC-07",
@@ -1395,7 +1386,7 @@
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "An attacker who can still run code in the function uses the role from the right network. A few managed services accept a role from anywhere until someone blocks it.",
+      "reason": "An attacker who can still run code in the function uses the role from the right network. Without a private network, and at a few managed services, a copy works from anywhere until it expires or someone blocks it.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1428,7 +1419,8 @@
           ]
         }
       ],
-      "status": "mitigated",
+      "status": "partially-mitigated",
+      "reason": "A flaw still gives the attacker everything that one function may do.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1449,15 +1441,9 @@
         "AC-06",
         "SC-28"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "IA-05"
-          ]
-        }
-      ],
+      "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "Whoever can run code in the function can still make it print the secret. That includes anyone who may change the code or open a debugging console.",
+      "reason": "Whoever can change the code, run code in the function or open a debugging console can still make it print the secret. On some Azure plans the settings also hold a key to the storage where the app keeps its code.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1525,7 +1511,7 @@
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "Emergency access can still make such a change, and two people who work together can approve one. The alert shows it afterwards.",
+      "reason": "Emergency access can still make such a change, and two people who work together can approve one. Where the platform checks no signature, unsigned code then runs until the alert or the daily check finds it.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1548,7 +1534,7 @@
     {
       "id": "T-SLS-010",
       "name": "An old runtime or package has a known flaw",
-      "description": "The provider stops fixing a language version, and the function runs on without a warning. Or a flaw is found in a package, which the provider doesn't patch for you. Here each function is listed with its runtime and packages, and replaced before the end date.",
+      "description": "The provider stops fixing a language version, and the function runs on without a warning. Or a flaw is found in a package, which the provider doesn't patch for you. A flaw in React Server Components (CVE-2025-55182) was published on 3 December 2025, and two days later CISA listed it as used in attacks. Here each function is listed with its runtime and packages, and replaced before the end date.",
       "mitigatedBy": [
         "SI-02",
         "SA-22",
@@ -1569,7 +1555,7 @@
     {
       "id": "T-SLS-011",
       "name": "A flood or a loop uses capacity and money",
-      "description": "An attacker sends millions of requests, or a function triggers itself. The platform starts more and more copies, the bill grows, and other functions in the account find no room. Here each has a cap, and vital functions have a reserve.",
+      "description": "An attacker sends millions of requests, or a function triggers itself. The platform starts more and more copies, the bill grows, and other functions in the account find no room. Here each has a limit, and vital functions have a reserve.",
       "mitigatedBy": [
         "SC-05",
         "SC-06",
@@ -1578,7 +1564,7 @@
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "The function that is hit stays slow at its cap, and you pay for the copies up to the cap.",
+      "reason": "The function that is hit stays slow at its limit, and you pay for the copies or requests up to it.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1667,16 +1653,9 @@
         "IA-09",
         "SC-08"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "IA-09",
-            "SC-08"
-          ]
-        }
-      ],
+      "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "On your own Knative cluster, events travel without encryption or a check of the sender until you turn both on, or use a service mesh as in SP-005.",
+      "reason": "On your own Knative cluster, events travel without encryption or a check of the sender until you turn both on, or use a service mesh as in SP-005. The platform also can't tell whether your code checks the database's certificate.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",

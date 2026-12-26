@@ -3,9 +3,9 @@
   "formatVersion": "1.1",
   "id": "SP-005",
   "slug": "soa-internal-service-usage",
-  "title": "SOA Internal Service Usage Pattern",
-  "summary": "Service-to-service authentication and authorisation with mTLS and tokens",
-  "description": "Security architecture for the calls and messages between your own services. Gives each service an identity, lets the owner say who may call it, and checks every call for the service and for the user behind it. Covers the service directory, meshes, message queues, tokens passed down a chain, limits and tracing. Maps 29 NIST 800-53 controls to the steps where they act. Use it for microservices, an integration bus or an event stream, and wherever one of your systems calls another.",
+  "title": "Microservices and Service Mesh",
+  "summary": "Service mesh, mutual TLS and token exchange for calls between microservices",
+  "description": "Security architecture for microservices, and for the calls and messages between them. Gives each service an identity, lets the owner say who may call it, and checks every call for the service and for the user behind it. Covers the service mesh, the service directory, message queues, tokens passed down a chain, limits and tracing. Maps 29 NIST 800-53 controls to the steps where they act. Use it with or without a mesh, for an integration bus or an event stream, and wherever one of your systems calls another.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-005",
   "metadata": {
     "release": "26.12",
@@ -13,13 +13,13 @@
     "status": "published",
     "type": "pattern",
     "datePublished": "2008-03-13",
-    "dateModified": "2026-12-25",
+    "dateModified": "2026-12-26",
     "authors": [
       "Aurelius",
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Rebuilt as a model in December 2026 round the calls and messages between services, taking in the publish and find steps of SP-004, against NIST SP 800-204A, 800-207A, 800-228 and 800-233 and the OAuth standards, with its diagram drawn from the data."
+    "provenance": "Rebuilt as a model in December 2026 round the calls and messages between services, taking in the publish and find steps of SP-004, against NIST SP 800-204A, 800-207A, 800-228 and 800-233 and the OAuth standards, with its diagram drawn from the data. Called SOA Internal Service Usage Pattern until 26 December 2026."
   },
   "diagram": {
     "svg": "/images/drawn/sp-005-soa-internal-service-usage.svg"
@@ -465,12 +465,12 @@
   },
   "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps set up identities and rules. Then service A calls service B directly, and after that it sends a message through a broker. The last steps are the regular work and what to do when a service is taken over. Solid badges are critical controls. Click any control for its full text.",
   "content": {
-    "description": "Behind one page on a website there may be thirty services calling each other. This pattern covers those calls. It gives each service an identity, lets the owner of a service say who may call it, and has the called service check each call for itself. A place on the internal network counts for nothing.\n\nEvery call has two questions to answer. Which service is asking? And for whom? A certificate answers the first. A token answers the second, and it has to name the person, the calling service and the one service it is meant for. Many designs check the first and forward the user's original token down the chain. Any service on the way can then use it anywhere.\n\nA trust between services that nobody checks can undo everything. In 2025 a researcher found that tokens Microsoft's own services used among themselves could be turned into any user of any customer of Entra ID. The part that named the user wasn't signed, one API missed whose customer the token belonged to, and issuing it left no record. Microsoft fixed it within days of the report.\n\nTwo shapes need different care. In a direct call, or a service mesh, the two sides check each other. With an integration bus, a queue or an event stream, each side checks the broker, and the broker sits in the middle and can read or change what passes. There the sender signs the message itself, and the reader checks that signature.\n\nThe directory that says where services are is part of the design. If an attacker can change an entry, calls go to the wrong place. This part comes from an older pattern, SP-004, which is now merged into this one.",
+    "description": "Behind one page on a website there may be thirty microservices calling each other. This pattern covers those calls, whether a service mesh carries them or your own code does. It gives each service an identity, lets the owner of a service say who may call it, and has the called service check each call for itself. A place on the internal network counts for nothing.\n\nEvery call has two questions to answer. Which service is asking? And for whom? A certificate answers the first. A token answers the second, and it has to name the person, the calling service and the one service it is meant for. Many designs check the first and forward the user's original token down the chain. Any service on the way can then use it anywhere.\n\nA trust between services that nobody checks can undo everything. In 2025 a researcher found that tokens Microsoft's own services used among themselves could be turned into any user of any customer of Entra ID. The part that named the user wasn't signed, one API missed whose customer the token belonged to, and issuing it left no record. Microsoft fixed it within days of the report.\n\nTwo shapes need different care. In a direct call, or a service mesh, the two sides check each other. With an integration bus, a queue or an event stream, each side checks the broker, and the broker sits in the middle and can read or change what passes. There the sender signs the message itself, and the reader checks that signature.\n\nThe directory that says where services are is part of the design. If an attacker can change an entry, calls go to the wrong place. This part comes from an older pattern, SP-004, which is now merged into this one.",
     "keyControlAreas": [
-      "Protect the control plane (SC-12, SC-17, AC-05, AC-06, IA-02): The issuer, the directory and the rules decide what every service believes. Keep the root key offline and sign day-to-day certificates with a key below it that you can replace. Keep the number of administrators small, let them in with a second factor that resists phishing, and have a second person approve a change. Let each team change the rules for its own services. In Kubernetes, look at who can create workloads in the system namespaces, since that often amounts to the same power.",
+      "Protect the control plane (SC-12, SC-17, AC-05, AC-06, IA-02): The issuer, the directory and the rules decide what every service believes. Keep the root key offline and sign day-to-day certificates with a key below it that you can replace. With several clusters, give each one its own signing key under the same offline root, so that you can replace one and leave the others running. Keep the number of administrators small, let them in with a second factor that resists phishing, and have a second person approve a change. Let each team change the rules for its own services. In Kubernetes, look at who can create workloads in the system namespaces, since that often amounts to the same power.",
       "Give each service its own identity (IA-09, SC-17, IA-05): One identity for each service and each environment, issued by the platform and renewed every few hours. SPIFFE is the open standard for the names and the documents. Turn off shared accounts and passwords in configuration as you go. SP-057 covers how a workload gets its identity.",
-      "Encrypt every call and verify both ends (SC-08, SC-13, IA-09): Use mutual TLS, and check that the name in the certificate is the service you meant to call, whatever address the directory gave. Meshes often start in a mode that also accepts plain traffic. Istio does, and its own advice is to move to the strict mode. Set a date for that, and find the last plain callers in the logs before it.",
-      "Deny calls by default (AC-04, CM-03, CM-07): Start from a rule that refuses everything. The owner of a service lists the callers and the operations each may use. Keep the rules with the code of the service, review them as code and test them. Limit traffic on the network as well, so that a mistake in one layer is caught by the other.",
+      "Encrypt every call and verify both ends (SC-08, SC-13, IA-09): Use mutual TLS, and check that the name in the certificate is the service you meant to call, whatever address the directory gave. Meshes often start in a mode that also accepts plain traffic. Istio does, and its own advice is to move to the strict mode. Set a date for that, and find the last plain callers in the logs before it. A mesh runs a proxy beside each service (a sidecar), or shares one between the services on a machine, as Istio does in its ambient mode. A sidecar holds the keys of one service, where the program itself could reach them. A shared proxy keeps the keys away from the programs, and holds those of every service on the machine, so look after the machine. NIST SP 800-233 compares the threats of each layout.",
+      "Deny calls by default (AC-04, CM-03, CM-07): Start from a rule that refuses everything. The owner of a service lists the callers and the operations each may use. Keep the rules with the code of the service, review them as code and test them. Limit traffic on the network as well, so that a mistake in one layer is caught by the other. Do the same for calls that leave the mesh. A broken service can go round its own proxy, so send that traffic through an egress gateway and have the network block every other way out.",
       "Authorise in the called service (AC-03, AC-06, SI-10): Check the calling service, then the person behind the call and the record they ask for. Do it on every call, inside the service or in a small proxy beside it. Check the type, length and range of what arrives, even from a colleague's service. Turn off features you don't need in parsers for XML and serialised objects.",
       "Pass on the user's identity, with fewer rights (IA-13, AC-06, SC-23): Swap the user's token at each hop for one that names the next service, carries fewer rights and lasts minutes. RFC 8693 describes the exchange, and it can record who acts for whom. Tie the token to the caller's certificate, so a stolen copy is useless elsewhere. The called service refuses a token that was meant for somebody else. Leave the user's original token at the front door.",
       "Sign messages that pass through a broker (SI-07, SC-23, AC-03): Give each service the topics it may write to and the ones it may read. Have the sender sign the message with its own name, a time and a number that is used once. The reader checks all of these, and drops what it has seen before. Encrypt the most sensitive fields for the reader, so that the broker carries them unread. The queue for failed messages needs the same rules, since it holds the same data.",
@@ -588,6 +588,16 @@
       "title": "Istio: Security Best Practices",
       "url": "https://istio.io/latest/docs/ops/best-practices/security/",
       "note": "Strict mode, rules that refuse by default, and the limits of a mesh."
+    },
+    {
+      "title": "Istio: Plug in CA Certificates",
+      "url": "https://istio.io/latest/docs/tasks/security/cert-management/plugin-ca-cert/",
+      "note": "An offline root, with a signing certificate below it for each cluster."
+    },
+    {
+      "title": "Istio: Sidecar or ambient?",
+      "url": "https://istio.io/latest/docs/overview/dataplane-modes/",
+      "note": "The two places for the proxies, and who holds which keys."
     },
     {
       "title": "Apache Kafka: Authorization and ACLs",

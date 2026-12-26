@@ -1,0 +1,1881 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-071",
+  "slug": "critical-role-separation",
+  "title": "Critical Role Separation",
+  "summary": "Tier 0 isolation with separate identities, limits on mass actions and a freeze",
+  "description": "An identity and an administration plane of their own for the few roles that could destroy or take over a whole organisation. Covers how to find those roles by what they reach, the paths that lead to them, separate accounts and directories, and duties that nobody may combine. Mass actions get an approval, a cap, a delay and a freeze. New paths and holders raise an alert, a yearly test starts from an ordinary account, and the plane can be rebuilt. SP-037 covers how a person asks for, uses and loses powerful access.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-071",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Identity & Access Management",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 at a founder's request: OSA had a pattern for how administrators get and use powerful access, and none for the plane that holds the most destructive roles. Built from NIST SP 800-53, the NCSC's guidance on system administration, Microsoft's access model and its reports on two destructive attacks, two CISA red team reports, Google's chapter on safe proxies, CISA's baseline for Microsoft's cloud and its advice on endpoint management, and MITRE ATT&CK. The caps, the hold, the time to freeze, the quarterly check by hand and the rebuild target are OSA's own suggestions."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-071-critical-role-separation.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "office",
+        "name": "Office",
+        "trust": "Assumed taken over; no rights elsewhere",
+        "icon": "osa_site-head-office"
+      },
+      {
+        "id": "holders",
+        "name": "Critical role holders",
+        "trust": "Own accounts, hardware keys, computers",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "plane",
+        "name": "Critical role plane",
+        "trust": "Accepts no control from the office",
+        "icon": "osa_authority",
+        "protected": true
+      },
+      {
+        "id": "consoles",
+        "name": "Management network",
+        "trust": "Each system reaches everything",
+        "icon": "osa_cluster"
+      },
+      {
+        "id": "oversight",
+        "name": "Oversight team",
+        "trust": "Own accounts; no rights in the plane",
+        "icon": "osa_safe"
+      }
+    ],
+    "components": [
+      {
+        "id": "staff",
+        "name": "Staff accounts and laptops",
+        "zone": "office",
+        "kind": "system",
+        "type": "user-device",
+        "icon": "osa_laptop",
+        "description": "What people use for email, browsing and daily work. An attacker usually starts here, so nothing here may control a critical role."
+      },
+      {
+        "id": "workstation",
+        "name": "Critical workstation",
+        "zone": "holders",
+        "kind": "system",
+        "type": "user-device",
+        "icon": "osa_desktop",
+        "description": "A computer for critical roles alone. The plane sets it up and updates it, and no office tool can reach it. Daily administration goes from here through SP-037's broker."
+      },
+      {
+        "id": "register",
+        "name": "Critical role register",
+        "zone": "plane",
+        "kind": "data-asset",
+        "type": "inventory",
+        "icon": "osa_checklist",
+        "description": "The signed list of roles that could destroy or take over the organisation, with each role's owner, holders and conflicting duties."
+      },
+      {
+        "id": "directory",
+        "name": "Critical role directory",
+        "zone": "plane",
+        "kind": "database",
+        "type": "directory",
+        "icon": "osa_server_directory",
+        "description": "The accounts of critical role holders. It takes nothing from the office directory and trusts no other. In one cloud tenant, a protected group does this work."
+      },
+      {
+        "id": "gateway",
+        "name": "Mass action gateway",
+        "zone": "plane",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_server_gateway",
+        "description": "Sends the commands that erase, delete or change many systems at once, which no person can send alone. It checks approvals, counts and waits. In one product, its own approval setting does this work."
+      },
+      {
+        "id": "plane-tools",
+        "name": "Plane tools",
+        "zone": "plane",
+        "kind": "service",
+        "type": "update-service",
+        "icon": "osa_server_distribution",
+        "description": "Hosts, device management, updates, images and certificates for the plane and its workstations alone."
+      },
+      {
+        "id": "critical-systems",
+        "name": "Critical systems",
+        "zone": "consoles",
+        "kind": "system",
+        "type": "managed-systems",
+        "icon": "osa_server",
+        "description": "The consoles that can change, erase or open everything else. They accept critical accounts and refuse the office's."
+      },
+      {
+        "id": "sign-in",
+        "name": "Office directory and sign-in",
+        "zone": "consoles",
+        "kind": "service",
+        "type": "sign-in-service",
+        "icon": "osa_server_identity",
+        "description": "Gives staff their accounts. The other critical systems don't trust it for administration.",
+        "partOf": "critical-systems"
+      },
+      {
+        "id": "devices",
+        "name": "Device management",
+        "zone": "consoles",
+        "kind": "service",
+        "type": "device-management",
+        "icon": "osa_mobile_pda",
+        "description": "Can erase every laptop and phone, or run a script on them.",
+        "partOf": "critical-systems"
+      },
+      {
+        "id": "hosts",
+        "name": "Hypervisors and cloud",
+        "zone": "consoles",
+        "kind": "system",
+        "type": "compute-platform",
+        "icon": "osa_cloud",
+        "description": "Can delete every server, disk and network.",
+        "partOf": "critical-systems"
+      },
+      {
+        "id": "deployment",
+        "name": "Software deployment",
+        "zone": "consoles",
+        "kind": "service",
+        "type": "build-pipeline",
+        "icon": "osa_pipeline",
+        "description": "Puts software on every server and computer, build pipelines included.",
+        "partOf": "critical-systems"
+      },
+      {
+        "id": "scanner",
+        "name": "Path scanner",
+        "zone": "oversight",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_scan",
+        "description": "Reads groups, rights and trusts each day, and draws the paths it finds from an ordinary account to a critical role. Its account has the right to read, and no other."
+      },
+      {
+        "id": "monitoring",
+        "name": "Monitoring and archive",
+        "zone": "oversight",
+        "kind": "service",
+        "type": "security-monitoring",
+        "icon": "osa_server_monitor",
+        "description": "Receives the records of the plane and the critical systems as they happen. Nobody in the plane can change or delete them."
+      },
+      {
+        "id": "vault",
+        "name": "Backup vault",
+        "zone": "oversight",
+        "kind": "database",
+        "type": "backup-store",
+        "icon": "osa_backup",
+        "description": "Locked copies of the plane and of the critical systems' settings, with accounts of its own."
+      },
+      {
+        "id": "architect",
+        "name": "Security Architect",
+        "zone": "holders",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Decides which roles are critical, keeps the plane free of control from the office, and has each path to a critical role closed.",
+        "answersFor": [
+          "CM-08",
+          "PL-08",
+          "RA-05",
+          "RA-09",
+          "SC-02",
+          "SC-03",
+          "SC-07",
+          "SC-32"
+        ]
+      },
+      {
+        "id": "owner",
+        "name": "Critical System Owner",
+        "zone": "holders",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Answers for one critical system: who may hold its roles, which duties conflict, and whether a mass action goes ahead.",
+        "answersFor": [
+          "AC-05",
+          "AT-03",
+          "CM-03",
+          "CM-05",
+          "CP-02",
+          "PS-03",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "identity-admin",
+        "name": "Identity Administrator",
+        "zone": "holders",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Creates and closes critical accounts with a second person, and replaces a lost hardware key in person.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-06",
+          "IA-02",
+          "IA-04",
+          "IA-05",
+          "IA-12"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Critical Administrator",
+        "zone": "holders",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Works at the critical workstation. Runs the critical systems and the plane's tools, asks for mass actions, and keeps settings and fixes up to date.",
+        "answersFor": [
+          "CM-06",
+          "IA-03",
+          "IA-09",
+          "SC-08",
+          "SC-13",
+          "SI-02",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "tester",
+        "name": "Penetration Tester",
+        "zone": "office",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Starts with an ordinary staff account once a year, and tries to reach a critical role.",
+        "answersFor": [
+          "CA-08"
+        ]
+      },
+      {
+        "id": "analyst",
+        "name": "Duty Analyst",
+        "zone": "oversight",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Answers alerts on critical roles at any hour, freezes mass actions and starts the response.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "CA-07",
+          "IR-03",
+          "IR-04",
+          "SI-04",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "keeper",
+        "name": "Recovery Keeper",
+        "zone": "oversight",
+        "kind": "actor",
+        "role": "key-custodian",
+        "description": "One of two people who open the vault. Rebuilds the plane from a locked copy, and holds no role in the plane.",
+        "answersFor": [
+          "CP-04",
+          "CP-09",
+          "CP-10"
+        ]
+      }
+    ],
+    "map": [
+      "keeper scanner monitoring analyst vault staff",
+      "critical-systems critical-systems critical-systems . . tester",
+      "register plane-tools gateway gateway directory .",
+      "architect . workstation owner identity-admin administrator"
+    ],
+    "phases": [
+      {
+        "id": "find",
+        "name": "Find the critical roles"
+      },
+      {
+        "id": "separate",
+        "name": "Separate them from the office"
+      },
+      {
+        "id": "limit",
+        "name": "Limit mass actions"
+      },
+      {
+        "id": "recover",
+        "name": "Detect, test and recover"
+      }
+    ],
+    "flows": [
+      {
+        "id": "list",
+        "phase": "find",
+        "from": "architect",
+        "to": "register",
+        "does": "List the critical roles",
+        "note": "Every right that can erase, lock or open everything; one owner; yearly review",
+        "icon": "osa_checklist",
+        "controls": [
+          "RA-09",
+          "CM-08",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Ask each critical system for every account that can erase or delete in bulk. Expect each one on the register."
+      },
+      {
+        "id": "paths",
+        "phase": "find",
+        "from": "scanner",
+        "to": "critical-systems",
+        "does": "Map attack paths to the roles",
+        "note": "Daily graph of nested groups, sync, resets and owners; read-only account, mTLS",
+        "icon": "osa_search",
+        "controls": [
+          "CA-07",
+          "RA-05",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Put a test group inside a group that holds a critical role. Expect the new path in the next day's report."
+      },
+      {
+        "id": "identities",
+        "phase": "separate",
+        "from": "identity-admin",
+        "to": "directory",
+        "does": "Create separate identities",
+        "note": "Made in the plane by two people; no mailbox, no sync; two FIDO2 keys each",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-02",
+          "IA-04",
+          "IA-05",
+          "PS-03",
+          "SC-08"
+        ],
+        "test": "Reset an administrator's password in the office directory. Expect no change to the critical account.",
+        "see": "SP-010"
+      },
+      {
+        "id": "reset",
+        "phase": "separate",
+        "from": "identity-admin",
+        "to": "administrator",
+        "does": "Replace lost keys in person",
+        "note": "Second administrator present, ID checked; service desk has no such right",
+        "icon": "osa_hardware_token",
+        "controls": [
+          "IA-12",
+          "IA-05",
+          "AT-03",
+          "AC-06"
+        ],
+        "test": "Call the service desk as a critical administrator who lost a key. Expect a refusal and a report to the duty analyst.",
+        "see": "SP-037"
+      },
+      {
+        "id": "duties",
+        "phase": "separate",
+        "from": "owner",
+        "to": "directory",
+        "does": "Separate conflicting duties",
+        "note": "Rule refuses destroy with recover, request with approve, roles with records",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Give one test account rights in the plane and in the vault, then add an approver alone. Expect two refusals, or an alert for each."
+      },
+      {
+        "id": "refuse",
+        "phase": "separate",
+        "from": "critical-systems",
+        "to": "critical-systems",
+        "does": "Refuse control from the office",
+        "note": "Tier 0 broker, gateway or emergency workstation only; consoles off the internet",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-03",
+          "SC-07",
+          "AC-03",
+          "CM-06",
+          "SC-32",
+          "PL-08"
+        ],
+        "test": "Open each console with an office administrator's account, then from an office computer. Expect a refusal each time."
+      },
+      {
+        "id": "supply",
+        "phase": "separate",
+        "from": "plane-tools",
+        "to": "workstation",
+        "does": "Supply the plane from inside",
+        "note": "Own hosts, device management and updates; signed packages; mTLS; no office tool",
+        "icon": "osa_server_distribution",
+        "controls": [
+          "SC-02",
+          "SC-32",
+          "SI-07",
+          "SI-02",
+          "IA-03",
+          "SC-08"
+        ],
+        "test": "Push a setting to a critical workstation from the office's device management. Expect it to find no such computer.",
+        "see": "SP-037"
+      },
+      {
+        "id": "request",
+        "phase": "limit",
+        "from": "workstation",
+        "to": "gateway",
+        "does": "Request a mass action",
+        "note": "FIDO2 sign-in, device certificate, TLS 1.2+; action, list of objects, reason",
+        "icon": "osa_window",
+        "controls": [
+          "IA-02",
+          "IA-03",
+          "SC-08",
+          "SC-13",
+          "AC-03"
+        ],
+        "test": "Try a bulk erase in the device console with your own account. Expect a refusal, or a wait for someone else's approval."
+      },
+      {
+        "id": "approve",
+        "phase": "limit",
+        "from": "owner",
+        "to": "gateway",
+        "does": "Approve the mass action",
+        "note": "FIDO2 key at a critical workstation; count and list shown; requester excluded",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-05",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Approve your own request, then have one of the gateway's editors approve it. Expect both to be refused.",
+        "see": "SP-037"
+      },
+      {
+        "id": "limit",
+        "phase": "limit",
+        "from": "gateway",
+        "to": "gateway",
+        "does": "Limit and delay the command",
+        "note": "Cap per hour and day across all requests; stages; 24-hour hold on deletions",
+        "icon": "osa_clock",
+        "controls": [
+          "CM-05",
+          "CM-03",
+          "SI-17"
+        ],
+        "test": "Lock test accounts one by one until you pass the cap. Expect the gateway to stop there and ask for approval."
+      },
+      {
+        "id": "run",
+        "phase": "limit",
+        "from": "gateway",
+        "to": "critical-systems",
+        "does": "Run the approved command",
+        "note": "mTLS; own account per platform; one-command credential; list checked again",
+        "icon": "osa_checklist",
+        "controls": [
+          "IA-09",
+          "SC-08",
+          "SC-13",
+          "AC-03"
+        ],
+        "test": "Add one object to the list after the approval. Expect the gateway to refuse the whole command."
+      },
+      {
+        "id": "record",
+        "phase": "recover",
+        "from": "critical-systems",
+        "to": "monitoring",
+        "does": "Record outside the plane",
+        "note": "Sign-ins, role changes and commands sent at once over mTLS; plane can't delete",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-09",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "As the plane's identity administrator, delete yesterday's records. Expect a refusal and an alert.",
+        "see": "SP-031"
+      },
+      {
+        "id": "detect",
+        "phase": "recover",
+        "from": "monitoring",
+        "to": "analyst",
+        "does": "Detect a new path or holder",
+        "note": "Alert on new member, path or trust, lifted limit or command without approval",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "CA-07"
+        ],
+        "test": "Give a test account a critical role at night. Expect a call to the duty analyst within 15 minutes.",
+        "see": "SP-031"
+      },
+      {
+        "id": "freeze",
+        "phase": "recover",
+        "from": "analyst",
+        "to": "critical-systems",
+        "does": "Freeze all mass actions",
+        "note": "Gateway's account disabled at each console in 5 minutes; FIDO2, TLS; two lift it",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "SI-17",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Freeze during a test command, with the gateway's own console off. Expect a stop within five minutes, and isolation still to work.",
+        "see": "SP-036"
+      },
+      {
+        "id": "test",
+        "phase": "recover",
+        "from": "tester",
+        "to": "staff",
+        "does": "Test from an ordinary account",
+        "note": "Yearly test with a staff account and laptop; the goal is any critical role",
+        "icon": "osa_target",
+        "controls": [
+          "CA-08",
+          "IR-03"
+        ],
+        "test": "Give testers a staff account and laptop, and tell nobody on duty. Expect an alert, and no critical role reached."
+      },
+      {
+        "id": "rebuild",
+        "phase": "recover",
+        "from": "vault",
+        "to": "directory",
+        "does": "Rebuild the plane",
+        "note": "Clean computers; locked, signed copy; new keys; roles checked with the register",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "CP-10",
+          "CP-09",
+          "CP-04",
+          "CP-02",
+          "IA-09",
+          "SC-13"
+        ],
+        "test": "Rebuild the plane with the office sign-in switched off. Expect the gateway to work within a day.",
+        "see": "SP-056"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "A few roles can destroy an organisation within hours. One erases every computer, another deletes every server, and a third removes the copies. When the accounts for these roles are in the office directory, one stolen staff account can lead to all of them. This pattern gives critical roles their own identities and their own administration plane, meaning the accounts, computers, network and tools used to run everything else.\n\nIn August 2025 Microsoft described [an attack by a group it calls Storm-0501](https://www.microsoft.com/en-us/security/blog/2025/08/27/storm-0501s-evolving-techniques-lead-to-cloud-based-ransomware/). The attackers took over a company's directory. They found an account with full rights in the cloud that was copied from that directory and had no second factor. With it they deleted servers' snapshots, storage and backups, and removed several of the locks that protected them. Microsoft's advice includes administrators' accounts that exist in the cloud alone.\n\nFollow one command. An administrator wants to remove 300 old computers from device management. They sign in at a workstation that no office tool can reach, with an account the office directory doesn't know. Nobody can remove so many alone. The request goes to the mass action gateway, a service that holds such a command until two colleagues have read the list and approved it. The gateway removes the first 20, checks the result and goes on in larger stages. A team with no rights in the plane records every action, and anyone on duty there can freeze the gateway.\n\nThe pattern assumes that the office will be taken over one day. Two rules follow. Nothing in the office controls the plane, and the plane works without the office, so you can still act when the office is lost.\n\nSP-037 covers how a person asks for powerful access, uses it and loses it again, in every tier. This pattern covers the few roles at the top of tier 0: which they are, what keeps them apart, which rights nobody may combine and how a mass action is stopped. SP-056 keeps the copies.\n\nStart with the list of roles. Next, ask for a second person's approval of erases and scripts in device management. Then move the critical accounts out of the office directory.",
+    "keyControlAreas": [
+      "List the critical roles (RA-09, CM-08, AC-02): Ask what each role could do to the organisation in an hour. Register it if it can erase, encrypt or switch off most systems, give itself any other role, or destroy the copies. Titles mislead: a service desk group that can reset a domain administrator belongs there too. Look at the directory and sign-in, device management, hypervisors, the cloud organisation, backup, software deployment, build pipelines, endpoint security, key management, network controllers, DNS, the domain registrar and payment release. Include service accounts, sync accounts and suppliers. One owner confirms each role every year. Keep a signed copy offline.",
+      "Map attack paths to the roles (CA-07, RA-05, AC-06): Whoever controls a critical account, its group or its computer has the role as well. Microsoft calls the answer [the clean source principle](https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-success-criteria). Each day, let software read nested groups, group owners, reset rights, sync servers, certificate templates, service accounts and owners of connected apps. Where the software can't look, check by hand every quarter: the hosts under your domain controllers, backup operators, agents with full rights, update servers and build pipelines. Close a path by removing the right. The map would help an attacker, so the security team keeps it.",
+      "Create separate identities (IA-02, IA-04, IA-05, PS-03): A critical account belongs to one screened person. It's made in the plane, and has no mailbox and no copy in the office directory. SP-037 sets its key, time limits and approvals. When a holder leaves, HR calls the identity administrator, who closes the account within the hour. An automatic link from HR's system would let the office lock out the plane. Have at least two holders for each role, and few more. For Microsoft's cloud, [CISA's baseline](https://github.com/cisagov/ScubaGear/blob/main/PowerShell/ScubaGear/baselines/aad.md) asks for two to eight Global Administrators with cloud-only accounts.",
+      "Choose where the accounts live (PL-08, SC-32): In one cloud tenant, put cloud-only accounts in [a protected group](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept) that lower administrators can't change or reset. A global administrator still holds everything in that tenant. With several platforms, set up a tenant or directory that the consoles accept and that trusts no other. Active Directory's own administrators usually live inside it, so treat the domain as one system that may be lost, and let no other critical system trust its accounts.",
+      "Replace lost keys in person (IA-12, IA-05, AT-03): SP-037 describes the meeting. The service desk has no right over critical accounts, and self-service reset is off for them. Train the service desk to refuse such a call and report it to the duty analyst. A cloud provider or registrar has its own way to let you back in, so agree beforehand how it will check who asks (SP-011).",
+      "Separate conflicting duties (AC-05, AC-06): Nobody holds both sides of these pairs: destroying and recovering, requesting and approving, using the gateway and changing its limits, granting roles and deleting records. Adding a holder or an approver takes two people, because one person with two accounts could approve alone. If your directory can't ask for two, each new account raises an alert. The rule covers programs too: the backup tool's account can read servers and can't delete them.",
+      "Refuse control from the office (SC-03, SC-07, AC-03, CM-06): Each critical system accepts critical accounts alone, through SP-037's tier 0 broker, the gateway or the emergency workstation. Keep its console off the internet. For a cloud console, set the sign-in rule to registered workstations. Protect the server and database under each console. In [a CISA test](https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-059a), the testers edited a device management server's database to make a stolen account an administrator, which no approval setting sees. Review each token, API key and connected app that can act in a console, and give none of them a bulk right.",
+      "Supply the plane from inside (SC-02, IA-03, SI-07, SI-02, SC-08, SC-13): Whatever manages a critical workstation, the directory or the gateway can take it over. So the plane has its own hosts, device management, updates, certificates and backup job. A change to every critical workstation is a mass action too, since it could reach the requester and both approvers. Give its endpoint security a separate console, because such a console can run commands on every computer. Fix flaws in the plane first, within SP-038's times.",
+      "Approve the mass action (CM-05): SP-037 asks for two approvers when a command goes to every device or server. Start with the product's own setting. [Microsoft Intune](https://learn.microsoft.com/en-us/intune/fundamentals/role-based-access-control/multi-admin-approval) can hold erases, Windows scripts, apps and roles for a second administrator, and [Azure Backup](https://learn.microsoft.com/en-us/azure/backup/multi-user-authorization-concept) can place the approval in another tenant. Intune's guide describes one approval and no cap, so add an alert on the number. For a console without such a setting, move the right to the gateway's account, or limit each administrator to one site or cluster. A domain administrator, a global administrator and a root user can undo any limit on their platform, so open those roles for one task, with two approvers. Approvers use a hardware key at a critical workstation. A phone can show the request, and can't approve it.",
+      "Limit and delay the command (CM-03, SI-17): OSA suggests a first cap of 20 computers, servers or accounts an hour and 60 a day, or what you could repair by hand in a day. Count across all requests, because an attacker can send commands one by one. Above the cap, the gateway asks for approval, works in stages and stops when systems fail to report back. OSA suggests a hold of 24 hours before a deletion that can't be undone, such as a tenant, a directory, a key or a set of copies, with a message to people outside the plane. Whatever stops an attacker skips the hold: disabling an account, withdrawing a key, isolating a system or erasing one stolen laptop. Cut off a hostile tenant now, and delete it a day later. Security updates skip it too (SP-038).",
+      "Protect the mass action gateway (AC-05, AC-06, IA-09): Give the gateway a separate account on each platform, a new credential for each command, and no account on the vault or the monitoring. Google has described [a similar service](https://google.github.io/building-secure-and-reliable-systems/raw/ch03.html) with no rights of its own: servers accept a command only through it, and only from a person with the right. Do the same where a console can check both. Two engineers, who can neither request nor approve, change the code, the limits and the approvers.",
+      "Detect a new path or holder (AU-02, AU-06, AU-09, SI-04): Send sign-ins, role changes and commands to monitoring at once, where nobody in the plane can delete them. Call the duty analyst at any hour about a new holder, path, sync or trust, a lifted limit, an emergency account in use, or a mass action with no approved request. In [a later CISA test](https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-326a), the alert for a new domain administrator existed and was switched off.",
+      "Freeze all mass actions (IR-04): Anyone on duty may freeze without asking, and a false alarm has no consequences. The freeze disables the gateway's account at each console and stops new grants of critical roles, so it works when an intruder holds the gateway. Where the product's own setting does the work, disable the accounts that can request. SP-036's isolation and SP-037's emergency accounts still work. Two other people lift the freeze. OSA suggests five minutes at most, and a rehearsal every quarter.",
+      "Test from an ordinary account (CA-08, IR-03): Once a year, give testers a staff account and a laptop, and ask them to reach any critical role, through the service desk and a supplier. Then give them one critical administrator's account, and ask them to pass the cap alone. Count the minutes until the first alert.",
+      "Rebuild the plane (CP-02, CP-04, CP-09, CP-10): If you suspect the plane, freeze it and open an incident (SP-036). Two keepers open the vault (SP-056), and take a copy from before the break-in. Rebuild the directory and the gateway on clean computers. Holders get new keys in person, the gateway gets new credentials everywhere, and each role is checked against the signed register. OSA suggests a rehearsal every year with the office sign-in switched off, and a day as the target.",
+      "Include suppliers and their mistakes (SA-09): A managed service provider, a registrar or a cloud provider's support team can hold a critical role. Register it like the others (SP-042). The maker of a cloud service works beneath your approvals, so an intruder there could command every device you enrolled. Keep the plane's computers and your copies out of that service. Providers make mistakes too. In 2024 a Google Cloud customer's private cloud was deleted, because [Google's staff had left one setting blank](https://cloud.google.com/blog/products/infrastructure/details-of-google-cloud-gcve-incident) a year earlier. Backups in another storage service survived."
+    ],
+    "assumptions": "Administrators already have second accounts and separate workstations, as SP-037 describes. Someone can answer an alert at any hour, in your team or at a supplier. At least three people can share the critical roles, or an outsider can hold one side of each pair. Copies are in a vault with its own accounts. The critical systems can take their administrators from somewhere other than the office directory, or can keep local accounts.",
+    "tradeOffs": [
+      {
+        "choice": "Set up a separate directory for critical roles",
+        "gain": "A takeover of the office directory leaves these roles intact, so you can still stop the attacker and give orders to production.",
+        "cost": "You run a second directory with its own updates, copies and skilled people. Whoever takes it over reaches every console that trusts it.",
+        "advice": "With one cloud tenant, use cloud-only accounts in a protected group. Add a directory once you also run hypervisors, networks or a second cloud, and keep the vault and the monitoring out of it."
+      },
+      {
+        "choice": "Take bulk rights away from every person",
+        "gain": "A stolen account can't erase many systems, because the gateway asks other people first.",
+        "cost": "The gateway is one more critical system to build and protect, and bulk work stops when it fails.",
+        "advice": "Start with erases, scripts and role changes in device management. Use the product's own approval setting where it has one, and build a gateway for the platforms that have none."
+      },
+      {
+        "choice": "Hold irreversible commands for a day",
+        "gain": "The next shift can still stop a stolen role or a mistake before anything is lost.",
+        "cost": "A planned clean-up waits as well, and people under pressure ask for exceptions.",
+        "advice": "Hold the deletion of tenants, directories, keys and copies. Never hold a step that stops an attacker, such as disabling a tenant or erasing a stolen laptop."
+      },
+      {
+        "choice": "Use a supplier as the second approver",
+        "gain": "A small team has an approver at night and during holidays, and nobody approves their own request.",
+        "cost": "The supplier learns your plans, and its staff become a target for anyone who wants to reach you.",
+        "advice": "Let the supplier approve and freeze from a computer that you provide, and give it no right to request or change anything. Agree a named person and a number to call."
+      }
+    ],
+    "typicalChallenges": "Nobody knows how many critical roles there are, because each platform team counts its own. Old service accounts hold full rights, and their owners have left. Some products accept one directory only, or have no way to limit how much one command reaches. Administrators dislike a second computer and a wait. The backup, monitoring and endpoint security tools have an agent on every server, so each of them is a critical system too. Small teams have too few people to split every pair of duties. After a merger, two directories trust each other, and both lead to the same consoles.",
+    "indications": "Use this pattern when one directory opens your hypervisors, cloud, backup and device management. It also fits after a test or an audit finds a path from a staff account to a domain administrator, before you connect a directory to a cloud, after a merger, and when a supplier runs your systems. Banks, hospitals, utilities and public services need it early, because an outage there harms other people.",
+    "contraIndications": "If administrators still use their daily account and computer, start with SP-037. If no locked copies exist, build SP-056's vault first, because it limits the damage soonest. An organisation of five people in one cloud tenant needs steps 1, 3, 4, 9 and 13, with the settings its provider already offers, and a copy with another provider. With so few people, one approver has to do. For the approval of single tasks, supplier sessions and recording, use SP-037. For the control room of a plant, begin with SP-023.",
+    "threatResistance": "A criminal who holds a staff account, or the whole office directory, still needs a critical account and its hardware key to open the other critical systems. A stolen critical account can't pass the cap alone, and the attempt reaches people outside the plane. A mistake meets the same cap, stages and hold. If an attacker does control the plane or the gateway, the freeze, the locked copies and the records remain, because other people hold them. The remaining risks are a path that the map doesn't know, two people who work together, the top role of one platform, a flaw in a console and an intruder or a mistake at its maker. The yearly test and the copies held elsewhere limit the harm from those.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Administrators use a separate workstation and approved, recorded sessions, and each platform has emergency accounts.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A backup vault has its own accounts, network and keys, and locks its copies.",
+        "pattern": "SP-056"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Monitoring keeps an archive that administrators can't change, and someone answers its alerts at any hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "At least three people can share the critical roles, or an outsider holds one side of each pair."
+      },
+      {
+        "kind": "environment",
+        "statement": "Critical systems can take administrators from a directory other than the office's, or can keep local accounts."
+      }
+    ]
+  },
+  "examples": {
+    "Small Company in One Cloud Tenant": [
+      "Two people hold the critical roles, each with a cloud-only account without a mailbox, two hardware keys and a laptop for nothing else",
+      "Both accounts are in a protected group that the service desk can't reset, and two emergency keys lie in two safes",
+      "Device management asks the other person to confirm every erase, script and role change, and a director gets an alert about each new administrator",
+      "Locked copies are with another provider, and the director holds that account's key"
+    ],
+    "Hospital Group": [
+      "Hypervisors, storage and backup left the hospital's directory, and accept accounts from a small directory of their own",
+      "Four critical administrators cover three hospitals, and a supplier approves at night",
+      "The cap is ten servers an hour, because clinical systems take longest to repair",
+      "In the yearly rehearsal the team rebuilds the plane while the hospital's sign-in is off"
+    ],
+    "Bank": [
+      "A separate tenant holds 24 critical accounts for two clouds, the hypervisors and the network controllers",
+      "The mass action gateway is a pipeline with its own repository and an account on each platform, and its editors can't request a command",
+      "Deleting a cloud account, a key or a copy waits 24 hours, and the message goes to risk management as well",
+      "Testers start from a new employee's laptop, and their report counts the paths and the minutes to the first alert"
+    ],
+    "Software Company": [
+      "The critical roles are the cloud organisation, the source repository, the deployment pipeline and the domain registrar",
+      "No engineer can delete a production account, and the pipeline changes one region at a time",
+      "Backups are in an account that belongs to finance and that no pipeline can reach",
+      "Any engineer on call can disable the pipeline's accounts with a hardware key, and two others lift the freeze"
+    ],
+    "Developing Areas": [
+      "Makers are adding a second person's approval to their consoles. [Microsoft Intune](https://learn.microsoft.com/en-us/intune/fundamentals/role-based-access-control/multi-admin-approval) applies it to programs that call its interface as well as to people. [AWS](https://docs.aws.amazon.com/mpa/latest/userguide/what-is.html) covers a short list of operations, such as opening a locked backup vault. Ask each maker which bulk actions its approval covers, because the list is often shorter than you need.",
+      "Advice on the red forest has changed. Microsoft [no longer recommends](https://learn.microsoft.com/en-us/security/privileged-access-workstations/esae-retirement) a separate administration forest to most organisations, because it protects Active Directory alone and costs a lot to run. If you have one that works, Microsoft sees no hurry to remove it, and it can still suit sites without a cloud. Its newer [access model](https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-access-model) covers the cloud too, and calls the top level the control plane.",
+      "Sync accounts have fewer rights than they had. In August 2025 Microsoft said that it had [restricted the role](https://www.microsoft.com/en-us/security/blog/2025/08/27/storm-0501s-evolving-techniques-lead-to-cloud-based-ransomware/) of its sync tool's accounts. An old installation can still have too many: in [an attack Microsoft described in 2023](https://www.microsoft.com/en-us/security/blog/2023/04/07/mercury-and-dev-1084-destructive-attack-on-hybrid-environment/), a sync account kept full rights from an earlier tool. Check yours by hand.",
+      "An AI assistant that can change settings in a critical system holds a role there, as a person would. Put it on the register. Let it propose a mass action and prepare the list. It never counts as an approver (SP-047)."
+    ]
+  },
+  "references": [
+    {
+      "title": "NIST SP 800-53 Rev. 5: Security and Privacy Controls",
+      "url": "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final",
+      "note": "The source of the controls. AC-05, SC-02, SC-03 and SC-32 ask for the separations in this pattern."
+    },
+    {
+      "title": "NCSC: Risk Manage Administration Using Tiers",
+      "url": "https://www.ncsc.gov.uk/collection/secure-system-administration/risk-manage-administration-using-tiers",
+      "note": "Defines tier 0 as the root of trust, and sorts roles by the harm that their misuse could do."
+    },
+    {
+      "title": "Microsoft: Enterprise Access Model",
+      "url": "https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-access-model",
+      "note": "The successor to the Active Directory tiers, with a control plane at the top that includes the cloud."
+    },
+    {
+      "title": "Microsoft: Enhanced Security Admin Environment Retirement",
+      "url": "https://learn.microsoft.com/en-us/security/privileged-access-workstations/esae-retirement",
+      "note": "Why a separate administration forest is no longer the standard advice, and where it still fits."
+    },
+    {
+      "title": "Microsoft: Privileged Access Success Criteria",
+      "url": "https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-success-criteria",
+      "note": "Explains the clean source principle: whatever controls a system must be as trustworthy as that system."
+    },
+    {
+      "title": "Microsoft: Protect Microsoft 365 from On-premises Attacks",
+      "url": "https://learn.microsoft.com/en-us/entra/architecture/protect-m365-from-on-premises-attacks",
+      "note": "How to keep administrators' accounts, computers and rights in the cloud apart from an office directory."
+    },
+    {
+      "title": "Microsoft: Use Groups to Manage Role Assignments",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept",
+      "note": "Which administrators can change or reset the members of a protected group."
+    },
+    {
+      "title": "Microsoft: Multi Admin Approval in Intune",
+      "url": "https://learn.microsoft.com/en-us/intune/fundamentals/role-based-access-control/multi-admin-approval",
+      "note": "A second administrator's approval for erases, scripts, apps and roles, for people and programs."
+    },
+    {
+      "title": "Microsoft: Multi-user Authorization for Azure Backup",
+      "url": "https://learn.microsoft.com/en-us/azure/backup/multi-user-authorization-concept",
+      "note": "Places the approval for deleting or weakening copies in another subscription or tenant."
+    },
+    {
+      "title": "Google: Building Secure and Reliable Systems, Chapter 3, Safe Proxies",
+      "url": "https://google.github.io/building-secure-and-reliable-systems/raw/ch03.html",
+      "note": "A service that approves, limits and records administrators' commands, with its benefits and its risks."
+    },
+    {
+      "title": "AWS: What Is Multi-party Approval?",
+      "url": "https://docs.aws.amazon.com/mpa/latest/userguide/what-is.html",
+      "note": "Approval by a team before a short list of operations in AWS."
+    },
+    {
+      "title": "CISA: Secure Configuration Baseline for Microsoft Entra ID",
+      "url": "https://github.com/cisagov/ScubaGear/blob/main/PowerShell/ScubaGear/baselines/aad.md",
+      "note": "Sets two to eight Global Administrators, cloud-only accounts, approval and an alert for each use."
+    },
+    {
+      "title": "CISA and Partners: Detecting and Mitigating Active Directory Compromises",
+      "url": "https://www.cisa.gov/resources-tools/resources/detecting-and-mitigating-active-directory-compromises",
+      "note": "Common ways to take over Active Directory, with a way to limit and detect each. By the Australian Signals Directorate and its partners."
+    },
+    {
+      "title": "CISA: Red Team Shares Key Findings, AA23-059A",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-059a",
+      "note": "A test that went from phishing emails to a domain controller, and to every workstation under device management."
+    },
+    {
+      "title": "CISA: Red Team Assessment of a Critical Infrastructure Organization, AA24-326A",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-326a",
+      "note": "A test that reached the domain and the software deployment servers, with the alerts that were missed."
+    },
+    {
+      "title": "CISA: Endpoint Management System Hardening after a Cyberattack",
+      "url": "https://www.cisa.gov/news-events/alerts/2026/03/18/cisa-urges-endpoint-management-system-hardening-after-cyberattack-against-us-organization",
+      "note": "Asks for narrow roles and a second person's approval after the attack of 11 March 2026."
+    },
+    {
+      "title": "Microsoft: Storm-0501's Evolving Techniques Lead to Cloud-based Ransomware",
+      "url": "https://www.microsoft.com/en-us/security/blog/2025/08/27/storm-0501s-evolving-techniques-lead-to-cloud-based-ransomware/",
+      "note": "An attack from an office directory to full rights in the cloud, and the deletion of data and copies."
+    },
+    {
+      "title": "Microsoft: Destructive Attack on Hybrid Environment",
+      "url": "https://www.microsoft.com/en-us/security/blog/2023/04/07/mercury-and-dev-1084-destructive-attack-on-hybrid-environment/",
+      "note": "An attack described in April 2023, which used Group Policy on the premises and a sync account in the cloud."
+    },
+    {
+      "title": "Google Cloud: Details of the Google Cloud VMware Engine Incident",
+      "url": "https://cloud.google.com/blog/products/infrastructure/details-of-google-cloud-gcve-incident",
+      "note": "How one blank setting at a provider deleted a customer's private cloud, and what helped to restore it."
+    },
+    {
+      "title": "US Department of Justice: Kill Switch Code on an Employer's Network",
+      "url": "https://www.justice.gov/opa/pr/chinese-national-who-deployed-kill-switch-code-employers-network-sentenced-four-years-prison",
+      "note": "A developer's code locked out thousands of colleagues when his own account was disabled."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-001",
+    "SP-010",
+    "SP-011",
+    "SP-024",
+    "SP-028",
+    "SP-031",
+    "SP-032",
+    "SP-034",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-044",
+    "SP-047",
+    "SP-056",
+    "SP-057",
+    "SP-061",
+    "SP-070"
+  ],
+  "relatedPatternNames": [
+    "Managed Laptops and Desktops",
+    "Identity Management Pattern",
+    "Cloud Landing Zone",
+    "Mobile Device Management",
+    "Secure DevOps Pipeline",
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Cyber Resilience",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "SaaS Identity Lifecycle Management",
+    "Secure Agentic AI Frameworks",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Internet Edge",
+    "Private Cloud"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-001": "SP-001 manages staff computers and asks a second person for each erase or script. This pattern limits what device management can do to all of them, and separates the people who run it.",
+    "SP-010": "SP-010 follows every identity from joining to leaving. This pattern keeps critical accounts out of the office directory, and closes each one by hand when HR calls.",
+    "SP-011": "SP-011 restricts the cloud's root accounts and sets the organisation's policies. This pattern puts those accounts on the register, and stops one person from deleting everything.",
+    "SP-024": "SP-024 manages work phones and asks a second person for each full erase. This pattern adds the cap, the freeze and separate accounts for the people who run it.",
+    "SP-028": "SP-028 protects the build and its release. This pattern treats the right to deploy everywhere as a critical role.",
+    "SP-031": "SP-031 runs the monitoring and keeps the archive. This pattern says what to report about critical roles, and keeps their holders out of the archive.",
+    "SP-032": "SP-032 designs the company sign-in and protects its signing keys. This pattern keeps the other critical systems working when that sign-in is taken over.",
+    "SP-034": "SP-034 decides which services come back first and rehearses the whole recovery. This pattern keeps a plane that works without the office. SP-034's recovery environment is separate from it too, for the day the plane itself is lost.",
+    "SP-036": "SP-036 leads the response to an incident. This pattern gives it a freeze on mass actions, and a plane that works without the office.",
+    "SP-037": "SP-037 covers how a person asks for powerful access, uses it and loses it, in every tier. This pattern decides which roles are critical, keeps them apart from the office, and limits what one command can reach.",
+    "SP-038": "SP-038 sets how fast a flaw is fixed. This pattern fixes the plane first, and lets security updates pass without a hold.",
+    "SP-042": "SP-042 assesses suppliers and writes the contract. This pattern lists the suppliers that hold a critical role.",
+    "SP-044": "SP-044 gives and removes access to SaaS applications. This pattern keeps its platform and connectors from granting a critical role.",
+    "SP-047": "SP-047 limits what an AI agent may do. In this pattern an agent can prepare a mass action, and people approve it.",
+    "SP-056": "SP-056 owns the backup vault, its locks and its keepers. This pattern makes sure that nobody holds rights over both production and the vault.",
+    "SP-057": "SP-057 gives programs their identities and short-lived credentials. This pattern counts a program with bulk rights as the holder of a critical role, its own gateway included.",
+    "SP-061": "SP-061 locks your domain names and protects your websites. This pattern puts the registrar and DNS accounts on the register.",
+    "SP-070": "SP-070 gives a virtualisation platform a directory of its own. This pattern does so for every critical system. One separate directory can serve several, as long as the vault and the monitoring stay out of it."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-04",
+      "name": "Identifier Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-12",
+      "name": "Identity Proofing",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-03",
+      "name": "Incident Response Testing",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "PL-08",
+      "name": "Security and Privacy Architectures",
+      "family": "PL",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "PS-03",
+      "name": "Personnel Screening",
+      "family": "PS",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-09",
+      "name": "Criticality Analysis",
+      "family": "RA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-02",
+      "name": "Separation of System and User Functionality",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-03",
+      "name": "Security Function Isolation",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-32",
+      "name": "System Partitioning",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 4,
+    "AT": 1,
+    "AU": 3,
+    "CA": 2,
+    "CM": 4,
+    "CP": 4,
+    "IA": 6,
+    "IR": 2,
+    "PL": 1,
+    "PS": 1,
+    "RA": 2,
+    "SA": 1,
+    "SC": 6,
+    "SI": 4
+  },
+  "threats": [
+    {
+      "id": "T-CRS-001",
+      "name": "A staff account leads to a critical role",
+      "description": "A criminal phishes one employee, and follows group memberships, shared passwords and old service accounts upwards. In a test by CISA, phishing emails led to a domain controller, and then to root access on the workstations under device management. Here critical accounts are outside the office directory, and a daily map shows the paths that lead to them.",
+      "mitigatedBy": [
+        "RA-09",
+        "IA-02",
+        "AC-02",
+        "AC-06",
+        "SC-03",
+        "SC-32",
+        "CA-07",
+        "RA-05",
+        "CA-08",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The criminal can still find a path that the map doesn't know, such as a password in a script.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1069.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.007"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-002",
+      "name": "A directory takeover reaches every console",
+      "description": "A criminal with a domain administrator's rights signs in to the hypervisors, the backup and device management, because each of them trusts the office directory. Here every critical system refuses the office's accounts, including its administrators.",
+      "mitigatedBy": [
+        "AC-03",
+        "IA-02",
+        "IA-04",
+        "SC-03",
+        "SC-07",
+        "SC-32",
+        "PL-08",
+        "CM-08",
+        "RA-09"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-03",
+            "IA-02"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "The criminal still controls the office directory, and every service that trusts it. The plane remains, so you can still isolate systems and start the recovery (SP-034).",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1003.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1484.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.002"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-003",
+      "name": "A sync account gives rights in the cloud",
+      "description": "An attacker who controls the office directory takes over the server that copies accounts to the cloud. In two attacks that Microsoft described, a copied or sync account had full rights there. Here no copied account holds a critical role, and the sync account can't grant one.",
+      "mitigatedBy": [
+        "IA-04",
+        "AC-06",
+        "AC-02",
+        "IA-05",
+        "CA-07",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-06",
+            "IA-04"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "The attacker can still change ordinary cloud accounts through the sync, and open whatever those people can open.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556.007"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-004",
+      "name": "Device management erases every computer",
+      "description": "A criminal steals the account of a device administrator and sends an erase to every laptop and phone. In March 2026 CISA asked organisations to have a second person approve such actions, after an attack on a US medical technology firm. Here no person can pass the cap alone. The gateway counts, works in stages and can be frozen.",
+      "mitigatedBy": [
+        "CM-05",
+        "AC-05",
+        "AC-03",
+        "AC-06",
+        "IA-02",
+        "IA-03",
+        "SI-17",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-05",
+            "CM-05"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "A criminal who deceives the approvers still reaches the first stage before the checks stop the rest. Below the cap, SP-001 and SP-024 ask for a second person.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-005",
+      "name": "Software deployment runs harmful code everywhere",
+      "description": "An attacker uses the tool that installs software, or Group Policy, to start ransomware on every computer. An attack that Microsoft described in 2023 began its encryption with Group Policy. Here a package for many systems needs an approval and a signature, and goes to a few systems first.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-05",
+        "SI-07",
+        "AC-05",
+        "SI-17",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The attacker's code still runs on the first few systems, so choose ones that you can afford to lose.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1484.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1486"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-006",
+      "name": "Production and copies are deleted together",
+      "description": "An attacker with full rights in the cloud deletes storage, snapshots and backups together. Microsoft described Storm-0501 doing so in 2025. Here nobody holds rights over both production and the vault, and a deletion that can't be undone waits for a day.",
+      "mitigatedBy": [
+        "AC-05",
+        "CP-09",
+        "AC-06",
+        "CM-05",
+        "SI-17",
+        "CP-10"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-05",
+            "CP-09"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "The attacker can still delete the copies outside the vault, and work since the last locked copy is lost.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1490"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1578.003"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-007",
+      "name": "The service desk resets a critical account",
+      "description": "A caller poses as an administrator who lost a phone, and asks the service desk for a new password and a new second factor. Here the service desk has no right over critical accounts. A lost key is replaced in person, and the call is reported.",
+      "mitigatedBy": [
+        "AC-06",
+        "IA-12",
+        "IA-05",
+        "AT-03",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-06",
+            "IA-12"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "The same caller can try the support team of a cloud provider or a registrar, whose checks you don't run.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556.006"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-008",
+      "name": "An administrator sabotages the systems",
+      "description": "Someone who expects to be dismissed prepares code or commands that destroy systems. At a US company in 2019, a developer's code locked out thousands of users when he was placed on leave. Here one person can't approve or run a mass action alone, and the records are out of that person's reach.",
+      "mitigatedBy": [
+        "AC-05",
+        "CM-05",
+        "CM-03",
+        "PS-03",
+        "AC-02",
+        "AU-02",
+        "AU-06",
+        "AU-09",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone who knows the systems well can still do harm below the cap, or act together with a colleague.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1531"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-009",
+      "name": "A mistaken command reaches everything",
+      "description": "An administrator selects the wrong group, or a script gets an empty list and takes it to mean every system. Here the approver sees the count and the list, the gateway starts with a few systems, and it stops when they fail to report back.",
+      "mitigatedBy": [
+        "CM-05",
+        "CM-03",
+        "SI-17",
+        "CP-09",
+        "SA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A supplier can make the same mistake on its own side, where your gateway has no say. Copies held elsewhere limit the loss."
+    },
+    {
+      "id": "T-CRS-010",
+      "name": "The attacker lifts the limits first",
+      "description": "The attacker removes the locks, the cap or the approval rule, and then sends the command. Storm-0501 deleted several locks that stood in its way. Here the people who use the gateway can't change its limits, a change needs two people, and a lifted limit raises an alert.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-06",
+        "CM-03",
+        "CM-06",
+        "SI-04",
+        "AU-02",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The top role of a platform, such as a global administrator, can still undo that platform's own limits. The alert and the freeze then have to be faster than the command.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556.009"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-011",
+      "name": "One person approves with a second account",
+      "description": "An identity administrator, or an attacker with that account, makes a second account, adds it to the approvers and approves their own request. Then they delete the records. Here a new holder or approver takes two people and raises an alert, and records leave at once for an archive that nobody in the plane can change.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-02",
+        "IA-04",
+        "AU-09",
+        "AU-02",
+        "AU-06",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some directories let one administrator add an account alone. The analyst then has to freeze before the command runs.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1136.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-012",
+      "name": "An office tool controls a critical workstation",
+      "description": "The office's device management, update server or security agent also runs on administrators' computers. An attacker who controls that tool waits for an administrator to sign in, and then uses the open session. Here the plane manages its own computers with its own tools.",
+      "mitigatedBy": [
+        "SC-02",
+        "SC-32",
+        "IA-03",
+        "SI-07",
+        "SI-02",
+        "CM-06"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-02",
+            "SC-32"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker who breaks into the maker of the plane's own tools can still get in. Few tools and signed packages reduce that chance.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1219"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-013",
+      "name": "A routine change opens a new path",
+      "description": "A project puts one group inside another, connects a new application or adds a service account, and an ordinary account can now reach a critical role. Nobody intended it. Here a new path or holder raises an alert, and one person has it closed.",
+      "mitigatedBy": [
+        "CA-07",
+        "RA-05",
+        "CM-08",
+        "AC-02",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The path is open until the next scan, and someone could use it on that day.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.007"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1484.002"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-014",
+      "name": "Approvers agree without reading",
+      "description": "A colleague is in a hurry, or a criminal calls with a good story, and the approver presses yes. Here the request shows what will happen to how many systems, approvers practise refusing, and the stages and the hold leave time to object.",
+      "mitigatedBy": [
+        "AT-03",
+        "CM-05",
+        "AC-05",
+        "SI-17",
+        "IR-03",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A good story can still convince two people. The freeze is there for the third person who has doubts.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-015",
+      "name": "An attacker controls the plane",
+      "description": "An attacker takes over the gateway's server or a holder's open session, and sends commands from there. Here the gateway has a separate account on each platform and none on the vault, and a command with no approved request raises an alert. Monitoring, the freeze and the copies belong to other people. A rebuild with new keys follows.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-06",
+        "SC-08",
+        "SC-13",
+        "IA-09",
+        "IA-03",
+        "SI-04",
+        "IR-04",
+        "CP-09",
+        "CP-10",
+        "AU-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Until the freeze, the attacker can use every right of the gateway, or of the holder whose session was stolen.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1563"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-016",
+      "name": "Nobody can use the plane in an emergency",
+      "description": "Both holders of a role are away or have lost their keys, or the plane's own servers have failed, in the middle of an attack. Here each role has at least two holders, the emergency accounts work without the plane, and the rebuild is rehearsed.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-04",
+        "CP-10",
+        "AC-02",
+        "IA-05",
+        "IR-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "With two holders, one illness and one lost key can still cost you hours."
+    },
+    {
+      "id": "T-CRS-017",
+      "name": "A flaw opens a console without an account",
+      "description": "An attacker uses a new flaw in a console that you run, which skips the sign-in and every approval. Here these consoles are off the internet, the management network admits the broker, the gateway and the emergency workstation alone, and fixes for these systems come first.",
+      "mitigatedBy": [
+        "SC-07",
+        "SC-03",
+        "SI-02",
+        "RA-05",
+        "SI-04",
+        "CP-10"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker on a computer that may connect can still use the flaw until the fix is in place. A cloud console stays on the internet, and only its maker can fix it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-CRS-018",
+      "name": "A supplier's critical role is misused",
+      "description": "An attacker breaks into a managed service provider that administers your sign-in, or into the maker of your cloud device management, and uses its rights at every customer. Here a provider uses accounts that you issue and needs your approval for a mass action. The plane's computers and the copies stay out of the maker's service.",
+      "mitigatedBy": [
+        "SA-09",
+        "RA-09",
+        "AC-02",
+        "IA-02",
+        "AC-05",
+        "CM-05",
+        "SC-32",
+        "IR-04",
+        "CP-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The maker of a cloud service works beneath your approvals and your freeze. An intruder there can still erase every enrolled device, and you rebuild from what you kept outside.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    }
+  ]
+}

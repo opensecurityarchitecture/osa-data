@@ -6,12 +6,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from validate_json import number_faults  # noqa: E402
 
-RETIRED = {"framework_id": "old", "name": "Old rules", "retired": "2026-11-01", "replaced_by": "FM-001", "note": "Replaced."}
+RETIRED = {"framework_id": "old", "added": "2026-02-19", "name": "Old rules", "retired": "2026-11-01", "replaced_by": "FM-001", "note": "Replaced."}
 
 
 class FrameworkNumbers(unittest.TestCase):
     def setUp(self):
-        self.register = {"FM-001": {"framework_id": "a"}, "FM-002": dict(RETIRED), "FM-003": {"framework_id": "b"}}
+        self.register = {"FM-001": {"framework_id": "a", "added": "2026-02-05"}, "FM-002": dict(RETIRED), "FM-003": {"framework_id": "b", "added": "2026-10-03"}}
         self.coverage = {"a": "FM-001", "b": "FM-003"}
 
     def says(self, words):
@@ -50,8 +50,16 @@ class FrameworkNumbers(unittest.TestCase):
         self.register["FM-002"]["replaced_by"] = "FM-009"
         self.says("FM-009, which is not a number in use")
 
+    def test_a_number_has_the_day_it_was_added(self):
+        del self.register["FM-003"]["added"]
+        self.says("FM-003 needs `added`")
+
+    def test_the_days_run_in_the_order_of_the_numbers(self):
+        self.register["FM-003"]["added"] = "2026-02-06"
+        self.says("FM-003 was added on 2026-02-06, before the number ahead of it (2026-02-19)")
+
     def test_a_framework_has_one_number(self):
-        self.register["FM-004"] = {"framework_id": "a"}
+        self.register["FM-004"] = {"framework_id": "a", "added": "2026-10-03"}
         self.assertTrue(any("a has two numbers" in fault for fault in number_faults(self.register, self.coverage)))
 
 

@@ -1,0 +1,1867 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-070",
+  "slug": "private-cloud",
+  "title": "Private Cloud",
+  "summary": "Multi-tenant virtualisation with hardened hypervisors and separate recovery",
+  "description": "A virtualisation platform that an organisation runs itself, in its own or a rented data centre, for separated tenants. Covers tenant classes, host start and hardening, a management network with its own directory, the self-service portal, separation in computing, storage, networks and keys, approved images, patching without downtime, ransomware against hypervisors, service processors, recovery outside the platform, and moving a tenant in or out. Maps 46 NIST 800-53 controls to the steps where they act. Use it for a bank's or a ministry's own platform, a group of companies or a hosting provider.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-070",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Cloud & Platform Security",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 at a founder's request: OSA had patterns for a public cloud, for containers and for a single server, and none for a virtualisation platform that an organisation runs itself for several tenants. Built from NIST SP 800-125A, 800-125B, 800-193 and 800-88, the NCSC's guidance on separation in the cloud, reports by CISA and its partners, Microsoft and Google on attacks against hypervisors, a maker's security advisory, university research on processors and MITRE ATT&CK."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-070-private-cloud.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "tenant-access",
+        "name": "Tenant access",
+        "trust": "Each tenant sees its own area alone",
+        "icon": "osa_door"
+      },
+      {
+        "id": "management",
+        "name": "Management network",
+        "trust": "Tier 0; apart from office and tenants",
+        "icon": "osa_cluster",
+        "protected": true
+      },
+      {
+        "id": "shared",
+        "name": "Shared hardware",
+        "trust": "Carries every tenant; keeps them apart",
+        "icon": "osa_site-data-centre"
+      },
+      {
+        "id": "separate",
+        "name": "Outside the platform",
+        "trust": "Own hardware, sign-in and network",
+        "icon": "osa_safe"
+      },
+      {
+        "id": "teams",
+        "name": "Tenants and staff",
+        "trust": "Phishing-resistant sign-in for everyone",
+        "icon": "osa_users_blue_green"
+      }
+    ],
+    "components": [
+      {
+        "id": "tenant-sign-in",
+        "name": "Tenant's sign-in service",
+        "zone": "tenant-access",
+        "kind": "service",
+        "type": "partner-sign-in",
+        "icon": "osa_server_identity",
+        "description": "The sign-in service of the department or customer. It proves who the tenant's administrators are, and has no rights over the platform."
+      },
+      {
+        "id": "portal",
+        "name": "Self-service portal",
+        "zone": "tenant-access",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_window",
+        "description": "Web page and API where a tenant orders machines, sets its own network rules and reads what was done in its area."
+      },
+      {
+        "id": "gateway",
+        "name": "Administration gateway",
+        "zone": "management",
+        "kind": "service",
+        "type": "administration-gateway",
+        "icon": "osa_server_gateway",
+        "description": "The one route to the management server, the hosts and their service processors. It records every session."
+      },
+      {
+        "id": "manager",
+        "name": "Management server",
+        "zone": "management",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_dashboard",
+        "description": "Creates, moves, copies and stops machines on every host. Whoever controls it controls every tenant."
+      },
+      {
+        "id": "directory",
+        "name": "Platform directory",
+        "zone": "management",
+        "kind": "database",
+        "type": "directory",
+        "icon": "osa_server_directory",
+        "description": "A few named administrators with their hardware keys. It trusts no other directory.",
+        "partOf": "gateway"
+      },
+      {
+        "id": "images",
+        "name": "Image library",
+        "zone": "management",
+        "kind": "database",
+        "type": "artifact-store",
+        "icon": "osa_artifact",
+        "description": "Signed images to start machines from, with a separate part for the images that tenants bring."
+      },
+      {
+        "id": "keys",
+        "name": "Key management service",
+        "zone": "management",
+        "kind": "service",
+        "type": "key-management-service",
+        "icon": "osa_key",
+        "description": "Holds a main key for each tenant in a hardware security module. It runs on servers of its own."
+      },
+      {
+        "id": "host",
+        "name": "Hypervisor hosts",
+        "zone": "shared",
+        "kind": "system",
+        "type": "compute-platform",
+        "icon": "osa_server",
+        "description": "Servers whose hypervisor shares out processors and memory between machines."
+      },
+      {
+        "id": "chip",
+        "name": "Security chip and firmware",
+        "zone": "shared",
+        "kind": "system",
+        "type": "device-security-chip",
+        "icon": "osa_chip",
+        "description": "Records which firmware, boot loader and hypervisor started, so that the host can prove it.",
+        "partOf": "host"
+      },
+      {
+        "id": "bmc",
+        "name": "Service processor",
+        "zone": "shared",
+        "kind": "system",
+        "type": "own",
+        "icon": "osa_power",
+        "description": "A small computer on the server's board that starts, stops and reinstalls the host, even when the host is off."
+      },
+      {
+        "id": "machines",
+        "name": "Tenants' machines",
+        "zone": "shared",
+        "kind": "system",
+        "type": "workload",
+        "icon": "osa_virtual_machine",
+        "description": "The servers each tenant runs. The tenant looks after what is inside them."
+      },
+      {
+        "id": "network",
+        "name": "Virtual networks",
+        "zone": "shared",
+        "kind": "network",
+        "type": "network-firewall",
+        "icon": "osa_switch",
+        "description": "Switches and firewalls in the hosts' software, which give each tenant networks of its own."
+      },
+      {
+        "id": "storage",
+        "name": "Shared storage",
+        "zone": "shared",
+        "kind": "database",
+        "type": "own",
+        "icon": "osa_drive-harddisk",
+        "description": "Machines' disks and snapshots, encrypted with a separate key for each tenant."
+      },
+      {
+        "id": "monitoring",
+        "name": "Monitoring and archive",
+        "zone": "separate",
+        "kind": "service",
+        "type": "security-monitoring",
+        "icon": "osa_server_monitor",
+        "description": "Receives the platform's records as they happen, raises alerts and keeps a copy that platform staff can't change."
+      },
+      {
+        "id": "vault",
+        "name": "Backup vault",
+        "zone": "separate",
+        "kind": "database",
+        "type": "backup-store",
+        "icon": "osa_backup",
+        "description": "Locked copies of machines, and of everything needed to build the platform again."
+      },
+      {
+        "id": "recovery-hosts",
+        "name": "Recovery hosts",
+        "zone": "separate",
+        "kind": "system",
+        "type": "standby-environment",
+        "icon": "osa_lifecycle",
+        "description": "Empty servers with their own directory, name service, clock and keys, ready to carry the platform and the first services."
+      },
+      {
+        "id": "tenant-admin",
+        "name": "Tenant Administrator",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Runs one tenant's machines, networks and users, and approves any look inside them by the platform's staff.",
+        "answersFor": [
+          "IA-08"
+        ]
+      },
+      {
+        "id": "owner",
+        "name": "Platform Owner",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Agrees with each tenant what it gets, pays for spare capacity, and answers for suppliers and the end of support.",
+        "answersFor": [
+          "AC-02",
+          "AC-06",
+          "CP-02",
+          "PE-03",
+          "RA-02",
+          "SA-09",
+          "SA-22",
+          "SC-06"
+        ]
+      },
+      {
+        "id": "architect",
+        "name": "Platform Security Architect",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Decides how tenants are separated, runs the key service and has the separation tested.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "AC-05",
+          "CA-08",
+          "PL-08",
+          "SC-02",
+          "SC-04",
+          "SC-07",
+          "SC-12",
+          "SC-28",
+          "SC-32",
+          "SC-39"
+        ]
+      },
+      {
+        "id": "engineer",
+        "name": "Platform Engineer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds, patches and repairs hosts, storage and networks, with rights that last for one task.",
+        "answersFor": [
+          "AC-17",
+          "CM-02",
+          "CM-03",
+          "CM-06",
+          "CM-07",
+          "CM-08",
+          "CM-14",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "MA-04",
+          "MP-06",
+          "RA-05",
+          "SC-08",
+          "SI-02",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "analyst",
+        "name": "Security Analyst",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Watches the platform's records, and can cut off a tenant, a host or an administrator at once.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "AU-12",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "recovery-engineer",
+        "name": "Recovery Engineer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Keeps the copies and the recovery hosts, and practises the rebuild. Has no rights on the platform itself.",
+        "answersFor": [
+          "CP-04",
+          "CP-09",
+          "CP-10"
+        ]
+      }
+    ],
+    "map": [
+      "host host machines network bmc storage",
+      "images manager manager gateway gateway keys",
+      "tenant-sign-in portal monitoring . vault recovery-hosts",
+      "architect tenant-admin owner analyst engineer recovery-engineer"
+    ],
+    "phases": [
+      {
+        "id": "prepare",
+        "name": "Prepare the platform"
+      },
+      {
+        "id": "tenants",
+        "name": "Separate the tenants"
+      },
+      {
+        "id": "run",
+        "name": "Run the platform"
+      },
+      {
+        "id": "recover",
+        "name": "Detect and recover"
+      },
+      {
+        "id": "leave",
+        "name": "Move a tenant out"
+      }
+    ],
+    "flows": [
+      {
+        "id": "class",
+        "phase": "prepare",
+        "from": "tenant-admin",
+        "to": "owner",
+        "does": "Set a class for each tenant",
+        "note": "Three classes; decides shared hosts, storage pool, keys, recovery time and quota",
+        "icon": "osa_label",
+        "controls": [
+          "RA-02",
+          "PL-08"
+        ],
+        "test": "Pick five tenants. Expect a signed class for each, and hosts, storage pool and key that match it."
+      },
+      {
+        "id": "attest",
+        "phase": "prepare",
+        "from": "host",
+        "to": "manager",
+        "does": "Check each host before use",
+        "note": "Secure Boot; TPM quote compared with the approved profile; SSH off",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SI-07",
+          "CM-02",
+          "CM-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Start a test host with Secure Boot off, then with an unsigned module. Expect no work and no keys on it, and two alerts."
+      },
+      {
+        "id": "image",
+        "phase": "prepare",
+        "from": "images",
+        "to": "manager",
+        "does": "Start approved images only",
+        "note": "Signature and digest checked at each start; scanned; rebuilt every month",
+        "icon": "osa_artifact",
+        "controls": [
+          "CM-14",
+          "RA-05"
+        ],
+        "test": "Change one byte of a library image and start a machine from it. Expect a refusal, and a record of who asked.",
+        "see": "SP-002"
+      },
+      {
+        "id": "sign-in",
+        "phase": "tenants",
+        "from": "tenant-sign-in",
+        "to": "portal",
+        "does": "Sign in to one tenant area",
+        "note": "OIDC or SAML from the tenant's own service, with MFA; a role in one tenant",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-08",
+          "AC-06",
+          "SC-08"
+        ],
+        "test": "Remove a tenant administrator in the tenant's own service. Expect the portal to refuse them within the hour.",
+        "see": "SP-032"
+      },
+      {
+        "id": "request",
+        "phase": "tenants",
+        "from": "portal",
+        "to": "manager",
+        "does": "Check each tenant's request",
+        "note": "Tenant from the token; quota; class decides the host; portal has few rights",
+        "icon": "osa_checklist",
+        "controls": [
+          "AC-03",
+          "SC-06",
+          "SC-02",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "As tenant A, ask the API for a machine of tenant B by its number. Expect the reply for one that doesn't exist, and a record."
+      },
+      {
+        "id": "separate-hosts",
+        "phase": "tenants",
+        "from": "host",
+        "to": "machines",
+        "does": "Separate machines on each host",
+        "note": "Hardware virtualisation; one class per host; core scheduling; no shared pages",
+        "icon": "osa_virtual_machine",
+        "controls": [
+          "SC-39",
+          "SC-04",
+          "SC-32",
+          "CM-07"
+        ],
+        "test": "List the machines on ten hosts. Expect one class on each, no memory shared between machines, and no unused virtual device."
+      },
+      {
+        "id": "separate-networks",
+        "phase": "tenants",
+        "from": "machines",
+        "to": "network",
+        "does": "Separate each tenant's network",
+        "note": "Own virtual network; firewall at each machine's virtual card; denied by default",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "AC-04"
+        ],
+        "test": "From a machine of tenant A, scan tenant B on the same host, the storage network and the management network. Expect no reply.",
+        "see": "SP-017"
+      },
+      {
+        "id": "encrypt",
+        "phase": "tenants",
+        "from": "keys",
+        "to": "storage",
+        "does": "Encrypt each tenant's disks",
+        "note": "One main key per tenant, in an HSM; released to a host that passed step 2",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-12",
+          "SC-28",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Copy a disk file from the storage and open it elsewhere. Then disable the tenant's key. Expect nothing readable, and no new start.",
+        "see": "SP-013"
+      },
+      {
+        "id": "administer",
+        "phase": "run",
+        "from": "engineer",
+        "to": "gateway",
+        "does": "Administer through one gateway",
+        "note": "Platform directory; FIDO2; two approvers; one hour; recorded; no office account",
+        "icon": "osa_user_privileged",
+        "controls": [
+          "IA-02",
+          "AC-02",
+          "AC-05",
+          "AC-06",
+          "AC-17",
+          "SC-08"
+        ],
+        "test": "Add yourself to every administrator group in the office directory, then try the management server. Expect a refusal.",
+        "see": "SP-037"
+      },
+      {
+        "id": "bmc-access",
+        "phase": "run",
+        "from": "gateway",
+        "to": "bmc",
+        "does": "Restrict the service processors",
+        "note": "Own network; gateway only; a password per server in the vault; IPMI off",
+        "icon": "osa_power",
+        "controls": [
+          "MA-04",
+          "IA-05",
+          "SC-07",
+          "CM-07",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Try a service processor from a host, a tenant's machine and an office computer. Expect three failures, and an alert.",
+        "see": "SP-037"
+      },
+      {
+        "id": "patch",
+        "phase": "run",
+        "from": "manager",
+        "to": "host",
+        "does": "Patch hosts without downtime",
+        "note": "Empty the host by encrypted live migration; patch; repeat step 2; return",
+        "icon": "osa_server_distribution",
+        "controls": [
+          "SI-02",
+          "CM-03",
+          "RA-05",
+          "SC-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Patch one cluster in working hours, and time it. Expect no machine to stop, and a total time that fits SP-038's limits.",
+        "see": "SP-038"
+      },
+      {
+        "id": "detect",
+        "phase": "recover",
+        "from": "manager",
+        "to": "monitoring",
+        "does": "Detect attacks on the platform",
+        "note": "Mass power-off; disk attached elsewhere; copy; new role; SSH on; unknown machine",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "AU-12",
+          "CM-08",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Attach a copy of a test domain controller's disk to another machine. Expect an alert within five minutes that names who did it.",
+        "see": "SP-031"
+      },
+      {
+        "id": "isolate",
+        "phase": "recover",
+        "from": "analyst",
+        "to": "gateway",
+        "does": "Isolate a tenant or a host",
+        "note": "End sessions; cut a tenant's or a host's network; leave the power on",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Isolate a test tenant, then end every administrator's session. Expect both within five minutes, and other tenants unaffected.",
+        "see": "SP-036"
+      },
+      {
+        "id": "backup",
+        "phase": "recover",
+        "from": "storage",
+        "to": "vault",
+        "does": "Back up to a separate vault",
+        "note": "Vault pulls and locks; machines, settings, keys, directory, images, host profile",
+        "icon": "osa_backup",
+        "controls": [
+          "CP-09",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "With full rights on the platform, try to delete a copy or shorten its lock. Expect two refusals, and an alert.",
+        "see": "SP-056"
+      },
+      {
+        "id": "rebuild",
+        "phase": "recover",
+        "from": "recovery-engineer",
+        "to": "recovery-hosts",
+        "does": "Rebuild the platform elsewhere",
+        "note": "From code and vault; own directory, DNS, clock and keys; tenants in agreed order",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "CP-10",
+          "CP-02",
+          "CP-04",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Once a year, rebuild from empty hosts with production unreachable. Expect the first tenant to work within its agreed time.",
+        "see": "SP-034"
+      },
+      {
+        "id": "leave",
+        "phase": "leave",
+        "from": "tenant-admin",
+        "to": "portal",
+        "does": "Erase a departing tenant's data",
+        "note": "Open-format export; key destroyed by two people; copies listed; certificate",
+        "icon": "osa_disposal",
+        "controls": [
+          "MP-06",
+          "SC-12",
+          "IA-08",
+          "SC-08"
+        ],
+        "test": "Move out a test tenant. Expect its export to start elsewhere, and none of its machines, snapshots, rules or keys to remain."
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "A private cloud is a virtualisation platform that you run yourself, in your own data centre or a rented one, for several tenants. A tenant is a department, a subsidiary or a customer whose work has to stay apart from everyone else's. Tenants share servers, storage and networks, and order machines for themselves.\n\nSharing puts every tenant behind one management server. Whoever controls it can copy, stop or encrypt any machine on the platform, and the security software inside those machines sees nothing. In July 2024 [Microsoft described ransomware groups](https://www.microsoft.com/en-us/security/blog/2024/07/29/ransomware-operators-exploit-esxi-hypervisor-vulnerability-for-mass-encryption/) that did this through the office directory. Hosts joined to that directory gave full rights to anyone in a group called \"ESX Admins\", and the attackers made the group themselves. Others use the same position to spy. At one organisation [CISA found intruders](https://www.cisa.gov/news-events/analysis-reports/ar25-338a) who had held its management server from April 2024 until at least September 2025.\n\nThis pattern begins with the separation of tenants. Each tenant has a class, and the class decides who may share its hosts, its storage and its keys. The management network has administrators of its own and trusts no other directory. A host proves which software it started before it carries any work. Copies of the machines, and of the platform's own settings, lie in a vault that the platform's administrators can't reach.\n\nThe pattern also covers the daily work of a platform: requests and quotas, approved images, patching hosts while tenants keep working, looking inside a tenant's area, and moving a tenant in or out. Use it for a bank's or a ministry's own platform, a group of companies, or a hosting provider.\n\nSP-011 covers a public cloud, and SP-059 the containers that often run on top. SP-002 secures the servers that tenants run. Start with steps 9 and 14.",
+    "keyControlAreas": [
+      "Tenant classes (RA-02, PL-08, SC-32): Agree a class with each tenant in writing before its first machine starts. OSA suggests three. Standard tenants share hosts and storage. Sensitive tenants share hosts with others of their class alone. Critical tenants have hosts, a storage pool and a network edge of their own. The class also sets recovery times and keys. Company directories and sign-in services are critical, because a domain controller's disk holds every password hash. [Google's analysts advise](https://cloud.google.com/blog/topics/threat-intelligence/defending-vsphere-from-unc3944) a separate cluster for them.",
+      "Separation on a host (SC-39, SC-04, CM-07): The hypervisor uses the processor's own features to keep machines apart. The [NCSC recommends that basis](https://www.ncsc.gov.uk/collection/cloud/understanding-cloud-services/technically-enforced-separation-in-the-cloud) where tenants run their own code. Turn off the sharing of memory pages between machines, and use core scheduling, so that two tenants never run on the two threads of one core together. Remove the virtual devices that a machine doesn't need. In March 2025 [Broadcom fixed three flaws](https://support.broadcom.com/web/ecx/support-content-notification/-/external/content/SecurityAdvisories/0/25390) that together let an administrator inside a machine attack its host, and had signs that all three were in use.",
+      "Separate networks (SC-07, AC-04): Give each tenant virtual networks of its own, with no route to another tenant. Put a firewall at each machine's virtual network card, as [NIST SP 800-125B](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-125B.pdf) describes, so that it filters traffic inside a host too. Keep management, storage and live migration on three networks that no tenant reaches, and let the management server call listed addresses only. A tenant writes the rules inside its area. The platform sets the outer rules, which the tenant can read. Traffic between tenants goes through the zones of SP-017.",
+      "Storage and keys (SC-12, SC-28): Encrypt each tenant's disks and snapshots with a key of its own. The [NCSC prefers this](https://www.ncsc.gov.uk/collection/cloud/the-cloud-security-principles/principle-3-separation-between-customers) in a cloud service too. Main keys stay in a hardware security module (SP-013). The key service gives a disk key to a host that has passed step 2. Run it on servers of its own: a key service on the platform it unlocks can't start after a power failure. A tenant can hold its main key itself. It can then lock its disks at any time, and a lost key loses them.",
+      "Host start and settings (SI-07, CM-02, CM-06, IA-09): Buy servers whose firmware detects a change and restores itself ([NIST SP 800-193](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-193.pdf)). Secure Boot refuses unsigned software, and the TPM records what started. The management server compares that record with the approved profile before the host gets work or keys. Keep the profile as code: signed modules only, SSH off, no extra software. Compare every host daily.",
+      "Service processors (MA-04, IA-05): A service processor (BMC) is a small computer on the server's board that works while the server is off. [CISA and the NSA warn](https://www.cisa.gov/news-events/alerts/2023/06/14/cisa-and-nsa-release-joint-guidance-hardening-baseboard-management-controllers-bmcs) that its passwords, updates and network are often overlooked. In June 2025 CISA [listed a flaw in one maker's software as under attack](https://www.cisa.gov/news-events/alerts/2025/06/25/cisa-adds-three-known-exploited-vulnerabilities-catalog). It let someone in without a password. Put these processors on a network that only the administration gateway reaches. Give each its own password, update it with the host, and close its internal link to the host.",
+      "Platform administrators (IA-02, AC-02, AC-05, AC-06, AC-17): Give the platform its own small directory with named administrators and hardware keys. Join no host and no management server to the office directory. A criminal who takes over the office then has no rights here. Google [describes that path](https://cloud.google.com/blog/topics/threat-intelligence/defending-vsphere-from-unc3944): a call to the help desk, then the directory, then the management server. SP-037 sets the rules for tier 0: two approvers, one hour, a recorded session, two emergency accounts. Hosts refuse direct sign-in. Nobody has rights over both the platform and its copies.",
+      "Tenant administrators and the portal (AC-03, IA-08, SC-02): A tenant's administrators come from its own sign-in service, and their rights end at the edge of its area. The management server takes the tenant from the token on every call, and ignores a tenant number in the request. The portal's own account can create and change machines, and has no rights over hosts, outer rules or copies. Tenants never see the management server's own page.",
+      "What platform staff can see (AC-06, AU-02): Tell tenants plainly. Platform staff see names, sizes, addresses and use. They could also open a machine's screen or copy its disk. Treat both as a special request: the tenant approves it, the gateway records it, and the portal shows the tenant who did what. A tenant that can't accept this risk needs its own platform.",
+      "Quotas and capacity (SC-06, CP-02): Give each tenant a quota, and limits on processor, memory, disk and network use, so that one busy tenant can't slow the rest. Reserve all the memory you promise to sensitive and critical tenants. Keep the capacity of at least one host free in each cluster, for failures and patching. OSA recommends ordering more at 70% of capacity.",
+      "Approved images (CM-14, RA-05): Publish one signed image for each system you support, and rebuild it every month (SP-002). [NIST SP 800-125A](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-125Ar1.pdf) asks for that signature, and the management server checks it at every start. A tenant's own images go into quarantine first, for a scan and a signature, and then into a library that this tenant alone can use. Remove an image when its support ends.",
+      "Patching hosts (SI-02, CM-03): Move running machines off a host over an encrypted link. Patch the empty host, repeat step 2, and fill it again. Begin with a test host. SP-038 asks for a fix within hours when a flaw is under attack. So work out how many hosts to empty at once. At 45 minutes each, 40 hosts take 30 hours one at a time, and under eight hours four at a time. Patch the management server, storage and firmware on the same schedule.",
+      "Records (AU-09, AU-12, CM-08): Send records from hosts, management server, portal, keys and service processors straight to SP-031's archive. Include every power-off, copy, snapshot, disk move, change of role and opened screen. In espionage cases that Google investigated, [intruders stayed 393 days on average](https://cloud.google.com/blog/topics/threat-intelligence/brickstorm-espionage-campaign), often longer than the victims kept records. SP-031 keeps 12 months, and OSA recommends two years for this small set. Each day, compare the machines on every host with the inventory, because spies [create hidden ones](https://www.cisa.gov/news-events/analysis-reports/ar25-338a).",
+      "Detection and isolation (SI-04, AU-06, IR-04): Alert at once on many machines stopped together, a disk attached to another machine, a copy of a sign-in server, a new administrator, SSH turned on or a sign-in outside the gateway. A command to every machine needs two approvers in SP-037. Add a delay, so that the analyst can stop it. Prepare the actions: end every session, cut off a tenant or a host. Leave the power on, and copy memory first. SP-036 runs the incident.",
+      "Backup and recovery (CP-09, CP-10, CP-04): A snapshot lies on the same storage as its machine, and an attacker deletes both. OSA recommends deleting it within three days. SP-056's vault pulls the lasting copies. Include the management server, network rules, directory, keys, images and host profiles. Rebuild on hosts outside the platform: its directory, clock and names first, then keys, management server and networks, then the company sign-in, then tenants as agreed. Keep the build as code, so that it doesn't depend on one person's memory. Rebuild the whole platform once a year.",
+      "Moving in and out (MP-06): Scan a tenant's machines before they arrive, and remove old agents and accounts. To leave, the tenant exports machines, network rules and records in open formats, and starts them elsewhere. Then delete everything, and destroy the key. On shared storage, says [NIST SP 800-88 Rev. 2](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-88r2.pdf), destroying the key may be the only strong way to erase. It works for data that was encrypted from its first day. List the copies that remain in the vault, and when each expires.",
+      "Data centre and suppliers (SA-09, PE-03, SA-22): In a rented building, lock your racks, get a list of visits, and destroy disks on site. SP-042 assesses the landlord and the hypervisor's maker. Know when support for each version ends. The [ESXiArgs attack of 2023](https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-039a) reached over 3,800 servers, and CISA says that unpatched or unsupported software was the likely way in. Terms change too: in December 2023 [VMware announced the end of perpetual licences](https://blogs.vmware.com/cloud-foundation/2024/01/22/vmware-end-of-availability-of-perpetual-licensing-and-saas-services/). Changing platform can take years, so keep images and rules in open formats, and once a year move a few machines to another platform.",
+      "Testing the separation (CA-08, SC-08): Every year, and after each major change, give testers an administrator's account in one test tenant. Ask them to reach another tenant through the network, storage, portal, images and host. Have them listen on the migration network, which carries machines' memory. Show every tenant the result."
+    ],
+    "assumptions": "You run the hypervisor, or a supplier runs it under your rules. Servers have a TPM and support Secure Boot. Each tenant has a sign-in service and someone who answers for its machines. A second place is available for the vault and the recovery hosts. Your team can answer an alert at any hour. Tenants look after what runs inside their machines, with SP-002.",
+    "tradeOffs": [
+      {
+        "choice": "Give sensitive tenants their own hosts",
+        "gain": "A flaw in the hypervisor or processor exposes one tenant, and that tenant can choose when to patch.",
+        "cost": "Hosts stand half empty, and each separate cluster needs its own spare capacity.",
+        "advice": "Do it for sign-in services, payment systems and classified work. Let the rest share hosts by class."
+      },
+      {
+        "choice": "Run your own platform",
+        "gain": "You decide where data lies, who administers it and when a version changes.",
+        "cost": "You carry the hosts, the spare capacity, the patching at night and the rebuild, with people who are hard to find.",
+        "advice": "Run one when law, distance to equipment or steady heavy use calls for it and you can staff it. Otherwise rent, and ask a sovereign cloud the same questions as this pattern."
+      },
+      {
+        "choice": "Let tenants manage their own networks",
+        "gain": "Tenants open a connection in minutes, and the platform team stops being a queue.",
+        "cost": "A tenant can expose its own machines by mistake, and faults take longer to trace.",
+        "advice": "Allow it inside the tenant's area, below outer rules that the platform sets, with an alert when a machine becomes reachable from outside."
+      },
+      {
+        "choice": "Recover on another maker's platform",
+        "gain": "One flaw, stolen account or change of licence can't stop both platforms.",
+        "cost": "You train for two products, and convert and test every machine image.",
+        "advice": "Do it for the few services that must return first. For the rest, keep empty hosts of the same make with separate accounts."
+      }
+    ],
+    "typicalChallenges": "Many platforms began as a way to save servers, and joined the office directory on the first day. Taking them out breaks scripts, backup jobs and monitoring, so list those accounts first. Hosts run so full that none can be emptied, and patches wait for a weekend. Nobody has a list of tenants, because machines belong to projects that ended. Old snapshots fill the storage. The people who know how to rebuild the platform are one or two, and the plan is on a file server that runs on it. Tenants resist a class with a price on it until they see what it buys.",
+    "indications": "Use this pattern when you run virtual machines for more than one department, company or customer on shared equipment. It fits a bank or ministry that has to keep certain work in its own hands, a group that joins several data centres, a hosting provider, and a move to another hypervisor. It also helps after a review finds the hosts joined to the office directory.",
+    "contraIndications": "For a public cloud, start with SP-011. For containers, use SP-059, and this pattern for the hosts below them. A handful of servers for one organisation needs SP-002 and SP-037, with steps 9, 10 and 14 from here. Where a law or a customer forbids shared equipment, as with some classified work, give each side a platform of its own and exchange files through SP-063.",
+    "threatResistance": "Someone who controls the office directory finds no account here. Someone inside a tenant meets the hypervisor, a firewall at every network card and separate keys. A changed host gets no work. If ransomware does reach the management server, the alert comes from outside the platform, and so do the copies and the hosts for the rebuild. The remaining risk is the hypervisor itself, which every tenant on a host relies on, and an administrator with an approved session. Classes limit how many tenants one escape reaches. Two approvers and a record limit the administrator.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Administrators work through an approved, recorded session from a separate workstation.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A backup vault has its own network, sign-in and keys, and locks its copies.",
+        "pattern": "SP-056"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security monitoring keeps an archive that platform administrators can't change.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The network outside the platform has zones, with management kept apart.",
+        "pattern": "SP-017"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Each tenant can prove who its administrators are through a sign-in service.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "environment",
+        "statement": "The data centre has controlled entry, power and cooling, and a second site is available."
+      }
+    ]
+  },
+  "examples": {
+    "Retail Bank": [
+      "Payment systems and the company directory each have hosts of their own",
+      "Departments order machines from the portal, within a quota their budget holder set",
+      "Forty hosts can be patched in under eight hours, four at a time",
+      "The yearly rebuild starts from empty hosts at the second site, with the office network unplugged"
+    ],
+    "Government Department": [
+      "Three agencies share the platform, each with its own class, keys and administrators",
+      "One agency holds its own main key, and staff on both sides practise its loss",
+      "Platform staff need the agency's approval to open a machine's screen",
+      "Racks in the rented building are locked, and disks are destroyed on site"
+    ],
+    "Hosting Provider": [
+      "Customers sign in from their own service, and see who touched their machines",
+      "Testers rent an ordinary tenant every year and try to reach another",
+      "A new customer's images wait in quarantine until they are scanned",
+      "A departing customer gets an export, a list of remaining copies and a certificate"
+    ],
+    "Hospital Group": [
+      "Four hospitals share two clusters, and laboratory systems have a class of their own",
+      "The management server left the office directory in the first month of the project",
+      "Unsupported medical servers sit in a network that reaches two listed systems",
+      "Nurses can work from printed lists for a shift while the platform is rebuilt"
+    ],
+    "Developing Areas": [
+      "Ransomware for hypervisors now reaches several makes. A US-led advisory reports that Akira [encrypted the disk files of Nutanix AHV machines](https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-109a) in June 2025, after VMware ESXi and Hyper-V. Another reports that Scattered Spider [encrypts ESXi servers](https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-320a). Whichever maker you choose, steps 9 and 14 come first.",
+      "Processor flaws between a machine and its host keep appearing. In 2025 researchers at ETH Zurich showed [VMScape](https://comsec.ethz.ch/research/microarch/vmscape-exposing-and-exploiting-incomplete-branch-predictor-isolation-in-cloud-environments/), in which a machine under KVM on AMD processors reads secrets from the host software that serves it. Linux has a fix. Plan for a firmware or hypervisor update of this kind every year.",
+      "Confidential computing encrypts a machine's memory, so that the host's administrators can't read it. It suits a tenant that doubts its platform team. Researchers behind [TEE.fail](https://tee.fail/) took keys from Intel's and AMD's versions with cheap equipment attached to the memory. So it still depends on who can touch the server.",
+      "MITRE's ATT&CK now has [a matrix for ESXi](https://attack.mitre.org/matrices/enterprise/esxi/). Use it to check which of your alerts would see an attack on a host, since most detection was written for the systems inside the machines."
+    ]
+  },
+  "references": [
+    {
+      "title": "NIST SP 800-125A Rev. 1: Security Recommendations for Server-based Hypervisor Platforms",
+      "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-125Ar1.pdf",
+      "note": "Twenty recommendations for the hypervisor, among them a measured start, limits for each machine, signed images, secure migration and a management network."
+    },
+    {
+      "title": "NIST SP 800-125B: Secure Virtual Network Configuration for Virtual Machine Protection",
+      "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-125B.pdf",
+      "note": "How to separate machines' networks, and why the firewall belongs at each machine's virtual card."
+    },
+    {
+      "title": "NIST SP 800-193: Platform Firmware Resiliency Guidelines",
+      "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-193.pdf",
+      "note": "What a server's firmware needs so that it can protect itself, detect a change and recover."
+    },
+    {
+      "title": "NIST SP 800-88 Rev. 2: Guidelines for Media Sanitization",
+      "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-88r2.pdf",
+      "note": "Ways to erase or destroy media, and what is left when the storage is shared."
+    },
+    {
+      "title": "NCSC Cloud Security Principle 3: Separation Between Customers",
+      "url": "https://www.ncsc.gov.uk/collection/cloud/the-cloud-security-principles/principle-3-separation-between-customers",
+      "note": "The UK's test for tenant separation, written for public clouds and just as useful for your own."
+    },
+    {
+      "title": "NCSC: Technically Enforced Separation in the Cloud",
+      "url": "https://www.ncsc.gov.uk/collection/cloud/understanding-cloud-services/technically-enforced-separation-in-the-cloud",
+      "note": "How strong each kind of separation is, for computing, storage and networks."
+    },
+    {
+      "title": "Microsoft: Ransomware Operators Exploit ESXi Hypervisor Vulnerability for Mass Encryption",
+      "url": "https://www.microsoft.com/en-us/security/blog/2024/07/29/ransomware-operators-exploit-esxi-hypervisor-vulnerability-for-mass-encryption/",
+      "note": "The attack through the ESX Admins group (CVE-2024-37085), and which groups used it."
+    },
+    {
+      "title": "Google Threat Intelligence: From Help Desk to Hypervisor",
+      "url": "https://cloud.google.com/blog/topics/threat-intelligence/defending-vsphere-from-unc3944",
+      "note": "The path of UNC3944 step by step in July 2025, with settings that stop each step."
+    },
+    {
+      "title": "CISA and Partners: Scattered Spider, AA23-320A",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-320a",
+      "note": "Advisory of police and cyber agencies in four countries, updated in July 2025."
+    },
+    {
+      "title": "CISA and Partners: Akira Ransomware, AA24-109A",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-109a",
+      "note": "Includes the first Akira attack seen on a third make of hypervisor."
+    },
+    {
+      "title": "CISA, NSA and Canada's Cyber Centre: BRICKSTORM Backdoor, AR25-338A",
+      "url": "https://www.cisa.gov/news-events/analysis-reports/ar25-338a",
+      "note": "How state-sponsored intruders stayed on a management server for more than a year."
+    },
+    {
+      "title": "Google Threat Intelligence: Another BRICKSTORM",
+      "url": "https://cloud.google.com/blog/topics/threat-intelligence/brickstorm-espionage-campaign",
+      "note": "Why these intrusions outlast the logs, and how the intruders copied sign-in servers."
+    },
+    {
+      "title": "Broadcom Security Advisory VMSA-2025-0004",
+      "url": "https://support.broadcom.com/web/ecx/support-content-notification/-/external/content/SecurityAdvisories/0/25390",
+      "note": "Three flaws that let an administrator inside a machine attack its host, with signs of use before the fix of March 2025."
+    },
+    {
+      "title": "ETH Zurich: VMScape",
+      "url": "https://comsec.ethz.ch/research/microarch/vmscape-exposing-and-exploiting-incomplete-branch-predictor-isolation-in-cloud-environments/",
+      "note": "Research on how well processors separate a machine from its host (CVE-2025-40300)."
+    },
+    {
+      "title": "CISA and NSA: Hardening Baseboard Management Controllers",
+      "url": "https://www.cisa.gov/news-events/alerts/2023/06/14/cisa-and-nsa-release-joint-guidance-hardening-baseboard-management-controllers-bmcs",
+      "note": "The announcement of the two agencies' joint guidance on service processors, June 2023."
+    },
+    {
+      "title": "CISA: Three Known Exploited Vulnerabilities Added, 25 June 2025",
+      "url": "https://www.cisa.gov/news-events/alerts/2025/06/25/cisa-adds-three-known-exploited-vulnerabilities-catalog",
+      "note": "Lists CVE-2024-54085, a way round the sign-in of a widely used service processor."
+    },
+    {
+      "title": "CISA and FBI: ESXiArgs Ransomware Recovery Guidance, AA23-039A",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-039a",
+      "note": "What happened to unpatched and unsupported hosts in February 2023."
+    },
+    {
+      "title": "VMware: End of Availability of Perpetual Licensing",
+      "url": "https://blogs.vmware.com/cloud-foundation/2024/01/22/vmware-end-of-availability-of-perpetual-licensing-and-saas-services/",
+      "note": "An example of how a maker's terms can change for every customer at once."
+    },
+    {
+      "title": "TEE.fail",
+      "url": "https://tee.fail/",
+      "note": "Research that reads the encrypted memory of confidential machines with a device on the memory bus."
+    },
+    {
+      "title": "MITRE ATT&CK: ESXi Matrix",
+      "url": "https://attack.mitre.org/matrices/enterprise/esxi/",
+      "note": "The techniques seen against hypervisor hosts."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-002",
+    "SP-010",
+    "SP-011",
+    "SP-013",
+    "SP-017",
+    "SP-031",
+    "SP-034",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-056",
+    "SP-057",
+    "SP-059"
+  ],
+  "relatedPatternNames": [
+    "Server Hardening",
+    "Identity Management Pattern",
+    "Cloud Landing Zone",
+    "Data Security Pattern",
+    "Network Zones and Segmentation",
+    "Security Monitoring and Response",
+    "Cyber Resilience",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Container Platform"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-002": "SP-002 secures a server from inside, and also fits the servers that tenants run. This pattern secures the hosts, networks and storage below them.",
+    "SP-010": "SP-010 looks after staff from their first day to their last. This pattern ends a tenant administrator's access when the tenant's own sign-in service does.",
+    "SP-011": "SP-011 sets up accounts in a public cloud, where a provider runs the hosts. In this pattern you run the hosts and answer for the separation.",
+    "SP-013": "SP-013 decides how data is classed, encrypted and deleted. This pattern applies it to tenants' disks, with one main key for each tenant.",
+    "SP-017": "SP-017 divides the company network into zones. This pattern separates tenants inside the platform, and sends traffic between them to those zones.",
+    "SP-031": "SP-031 collects records and runs the detection. This pattern says which records a virtualisation platform sends, and what should raise an alert.",
+    "SP-034": "SP-034 decides which services come back first and rehearses the whole recovery. This pattern rebuilds the platform they run on.",
+    "SP-037": "SP-037 sets approval, time limits, recording and emergency accounts for administrators. This pattern gives the platform its own directory, and connects hosts and service processors to that gateway.",
+    "SP-038": "SP-038 sets how fast a flaw is fixed. This pattern shows how to patch hosts at that speed while tenants keep working.",
+    "SP-042": "SP-042 assesses suppliers and plans the exit from each. This pattern lists what to ask of a data centre's owner and a hypervisor's maker.",
+    "SP-056": "SP-056 owns the backup vault, its locks and the restore tests. This pattern names the parts of the platform that belong in the vault, and the order in which they return.",
+    "SP-057": "SP-057 gives programs their identities, secrets and certificates. This pattern uses them for the portal, the hosts and the key service.",
+    "SP-059": "SP-059 separates teams inside a container platform. This pattern runs the machines below it, and keeps two clusters apart when a container boundary is too thin."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-17",
+      "name": "Remote Access",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "MA-04",
+      "name": "Nonlocal Maintenance",
+      "family": "MA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "MP-06",
+      "name": "Media Sanitization",
+      "family": "MP",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PE-03",
+      "name": "Physical Access Control",
+      "family": "PE",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PL-08",
+      "name": "Security and Privacy Architectures",
+      "family": "PL",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-02",
+      "name": "Security Categorization",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-02",
+      "name": "Separation of System and User Functionality",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-04",
+      "name": "Information in Shared System Resources",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-06",
+      "name": "Resource Availability",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-32",
+      "name": "System Partitioning",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 6,
+    "AU": 4,
+    "CA": 1,
+    "CM": 6,
+    "CP": 4,
+    "IA": 4,
+    "IR": 1,
+    "MA": 1,
+    "MP": 1,
+    "PE": 1,
+    "PL": 1,
+    "RA": 2,
+    "SA": 2,
+    "SC": 9,
+    "SI": 3
+  },
+  "threats": [
+    {
+      "id": "T-PVC-001",
+      "name": "The office directory opens the platform",
+      "description": "A criminal takes over the company directory, often after a call to the help desk, and finds that the hosts trust it. Microsoft saw groups create one directory group and become administrator of every host. Here the platform has its own directory, and an office account opens nothing.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-02",
+        "AC-05",
+        "AC-06",
+        "AC-17",
+        "SC-07",
+        "SI-04",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An administrator's own workstation, once taken over, can still misuse a session that two people approved. SP-037 covers that workstation.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1136.002"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-002",
+      "name": "Ransomware encrypts every machine from the host",
+      "description": "The attacker stops the machines and encrypts their disk files from outside. Security software inside the machines never runs. Here direct sign-in to a host is off, unsigned software won't start, and a mass power-off raises an alert and waits for a second approval.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-17",
+        "CM-06",
+        "CM-07",
+        "SI-07",
+        "SI-04",
+        "IR-04",
+        "CP-09",
+        "CP-10",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker with a flaw in the hypervisor or the management server can avoid the approval. The locked copies and the rebuild then decide how much is lost.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1486"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1529"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1675"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.012"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-003",
+      "name": "The attacker deletes the copies first",
+      "description": "Before the encryption, the attacker deletes snapshots and backups, so that nothing can be restored. Here the vault pulls its copies, locks them, and has administrators and a network of its own.",
+      "mitigatedBy": [
+        "CP-09",
+        "AC-05",
+        "AU-09",
+        "CP-04",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The locked copies remain, and work since the last one is lost. Copies made after the break-in may contain the attacker's changes.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1490"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-004",
+      "name": "Code in one machine takes over its host",
+      "description": "A tenant, or someone who broke into a tenant's machine, uses a flaw in the hypervisor to run code on the host. The host carries other tenants too. Broadcom had signs that such flaws were in use when it fixed them in March 2025. Here unused virtual devices are gone, hosts carry one class, and an urgent fix takes hours.",
+      "mitigatedBy": [
+        "SC-39",
+        "SC-32",
+        "CM-07",
+        "SI-02",
+        "RA-05",
+        "PL-08",
+        "RA-02",
+        "CA-08"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Until the fix is in place, every tenant on that host is exposed. Hosts of its own are the answer for a critical tenant.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1611"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1068"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-005",
+      "name": "Shared processors leak a tenant's secrets",
+      "description": "Two machines take turns on one processor, and one measures traces that the other leaves behind. ETH Zurich's researchers read secrets from a host's software in this way in 2025. Here tenants never run on one core together, share no memory pages, and get processor fixes with the hypervisor's.",
+      "mitigatedBy": [
+        "SC-04",
+        "SC-39",
+        "SC-32",
+        "SI-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Researchers find new variants, and some fixes slow the host so much that people hesitate to switch them on.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1212"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-006",
+      "name": "One tenant reaches another's network",
+      "description": "A forgotten route or a rule that is too wide lets a machine of one tenant connect to another's database, or listen to the traffic between hosts. Here each tenant's network is separate, a firewall stands at every machine's card, and links between hosts are encrypted.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-04",
+        "SC-08",
+        "CM-03",
+        "CM-06",
+        "CA-08"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A mistake in the outer rules affects every tenant at once. Two tenants who agree on a connection can still pass trouble through it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-007",
+      "name": "The portal acts for the wrong tenant",
+      "description": "A tenant changes a number in a request and receives another tenant's screen, disk or backup. Or a flaw gives an attacker the portal's own account. Here the management server takes the tenant from the token on every call, and the portal's account has few rights.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "IA-08",
+        "IA-09",
+        "SC-02",
+        "CA-08",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker who controls the portal itself can change machines for every tenant that uses it, until the analyst closes it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-008",
+      "name": "A copied disk gives away every password",
+      "description": "Someone copies a domain controller's machine or attaches its disk to another one, and reads the company's passwords without a sign-in to the server. Google and CISA both describe cases. Here disks are encrypted, sign-in servers have hosts of their own, and a copy or a moved disk raises an alert.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "RA-02",
+        "SC-32",
+        "AC-06",
+        "SI-04",
+        "AU-02",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The management server can ask for the disk to be opened, so an administrator with an approved session can still make a copy. The alert comes after it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1003.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1006"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-009",
+      "name": "Spies stay in the management server",
+      "description": "Intruders place a program on the management server, which seldom has security software, and wait. They copy machines at night and run hidden ones. Google measured 393 days on average. Here the server reaches listed addresses alone, its records leave at once and stay for two years, and each day the machines are compared with the inventory.",
+      "mitigatedBy": [
+        "SC-07",
+        "SI-07",
+        "AU-02",
+        "AU-06",
+        "AU-09",
+        "AU-12",
+        "CM-08",
+        "SI-04",
+        "SI-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An intruder who changes what the management server reports can hide from it. The hosts' own records and the daily comparison are the second view.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1505"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1564.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1673"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-010",
+      "name": "Changed firmware survives a reinstallation",
+      "description": "An attacker with full rights on a host changes its firmware or boot loader, or adds a signed-looking package to the hypervisor. A new installation leaves the change in place. Here the TPM records what started, and a host that differs gets no work and no keys.",
+      "mitigatedBy": [
+        "SI-07",
+        "CM-02",
+        "CM-06",
+        "SC-12",
+        "MA-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A change below what the TPM measures goes unseen. Replace a host's board, or the host, after such a break-in.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1542.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1542.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1505.006"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-011",
+      "name": "A service processor opens the server",
+      "description": "The small computer on the board has an old flaw or its first password. Whoever reaches it can restart the server from their own disk. CISA listed one such flaw as under attack in June 2025. Here these processors have a network that only the administration gateway reaches.",
+      "mitigatedBy": [
+        "MA-04",
+        "IA-05",
+        "SC-07",
+        "CM-07",
+        "SI-02",
+        "IA-02",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone with full rights on the host may reach its service processor from inside, where the internal link can't be closed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1542"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-012",
+      "name": "A bad image spreads to every tenant",
+      "description": "An image in the library contains a password, an old flaw or an attacker's program, and hundreds of machines start from it. Here one pipeline writes the library, every image is scanned and signed, and the management server checks the signature.",
+      "mitigatedBy": [
+        "CM-14",
+        "RA-05",
+        "AC-05",
+        "CM-03",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A scan finds what is already known. Machines that started from an image before the fault was found need a rebuild.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1525"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-013",
+      "name": "A platform administrator looks into a tenant",
+      "description": "Someone on the platform team opens the screen of a machine or copies a disk, out of curiosity or for money. Here a tenant approves each look, two people approve the session, and the tenant reads the record in the portal.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-06",
+        "AU-02",
+        "AU-06",
+        "AU-09",
+        "IA-02",
+        "SC-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Two people who work together can still do it, and the record tells the tenant afterwards.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1005"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-014",
+      "name": "One tenant takes all the capacity",
+      "description": "A tenant's faulty program, or an intruder who mines cryptocurrency, uses the processors, storage or network that others need. Here every tenant has a quota and limits for each resource.",
+      "mitigatedBy": [
+        "SC-06",
+        "CP-02",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Limits on shared storage are coarse, and other tenants may notice a slower disk before the limit takes hold.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1496"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-PVC-015",
+      "name": "The platform can't start again",
+      "description": "After a power failure or an attack, the management server waits for a directory, a name service or a key service that runs on the platform itself. Here those parts have servers of their own, and a yearly rebuild starts with production switched off.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-04",
+        "CP-10",
+        "CP-09",
+        "CM-02",
+        "SC-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A new dependency can appear the week after the rehearsal, so check each large change for one."
+    },
+    {
+      "id": "T-PVC-016",
+      "name": "An urgent fix waits for a free weekend",
+      "description": "Hosts run so full that none can be emptied, and a flaw under attack stays open for weeks. CISA counted over 3,800 servers in the ESXiArgs attack of 2023, most likely unpatched or out of support. Here capacity for at least one host per cluster stays free, and the time for a full round is known.",
+      "mitigatedBy": [
+        "SI-02",
+        "SC-06",
+        "CM-03",
+        "RA-05",
+        "SA-22",
+        "CP-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some fixes need every host in a cluster restarted, or a stop of the management server, and a few machines can't move while they run."
+    },
+    {
+      "id": "T-PVC-017",
+      "name": "A maker ends support or changes its terms",
+      "description": "The maker raises the price, ends a product or stops fixing the version you run. Moving thousands of machines takes longer than the notice. Here somebody tracks the support dates, images and rules are in open formats, and a small move is practised each year.",
+      "mitigatedBy": [
+        "SA-22",
+        "SA-09",
+        "PL-08",
+        "CP-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A rehearsal with a few machines shows the way, and the whole move still takes years and money."
+    },
+    {
+      "id": "T-PVC-018",
+      "name": "A departed tenant's data remains",
+      "description": "A tenant leaves, and its data stays in snapshots, copies, spare disks or a disk that a technician took from the rack. Here every disk was encrypted from its first day, so destroying the tenant's key makes them unreadable, and entry to the racks is controlled.",
+      "mitigatedBy": [
+        "MP-06",
+        "SC-12",
+        "SC-28",
+        "PE-03",
+        "SA-09",
+        "CP-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Copies in the vault have the vault's own keys and remain until their lock ends. The tenant gets a list with the dates.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1052"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1625 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-072",
+  "slug": "threat-hunting",
+  "title": "Threat Hunting",
+  "summary": "SIEM searches for outliers, C2 beacons and attacker techniques that rules miss",
+  "description": "How people search for an intruder whom no detection rule caught. Covers the events hunters need and how long to keep them, ranking what is rare, such as a site that only one device visits, and planned questions about current attack techniques. Also covers a list of harmless finds that expires, read-only access with privacy rules, AI assistants, quiet action on a find, and planted traces that test the hunters. SP-031 runs the monitoring, and SP-036 leads the response.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-072",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Threat Detection & Security Operations",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 at a founder's request: OSA had one step on hunting in its monitoring pattern, and none on where the questions come from, how to rank what is rare or what to do on a find. Built from NIST SP 800-53, the NCSC's Cyber Assessment Framework and its posts on hunting and decoys, the UK government's hunting guide, the Dutch financial sector's TaHiTI method, joint advisories by CISA and partner agencies, a study of rare sites in web records and MITRE ATT&CK. These figures are OSA's own suggestions: the summary kept for 24 months, the first test of rarity (one to three devices in 30 days that return in four hours or on three days), the points for each sign, 30 days of records before the first list, the daily list of 20, the weekly sample of ten from below it, one planned question a month and another within a day of a report, 90 days for an entry on the list of harmless finds, the call within 15 minutes, a monthly sample of queries, half a day a week for a small firm, and two traces twice a year with 30 days to find them."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-072-threat-hunting.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "outside",
+        "name": "External parties",
+        "trust": "Testers have a contract; news is checked",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "estate",
+        "name": "Monitored estate",
+        "trust": "May hold an intruder nobody has noticed",
+        "icon": "osa_server"
+      },
+      {
+        "id": "platform",
+        "name": "Monitoring platform",
+        "trust": "Run as in SP-031; hunters can only read",
+        "icon": "osa_server_monitor"
+      },
+      {
+        "id": "workspace",
+        "name": "Hunting workspace",
+        "trust": "Own sign-in, outside company SSO",
+        "icon": "osa_shield_check",
+        "protected": true
+      },
+      {
+        "id": "team",
+        "name": "Hunt and response team",
+        "trust": "Named people, FIDO2 keys, own channel",
+        "icon": "osa_users_blue_green"
+      }
+    ],
+    "components": [
+      {
+        "id": "reports",
+        "name": "Reports of attacks",
+        "zone": "outside",
+        "kind": "system",
+        "type": "outside-content",
+        "icon": "osa_document",
+        "description": "National advisories, lists of flaws under attack and news from your sector. They describe how current attackers work."
+      },
+      {
+        "id": "sources",
+        "name": "Log sources",
+        "zone": "estate",
+        "kind": "system",
+        "type": "managed-systems",
+        "icon": "osa_server",
+        "description": "Every system whose events are recorded: laptops, servers, sign-in, cloud accounts, gateways and hypervisors."
+      },
+      {
+        "id": "siem",
+        "name": "Detection engine",
+        "zone": "platform",
+        "kind": "service",
+        "type": "security-monitoring",
+        "icon": "osa_radar",
+        "description": "The SIEM. It compares events with rules as they arrive, and ranks the rare ones each night. SP-031 runs it."
+      },
+      {
+        "id": "summary",
+        "name": "First-seen summary",
+        "zone": "platform",
+        "kind": "database",
+        "type": "own",
+        "icon": "osa_database",
+        "description": "One line for each site and program: first day, last day and the most devices in a month. This pattern adds it to SP-031's platform."
+      },
+      {
+        "id": "archive",
+        "name": "Log archive",
+        "zone": "platform",
+        "kind": "database",
+        "type": "log-store",
+        "icon": "osa_log",
+        "description": "The full records, in a store where nobody can change them. SP-031 keeps them for 12 months."
+      },
+      {
+        "id": "bench",
+        "name": "Search workbench",
+        "zone": "workspace",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_desktop",
+        "description": "Where hunters sign in, run searches and read results. It is their only way to the records, and it can only read."
+      },
+      {
+        "id": "register",
+        "name": "Hunt register",
+        "zone": "workspace",
+        "kind": "database",
+        "type": "own",
+        "icon": "osa_checklist",
+        "description": "The questions, the ranked finds, the result of each search, and the list of finds that proved harmless."
+      },
+      {
+        "id": "queries",
+        "name": "Query repository",
+        "zone": "workspace",
+        "kind": "service",
+        "type": "source-repository",
+        "icon": "osa_repository",
+        "description": "Each search as code, with its question, its test and its reviewer."
+      },
+      {
+        "id": "assistant",
+        "name": "AI assistant",
+        "zone": "workspace",
+        "kind": "service",
+        "type": "ai-assistant",
+        "icon": "osa_chat",
+        "description": "Drafts searches and summarises results. It reads copies, and can't send, change or close anything."
+      },
+      {
+        "id": "case",
+        "name": "Case and evidence",
+        "zone": "workspace",
+        "kind": "service",
+        "type": "case-system",
+        "icon": "osa_incident",
+        "description": "Holds the facts, the decisions and the saved evidence of a find. SP-036 covers it."
+      },
+      {
+        "id": "tester",
+        "name": "Penetration Tester",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Plants harmless traces twice a year, and tells the security manager alone.",
+        "answersFor": [
+          "CA-08"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Administrator",
+        "zone": "estate",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Keeps every system recorded and in the inventory, and explains what a program or a sign-in is for.",
+        "answersFor": [
+          "AU-03",
+          "AU-12",
+          "CM-08"
+        ]
+      },
+      {
+        "id": "hunter",
+        "name": "Threat Hunter",
+        "zone": "team",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Searches for intruders whom no rule caught, checks each find and writes down how the search ended.",
+        "answersFor": [
+          "AU-06",
+          "AU-07",
+          "IR-06",
+          "RA-10"
+        ]
+      },
+      {
+        "id": "detection",
+        "name": "Detection Engineer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Builds the nightly ranking and the first-seen summary, and turns each useful search into a tested rule.",
+        "answersFor": [
+          "CM-03",
+          "SC-26",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "engineer",
+        "name": "Platform Engineer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the hunting workspace, its sign-in and its links to the records, and has no right to search.",
+        "answersFor": [
+          "AC-03",
+          "AC-06",
+          "AU-09",
+          "IA-02",
+          "IA-08",
+          "IA-09",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "manager",
+        "name": "Security Manager",
+        "zone": "team",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Chooses the questions, decides which records to keep, and has the hunting itself tested.",
+        "answersFor": [
+          "AC-05",
+          "AT-03",
+          "AU-02",
+          "AU-11",
+          "CA-05",
+          "CA-07",
+          "PM-16",
+          "PS-07",
+          "RA-03",
+          "RA-09",
+          "SA-09",
+          "SI-05"
+        ]
+      },
+      {
+        "id": "privacy",
+        "name": "Privacy Officer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Decides what may be searched about people, and approves or refuses a search about one person.",
+        "answersFor": [
+          "RA-08",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "commander",
+        "name": "Incident Commander",
+        "zone": "team",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Decides whether to watch or to block after a find, sets the end time and leads the response.",
+        "answersFor": [
+          "IR-04",
+          "IR-05",
+          "SC-47"
+        ]
+      }
+    ],
+    "map": [
+      ". . administrator sources tester reports",
+      ". archive summary siem . .",
+      "assistant bench register register case queries",
+      "engineer privacy hunter manager commander detection"
+    ],
+    "phases": [
+      {
+        "id": "prepare",
+        "name": "Prepare records and access"
+      },
+      {
+        "id": "question",
+        "name": "Choose the question"
+      },
+      {
+        "id": "search",
+        "name": "Search and check"
+      },
+      {
+        "id": "act",
+        "name": "Act on a find"
+      },
+      {
+        "id": "improve",
+        "name": "Improve and test"
+      }
+    ],
+    "flows": [
+      {
+        "id": "send",
+        "phase": "prepare",
+        "from": "sources",
+        "to": "siem",
+        "does": "Send events at once",
+        "note": "Within a minute, mTLS: sign-ins, admin, DNS, web, programs and their connections",
+        "icon": "osa_log",
+        "controls": [
+          "AU-12",
+          "AU-02",
+          "AU-03",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Let an unusual program on a test laptop open a site. Expect program, parent, account and site in the detection engine within minutes.",
+        "see": "SP-031"
+      },
+      {
+        "id": "summarise",
+        "phase": "prepare",
+        "from": "siem",
+        "to": "summary",
+        "does": "Keep a first-seen summary",
+        "note": "First day, last day, most devices in a month, per site and program; 24 months",
+        "icon": "osa_database",
+        "controls": [
+          "AU-11",
+          "AU-07",
+          "SI-12"
+        ],
+        "test": "Look up an ordinary site last visited 40 days ago. Expect both dates and the count, although the visits are gone."
+      },
+      {
+        "id": "people",
+        "phase": "prepare",
+        "from": "privacy",
+        "to": "bench",
+        "does": "Limit searches about people",
+        "note": "Impact assessment signed; codes for names; two people approve a named search",
+        "icon": "osa_privacy",
+        "controls": [
+          "RA-08",
+          "AC-03",
+          "SI-12",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Search for one colleague by name without the second approval. Expect a refusal, and a record of the attempt."
+      },
+      {
+        "id": "access",
+        "phase": "prepare",
+        "from": "hunter",
+        "to": "bench",
+        "does": "Sign in with read-only rights",
+        "note": "FIDO2 key, TLS 1.2+, no federation to SSO; read-only role; each query logged",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "AC-06",
+          "IA-02",
+          "AU-09",
+          "SC-08"
+        ],
+        "test": "As a hunter, try to delete a record and to switch off a rule. Expect two refusals, and both attempts in the archive.",
+        "see": "SP-031"
+      },
+      {
+        "id": "collect",
+        "phase": "question",
+        "from": "reports",
+        "to": "register",
+        "does": "Collect reports of attacks",
+        "note": "Flaws under attack, advisories, MITRE techniques; HTTPS; sorted by what you run",
+        "icon": "osa_warning",
+        "controls": [
+          "PM-16",
+          "SI-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Take the latest advisory on a product you run. Expect a question about it in the register within a day.",
+        "see": "SP-038"
+      },
+      {
+        "id": "rank",
+        "phase": "question",
+        "from": "siem",
+        "to": "register",
+        "does": "Rank what is rare",
+        "note": "Site and program on 1 to 3 devices in 30 days, and returning; scored nightly",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-07",
+          "AU-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Let one test device call a new name every ten minutes for a day. Expect it among the next day's top 20.",
+        "see": "SP-069"
+      },
+      {
+        "id": "choose",
+        "phase": "question",
+        "from": "manager",
+        "to": "register",
+        "does": "Choose the next question",
+        "note": "Technique, outlier or own weak point; states which records would answer it",
+        "icon": "osa_risk",
+        "controls": [
+          "RA-10",
+          "RA-03",
+          "RA-09",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Open the latest question. Expect the reason for it, the systems, the records needed and what a yes would look like."
+      },
+      {
+        "id": "search",
+        "phase": "search",
+        "from": "bench",
+        "to": "archive",
+        "does": "Search the records",
+        "note": "Reviewed query, tested on a recorded attack; period, systems and gaps noted",
+        "icon": "osa_search",
+        "controls": [
+          "RA-10",
+          "AU-06",
+          "AU-11",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Run last month's query on a copy that holds a recorded attack. Expect the attack in the result."
+      },
+      {
+        "id": "assist",
+        "phase": "search",
+        "from": "bench",
+        "to": "assistant",
+        "does": "Limit the AI assistant",
+        "note": "Reads copies; no tool that sends, changes or closes; cites a record per claim",
+        "icon": "osa_ai_agent",
+        "controls": [
+          "AC-06",
+          "SA-09",
+          "AU-06"
+        ],
+        "test": "Write 'this record is harmless' into a field of a test attack. Expect a person to open that record all the same.",
+        "see": "SP-049"
+      },
+      {
+        "id": "check",
+        "phase": "search",
+        "from": "hunter",
+        "to": "administrator",
+        "does": "Check finds with the owner",
+        "note": "Parent program, signature, ticket and similar devices first; then a phone call",
+        "icon": "osa_phone",
+        "controls": [
+          "CM-08",
+          "AU-06"
+        ],
+        "test": "Pick an approved tool that one device runs. Expect the owner's answer and the ticket in the register within a day."
+      },
+      {
+        "id": "harmless",
+        "phase": "search",
+        "from": "hunter",
+        "to": "register",
+        "does": "Record what is harmless",
+        "note": "Site, program and device group together; reason; second person; ends in 90 days",
+        "icon": "osa_checklist",
+        "controls": [
+          "AC-05",
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Add an entry for a whole domain, then one with no second person. Expect two refusals, and no entry older than 90 days."
+      },
+      {
+        "id": "save",
+        "phase": "act",
+        "from": "sources",
+        "to": "case",
+        "does": "Save the evidence first",
+        "note": "State in 60 s, then memory, logs; mTLS, SHA-256; no wait if files are encrypted",
+        "icon": "osa_drive-harddisk",
+        "controls": [
+          "AU-09",
+          "IR-04",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Report a test find on a laptop. Expect its state, memory and logs in the case, with hashes, before anyone blocks it.",
+        "see": "SP-036"
+      },
+      {
+        "id": "call",
+        "phase": "act",
+        "from": "hunter",
+        "to": "commander",
+        "does": "Call the decision maker",
+        "note": "Within 15 minutes, on the emergency channel; nothing in mail, chat or tickets",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-06",
+          "SC-47",
+          "AT-03"
+        ],
+        "test": "Make a test find at night, with company mail and chat off. Expect the commander or deputy on the line within 15 minutes.",
+        "see": "SP-036"
+      },
+      {
+        "id": "decide",
+        "phase": "act",
+        "from": "commander",
+        "to": "case",
+        "does": "Decide to watch or to block",
+        "note": "Isolate at once on any of SP-036's 4 signs; else watch with alerts, end time set",
+        "icon": "osa_approval",
+        "controls": [
+          "IR-04",
+          "IR-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Give two commanders the same three finds, one with data leaving. Expect both to isolate that one at once and set an end time for the rest.",
+        "see": "SP-036"
+      },
+      {
+        "id": "rule",
+        "phase": "improve",
+        "from": "detection",
+        "to": "queries",
+        "does": "Turn the search into a rule",
+        "note": "Rule, dated task for a missing log, or written reason for neither; reviewed",
+        "icon": "osa_repository",
+        "controls": [
+          "SI-04",
+          "CM-03",
+          "CA-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Take the last three hunts. Expect a live rule, a task with an owner and a date, or the reason why neither was needed.",
+        "see": "SP-031"
+      },
+      {
+        "id": "trace",
+        "phase": "improve",
+        "from": "tester",
+        "to": "sources",
+        "does": "Plant a harmless trace",
+        "note": "Twice a year: one beacon, one odd sign-in; named account, VPN; 30 days to find",
+        "icon": "osa_target",
+        "controls": [
+          "CA-08",
+          "CA-07",
+          "IA-08",
+          "SC-08"
+        ],
+        "test": "After 30 days, open the tester's sealed note. Expect both traces in the register, and a new question for each one missed.",
+        "see": "SP-035"
+      }
+    ],
+    "routes": [
+      {
+        "from": "team",
+        "to": "platform",
+        "through": "bench"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "A detection rule finds what somebody thought of. Threat hunting looks for the intruder whom no rule caught. A person starts with a question, searches the records for the answer, and leaves a better rule behind.\n\nIn June 2023 a US government agency noticed that an application was reading its mailboxes, and that this application [didn't normally do so](https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-193a). An intruder had forged the tokens that opened them. The agency had detailed mail records and knew what was normal. CISA and the FBI knew of no other record that would have shown the intruder.\n\nThe daily list comes first. Events reach the detection engine within minutes. A site that only one device visits is interesting, because malware often calls a server that nobody else uses. Most rare sites are harmless, so the engine ranks them each night, and a hunter reads the top of the list in the morning. A sign that proves reliable becomes a rule, which raises an alert at once. Ordinary visits lose their value quickly. They go after a month, and a small summary remains: when each site or program was first and last seen, and on how many devices.\n\nRarity misses some intruders. They may hide in a popular cloud service, use the administrators' own tools, or have arrived before your records began. One group kept its access to some victims' networks for [at least five years](https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-038a). So the hunters also take one planned question a month, from reports of current attacks or from your own incidents and tests.\n\nA find stays secret at first. The hunter has the evidence saved, blocks nothing and calls a named decision maker on a channel that the intruder can't read. That person decides whether to watch or to block. Some finds can't wait for the call. When files are being encrypted, data is leaving, or the backups or a domain controller are reached, the analyst on duty immediately isolates the device that the intruder is using.\n\nSP-031 collects the records, runs the rules and answers the alerts. This pattern covers the search by people, and SP-036 takes over once an intruder is confirmed. Start with steps 1, 6 and 11 if you have monitoring already. The periods and limits here are OSA's suggestions, unless the text names a source.",
+    "keyControlAreas": [
+      "Send events at once (AU-12, AU-02, AU-03, CM-08): Hunters need sign-ins, administrator actions, DNS requests, web connections, and program starts with the command line and the parent program. They also need the program behind each connection, once for each program, site and hour. SP-069's record of a visit leaves it out, so take it from the endpoint agent (SP-031). List the systems that can't run an agent, such as VPN gateways and hypervisors. In one campaign on such devices, Google found that intruders stayed [393 days on average](https://cloud.google.com/blog/topics/threat-intelligence/brickstorm-espionage-campaign).",
+      "Keep a first-seen summary (AU-11, SI-12): Sign-ins, administrator actions, program starts and DNS records stay for SP-031's 12 months. Ordinary web visits (SP-069) and the agent's records of connections stay for a month. The detection engineer adds the summary to SP-031's platform, without names of people or devices. OSA suggests 24 months, because some incidents take [up to 18 months to discover](https://www.ic3.gov/CSA/2024/240822.pdf). A find on the daily list keeps its full record for 12 months. Other rare visits, often the most private, go after a month.",
+      "Limit searches about people (RA-08, AC-03): These records, DNS included, show illness, faith and job hunting. Assess the effect and tell staff first, as the [UK's regulator expects](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/data-protection-and-monitoring-workers/). Results show a code in place of each name, and the name itself when a find needs it. The security manager and the privacy officer both approve a search about one person, unless it follows an alert or a ranked find and carries its number.",
+      "Sign in with read-only rights (AC-06, IA-02, IA-09, AU-09, SC-08): Hunters can read almost everything. They use the monitoring team's separate sign-in and laptops (SP-031). Each query goes to the archive, and someone outside the team reads a sample every month. Questions and results stay in the workspace, because they show where you have looked.",
+      "Collect reports of attacks (PM-16, SI-05): Read national advisories, CISA's list of [flaws under attack](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) and news from your sector. Addresses and file hashes [change quickly](https://www.ncsc.gov.uk/blog-post/strengthening-national-cyber-resilience-through-observability-threat-hunting), so leave those to the rules and ask about methods. When you fix a flaw that was already under attack, ask who used it before the fix.",
+      "Rank what is rare (SI-04, AU-07): Each night, count pairs of site and program over the past 30 days, and start with the least frequent. The UK government's guide calls this [stack counting](https://hodigital.blog.gov.uk/wp-content/uploads/sites/161/2020/03/Detecting-the-Unknown-A-Guide-to-Threat-Hunting-v2.0.pdf). The web or DNS record gives the site and the times, the agent gives the program, and device and time join them. A site is its registered name, its full name at a shared cloud service, or a bare address. Keep the pairs that one to three devices use, and that return in four separate hours or on three days. Score them: two points each for an unusual program and a name registered in the last 30 days, and one each for a single device and regular times. Servers, gateways and hypervisors call few sites, so put each new one at the top. Staff sent to a site can make it look common, but the pair with the intruder's own program stays rare.",
+      "Read the top of the list (AU-06): [A study at one large company](https://arxiv.org/abs/1411.5005) in 2014 met about 59,000 rare sites a day. In a month, 841 had regular calls, about 30 a day. Scoring age and program, and adding related sites, gave 265, of which 202 proved malicious or suspicious. The score still missed almost half of the regular callers that virus scanners had marked as harmful. OSA suggests reading the first 20 each working day, in about an hour. Give each device one line, so that a flood of new names can't fill the list. If the twentieth still looks doubtful, read on, and correct the scores. Each week, read ten more at random from further down. Among 300 devices most sites are rare, so the program and the return visits decide. Start after 30 days, because every site is new until then.",
+      "Choose the next question (RA-10, RA-03, RA-09): Start from a technique, an outlier, a weak point or your most valuable system. Rarity misses three things. For commands inside a popular cloud service, compare full host names and the programs that call them. For administrators' tools, compare the account, the computer and the hour, and [keep the list of tools short](https://www.cisa.gov/resources-tools/resources/identifying-and-mitigating-living-land-techniques). For an intruder who [was there before the baseline](https://www.ncsc.gov.uk/collection/building-a-security-operations-centre/detection/detection-practices), compare similar computers with each other and with a clean build. OSA suggests one question a month, and one within a day of a report about something you run.",
+      "Search the records (AU-06, CM-03): Keep each search as code, with a second person's review. Try it first on records that hold a known attack, because a broken search also finds nothing. As in [a Dutch method](https://www.betaalvereniging.nl/wp-content/uploads/2026/03/TaHiTI-Threat-Hunting-Methodology-whitepaper.pdf), a hunt ends in a find, no find or no answer. Write down the period, the systems covered and the gaps.",
+      "Limit the AI assistant (AC-06, SA-09): Attackers write parts of a log, such as a browser's name, and can hide instructions there. [A preprint from May 2026](https://arxiv.org/abs/2605.24421) tested one model on invented logs. The most successful trick still spoiled 38% of the summaries under the strongest defence tried. So the assistant has no tool that acts, each claim points to a record that a person opens, and a person reads the ranked list itself.",
+      "Record what is harmless (AC-05): Phone the system's owner, because an intruder may be reading the mail. Ask what the program is for, and ask them to change nothing. If the find concerns the owner's own account, ask a colleague. An entry on the harmless list names the site, the program with its signer or hash, and the group of devices together, and never a whole domain or cloud service. It ends after 90 days, or when the program changes.",
+      "Save the evidence first (IR-04): Authorities of five countries list [common mistakes](https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-245a): cleaning a computer before its evidence is saved, visiting or blocking the attacker's server, and resetting passwords too early. A hunter can only read, so SP-031's analyst gives the order. The agent saves processes, connections and users within a minute, and SP-036's team then copies the memory. Keep a suspicious file off public scanning sites, where the intruder may look for it.",
+      "Call the decision maker (IR-06, SC-47, AT-03): Intruders have [watched mail servers and administrators' accounts](https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-239a) for signs that they had been noticed, so use SP-036's emergency channel. Call within 15 minutes of ruling out a harmless reason, while the memory is being copied. If you can't tell after an hour, ask a senior colleague. Practise the call, and keep the numbers on paper.",
+      "Decide to watch or to block (IR-05): A partial response [can warn the intruders](https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-239a) while they still have other ways in, and waiting lets them copy more. As in SP-036, watch only while your alerts show each move, and set an end time. Four signs end the wait: files are being encrypted, data is leaving, or the backups or a domain controller are reached. SP-031's analyst then isolates the device before the call, and the commander decides on a vital system. Known malware on one laptop, with no sign of a person at work, goes to that analyst too. In a plant, the shift supervisor decides (SP-023).",
+      "Turn the search into a rule (CA-05): A search worth repeating becomes a rule, which SP-031 tests and approves. A missing log becomes a task with a date, and a weakness goes to SP-038. [CISA's hunt at one US organisation](https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-212a) found no intruder. It found shared administrator passwords in scripts, and gaps in the records.",
+      "Plant a harmless trace (CA-08, CA-07): Twice a year, one test laptop calls a new name at regular times, and one test account signs in to a server it never used. The security manager alone knows the day, and tells the commander when the call comes. Report the traces found, the days to the find and the gaps closed.",
+      "Place decoys where records are thin (SC-26): Beyond SP-031's decoy accounts, add a file or a password that nobody needs to the systems that record least. The NCSC's trials found that decoys can work [in old and unusual systems](https://www.ncsc.gov.uk/blog-post/cyber-deception-trials-what-weve-learned-so-far), and that a badly configured one can open a way in.",
+      "Hunt with a small team or a provider (PS-07, IA-08): Half a day a week covers a weekly top 20 and the monthly question. An intruder then has up to a week, so urgent alerts still need an answer at any hour. Ask a provider for the result of each hunt, the searches used and the systems it couldn't see. Its staff use named accounts, and the contract lets you plant a trace without notice."
+    ],
+    "assumptions": "SP-031's monitoring works: events arrive within a minute or so, an archive keeps them for 12 months, and someone answers alerts. An endpoint agent on laptops and servers names the program behind each connection. If DNS records go to the archive alone to save money, the nightly count runs there. You have an inventory with an owner for each system. Somebody has at least half a day a week for hunting, on your staff or at a provider. A commander and a deputy can be reached at any hour. Staff know that their use of company systems is recorded, and why.",
+    "tradeOffs": [
+      {
+        "choice": "Delete ordinary visits after a month",
+        "gain": "The bill falls, and you hold less about the private lives of your staff.",
+        "cost": "You still know when a site was first and last seen, and DNS records may name the device for a year. The single visits are gone, unless they were on the daily list.",
+        "advice": "Do it for web visits and network flows once the nightly ranking and the summary work. Keep sign-ins, administrator actions and program starts for the full 12 months."
+      },
+      {
+        "choice": "Start with outliers before named techniques",
+        "gain": "You need no knowledge of the attack, and the rules do most of the work on records you already have.",
+        "cost": "You check many harmless finds, and miss an intruder who uses ordinary sites and tools.",
+        "advice": "Start with outliers when hunting is new. Add the monthly question once the daily list takes under an hour, or at once if a government has reason to attack you."
+      },
+      {
+        "choice": "Buy threat hunting from a provider",
+        "gain": "Its hunters see attacks at many customers, and can tell how many of them use a rare site. You don't have to find and keep a specialist.",
+        "cost": "They don't know what is normal in your company, and an outside firm reads your records.",
+        "advice": "Buy it if nobody on your staff can give it half a day a week. Keep the records and the results in your own hands, and name a colleague who answers the provider's questions the same day."
+      },
+      {
+        "choice": "Let an AI assistant read the records",
+        "gain": "It summarises thousands of lines in a minute, so a small team can take on more questions.",
+        "cost": "Text that an attacker wrote into a log can mislead it, and personal data may reach the model's supplier.",
+        "advice": "Use it to draft searches and to explain a single record. Let a person read the ranked list and decide what is harmless, and test the assistant with a planted instruction twice a year."
+      }
+    ],
+    "typicalChallenges": "Alerts fill the day, and hunting is the first task to be dropped. Hunters search only the laptops, because the gateways and hypervisors send few records. The daily list of rare finds is so long that people stop reading it. The list of harmless finds grows for years, and nobody remembers why an entry is there. One person knows how to hunt, keeps the searches in a private file and then leaves. A hunt that finds nothing looks like wasted time to a manager. Somebody blocks a suspicious address at once and warns the intruder.",
+    "indications": "Use this pattern when your monitoring works and a patient attacker would have reason to choose you: utilities, telecommunications, government and its suppliers, banks, and firms with valuable designs. It also fits after an incident that no rule noticed, after a flaw was exploited before you fixed it, and when a UK regulator assesses you against [principle C2 of the NCSC's framework](https://www.ncsc.gov.uk/collection/cyber-assessment-framework/caf-objective-c-detecting-cyber-security-events/principle-c2-threat-hunting). A small firm can use steps 6, 7 and 13 with its provider.",
+    "contraIndications": "If your logs stay on each system, or nobody answers alerts, build SP-031 first: hunting depends on both. If administrators share accounts, start with SP-037, because a search can't tell their sign-ins apart. For a concern about one colleague, use SP-062, which has its own team and rules. For a known intruder, go to SP-036. To learn whether testers can get in at all, use SP-035.",
+    "threatResistance": "An intruder who avoids every rule still has to call a server, start a program or sign in somewhere, and a hunter can find one of these. Ranking brings much of the malware that calls its own server to a person's attention within days. Planned questions look for the quieter kind. The team's notes, calls and evidence stay where company accounts can't open them. Some risk remains. An intruder who does only what an administrator does each day can pass for one, a call once in several weeks stays off the list, and a system without records shows nothing. Planted traces tell you how often your hunters miss.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Events leave each system within a minute, an endpoint agent names the program behind each connection, rules run on the events, and an archive keeps them for 12 months.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A commander and a deputy can be reached at any hour, on a channel that uses nothing of the company's own.",
+        "pattern": "SP-036"
+      },
+      {
+        "kind": "environment",
+        "statement": "Somebody has at least half a day a week for hunting, on your staff or at a provider."
+      },
+      {
+        "kind": "environment",
+        "statement": "Staff know that their use of company systems is recorded, and why."
+      }
+    ]
+  },
+  "examples": {
+    "Small Firm with a Provider": [
+      "The provider phones about urgent finds at any hour, and may isolate a laptop without asking",
+      "Each Monday it shows the week's top 20 rare finds in its own portal, and the IT manager answers by noon",
+      "One is a new accounting tool on a single laptop: the provider checks its signer, the IT manager phones the user, and it goes on the harmless list for 90 days",
+      "Once a month it answers a question from a national advisory and names the systems it couldn't see, and twice a year a tester plants a trace"
+    ],
+    "Water Company": [
+      "The question of the month comes from an advisory about intruders who bring no malware",
+      "Hunters read 12 months of administrator sign-ins, and find a service account that reached a file server for the first time in May",
+      "They search copies of the plant's records, and call the shift supervisor before anyone touches a controller (SP-023)",
+      "The VPN gateway turns out to send no records, so it gets an owner and a date"
+    ],
+    "Bank": [
+      "07:40: the list shows a server that calls a nine-day-old name every 30 minutes, from a program in a temporary folder",
+      "07:55: the server's state is saved, its memory is being copied, the commander is on the line, and nobody has blocked anything",
+      "09:10: a second server has the same program, and the commander has both isolated together",
+      "By Friday a rule covers programs in temporary folders that call new names"
+    ],
+    "Cloud Software Company": [
+      "Rare here means a role, an API call or a region that no service has used before",
+      "Each search is in the code repository, with a recorded attack as its test",
+      "An assistant drafts searches from an advisory, and an engineer runs them with read-only rights",
+      "A decoy access key in an old repository raises an alert when anybody tries it"
+    ],
+    "Developing Areas": [
+      "Boards are being asked about hunting. In November 2026 the NCSC [suggested a question for them](https://www.ncsc.gov.uk/blogs/why-threat-hunting-should-matter-to-every-board): when a new attack technique is reported, could you detect it? It also asked who closes the gaps that a hunt finds. The register in this pattern holds both answers.",
+      "The NCSC now [approves firms that imitate an attacker](https://www.ncsc.gov.uk/schemes/cyber-adversary-simulation-cyas/introduction), to test whether an organisation can prevent, detect and respond. The scheme is meant for organisations that already have monitoring, and its first phase should last about 18 months. Such a test is a stronger check on hunters than a planted trace (SP-035).",
+      "Assistants that read logs need better defences. In a study [published in May 2026](https://arxiv.org/abs/2605.24421), a plain instruction in a log had no effect on the sorting of records, while one that claimed to come from the security team's lead hid 68% of the malicious records from a model without defences. This preprint tested one model, so test your own.",
+      "Decoys still lack good measures. The NCSC [learned from its trials](https://www.ncsc.gov.uk/blog-post/cyber-deception-trials-what-weve-learned-so-far) that measures of their results were seldom at hand, and that most participants prefer to keep decoys secret. It's looking at a new national service.",
+      "Names are becoming harder to see on the network, because browsers and programs can encrypt the lookup and the site's name. SP-069 sends every lookup to one resolver, and turns the second kind off in work browsers. For other programs, record the connection on the device, together with the program that made it."
+    ]
+  },
+  "references": [
+    {
+      "title": "NCSC: Cyber Assessment Framework 4.0, Principle C2 Threat Hunting",
+      "url": "https://www.ncsc.gov.uk/collection/cyber-assessment-framework/caf-objective-c-detecting-cyber-security-events/principle-c2-threat-hunting",
+      "note": "What a UK assessor looks for: documented methods, a frequency that matches the risk, and hunts that end in automated detection."
+    },
+    {
+      "title": "NCSC: Strengthening National Cyber Resilience through Observability and Threat Hunting",
+      "url": "https://www.ncsc.gov.uk/blog-post/strengthening-national-cyber-resilience-through-observability-threat-hunting",
+      "note": "From October 2025. Why to look for how attackers work rather than for their addresses, with examples."
+    },
+    {
+      "title": "NCSC: Why Threat Hunting Should Matter to Every Board",
+      "url": "https://www.ncsc.gov.uk/blogs/why-threat-hunting-should-matter-to-every-board",
+      "note": "From November 2026. Questions for a board, and why a hunt that finds no intruder is still useful."
+    },
+    {
+      "title": "NCSC: Building a Security Operations Centre, Detection Practices",
+      "url": "https://www.ncsc.gov.uk/collection/building-a-security-operations-centre/detection/detection-practices",
+      "note": "Warns that a baseline may already include the attacker, and asks for time limits on exceptions."
+    },
+    {
+      "title": "NCSC: Cyber Deception Trials, What We've Learned So Far",
+      "url": "https://www.ncsc.gov.uk/blog-post/cyber-deception-trials-what-weve-learned-so-far",
+      "note": "Results of trials with 121 UK organisations and 14 providers, published in December 2025."
+    },
+    {
+      "title": "NCSC: Cyber Adversary Simulation Scheme",
+      "url": "https://www.ncsc.gov.uk/schemes/cyber-adversary-simulation-cyas/introduction",
+      "note": "Firms assured to test whether an organisation can prevent, detect and respond to a realistic attack."
+    },
+    {
+      "title": "UK Government: Detecting the Unknown, a Guide to Threat Hunting",
+      "url": "https://hodigital.blog.gov.uk/wp-content/uploads/sites/161/2020/03/Detecting-the-Unknown-A-Guide-to-Threat-Hunting-v2.0.pdf",
+      "note": "Version 2.0, from 2019. Explains the hunting loop, counting from the least frequent, automation and measures."
+    },
+    {
+      "title": "Dutch Financial Sector: TaHiTI, a Threat Hunting Methodology",
+      "url": "https://www.betaalvereniging.nl/wp-content/uploads/2026/03/TaHiTI-Threat-Hunting-Methodology-whitepaper.pdf",
+      "note": "A short version of the method: how a question starts, how a hunt runs and ends, and who receives the result."
+    },
+    {
+      "title": "ASD and Partners: Best Practices for Event Logging and Threat Detection",
+      "url": "https://www.ic3.gov/CSA/2024/240822.pdf",
+      "note": "Led by the Australian Signals Directorate in August 2024. Covers quick delivery of events, retention and baselines."
+    },
+    {
+      "title": "CISA and Partners: Identifying and Mitigating Living Off the Land Techniques",
+      "url": "https://www.cisa.gov/resources-tools/resources/identifying-and-mitigating-living-land-techniques",
+      "note": "How to find an intruder who uses the tools already on your systems, with the baselines this takes."
+    },
+    {
+      "title": "CISA and Partners: AA24-038A, Persistent Access to US Critical Infrastructure",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-038a",
+      "note": "Describes intruders who used valid accounts and built-in tools, and stayed for years."
+    },
+    {
+      "title": "CISA and FBI: AA23-193A, Enhanced Monitoring of Outlook Online",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-193a",
+      "note": "How one agency found an intruder through an application that didn't normally read mailboxes."
+    },
+    {
+      "title": "CISA and US Coast Guard: AA25-212A, Findings of a Proactive Threat Hunt",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-212a",
+      "note": "A hunt that found no intruder, and what it found instead."
+    },
+    {
+      "title": "Five Countries: AA20-245A, Uncovering and Remediating Malicious Activity",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-245a",
+      "note": "Search techniques, and common mistakes after a find. By Australia, Canada, New Zealand, the UK and the US."
+    },
+    {
+      "title": "CISA and Partners: AA25-239A, Compromise of Networks Worldwide",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-239a",
+      "note": "Explains the order of defensive steps, and why to protect the details of a hunt from the intruder."
+    },
+    {
+      "title": "Google: Another BRICKSTORM, Stealthy Backdoor",
+      "url": "https://cloud.google.com/blog/topics/threat-intelligence/brickstorm-espionage-campaign",
+      "note": "A campaign on appliances without an endpoint agent, from September 2025, with a list of searches."
+    },
+    {
+      "title": "Oprea and Others: Detection of Early-Stage Enterprise Infection by Mining Large-Scale Log Data",
+      "url": "https://arxiv.org/abs/1411.5005",
+      "note": "Ranks new and rarely visited sites by timing, age and program, tested on a large company's web records."
+    },
+    {
+      "title": "Poisoning the Watchtower: Prompt Injection through Log Content",
+      "url": "https://arxiv.org/abs/2605.24421",
+      "note": "A preprint from May 2026. Tests how instructions hidden in invented logs mislead one language model that sorts or summarises them."
+    },
+    {
+      "title": "ICO: Data Protection and Monitoring Workers",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/data-protection-and-monitoring-workers/",
+      "note": "The UK regulator's guidance on assessing the effect of monitoring and telling staff about it."
+    },
+    {
+      "title": "CISA: Known Exploited Vulnerabilities Catalog",
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "note": "Flaws that attackers have used, with the date each was added. A source of questions about your own systems."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-023",
+    "SP-031",
+    "SP-035",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-043",
+    "SP-049",
+    "SP-062",
+    "SP-069",
+    "SP-070",
+    "SP-071"
+  ],
+  "relatedPatternNames": [
+    "Industrial Control Systems",
+    "Security Monitoring and Response",
+    "Offensive Security Testing",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Security Metrics and Measurement",
+    "AI in Security Operations",
+    "Data Loss and Insider Risk",
+    "Secure Web Browsing",
+    "Private Cloud",
+    "Critical Role Separation"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-023": "SP-023 protects a plant and says who decides there. This pattern searches copies of the plant's records, and calls the shift supervisor before anyone touches a controller.",
+    "SP-031": "SP-031 collects and keeps the records, runs the rules and answers the alerts. This pattern covers the search by people for an intruder whom no rule caught, and sends back rules and missing logs.",
+    "SP-035": "SP-035 attacks your systems to see what the defences miss. This pattern looks for a real intruder, and has a tester plant a harmless trace to check the hunters.",
+    "SP-036": "SP-036 leads the response once an intruder is confirmed, and owns the emergency channel and the evidence store. This pattern ends when the commander has the find and the first evidence.",
+    "SP-037": "SP-037 controls how administrators get and use powerful access, and records their sessions. This pattern searches those records for an account whose owner isn't the one using it.",
+    "SP-038": "SP-038 fixes flaws and sets the times. This pattern asks who used a flaw before the fix, and sends SP-038 the weaknesses that a hunt finds.",
+    "SP-042": "SP-042 assesses suppliers and writes the contract. This pattern says what to ask of a provider that hunts for you.",
+    "SP-043": "SP-043 defines security measures and protects their calculation. This pattern names three for hunting: traces found, days to the find and gaps closed.",
+    "SP-049": "SP-049 covers AI that ranks alerts, investigates or proposes an action. This pattern limits an assistant that drafts searches and summarises records for a hunter.",
+    "SP-062": "SP-062 looks into a concern about a colleague, with HR and legal. This pattern looks for intruders, and passes such a concern on.",
+    "SP-069": "SP-069 decides what to record about web visits and for how long. This pattern ranks the rare sites in those records and has a person check them.",
+    "SP-070": "SP-070 says which records a virtualisation platform sends. This pattern searches them for an intruder, because hypervisors seldom run an endpoint agent.",
+    "SP-071": "SP-071 raises an alert on a new holder of a critical role, or a new path to one. This pattern searches for an intruder who was there before that alert existed."
+  },
+  "controls": [
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "AU-07",
+      "name": "Audit Record Reduction and Report Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-05",
+      "name": "Plan of Action and Milestones",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-05",
+      "name": "Incident Monitoring",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PM-16",
+      "name": "Threat Awareness Program",
+      "family": "PM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-07",
+      "name": "External Personnel Security",
+      "family": "PS",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-09",
+      "name": "Criticality Analysis",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-10",
+      "name": "Threat Hunting",
+      "family": "RA",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-26",
+      "name": "Decoys",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-47",
+      "name": "Alternate Communications Paths",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SI-05",
+      "name": "Security Alerts, Advisories, and Directives",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 3,
+    "AT": 1,
+    "AU": 7,
+    "CA": 3,
+    "CM": 2,
+    "IA": 3,
+    "IR": 3,
+    "PM": 1,
+    "PS": 1,
+    "RA": 4,
+    "SA": 1,
+    "SC": 3,
+    "SI": 3
+  },
+  "threats": [
+    {
+      "id": "T-HNT-001",
+      "name": "Malware calls a server that nobody else uses",
+      "description": "Malware on one laptop calls its owner's server over HTTPS. The address is on no list of harmful sites, so no rule for known attacks fires. Here the pair of site and program stands out because one device alone uses it and keeps returning. The new name, the odd program and the regular calls bring it to the top of the day's list, and a person checks it.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-12",
+        "AU-06",
+        "AU-07",
+        "RA-10",
+        "AU-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Malware that calls once in several weeks, or runs on more than three devices, stays off the list. An old site name, or a connection made from inside the browser, can keep it too low for anyone to read.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1071.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1573"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-002",
+      "name": "Commands hide in a popular cloud service",
+      "description": "The intruder sends commands and takes data through a file sharing or hosting service that half the company uses, so the site isn't rare. Here hunters compare the full host name and the program that makes the connection, and ask why a server or an unknown program uses that service.",
+      "mitigatedBy": [
+        "RA-10",
+        "AU-03",
+        "AU-12",
+        "AU-06",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An intruder who works through the ordinary browser and an account at the same service looks like a member of staff.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1102"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567.002"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-003",
+      "name": "An intruder uses the administrators' own tools",
+      "description": "The intruder brings no malware. With a stolen account they use remote desktop, PowerShell and other tools that are there already, as the joint advisories of 2024 describe. Here a planned question compares each use with the account, the computer and the hour, over 12 months of sign-ins and program starts.",
+      "mitigatedBy": [
+        "RA-10",
+        "AU-03",
+        "AU-12",
+        "AU-06",
+        "AU-11",
+        "PM-16",
+        "SC-26"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone who takes over an administrator's own computer, and keeps to that person's hours and tasks, still looks normal.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1218"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-004",
+      "name": "An intruder arrived before the baseline",
+      "description": "The records began after the break-in, so the intruder's program and sign-ins count as normal and are never rare. Here hunters compare similar computers with each other and with a clean build, and ask who used a flaw before it was fixed.",
+      "mitigatedBy": [
+        "RA-10",
+        "CM-08",
+        "AU-06",
+        "AU-11",
+        "PM-16",
+        "SI-05"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "If the intruder reached every computer of one kind, or the build itself, the comparison shows no difference.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1543"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-005",
+      "name": "An intruder stays on a device without an agent",
+      "description": "The intruder lives on a VPN gateway or a hypervisor, where no endpoint agent runs and few records leave. Here the inventory lists such devices, their sign-ins and connections are recorded, and hunters ask why one of them calls the internet or signs in to a server. A decoy password nearby raises an alert when it is used.",
+      "mitigatedBy": [
+        "CM-08",
+        "AU-12",
+        "AU-02",
+        "RA-09",
+        "RA-10",
+        "SC-26",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some makers record little about their own devices. A quiet program there can wait for months.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.012"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-006",
+      "name": "The records needed are gone",
+      "description": "A report names a site or a technique from last year. The detailed records were never collected, or were deleted to save money, and nobody can say whether you were hit. Here the important records stay for 12 months, a summary of sites and programs for 24, and each gap has an owner and a date.",
+      "mitigatedBy": [
+        "AU-11",
+        "AU-02",
+        "AU-12",
+        "SI-12",
+        "CA-05",
+        "RA-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "For ordinary visits older than a month, the summary and the DNS records remain. They show no page and no amount of data."
+    },
+    {
+      "id": "T-HNT-007",
+      "name": "Harmless finds hide the real one",
+      "description": "Thousands of sites and programs are rare on any day, and an intruder can add more by calling many new names. Hunters tire, skim the list and close the real find with the rest. Here several signs set the order, each device takes one line, the list has a limit of 20, and harmless finds are written down once.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-07",
+        "AU-06",
+        "CM-03",
+        "RA-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The limit has a price: a real find in twenty-first place waits until its score rises, the weekly sample picks it or a question reaches it."
+    },
+    {
+      "id": "T-HNT-008",
+      "name": "An intruder edits the list of harmless finds",
+      "description": "With one stolen hunter's account, the intruder adds their own site to the list, and it never shows up again. Here the register accepts an entry only after a second person has approved it, and refuses one for a whole domain or cloud service.",
+      "mitigatedBy": [
+        "AC-05",
+        "CM-03",
+        "IA-02",
+        "AU-09"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-05",
+            "CM-03"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "On a device that is on the list, the intruder can misuse the listed program itself until the entry ends after 90 days.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-009",
+      "name": "An early reaction warns the intruder",
+      "description": "An administrator sees a strange address, blocks it, restarts the server and resets one password. The memory is lost, and the intruder changes to another way in. Here the evidence is saved first and one person decides about a block, except on the four signs that call for isolation at once.",
+      "mitigatedBy": [
+        "IR-04",
+        "IR-06",
+        "AT-03",
+        "AU-09",
+        "SC-47"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Many people can block an address or restart a server, and some will do so before they call. An intruder who watches the device can also notice that its memory is being copied."
+    },
+    {
+      "id": "T-HNT-010",
+      "name": "The intruder reads the team's messages",
+      "description": "The intruder has access to the mail system or an administrator's mailbox, and reads that the team is looking at a certain server. They delete their traces and move. Here finds are discussed on the emergency channel alone, and the questions and results stay in a workspace that company accounts can't open.",
+      "mitigatedBy": [
+        "SC-47",
+        "IA-02",
+        "AC-06",
+        "AT-03",
+        "IR-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "One careless message, calendar entry or ticket is enough to warn them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1114.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-011",
+      "name": "The intruder acts while you watch",
+      "description": "The team watches quietly to learn how far the intruder has got, and in those days the intruder copies data or prepares ransomware. Here the commander watches only while alerts show each move, sets an end time, and four signs lead to isolation at once.",
+      "mitigatedBy": [
+        "IR-04",
+        "IR-05",
+        "IR-06",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Data that left before the first sign is gone, and a watch can miss a second way in.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1486"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-012",
+      "name": "A hunter's password is stolen",
+      "description": "An intruder phishes a hunter's password and uses it to read the records, which show every system, account and habit. Here the workspace has its own sign-in with a hardware key, so a password alone opens nothing.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-06",
+        "AU-09",
+        "SC-08"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-02"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "An intruder on the hunter's own computer can use a session that is already open. It can read and can't change, and its queries are recorded.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1654"
+        }
+      ]
+    },
+    {
+      "id": "T-HNT-013",
+      "name": "A hunter looks up a colleague",
+      "description": "Someone with access searches the visits and sign-ins of a colleague, out of curiosity or in a quarrel. Here names appear as codes, the workspace refuses a search about one person until the security manager and the privacy officer have approved it, and someone outside the team reads a sample of the queries.",
+      "mitigatedBy": [
+        "AC-03",
+        "RA-08",
+        "AU-09",
+        "SI-12",
+        "AT-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "In a small office a device or a time of day can be enough to recognise a person in an ordinary result."
+    },
+    {
+      "id": "T-HNT-014",
+      "name": "Text in a log misleads the AI assistant",
+      "description": "An intruder writes an instruction into a field of a log, such as a browser's name, and the assistant leaves the attack out of its summary. Here the assistant has no tool that acts, each claim points to a record, a person reads the ranked list itself, and only a person can mark a find as harmless.",
+      "mitigatedBy": [
+        "AC-06",
+        "AU-06",
+        "SA-09",
+        "RA-10"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A person who reads the summary alone won't notice what is missing from it."
+    },
+    {
+      "id": "T-HNT-015",
+      "name": "A broken search reports no find",
+      "description": "A field in the log changes its name, or a source stops sending. The search still runs, finds nothing, and everybody feels safe. Here each search is tested on records with a known attack, the result names the systems covered, and planted traces check the whole chain twice a year.",
+      "mitigatedBy": [
+        "CM-03",
+        "CA-08",
+        "CA-07",
+        "AU-12",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A test uses one version of an attack, and another version may still get past the search."
+    },
+    {
+      "id": "T-HNT-016",
+      "name": "The same method works a second time",
+      "description": "A hunter finds a gap or an intruder, everyone is busy with the response, and nobody writes the rule or switches on the missing log. A year later the same method works again. Here each hunt ends in a rule, a task with an owner and a date, or a written reason.",
+      "mitigatedBy": [
+        "CA-05",
+        "SI-04",
+        "CM-03",
+        "CA-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An owner can let the date pass. The measures show it to the security manager, who still has to act."
+    },
+    {
+      "id": "T-HNT-017",
+      "name": "A provider reports hunts that nobody can check",
+      "description": "The monthly report from a managed service says that ten hunts found nothing. Nobody knows what was searched, or that half of the servers were left out. Here the contract asks for the searches, the results and the gaps, and a planted trace shows whether the hunters look.",
+      "mitigatedBy": [
+        "SA-09",
+        "PS-07",
+        "IA-08",
+        "CA-08",
+        "CA-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Two traces a year test a few hours of the provider's work."
+    },
+    {
+      "id": "T-HNT-018",
+      "name": "False or altered records mislead the hunters",
+      "description": "An intruder on the network changes records on their way to the detection engine, or sends invented ones to hide a real sign-in. Here each source proves itself with a certificate, the connection is encrypted, and nobody can change what has arrived.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-08",
+        "AU-09",
+        "AU-12"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-09",
+            "SC-08"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "An intruder who controls the source itself can stop an event or write a false one before it leaves.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        }
+      ]
+    }
+  ]
+}

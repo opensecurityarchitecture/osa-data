@@ -40,16 +40,18 @@ ABOUT = (
     "for each edition. A mapping has the version its file carried, and the second number for any later change. "
     "scripts/versions.py writes this file."
 )
+MAP, THREATS, NOTES = "map and steps", "wording of the threats", "notes on the controls"
 # The parts of a pattern, as its page names them
 PARTS = {
     "title": "title", "description": "description", "references": "references", "examples": "examples",
-    "relatedPatterns": "related patterns", "architecture": "map and steps", "threats": "wording of the threats",
-    "controls": "notes on the controls", "keyControlAreas": "key control areas", "tradeOffs": "trade-offs",
+    "relatedPatterns": "related patterns", "architecture": MAP, "threats": THREATS,
+    "controls": NOTES, "keyControlAreas": "key control areas", "tradeOffs": "trade-offs",
     "assumptions": "assumptions", "typicalChallenges": "typical challenges", "indications": "when to use it",
     "contraIndications": "when not to use it", "threatResistance": "resistance against threats",
     "preconditions": "preconditions", "reviewers": "reviewers", "contributors": "contributors", "authors": "authors",
 }
 CLAUSE_PARTS = {"title": "titles", "rationale": "reasons", "gaps": "gaps", "section": "headings"}
+RUN = "Run python3 scripts/versions.py"
 
 
 def number_of(item: dict) -> str:
@@ -132,47 +134,59 @@ def mapping_changes(before: dict, after: dict) -> tuple:
     return facts, words, [s for s in says if s]
 
 
-def pattern_changes(before: dict, after: dict) -> tuple:
-    facts, says = {}, []
+def given(**facts) -> dict:
+    """The facts that hold something."""
+    return {name: value for name, value in facts.items() if value}
+
+
+def control_changes(before: dict, after: dict) -> tuple:
     old, new = ({c["id"]: c for c in p.get("controls", [])} for p in (before, after))
     added, removed = sorted(set(new) - set(old)), sorted(set(old) - set(new))
-    if added:
-        facts["controls_added"] = added
-    if removed:
-        facts["controls_removed"] = removed
-    says.append(came_and_went(added, removed, "control"))
-    weight = lambda c: (c.get("emphasis") or "").upper()  # noqa: E731
-    moved = sorted(i for i in new if i in old and weight(new[i]) != weight(old[i]) and weight(old[i]))
+    weight = {i: [(c[i].get("emphasis") or "").upper() for c in (old, new)] for i in new if i in old}
+    moved = sorted(i for i, (was, now) in weight.items() if was and was != now)
+    says = [came_and_went(added, removed, "control")]
     if moved:
-        facts["emphasis_changed"] = moved
         says.append(f"The weight of {count(len(moved), 'control')} changed" + (f" ({listed(moved)})." if len(moved) <= 6 else "."))
-    steps = [{f["id"]: f.get("name") or f["id"] for f in p.get("architecture", {}).get("flows", [])} for p in (before, after)]
-    added, removed = [i for i in steps[1] if i not in steps[0]], [i for i in steps[0] if i not in steps[1]]
-    if added and not steps[0]:
-        facts["steps_added"] = added
-        says.append(f"Drawn as a map with {count(len(added), 'step')}.")
-    elif added or removed:
-        facts.update({k: v for k, v in (("steps_added", added), ("steps_removed", removed)) if v})
-        says.append(came_and_went(added, removed, "step", names={**steps[0], **steps[1]}))
-    elif list(steps[0]) != list(steps[1]):
-        facts["steps_reordered"] = True
-        says.append("The steps are in a new order.")
+    return given(controls_added=added, controls_removed=removed, emphasis_changed=moved), says
+
+
+def step_changes(before: dict, after: dict) -> tuple:
+    old, new = ({f["id"]: f.get("name") or f["id"] for f in p.get("architecture", {}).get("flows", [])} for p in (before, after))
+    added, removed = [i for i in new if i not in old], [i for i in old if i not in new]
+    if added and not old:
+        return given(steps_added=added), [f"Drawn as a map with {count(len(added), 'step')}."]
+    if added or removed:
+        return given(steps_added=added, steps_removed=removed), [came_and_went(added, removed, "step", names={**old, **new})]
+    if list(old) != list(new):
+        return given(steps_reordered=True), ["The steps are in a new order."]
+    return {}, []
+
+
+def threat_changes(before: dict, after: dict) -> tuple:
     old, new = ({t["id"]: t.get("name", "") for t in p.get("threats", [])} for p in (before, after))
     added, removed = [i for i in new if i not in old], [i for i in old if i not in new]
-    facts.update({k: v for k, v in (("threats_added", added), ("threats_removed", removed)) if v})
-    says.append(came_and_went(added, removed, "threat", names={**old, **new}, name_them=len(added) + len(removed) <= 3))
-    states = [p.get("metadata", {}).get("status") for p in (before, after)]
-    if states[0] != states[1] and "deprecated" in states:
-        facts["status"] = states[1]
-        says.append("Retired." if states[1] == "deprecated" else "In use again.")
+    says = came_and_went(added, removed, "threat", names={**old, **new}, name_them=len(added) + len(removed) <= 3)
+    return given(threats_added=added, threats_removed=removed), [says]
+
+
+def status_changes(before: dict, after: dict) -> tuple:
+    was, now = (p.get("metadata", {}).get("status") for p in (before, after))
+    if was == now or "deprecated" not in (was, now):
+        return {}, []
+    return given(status=now), ["Retired." if now == "deprecated" else "In use again."]
+
+
+def pattern_changes(before: dict, after: dict) -> tuple:
     a, b = (flat(what_a_reader_sees(p)) for p in (before, after))
     words = [PARTS.get(k, "other details") for k in list(PARTS) + sorted((set(a) | set(b)) - set(PARTS)) if a.get(k) != b.get(k)]
-    if any(k.startswith("steps") for k in facts) and "map and steps" in words:
-        words.remove("map and steps")
-    if any(k.startswith("threats") for k in facts) and "wording of the threats" in words:
-        words.remove("wording of the threats")
-    if any(k.startswith(("controls", "emphasis")) for k in facts) and "notes on the controls" in words:
-        words.remove("notes on the controls")
+    facts, says = {}, []
+    # A part whose facts have changed is named by them, so it isn't named again as reworded
+    for changes, part in ((control_changes, NOTES), (step_changes, MAP), (threat_changes, THREATS), (status_changes, "")):
+        found, sentences = changes(before, after)
+        facts.update(found)
+        says += sentences
+        if found:
+            words = [w for w in words if w != part]
     return facts, list(dict.fromkeys(words)), [s for s in says if s]
 
 
@@ -198,7 +212,7 @@ def what_changed(before: dict, after: dict) -> tuple:
     return facts, " ".join(says)
 
 
-def next_version(version: str, before: dict, after: dict, facts: dict) -> str:
+def next_version(version: str, after: dict, facts: dict) -> str:
     first, second = map(int, version.split("."))
     if after.get("metadata", {}).get("status") == "draft" and first == 0:
         return f"0.{second + 1}"
@@ -211,6 +225,16 @@ def next_version(version: str, before: dict, after: dict, facts: dict) -> str:
 
 def git(*words) -> str:
     return subprocess.run(["git", "-C", str(ROOT), *words], capture_output=True, text=True, check=True).stdout
+
+
+def commit_named(name: str) -> str:
+    """The commit a name such as origin/main or HEAD^1 stands for. A name never reaches git as an option."""
+    try:
+        if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/^~-]*", name):
+            return git("rev-parse", "--verify", "--end-of-options", name + "^{commit}").strip()
+    except subprocess.CalledProcessError:
+        pass  # git doesn't know it
+    raise SystemExit(f"{name}: there is no such commit")
 
 
 def items_here() -> dict:
@@ -259,7 +283,7 @@ def retired() -> set:
 def write_ledger(items: dict) -> None:
     """One line for each version, so that two changes to different items never touch the same line."""
     lines = ["{", f' "about": {json.dumps(ABOUT, ensure_ascii=False)},', ' "items": {']
-    numbers = sorted(items, key=lambda n: (n[:2] != "SP", n))
+    numbers = sorted(items, key=lambda n: (not n.startswith("SP"), n))
     for i, number in enumerate(numbers):
         lines.append(f'  "{number}": [')
         rows = [json.dumps(row, ensure_ascii=False) for row in items[number]]
@@ -283,9 +307,9 @@ def stamp(path: str, version: str, date: str) -> None:
     for field, value in wanted.items():
         line = re.compile(rf'(^|\n{step})"{field}": "[^"\n]*"')
         if line.search(block):
-            block = line.sub(lambda m: f'{m.group(1)}"{field}": "{value}"', block, count=1)
+            block = line.sub(rf'\g<1>"{field}": "{value}"', block, count=1)
         elif field == "dateModified" and is_mapping(item):
-            block = re.sub(rf'((?:^|\n{step})"version": "[^"\n]*",)', lambda m: f'{m.group(1)}\n{step}"{field}": "{value}",', block, count=1)
+            block = re.sub(rf'((?:^|\n{step})"version": "[^"\n]*",)', rf'\g<1>\n{step}"{field}": "{value}",', block, count=1)
         else:
             block = f'"{field}": "{value}",\n{step}{block}'
     item["metadata"].update(wanted)
@@ -305,7 +329,7 @@ def expected(before, after: dict, rows: list):
         draft = after.get("metadata", {}).get("status") == "draft"
         return ("0.1" if draft else "1.0"), {}, "First published" + (", as a draft." if draft else ".")
     facts, says = what_changed(before, after)
-    return (next_version(rows[0]["version"], before, after, facts), facts, says) if says else None
+    return (next_version(rows[0]["version"], after, facts), facts, says) if says else None
 
 
 def update(base: str, reasons: dict) -> list:
@@ -333,49 +357,53 @@ def update(base: str, reasons: dict) -> list:
     return done + [f"{n}: nothing has changed, so there is no version to give a reason for" for n in unknown]
 
 
+def record_faults(item: dict, rows: list) -> list:
+    """What is wrong with an item's record, by itself."""
+    if not rows:
+        return ["has no version yet"]
+    faults, about, top = [], item.get("metadata", {}), rows[0]
+    if (about.get("version"), about.get("dateModified")) != (top["version"], top["date"]):
+        faults.append(f"the file says version {about.get('version')} of {about.get('dateModified')}, "
+                      f"and data/versions.json says {top['version']} of {top['date']}")
+    order = [tuple(map(int, r["version"].split("."))) for r in rows]
+    if order != sorted(set(order), reverse=True):
+        faults.append("its versions are not in order, the newest first")
+    if any(not (r.get("commit") and r.get("file")) for r in rows[1:]):
+        faults.append("an earlier version has no commit and file")
+    return faults
+
+
+def change_faults(before: dict, item: dict, rows: list, old_rows: list) -> list:
+    """What is wrong with an item's record, against what the change did to the item."""
+    bare, bare_before = ([{k: v for k, v in r.items() if k not in ("commit", "file")} for r in x] for x in (rows, old_rows))
+    want, top = expected(before, item, old_rows), rows[0]
+    if want is None:
+        return [] if bare == bare_before else ["nothing a reader sees has changed, and its versions have"]
+    version, facts, says = want
+    if top["version"] != version:
+        return [f"has changed, so it is version {version}, and the file says {top['version']}. {says.rstrip('.')}"]
+    if (top["says"], top.get("changes", {})) != (says, facts):
+        return ["data/versions.json doesn't say what changed"]
+    return [] if bare[1:] == bare_before else ["the record of its earlier versions has changed"]
+
+
 def check(base: str) -> list:
     """What is wrong with the versions, compared with the commit this change starts from."""
     here, record, was, old_record = items_here(), read_ledger(), items_at(base), ledger_at(base)
-    run = "Run python3 scripts/versions.py"
     problems = [f"{n}: in data/versions.json, and there is no such file" for n in sorted(set(record) - set(here) - retired())]
-    for number, (path, item) in here.items():
-        rows, about = record.get(number, []), item.get("metadata", {})
-        if not rows:
-            problems.append(f"{number}: has no version yet. {run}")
-            continue
-        top = rows[0]
-        if (about.get("version"), about.get("dateModified")) != (top["version"], top["date"]):
-            problems.append(f"{number}: the file says version {about.get('version')} of {about.get('dateModified')}, "
-                            f"and data/versions.json says {top['version']} of {top['date']}. {run}")
-        order = [tuple(map(int, r["version"].split("."))) for r in rows]
-        if order != sorted(set(order), reverse=True):
-            problems.append(f"{number}: its versions are not in order, the newest first")
-        if any(not (r.get("commit") and r.get("file")) for r in rows[1:]):
-            problems.append(f"{number}: an earlier version has no commit and file. {run}")
-        before = old_record.get(number)
-        if before is None:
-            continue
-        want = expected(was[number][1], item, before)
-        bare = [{k: v for k, v in r.items() if k not in ("commit", "file")} for r in rows]
-        bare_before = [{k: v for k, v in r.items() if k not in ("commit", "file")} for r in before]
-        if want is None:
-            if bare != bare_before:
-                problems.append(f"{number}: nothing a reader sees has changed, and its versions have. {run}")
-            continue
-        version, facts, says = want
-        if top["version"] != version:
-            problems.append(f"{number}: has changed, so it is version {version}, and the file says {top['version']}. {says} {run}")
-        elif (top["says"], top.get("changes", {})) != (says, facts):
-            problems.append(f"{number}: data/versions.json doesn't say what changed. {run}")
-        elif bare[1:] != bare_before:
-            problems.append(f"{number}: the record of its earlier versions has changed. {run}")
+    for number, (_, item) in here.items():
+        rows = record.get(number, [])
+        faults = record_faults(item, rows)
+        if rows and number in old_record:
+            faults += change_faults(was[number][1], item, rows, old_record[number])
+        problems += [f"{number}: {fault}. {RUN}" for fault in faults]
     return problems
 
 
 def main() -> int:
     words = sys.argv[1:]
     if words[:1] == ["--check"] and len(words) == 2:
-        problems = check(words[1])
+        problems = check(commit_named(words[1]))
         print("\n".join(problems) or f"{len(items_here())} patterns and mappings, each with its version")
         return bool(problems)
     base, reasons = "origin/main", {}
@@ -386,7 +414,7 @@ def main() -> int:
             reasons[words[1]], words = words[2], words[3:]
         else:
             sys.exit(__doc__)
-    print("\n".join(update(base, reasons)) or "Nothing a reader sees has changed since " + base)
+    print("\n".join(update(commit_named(base), reasons)) or "Nothing a reader sees has changed since " + base)
     return 0
 
 

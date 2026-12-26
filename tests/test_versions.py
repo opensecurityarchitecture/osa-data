@@ -27,7 +27,7 @@ class WhichNumber(unittest.TestCase):
         new = copy.deepcopy(item)
         change(new)
         facts, says = versions.what_changed(item, new)
-        return (versions.next_version(version, item, new, facts) if says else None), says, facts
+        return (versions.next_version(version, new, facts) if says else None), says, facts
 
     def test_words_raise_the_second_number(self):
         version, says, facts = self.after(PATTERN, lambda p: p["content"].update(description="What it does now."))
@@ -61,7 +61,7 @@ class WhichNumber(unittest.TestCase):
             p["metadata"].update(dateModified="2026-12-26", version="9.9", release="26.12")
             p["controls"][0]["name"] = "Another name"
             p["threats"][0]["stoppedBy"] = []
-        self.assertEqual(self.after(PATTERN, change)[0], None)
+        self.assertIsNone(self.after(PATTERN, change)[0])
 
     def test_a_draft_stays_below_one_and_leaves_as_one(self):
         draft = copy.deepcopy(PATTERN)

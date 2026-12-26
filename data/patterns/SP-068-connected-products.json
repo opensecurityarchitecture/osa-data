@@ -1,0 +1,1838 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-068",
+  "slug": "connected-products",
+  "title": "Connected Products",
+  "summary": "IoT product security: secure boot, device identity, signed updates, CRA duties",
+  "description": "For companies that make and sell devices with software in them. Each device starts only signed firmware, has an identity of its own from the factory, and gets signed updates in stages. The device cloud checks who owns what, and a command to many devices needs two approvers. Covers flaw reports, the EU's 24-hour reporting duty, resale and the end of support, with the Cyber Resilience Act and the UK's product security rules in mind. Maps 48 NIST 800-53 controls to the steps where they act.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-068",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Device & Endpoint Trust",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026, when a founder asked for a pattern for manufacturers: OSA maps the Cyber Resilience Act, and no pattern showed a maker how to meet it. Built from the Act, the UK's product security regulations, ETSI EN 303 645, NIST's guidance for IoT manufacturers and on firmware, the IETF's work on updates, and reports by Viasat, CERT/CC, CISA and the FBI."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-068-connected-products.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Manufacturer's teams",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "make",
+        "name": "Release and factory",
+        "trust": "Apart from the office; keys in HSMs",
+        "icon": "osa_site-factory"
+      },
+      {
+        "id": "cloud",
+        "name": "Device cloud",
+        "trust": "Each device and owner checked every time",
+        "icon": "osa_cloud"
+      },
+      {
+        "id": "field",
+        "name": "Customer's premises",
+        "trust": "Unknown network; attackers buy devices",
+        "icon": "osa_home",
+        "protected": true
+      },
+      {
+        "id": "outside",
+        "name": "Outside contacts",
+        "trust": "Public page; ENISA asks for an account",
+        "icon": "osa_globe"
+      }
+    ],
+    "components": [
+      {
+        "id": "architect",
+        "name": "Product Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Assesses each product's risks, sets what its hardware and cloud have to resist, and decides who may sign and who may command.",
+        "answersFor": [
+          "AC-05",
+          "CA-08",
+          "RA-03",
+          "SA-08",
+          "SC-07",
+          "SC-08",
+          "SC-13",
+          "SR-09"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Firmware Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Writes the firmware, and answers for its tests, its settings and what it leaves out.",
+        "answersFor": [
+          "AC-07",
+          "CM-06",
+          "CM-07",
+          "CP-10",
+          "MP-06",
+          "SA-11",
+          "SC-28",
+          "SI-07",
+          "SI-10",
+          "SI-16"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs signing, factory identities, the update service and the device cloud.",
+        "answersFor": [
+          "AC-03",
+          "AC-06",
+          "CM-03",
+          "CM-05",
+          "CM-08",
+          "CM-14",
+          "IA-02",
+          "IA-03",
+          "IA-04",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "SC-05",
+          "SC-12",
+          "SR-04"
+        ]
+      },
+      {
+        "id": "service-owner",
+        "name": "Product Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Decides how long the product is supported, what data it collects, who makes it and what happens at the end.",
+        "answersFor": [
+          "CP-02",
+          "PT-03",
+          "SA-05",
+          "SA-22",
+          "SI-12",
+          "SR-10",
+          "SR-11"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Responder",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Receives reports of flaws, watches the devices in use, and leads each fix and each report to the authorities.",
+        "answersFor": [
+          "AU-02",
+          "AU-12",
+          "IR-04",
+          "IR-06",
+          "RA-05",
+          "SI-02",
+          "SI-04",
+          "SI-05"
+        ]
+      },
+      {
+        "id": "records",
+        "name": "Product records",
+        "zone": "make",
+        "kind": "database",
+        "type": "inventory",
+        "icon": "osa_checklist",
+        "description": "Each model's risk assessment, versions, parts lists and the date its support ends."
+      },
+      {
+        "id": "pipeline",
+        "name": "Release pipeline",
+        "zone": "make",
+        "kind": "service",
+        "type": "build-pipeline",
+        "icon": "osa_pipeline",
+        "description": "Builds and tests the firmware, and lists the parts in each version."
+      },
+      {
+        "id": "signing",
+        "name": "Signing service",
+        "zone": "make",
+        "kind": "service",
+        "type": "signing-service",
+        "icon": "osa_certificate",
+        "description": "Holds the release keys in a hardware security module, and signs what two people have approved."
+      },
+      {
+        "id": "factory",
+        "name": "Factory station",
+        "zone": "make",
+        "kind": "system",
+        "type": "own",
+        "icon": "osa_site-factory",
+        "description": "Loads signed firmware on the production line, has each device make its own key, and locks the debug port."
+      },
+      {
+        "id": "update",
+        "name": "Update service",
+        "zone": "cloud",
+        "kind": "service",
+        "type": "update-service",
+        "icon": "osa_server_distribution",
+        "description": "The only source of updates for devices in use. It keeps every signed release, and offers each device the newest for its model."
+      },
+      {
+        "id": "platform",
+        "name": "Device platform",
+        "zone": "cloud",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_hub",
+        "description": "The manufacturer's service behind the devices and the app. It passes on readings and commands."
+      },
+      {
+        "id": "gateway",
+        "name": "Device gateway",
+        "zone": "cloud",
+        "kind": "service",
+        "type": "message-queue",
+        "icon": "osa_server_gateway",
+        "description": "Checks each device's certificate, and carries its messages.",
+        "partOf": "platform"
+      },
+      {
+        "id": "app-service",
+        "name": "App service",
+        "zone": "cloud",
+        "kind": "service",
+        "type": "api-service",
+        "icon": "osa_api",
+        "description": "Answers the app, and checks which devices the person owns.",
+        "partOf": "platform"
+      },
+      {
+        "id": "registry",
+        "name": "Device registry",
+        "zone": "cloud",
+        "kind": "database",
+        "type": "inventory",
+        "icon": "osa_database",
+        "description": "Every device made: its serial number, certificate, model, version and owner.",
+        "partOf": "platform"
+      },
+      {
+        "id": "device",
+        "name": "Connected device",
+        "zone": "field",
+        "kind": "system",
+        "type": "own",
+        "icon": "osa_ics_thermometer",
+        "description": "The product you sell, such as a camera, a lock, a heat pump or a sensor."
+      },
+      {
+        "id": "chip",
+        "name": "Security chip",
+        "zone": "field",
+        "kind": "system",
+        "type": "device-security-chip",
+        "icon": "osa_chip",
+        "description": "Makes the device's private key and never gives it out. A chip of its own, or a protected part of the processor.",
+        "partOf": "device"
+      },
+      {
+        "id": "firmware",
+        "name": "Firmware",
+        "zone": "field",
+        "kind": "system",
+        "type": "own",
+        "icon": "osa_artifact",
+        "description": "The software in the device, stored twice so that a good copy remains.",
+        "partOf": "device"
+      },
+      {
+        "id": "owner",
+        "name": "Owner",
+        "zone": "field",
+        "kind": "actor",
+        "role": "customer",
+        "description": "Buys the device, sets it up, and may sell it on."
+      },
+      {
+        "id": "app",
+        "name": "Owner's app",
+        "zone": "field",
+        "kind": "system",
+        "type": "mobile-app",
+        "icon": "osa_mobile_pda",
+        "description": "Shows the device's readings and sends the owner's commands through the device cloud."
+      },
+      {
+        "id": "contact",
+        "name": "Vulnerability report page",
+        "zone": "outside",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_mail",
+        "description": "A public page with the address for reports, the policy and the notices of fixed flaws."
+      },
+      {
+        "id": "authority",
+        "name": "ENISA's reporting platform",
+        "zone": "outside",
+        "kind": "service",
+        "type": "partner-system",
+        "icon": "osa_authority",
+        "description": "The EU's single place for manufacturers' reports. It passes each one to the national response team."
+      }
+    ],
+    "routes": [
+      {
+        "from": "make",
+        "to": "field",
+        "through": "update"
+      }
+    ],
+    "map": [
+      ". . owner device device app",
+      "pipeline signing update platform platform platform",
+      "records factory . . contact authority",
+      "architect developer service-owner platform-engineer security-operations ."
+    ],
+    "phases": [
+      {
+        "id": "design",
+        "name": "Design"
+      },
+      {
+        "id": "make",
+        "name": "Release and make"
+      },
+      {
+        "id": "use",
+        "name": "Set up and use"
+      },
+      {
+        "id": "fix",
+        "name": "Fix and report"
+      },
+      {
+        "id": "end",
+        "name": "End of life"
+      }
+    ],
+    "flows": [
+      {
+        "id": "risks",
+        "phase": "design",
+        "from": "architect",
+        "to": "records",
+        "does": "Assess the product's risks",
+        "note": "Expected use, misuse and lifetime; a reason for each requirement left out",
+        "icon": "osa_risk",
+        "controls": [
+          "RA-03",
+          "SA-08",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Pick a requirement marked as not needed for one product. Expect a written reason, with a name and a date."
+      },
+      {
+        "id": "submit",
+        "phase": "design",
+        "from": "developer",
+        "to": "pipeline",
+        "does": "Submit firmware for release",
+        "note": "SBOM made; tests passed; test accounts and unused services removed",
+        "icon": "osa_code",
+        "controls": [
+          "CM-07",
+          "CM-06",
+          "CM-08",
+          "SA-11",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Scan a finished device's ports and try each test account. Expect only the services you listed, and every sign-in refused.",
+        "see": "SP-058"
+      },
+      {
+        "id": "sign",
+        "phase": "make",
+        "from": "pipeline",
+        "to": "signing",
+        "does": "Sign the release",
+        "note": "Key in an HSM, two approvers; devices on sale don't trust the test key",
+        "icon": "osa_certificate",
+        "controls": [
+          "SC-12",
+          "AC-05",
+          "CM-05",
+          "SR-04"
+        ],
+        "test": "Sign firmware with the test key and load it on a device from a shop. Expect the device to refuse it.",
+        "see": "SP-058"
+      },
+      {
+        "id": "publish",
+        "phase": "make",
+        "from": "signing",
+        "to": "update",
+        "does": "Publish the signed release",
+        "note": "Security fixes apart from new features; each kept for ten years or longer",
+        "icon": "osa_repository",
+        "controls": [
+          "SI-12",
+          "CM-14",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Ask for a security update from the first year of sale. Expect the signed file, and a note of what it fixes."
+      },
+      {
+        "id": "identity",
+        "phase": "make",
+        "from": "factory",
+        "to": "platform",
+        "does": "Give each device an identity",
+        "note": "Key made in the chip; certificate and serial recorded; debug port locked last",
+        "icon": "osa_id_card",
+        "controls": [
+          "IA-03",
+          "IA-04",
+          "SC-12",
+          "SR-11",
+          "SR-09",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Take two finished devices. Expect different keys and set-up codes, a locked debug port, and no way to read out either private key.",
+        "see": "SP-057"
+      },
+      {
+        "id": "start",
+        "phase": "use",
+        "from": "device",
+        "to": "device",
+        "does": "Start only signed firmware",
+        "note": "Public key fixed in hardware; each stage checks the next; older version refused",
+        "icon": "osa_power",
+        "controls": [
+          "SI-07",
+          "CP-10",
+          "SC-28"
+        ],
+        "test": "Write altered firmware to the device's memory and restart it. Expect a start from the good copy, and a report."
+      },
+      {
+        "id": "pair",
+        "phase": "use",
+        "from": "owner",
+        "to": "device",
+        "does": "Pair the owner with the device",
+        "note": "Press a button, enter the label code; link encrypted; no shared password",
+        "icon": "osa_link",
+        "controls": [
+          "IA-05",
+          "AC-07",
+          "CM-06",
+          "SC-08"
+        ],
+        "test": "Pair with the code from another unit, then guess codes for an hour. Expect every try refused, and longer waits."
+      },
+      {
+        "id": "connect",
+        "phase": "use",
+        "from": "device",
+        "to": "platform",
+        "does": "Connect with a certificate",
+        "note": "Mutual TLS 1.3; renews by itself; own messages only; no port open to internet",
+        "icon": "osa_cloud",
+        "controls": [
+          "IA-03",
+          "AC-03",
+          "SC-07",
+          "SC-13",
+          "SC-08"
+        ],
+        "test": "Read another device's messages. Expect a refusal. Connect with an expired certificate. Expect a renewal or an update, and nothing else.",
+        "see": "SP-057"
+      },
+      {
+        "id": "control",
+        "phase": "use",
+        "from": "app",
+        "to": "platform",
+        "does": "Control only the owner's devices",
+        "note": "Owner from the checked token, device from the registry; compared every time",
+        "icon": "osa_api",
+        "controls": [
+          "AC-03",
+          "IA-08",
+          "SI-10",
+          "SC-08"
+        ],
+        "test": "Signed in as one owner, send the serial number of another owner's device. Expect a refusal and no data.",
+        "see": "SP-030"
+      },
+      {
+        "id": "command",
+        "phase": "use",
+        "from": "platform-engineer",
+        "to": "platform",
+        "does": "Approve commands to many devices",
+        "note": "Second approver, first batch 1%, hourly limit; no command erases a device",
+        "icon": "osa_approval",
+        "controls": [
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Send a command to every device with one approval. Expect a refusal. With two, expect it to start with 1% of them.",
+        "see": "SP-037"
+      },
+      {
+        "id": "detect",
+        "phase": "fix",
+        "from": "platform",
+        "to": "security-operations",
+        "does": "Detect misused devices",
+        "note": "Failed starts, refused updates, odd traffic, one identity in two places",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-02",
+          "AU-12",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Connect from two places with one test device's certificate. Expect an alert within an hour that names both.",
+        "see": "SP-031"
+      },
+      {
+        "id": "answer",
+        "phase": "fix",
+        "from": "security-operations",
+        "to": "contact",
+        "does": "Answer each vulnerability report",
+        "note": "security.txt and a policy; receipt in two working days, then dated updates",
+        "icon": "osa_mail",
+        "controls": [
+          "RA-05",
+          "SI-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Report a flaw from a private address, with no account. Expect a person's reply within two working days.",
+        "see": "SP-012"
+      },
+      {
+        "id": "notify",
+        "phase": "fix",
+        "from": "security-operations",
+        "to": "authority",
+        "does": "Report an exploited flaw",
+        "note": "First warning within 24 hours, details within 72, final report after the fix",
+        "icon": "osa_law",
+        "controls": [
+          "IR-06",
+          "IR-04",
+          "IA-08",
+          "SC-08"
+        ],
+        "test": "Rehearse with an invented flaw on a Saturday. Expect a complete first warning, ready to send within 24 hours.",
+        "see": "SP-036"
+      },
+      {
+        "id": "install",
+        "phase": "fix",
+        "from": "update",
+        "to": "device",
+        "does": "Install updates in stages",
+        "note": "1% first; signature, model and version checked; old copy kept until it works",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "CM-14",
+          "CM-03",
+          "CP-10",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Cut the power halfway through an update. Expect the device to start with the old version, then try again.",
+        "see": "SP-038"
+      },
+      {
+        "id": "erase",
+        "phase": "end",
+        "from": "owner",
+        "to": "device",
+        "does": "Erase the device before resale",
+        "note": "Data keys destroyed, settings cleared, owner unlinked; firmware version kept",
+        "icon": "osa_disposal",
+        "controls": [
+          "MP-06",
+          "SC-28",
+          "AC-03"
+        ],
+        "test": "Reset a used device and pair it with a new owner. Expect no old data, and the old owner's app refused."
+      },
+      {
+        "id": "end-support",
+        "phase": "end",
+        "from": "service-owner",
+        "to": "platform",
+        "does": "Warn owners before support ends",
+        "note": "Date shown at sale, in the app and on the device; last update; local use kept",
+        "icon": "osa_clock",
+        "controls": [
+          "SA-22",
+          "SA-05",
+          "CP-02",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Open the shop page as a buyer. Expect the month and year when support ends, before you pay."
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "A connected product is a device with software in it that you make and sell: a camera, a door lock, a heat pump, a router, a machine sensor. It runs for years on a network you don't control, and anyone can buy one and take it apart. This pattern shows how to design such a product, make it, support it and end its life safely.\n\nThree things protect each device. A public key fixed in its hardware lets it start only the firmware that you signed. An identity of its own, made in the factory, means that a key taken from one device opens no other. And signed updates let you fix flaws for as long as you promised.\n\nThe cloud service behind the devices is part of the product, and it reaches all of them at once. In February 2022 an intruder in the management network of Viasat's KA-SAT service [sent destructive commands to a large number of modems](https://www.viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview/), and tens of thousands dropped off the network. Here two people approve a command to many devices, and it goes to 1% of them first. The cloud also checks, for every request, that the person asking owns the device.\n\nThe law now asks for much of this. The EU's Cyber Resilience Act [applies in full from 11 December 2027](https://publications.europa.eu/resource/celex/32024R2847), and since 11 September 2026 manufacturers have had to report flaws under attack within 24 hours. In the UK, consumer products have needed [safe passwords, a contact for reports and a published support period](https://www.legislation.gov.uk/uksi/2023/1007) since 29 April 2024.\n\nThe pattern covers the device, the factory, the cloud service and the link to the owner's app. SP-058 covers the build and the parts from others, SP-050 the app itself, and SP-067 the owner's account. If you install such devices in a plant, use SP-023. If you connect them to your office Wi-Fi, use SP-006. Start with steps 5, 6 and 14. The first two depend on the hardware, which you can't change after the sale.",
+    "keyControlAreas": [
+      "Risk assessment (RA-03, SA-08): Write down what the device does, who could misuse it and how long it will be used. The Cyber Resilience Act [asks for this assessment](https://publications.europa.eu/resource/celex/32024R2847), with a reason for each requirement left out. Decide what the device must do without the cloud.",
+      "Release checks (CM-07, CA-08, SA-11): Remove debug functions, test accounts and unused services from the firmware. Before a new model ships, have people who didn't build it attack a finished device, its app and its cloud. OSA recommends a repeat every year until support ends.",
+      "Parts lists (CM-08, SR-04): Keep the SBOM of every version in support, next to the serial numbers that run it. You can then name the models with a new flaw the same day.",
+      "Release signing (SC-12, CM-14, AC-05, CM-05): Keep the signing key in an HSM, with one key for each product line and two people to approve a release. CERT/CC [reported in 2024](https://kb.cert.org/vuls/id/455367) that many computers on sale trusted a test key, though its name warned against it. Put a second public key in each device, and keep its private key offline elsewhere. If the first is stolen, a release signed with the second makes devices refuse the first. Nobody who approves releases also approves commands to devices.",
+      "Published releases (SI-12, SI-05): Publish security fixes without new features where you can. The Act has you [keep each one available for ten years](https://publications.europa.eu/resource/celex/32024R2847), or for the rest of the support period if longer. Publish a notice of what it fixes.",
+      "Device identity (IA-03, IA-04, IA-09): The security chip makes the key pair on the production line, and the private key never leaves it. The certificate names the model and serial number. Keep the certificate authority's key out of the factory, and have it answer only for serial numbers you ordered. Compare the certificates issued with the devices packed: an extra one points to a copy.",
+      "Certificate renewal (SC-12, IA-05): The factory's certificate proves which device it is, and [has no end date, as RFC 8995 advises](https://www.rfc-editor.org/rfc/rfc8995). With it the device gets a second one, which it uses every day and renews by itself. After two years in a box the second one has expired. The device may then use the first to get a new certificate or a signed update, and nothing else. The cloud's certificates end too, so give each device two root certificates with different end dates. A device with no working clock checks the cloud's name and signature, then asks for the time.",
+      "Factory and suppliers (SR-10, SR-11, SR-09): Keep the line that loads firmware apart from the office network. After the last test, the station turns on the signature check and locks the debug port for good. Pack no device until both are recorded. Open some packed boxes and compare the firmware with the signed release. In June 2025 the FBI [warned of millions of infected home devices](https://www.ic3.gov/PSA/2025/PSA250605), some infected before the sale. Put these checks in an outside factory's contract, as SP-042 describes.",
+      "Secure start (SI-07, CP-10): Read-only code checks the first stage with a public key set in the processor, and each stage checks the next. A counter in hardware refuses an older version, because an old release is signed too and may hold a known flaw. Keep a second good copy for repairs. When a new version has proved itself, first write it over the old copy, then raise the counter. In the other order, the device refuses its spare copy.",
+      "Passwords and pairing (IA-05, AC-07, CM-06): Ship no password that two devices share. The owner presses a button and types the code on the label, then signs in with the app or sets a password. Use a key exchange made for short codes, such as SPAKE2+, so that a neighbour who records the pairing can't read the Wi-Fi password. A device with an owner refuses another until it is reset. The UK's rules [forbid passwords made from a counter, public information or a plain serial number](https://www.legislation.gov.uk/uksi/2023/1007). Slow down repeated guesses.",
+      "Network connections (SC-07, SC-08, SC-13): The device opens the connection to the cloud, and listens on no port that the internet can reach. Both ends show a certificate over TLS 1.3. Each device may read and write only its own messages, so a copied certificate shows one device's data.",
+      "Software defences (SI-10, SI-16, AC-06): Check every message for size, type and allowed values, even from your own cloud. Give each service in the device only the rights it needs, and turn on memory protection. Write new code that reads outside data in a memory-safe language.",
+      "Owners and their devices (AC-03, IA-08): Take the owner from the checked token and the device from the registry, and compare them for each request. A serial number is printed on the box and proves nothing. In April 2025 CISA [described a cloud service for home energy devices](https://www.cisa.gov/news-events/ics-advisories/icsa-25-105-04) where a stranger could take over other people's devices.",
+      "Commands to many devices (AC-05, AC-06, IA-02, SC-05): Staff reach the device cloud through SP-037. A command to more than a handful of devices needs a second approver and starts with 1%. It goes on when those devices report that they still work. An hourly limit counts single commands too. Build no command that erases or disables a device. After an outage all devices call at once, so limit new connections and have each wait a random time.",
+      "Data (PT-03, SC-28, AC-06): Collect what the product needs to work, and process it in the device where you can. Say what you collect and why before pairing. Encrypt stored keys, passwords and recordings with a key that stays in the security chip. Staff open a recording only when its owner agrees, and the platform [logs each view](https://www.ftc.gov/news-events/news/press-releases/2023/05/ftc-says-ring-employees-illegally-surveilled-customers-failed-stop-hackers-taking-control-users).",
+      "Monitoring of devices in use (SI-04, AU-02, AU-12): Record failed starts, refused updates, failed sign-ins and changes to settings, and send counts to the cloud. The Act [lets owners turn this off](https://publications.europa.eu/resource/celex/32024R2847). Alert when one identity appears in two places, a group sends unusual traffic, or devices stop asking for updates. The gateway refuses a suspect identity until someone has checked it.",
+      "Flaw reports (RA-05, IR-04): Publish a security.txt file, a policy and an address that needs no account. The UK's rules [have you say when a reporter gets a receipt and progress updates](https://www.legislation.gov.uk/uksi/2023/1007). OSA suggests a receipt within two working days and an update every two weeks. Agree the publication date with the reporter. If the flaw is in another maker's part, the Act has you [tell that maker](https://publications.europa.eu/resource/celex/32024R2847).",
+      "Reports to the authorities (IR-06): The first warning is due within 24 hours of learning that attackers use a flaw, more details within 72 hours, and a final report within 14 days of a fix or workaround. A severe incident has the same first two limits, and a final report within a month of the second. One report through [ENISA's platform](https://www.enisa.europa.eu/topics/product-security/vulnerability-services/eu-incident-response-and-cyber-crisis-management/single-reporting-platform-srp) reaches the authorities. The duty covers products already sold, so register two people now. Tell affected owners too.",
+      "Updates (SI-02, CM-03): Turn automatic updates on by default, and let the owner delay them or turn them off. OSA recommends sending an update to 1% of devices, waiting for their health reports, then going on in steps. For a flaw under attack, block the attack in the cloud within minutes where you can, and get the fix out within hours. A device may lie in its box for a year, so have it look for an update during set-up. A signed notice names the model and version, and the device refuses any other. SP-038 sets the fix times.",
+      "Resale and disposal (MP-06): One reset on the device destroys the keys that encrypt the owner's data, and clears the settings. The device keeps its newest firmware and its identity. It reports the reset when it next connects, and the cloud unlinks the last owner before it accepts a new one. For a lost or sold device, the owner can unlink it in the app and delete its cloud data.",
+      "Support period (SA-22, SA-05, CP-02): The Act has you [match the period to how long people will use the product](https://publications.europa.eu/resource/celex/32024R2847), with a minimum of five years unless its life is shorter. Check that the chip and its software will be supported for as long. Show the month and year at the point of sale. In the UK you may [extend a published period, and never shorten it](https://www.legislation.gov.uk/uksi/2023/1007). In May 2025 the FBI [warned that criminals hide their traffic behind routers past their end of life](https://www.ic3.gov/PSA/2025/PSA250507). So send a last update, say what will stop, and keep the basic functions working. Keep the cloud's domain name too, because its next holder could answer your devices."
+    ],
+    "tradeOffs": [
+      {
+        "choice": "Install updates automatically",
+        "gain": "Most devices get a fix within days, including those whose owners never open the app.",
+        "cost": "A restart can come at a bad moment, and a fault that shows late can reach many homes.",
+        "advice": "Choose this for consumer products, and let the owner set the time where a restart could stop work or hurt someone."
+      },
+      {
+        "choice": "Add a separate security chip",
+        "gain": "Someone who opens the device still can't copy its private key.",
+        "cost": "Each device costs more to make, and the production line needs an extra step.",
+        "advice": "Choose this for locks, cameras and gateways; a simple sensor can use protected storage inside its processor."
+      },
+      {
+        "choice": "Keep basic functions without the cloud",
+        "gain": "A lock still opens and a heater still heats during an outage, and after you end the service.",
+        "cost": "You write and test a second way to control the device, and that way needs its own sign-in.",
+        "advice": "Choose this when people depend on the device for safety, warmth or access, or will keep it past its support period."
+      }
+    ],
+    "assumptions": "You decide what goes into the hardware and the firmware, or your supplier has agreed to it in a contract. The processor can start from read-only code and hold a public key that nobody can change. The device has room for two copies of its firmware. It reaches the internet at least now and then, by itself or through a phone or a gateway.",
+    "typicalChallenges": "Another company often designs the board, writes half of the firmware and runs the factory, and you still answer for the result. A security chip adds cost to every device. Old models have no room for a second copy, or for modern cryptography. Sales teams promise a long life, and nobody budgets for ten years of fixes. A supplier stops fixing its chip software while your product is still on sale. Owners never open the app again, so you have no address to warn them.",
+    "indications": "Use this pattern when you sell, or put your name on, a device that connects to a network, directly or through a phone or a gateway. It suits home products, office equipment, building systems, energy devices and industrial sensors, from the first design to the last update.",
+    "contraIndications": "If you only buy and use such devices, use SP-006 and SP-017 for an office and SP-023 for a plant. The Cyber Resilience Act leaves out medical devices, vehicles, aircraft products and ships' equipment, which have safety rules of their own. Read those first, and take from here what they leave open. For software sold without a device, SP-012 and SP-058 fit better. A battery sensor too small for signed updates needs a gateway in front of it, and a plan to replace it.",
+    "threatResistance": "An attacker who buys one device and takes it apart gets that device alone. Altered or old firmware doesn't start, and a stranger's account opens nobody else's device. A harmful command needs two approvers, and reaches 1% of devices first. Some risk remains. A flaw in the read-only start code can't be fixed after sale. A backdoor that a supplier hid in the signed firmware runs like the rest. Devices that are switched off, or whose owners refuse updates, keep their flaws. After support ends, new flaws stay open.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "A build process knows every part in the firmware and signs what it makes.",
+        "pattern": "SP-058"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A certificate authority can issue an identity to each device in the factory, and keep its own keys safe.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts from the device cloud and has the authority to act.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The app's requests pass an API that checks a token for each one.",
+        "pattern": "SP-030"
+      },
+      {
+        "kind": "environment",
+        "statement": "The processor supports a start from read-only code, and has protected storage for keys."
+      }
+    ]
+  },
+  "examples": {
+    "Smart Lock Manufacturer": [
+      "The lock opens with a key or a code when the cloud or the home network is down",
+      "A new owner resets the lock from the inside; the last owner gets a message, and their app stops working",
+      "Two people approve any command that goes to more than ten locks",
+      "Updates install at night, and the owner can move them to another hour"
+    ],
+    "Heat Pump Manufacturer": [
+      "Each unit makes its key on the production line, and the installer pairs it with the house",
+      "The controller keeps its last settings and goes on heating without a connection",
+      "Installers get access to one unit for one day, and the owner sees each visit in the app",
+      "Support runs for fifteen years, because that is how long the units stay in use"
+    ],
+    "Small Maker of Machine Sensors": [
+      "Six people make one model, and buy a processor with secure start built in",
+      "A cloud provider's device service holds the certificates and carries the messages",
+      "The two founders approve each release with a key in the provider's HSM, and two engineers approve commands to many devices",
+      "A web page gives the reporting address, the policy and the date support ends"
+    ],
+    "Router Brand with an Outside Factory": [
+      "The contract asks the factory for signed firmware only, and for a count of the certificates it used",
+      "Ten devices from each delivery are opened and compared with the signed release",
+      "Remote administration is off until the owner turns it on, and never open to the internet",
+      "Two years before support ends, owners get a notice and a list of what will stop"
+    ],
+    "Developing Areas": [
+      "The standards that will show how to meet the Cyber Resilience Act are still being written. The Commission asked for 41 of them, and on 10 November 2026 it [gave the authors three more months](https://digital-strategy.ec.europa.eu/en/policies/cra-standardisation) for all the product-specific ones and some of the general ones. Until yours is ready, design from the Act's own list and from ETSI EN 303 645. Routers, smart locks, security cameras, baby monitors and alarms [are on the Act's list of important products](https://publications.europa.eu/resource/celex/32024R2847). An outside body has to assess those, unless you apply such a standard in full or hold a suitable EU certificate.",
+      "Wireless products that reach the internet already have security duties in the EU, under the Radio Equipment Directive, since 1 August 2025. The Commission has [ended those rules from 11 December 2027](https://single-market-economy.ec.europa.eu/sectors/electrical-and-electronic-engineering-industries-eei/radio-equipment-directive-red_en), when the Cyber Resilience Act takes over.",
+      "Two foreign security labels now count in the UK. Since 4 December 2025 it [accepts a valid STAR-1 label from Japan's JC-STAR scheme, or any level of Singapore's Cybersecurity Labelling Scheme](https://www.legislation.gov.uk/uksi/2023/1007), as proof that a product meets its three rules.",
+      "A device sold today may still be in use when a quantum computer can forge its signatures, and nobody can change a key fixed in hardware. Ask chip suppliers now for parts that can check a post-quantum signature. SP-040 covers the choice.",
+      "NIST [revised its advice for manufacturers, IR 8259](https://csrc.nist.gov/pubs/ir/8259/r1/final), in April 2026. It now treats the device, its app and the service behind it as one product, as this pattern does."
+    ]
+  },
+  "references": [
+    {
+      "title": "Cyber Resilience Act, Regulation (EU) 2024/2847",
+      "url": "https://publications.europa.eu/resource/celex/32024R2847",
+      "note": "The duties of manufacturers (Articles 13 and 14), the dates (Article 71) and the list of requirements (Annex I)."
+    },
+    {
+      "title": "UK Product Security Regulations 2023",
+      "url": "https://www.legislation.gov.uk/uksi/2023/1007",
+      "note": "The three rules for consumer connectable products: passwords, reports of flaws and the support period, with the changes of 2025."
+    },
+    {
+      "title": "ETSI EN 303 645 V3.1.3: Baseline Requirements for Consumer IoT",
+      "url": "https://www.etsi.org/deliver/etsi_en/303600_303699/303645/03.01.03_60/en_303645v030103p.pdf",
+      "note": "The European baseline for consumer products, in its current version of September 2024. The UK's rules still name version 2.1.1, of June 2020."
+    },
+    {
+      "title": "NIST IR 8259 Rev. 1: Foundational Cybersecurity Activities for IoT Product Manufacturers",
+      "url": "https://csrc.nist.gov/pubs/ir/8259/r1/final",
+      "note": "What a manufacturer does before and after a product goes on sale. April 2026."
+    },
+    {
+      "title": "NIST IR 8259A: IoT Device Cybersecurity Capability Core Baseline",
+      "url": "https://csrc.nist.gov/pubs/ir/8259/a/final",
+      "note": "The six things a device has to be able to do, from having an identity to reporting its state."
+    },
+    {
+      "title": "NIST SP 800-193: Platform Firmware Resiliency Guidelines",
+      "url": "https://csrc.nist.gov/pubs/sp/800/193/final",
+      "note": "How firmware is protected, how a change is detected and how the device recovers."
+    },
+    {
+      "title": "NIST SP 800-88 Rev. 2: Guidelines for Media Sanitization",
+      "url": "https://csrc.nist.gov/pubs/sp/800/88/r2/final",
+      "note": "How to erase data for good, by destroying the key that encrypts it among other ways. September 2025."
+    },
+    {
+      "title": "RFC 9019: A Firmware Update Architecture for Internet of Things",
+      "url": "https://www.rfc-editor.org/rfc/rfc9019",
+      "note": "Who takes part in an update, and how a device decides to install it."
+    },
+    {
+      "title": "RFC 9124: A Manifest Information Model for Firmware Updates in IoT Devices",
+      "url": "https://www.rfc-editor.org/rfc/rfc9124",
+      "note": "What the signed notice with an update has to say, and the attack that each item stops."
+    },
+    {
+      "title": "RFC 9116: A File Format to Aid in Security Vulnerability Disclosure",
+      "url": "https://www.rfc-editor.org/rfc/rfc9116",
+      "note": "The security.txt file that tells people where to report a flaw."
+    },
+    {
+      "title": "RFC 8995: Bootstrapping Remote Secure Key Infrastructure",
+      "url": "https://www.rfc-editor.org/rfc/rfc8995",
+      "note": "How a network can recognise a new device by the certificate its manufacturer gave it, and why that certificate has no end date."
+    },
+    {
+      "title": "ENISA: Single Reporting Platform",
+      "url": "https://www.enisa.europa.eu/topics/product-security/vulnerability-services/eu-incident-response-and-cyber-crisis-management/single-reporting-platform-srp",
+      "note": "Where manufacturers report flaws under attack and severe incidents, with the guides for registering."
+    },
+    {
+      "title": "European Commission: Cyber Resilience Act Standardisation",
+      "url": "https://digital-strategy.ec.europa.eu/en/policies/cra-standardisation",
+      "note": "The standards that the Commission asked for, and the new delivery dates of November 2026."
+    },
+    {
+      "title": "European Commission: Radio Equipment Directive",
+      "url": "https://single-market-economy.ec.europa.eu/sectors/electrical-and-electronic-engineering-industries-eei/radio-equipment-directive-red_en",
+      "note": "The security rules for wireless products since August 2025, and their end in December 2027."
+    },
+    {
+      "title": "Viasat: KA-SAT Network Cyber Attack Overview",
+      "url": "https://www.viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview/",
+      "note": "The company's own account of the attack of 24 February 2022."
+    },
+    {
+      "title": "CERT/CC VU#455367: Insecure Platform Key in UEFI Firmware",
+      "url": "https://kb.cert.org/vuls/id/455367",
+      "note": "Computers sold with a test key in their firmware, known as PKfail."
+    },
+    {
+      "title": "CISA ICSA-25-105-04: Growatt Cloud Applications",
+      "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-25-105-04",
+      "note": "A device cloud that didn't check who owned what. 15 April 2025."
+    },
+    {
+      "title": "FBI: Home Internet Connected Devices Facilitate Criminal Activity",
+      "url": "https://www.ic3.gov/PSA/2025/PSA250605",
+      "note": "The BADBOX 2.0 botnet, with devices infected before they were bought. 5 June 2025."
+    },
+    {
+      "title": "FTC: Ring Employees Surveilled Customers",
+      "url": "https://www.ftc.gov/news-events/news/press-releases/2023/05/ftc-says-ring-employees-illegally-surveilled-customers-failed-stop-hackers-taking-control-users",
+      "note": "The charge that any employee or contractor could watch customers' videos, and what the proposed order asked for. 31 May 2023."
+    },
+    {
+      "title": "FBI: Cyber Criminal Proxy Services Exploiting End of Life Routers",
+      "url": "https://www.ic3.gov/PSA/2025/PSA250507",
+      "note": "What happens to devices that nobody supports any more. 7 May 2025."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-006",
+    "SP-012",
+    "SP-013",
+    "SP-023",
+    "SP-030",
+    "SP-031",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-040",
+    "SP-042",
+    "SP-050",
+    "SP-057",
+    "SP-058",
+    "SP-065",
+    "SP-067"
+  ],
+  "relatedPatternNames": [
+    "Enterprise Wi-Fi",
+    "Secure Software Development Lifecycle",
+    "Data Security Pattern",
+    "Industrial Control Systems",
+    "API Security",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Post-Quantum Cryptography and Quantum Readiness",
+    "Third Party Risk Management",
+    "Mobile Security Architecture",
+    "Workload Identity, Secrets and Certificates",
+    "Software Supply Chain",
+    "Event Streaming Platform",
+    "Customer Identity"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-006": "SP-006 runs an organisation's Wi-Fi and gives each bought device a segment. This pattern makes the device that joins such a network.",
+    "SP-012": "SP-012 covers design, coding and testing of your own software. This pattern adds the hardware, the factory and the years after the sale.",
+    "SP-013": "SP-013 protects personal and business data in your databases and copies. This pattern limits what the device collects, and protects what stays on it.",
+    "SP-023": "SP-023 protects a plant whose controllers can't be changed or restarted at will. This pattern is for the company that makes and supports such equipment.",
+    "SP-030": "SP-030 checks the token, the caller and the limits on each request to an API. This pattern adds the registry that says who owns which device.",
+    "SP-031": "SP-031 collects and investigates alerts from every system. This pattern says which signs from devices in use are worth an alert.",
+    "SP-036": "SP-036 leads the response to an incident and its legal reports. This pattern adds the reports that a manufacturer owes for a flaw in its product.",
+    "SP-037": "SP-037 gives staff timed, recorded access to the device cloud. This pattern says which commands need a second approver.",
+    "SP-038": "SP-038 sets the fix times and patches the systems you run. This pattern brings the fix to devices that belong to someone else.",
+    "SP-040": "SP-040 plans the move to post-quantum algorithms. This pattern has a key fixed in hardware for years, so it needs that choice before the hardware is made.",
+    "SP-042": "SP-042 assesses suppliers and their contracts. This pattern says what to ask of a chip maker, a design house and an outside factory.",
+    "SP-050": "SP-050 protects the app on the owner's phone. This pattern covers the device and the cloud service that the app talks to.",
+    "SP-057": "SP-057 runs the certificate authority and keeps the keys. This pattern gives each device its certificate in the factory and uses it for as long as the device lives.",
+    "SP-058": "SP-058 vets the parts, builds on a clean machine and makes the SBOM. This pattern starts with that build, and takes it to devices already sold.",
+    "SP-065": "SP-065 runs the platform that carries streams of messages between systems. This pattern says which device may send and read which messages.",
+    "SP-067": "SP-067 runs the owner's account: sign-up, sign-in, recovery and closure. This pattern ties the account to a device, and checks each command against the owner."
+  },
+  "controls": [
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-07",
+      "name": "Unsuccessful Logon Attempts",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "IA-04",
+      "name": "Identifier Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "MP-06",
+      "name": "Media Sanitization",
+      "family": "MP",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PT-03",
+      "name": "Personally Identifiable Information Processing Purposes",
+      "family": "PT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-05",
+      "name": "System Documentation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-08",
+      "name": "Security and Privacy Engineering Principles",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-05",
+      "name": "Security Alerts, Advisories, and Directives",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "high"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-16",
+      "name": "Memory Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-04",
+      "name": "Provenance",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-09",
+      "name": "Tamper Resistance and Detection",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-10",
+      "name": "Inspection of Systems or Components",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-11",
+      "name": "Component Authenticity",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 4,
+    "AU": 2,
+    "CA": 1,
+    "CM": 6,
+    "CP": 2,
+    "IA": 6,
+    "IR": 2,
+    "MP": 1,
+    "PT": 1,
+    "RA": 2,
+    "SA": 4,
+    "SC": 6,
+    "SI": 7,
+    "SR": 4
+  },
+  "threats": [
+    {
+      "id": "T-CNP-001",
+      "name": "A shared default password opens every device",
+      "description": "Every camera leaves the factory with the same password. Attackers scan the internet for them, sign in and use thousands at once to attack others. Here no two devices share a password, and nothing works until the owner has paired the device.",
+      "mitigatedBy": [
+        "IA-05",
+        "CM-06",
+        "AC-07",
+        "SC-07",
+        "CM-07"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-05"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.005"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-002",
+      "name": "Altered firmware runs on a device",
+      "description": "Someone opens the device, or uses a flaw in it, and writes their own firmware to its memory. They then control it after every restart. Here the start code checks the signature of each stage with a key fixed in hardware, and goes back to a good copy.",
+      "mitigatedBy": [
+        "SI-07",
+        "CM-14",
+        "SC-12",
+        "CP-10",
+        "SR-09"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SI-07"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "A flaw in the read-only start code itself lets the altered firmware pass, and nobody can fix that code after sale.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1542.001"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-003",
+      "name": "An old version with a flaw is installed again",
+      "description": "An attacker sends the device an old release. It is genuine and signed, and it has a flaw that was fixed since. Here the signed notice carries a version number, and a counter in hardware refuses a lower one.",
+      "mitigatedBy": [
+        "SI-07",
+        "CM-14",
+        "SI-02",
+        "SC-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The counter rises only after a release has proved itself, so until then an attacker can go back to the last one. A device that was offline for months can be given any genuine release newer than its own.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1601.002"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-004",
+      "name": "The signing key is stolen or a test key is trusted",
+      "description": "With the signing key, anyone can make firmware that every device accepts. A test key that stays trusted in devices on sale has the same effect, as CERT/CC reported in 2024. Here the key stays in an HSM, two people approve each use, and a device from the shop has to refuse the test key.",
+      "mitigatedBy": [
+        "SC-12",
+        "AC-05",
+        "CM-05",
+        "IA-02",
+        "SA-11"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone who controls the build can still have harmful firmware signed in the normal way. A second public key in each device lets you recover.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1553.002"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-005",
+      "name": "A stranger controls someone else's device",
+      "description": "The device cloud accepts any serial number from anyone who is signed in, and sometimes from people who aren't. A stranger then opens a lock, watches a camera or changes the settings of thousands of devices. Here each request is compared with the registry of owners.",
+      "mitigatedBy": [
+        "AC-03",
+        "IA-08",
+        "SA-11",
+        "CA-08",
+        "SI-04",
+        "AU-12"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-03"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "One request that a developer forgot to check is enough, so test each of them with two owners' accounts.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-006",
+      "name": "A harmful command reaches every device",
+      "description": "An intruder gets into the network that manages the devices and sends commands that disable them. This happened to Viasat's modems in February 2022. Here such a command doesn't exist, others need a second approver, and each starts with 1% of devices.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-06",
+        "IA-02",
+        "SC-05",
+        "SI-04",
+        "CP-10"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An intruder who takes over two approvers' accounts can still send a command to the first batch. A flaw in the device cloud may avoid the approval.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1495"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-007",
+      "name": "One extracted key opens every device",
+      "description": "An attacker opens one device, connects to its debug port and reads a key. If all devices share that key, they can now pose as any of them. Here each device has a key of its own, made in a chip that doesn't give it out, and the factory locks the debug port.",
+      "mitigatedBy": [
+        "IA-03",
+        "SC-12",
+        "CM-07",
+        "SR-09",
+        "SC-28"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-03"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "With laboratory tools an attacker can still take the key of the device in their hands, and pose as that one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-008",
+      "name": "Malware is added before the sale",
+      "description": "A supplier's software or a factory worker puts a backdoor into the device before anyone buys it. The FBI warned of such home devices in June 2025. Here the factory loads signed firmware alone, and devices taken from packed boxes are compared with the release.",
+      "mitigatedBy": [
+        "SR-10",
+        "SR-11",
+        "SR-04",
+        "SI-07",
+        "CM-14",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A backdoor that a supplier hid in its part of the firmware is signed with the rest. Unusual traffic from many devices may be the first sign.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.003"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-009",
+      "name": "Copied devices join the device cloud",
+      "description": "A factory makes more devices than you ordered, or a counterfeiter copies the identity of a real one. The copies use your cloud and carry your name. Here each certificate belongs to one serial number, and the number issued is compared with the number packed.",
+      "mitigatedBy": [
+        "IA-03",
+        "IA-04",
+        "CM-08",
+        "SR-11",
+        "SI-04",
+        "AU-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A factory that reports too many damaged units can sell them with genuine identities. Cancel those certificates, and ask for the damaged units back."
+    },
+    {
+      "id": "T-CNP-010",
+      "name": "A known flaw stays in devices in use",
+      "description": "A flaw is published in a library that your firmware uses. Attackers search for devices that have it, and yours go without a fix for months. Here the parts list shows the affected versions, and the fix installs by itself.",
+      "mitigatedBy": [
+        "SI-02",
+        "RA-05",
+        "CM-08",
+        "SR-04",
+        "SI-05",
+        "SI-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Devices that are switched off, or whose owners turned automatic updates off, keep the flaw. A supplier may take weeks to fix its part.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-011",
+      "name": "A hostile message takes over a device",
+      "description": "Someone nearby, or on the same network, sends a badly formed message. The firmware reads past the end of its memory and runs the attacker's code. Here each message is checked first, unused services are gone, and memory protection makes such a flaw harder to use.",
+      "mitigatedBy": [
+        "SI-10",
+        "SI-16",
+        "CM-07",
+        "AC-06",
+        "SA-11",
+        "CA-08"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Firmware in C and C++ is likely to hold more flaws of this kind. Code that runs in memory alone also passes the check at start.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-012",
+      "name": "A faulty update disables devices",
+      "description": "An update works in the laboratory and fails on an older board. Thousands of devices stop, and each needs a visit or a replacement. Here 1% of devices get it first, and each keeps its old copy until the new one has started and connected.",
+      "mitigatedBy": [
+        "SI-02",
+        "CM-03",
+        "SA-11",
+        "CP-10"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An update can start well and fail days later, after the old copy is gone. Those devices need another update."
+    },
+    {
+      "id": "T-CNP-013",
+      "name": "A reported flaw gets no answer",
+      "description": "A researcher finds a flaw and can't find anyone to tell. The form asks for an account, and the support desk closes the message. The flaw is published before you have a fix. Here a public address goes straight to the product security team.",
+      "mitigatedBy": [
+        "RA-05",
+        "SI-05",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A person has to read each report and see that it matters. Some reporters publish at once, whatever you do."
+    },
+    {
+      "id": "T-CNP-014",
+      "name": "The legal reporting deadline is missed",
+      "description": "Attackers use a flaw in your product on a Friday evening. Nobody at work knows that the EU wants a first warning within 24 hours, or who holds the account for ENISA's platform. Here the reporting is rehearsed, and two people have access.",
+      "mitigatedBy": [
+        "IR-06",
+        "IR-04",
+        "SI-04",
+        "RA-05"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The clock starts when you become aware, and people can disagree about when that was. Write the time down with each decision."
+    },
+    {
+      "id": "T-CNP-015",
+      "name": "Devices stay in use after support ends",
+      "description": "The last update was years ago, and the device still works. Criminals collect such devices to hide their traffic, as the FBI described for old routers in May 2025. Here the owner knows the date from the start, gets a warning, and the device opens no port to the internet.",
+      "mitigatedBy": [
+        "SA-22",
+        "SA-05",
+        "SC-07",
+        "CM-07",
+        "CP-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Many owners will keep a device that still works. A flaw found after the end stays open.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1584.008"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-016",
+      "name": "The last owner's data stays on a sold device",
+      "description": "Someone sells a used camera. The new owner finds old recordings and the password of the last owner's home network, or the last owner can still watch. Here one reset destroys the keys to the data and unlinks the account in the cloud.",
+      "mitigatedBy": [
+        "MP-06",
+        "SC-28",
+        "AC-03",
+        "PT-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An owner who sells the device without a reset leaves everything on it. They can still unlink it from the app."
+    },
+    {
+      "id": "T-CNP-017",
+      "name": "Someone else watches the owner's recordings",
+      "description": "Someone on the route to the cloud reads the recordings, or one of your staff opens them without a reason. In 2023 the US Federal Trade Commission charged Ring with letting any employee or contractor watch customers' videos. Here the connection is encrypted with a certificate at both ends, and staff open a recording only when its owner agrees.",
+      "mitigatedBy": [
+        "SC-08",
+        "IA-09",
+        "IA-03",
+        "SC-13",
+        "AC-06",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An administrator of the device cloud can still reach recordings, unless only the owner holds the key. An observer also sees when a device sends, which can show whether someone is at home.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-CNP-018",
+      "name": "A cloud outage or an expired certificate stops the devices",
+      "description": "The device cloud fails, a certificate that every device trusts runs out, or millions of devices reconnect at once and keep the cloud down. Doors stay shut and heating stops. Here the device keeps its basic functions by itself, waits a random time before it calls again, and holds a second root certificate.",
+      "mitigatedBy": [
+        "CP-02",
+        "SC-05",
+        "SC-12",
+        "SA-08",
+        "RA-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Remote control, alerts and updates stop for as long as the outage lasts.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1498"
+        }
+      ]
+    }
+  ]
+}

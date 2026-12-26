@@ -37,8 +37,7 @@ ABOUT = (
     "goes up when anything else a reader sees changes. A draft is 0.x. `says` is what changed, `changes` is the same for a "
     "program, and `why` is the reason where somebody gave one. An earlier version has the `commit` and the `file` that hold it. "
     "The record of changes before 27 December 2026 was worked out from this repository's history. There a pattern has one version "
-    "for each edition. A mapping has the version its file carried, and the second number for any later change. "
-    "scripts/versions.py writes this file."
+    "for each edition, and a mapping has one for each time it changed. scripts/versions.py writes this file."
 )
 MAP, THREATS, NOTES = "map and steps", "wording of the threats", "notes on the controls"
 # The parts of a pattern, as its page names them

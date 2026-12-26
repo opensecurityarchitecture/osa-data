@@ -172,7 +172,7 @@ Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`,
 
 ## Versions
 
-Every pattern and framework mapping has a version, such as SP-026 3.0 or FM-028 3.0 (asked for by Russell on 26 December 2026). People cite it in audits, and programs use it to see that something has changed.
+Every pattern and framework mapping has a version, such as SP-026 3.0 or FM-028 4.0 (asked for by Russell on 26 December 2026). People cite it in audits, and programs use it to see that something has changed.
 
 - The first number goes up when the facts change: a pattern's controls, their weight, its steps or its threats, or a mapping's clauses, matches or coverage figures. The second goes up when anything else a reader sees changes. A draft is 0.x, and becomes 1.0 when it leaves draft.
 - Run `python3 scripts/versions.py` before you commit a change to a pattern or a mapping. It compares the files with `origin/main`, writes `metadata.version` and `metadata.dateModified`, and adds the entry to `data/versions.json`. Run it again after a further change: it measures from `origin/main` each time, so one pull request makes one version.
@@ -181,7 +181,7 @@ Every pattern and framework mapping has a version, such as SP-026 3.0 or FM-028 
 - CI runs `scripts/versions.py --check` and fails a change that has no new version.
 - An earlier version names the commit and the file that hold it, and the site links to them on GitHub.
 - `metadata.release` is the month of `dateModified`. Programs read it, so it stays.
-- The record before 27 December 2026 was worked out from this repository's history: a version for each edition of a pattern, and for a mapping the version its file carried, with the second number for any later change.
+- The record before 27 December 2026 was worked out from this repository's history: a version for each edition of a pattern, and one for each time a mapping changed, all numbered by the same rule. A mapping's file had a label of its own until then, so an old file may name another number.
 
 ## Fix Times
 

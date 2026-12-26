@@ -104,6 +104,17 @@ class TheRecord(unittest.TestCase):
                 self.assertNotIn("—", row["says"])
                 self.assertEqual("commit" in row and "file" in row, i > 0, (number, row["version"]))
 
+    def test_the_whole_record_keeps_the_rule(self):
+        """The first number goes up for the facts, the second for the words, from 1.0, or from 0.1 for a draft."""
+        for number, rows in versions.read_ledger().items():
+            versions_of = [tuple(map(int, r["version"].split("."))) for r in reversed(rows)]
+            self.assertIn(versions_of[0], [(1, 0), (0, 1)], number)
+            for (first, second), after, row in zip(versions_of, versions_of[1:], list(reversed(rows))[1:]):
+                facts = set(row.get("changes", {})) - {"reworded"}
+                stays_draft = first == 0 and "status" not in facts
+                up = not stays_draft and (first == 0 or facts)
+                self.assertEqual(after, (first + 1, 0) if up else (first, second + 1), f"{number} {row['version']}")
+
 
 if __name__ == "__main__":
     unittest.main()

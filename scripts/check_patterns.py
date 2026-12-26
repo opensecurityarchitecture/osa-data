@@ -571,7 +571,7 @@ def what_a_reader_sees(pattern: dict) -> dict:
     """The pattern without its date, its area, the names sync_nist.py writes, its line on the pattern list,
     and the fields that only a program reads."""
     copy = json.loads(json.dumps(pattern))
-    for field in ("dateModified", "classification"):
+    for field in ("version", "dateModified", "classification"):
         copy.get("metadata", {}).pop(field, None)
     for control in copy.get("controls", []):
         control.pop("name", None)

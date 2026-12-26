@@ -21,7 +21,7 @@ Read the pattern before the writer's notes, so that you form a view of your own.
 6. **The hand-overs.** The pattern doesn't overlap with its neighbours, and restates no number that another pattern owns.
 7. **The pictures.** The map reads at a glance, with short straight lines and related parts together.
 
-Fix what is wrong, and leave alone what is right. Set `metadata.dateModified` when a reader would see the change, then run the checks in step 7 of the `new-pattern` skill.
+Fix what is wrong, and leave alone what is right. Run `python3 scripts/versions.py`, which writes the new version and its date when a reader would see the change, then run the checks in step 7 of the `new-pattern` skill.
 
 ## Report
 

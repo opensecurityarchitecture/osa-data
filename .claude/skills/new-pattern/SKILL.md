@@ -83,6 +83,7 @@ A pattern runs to about 40 KB. Write it with a Python script in the scratch fold
 
 ```bash
 python3 scripts/pattern_tools.py fill SP-NNN     # control names, counts, related titles, the manifest entry
+python3 scripts/versions.py                      # its version, and the record of what changed
 python3 scripts/check_patterns.py                # which rules it misses
 python3 scripts/validate_json.py                 # ends with 0 errors
 python3 scripts/pattern_tools.py links SP-NNN    # what each reference serves

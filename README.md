@@ -50,6 +50,7 @@ data/
 │   └── _catalog.json
 ├── framework-coverage/   # one file per framework
 ├── framework-numbers.json  # the permanent number of each framework, such as FM-001
+├── versions.json         # every version of each pattern and mapping, and what it changed
 ├── nist/                 # SP 800-53 as NIST publishes it, generated
 ├── mitre-attack/         # ATT&CK Enterprise and CTID's SP 800-53 mapping, generated
 ├── threat-intelligence/  # rules for the threat figures; the daily figures are on the threat-data branch
@@ -144,6 +145,8 @@ A new framework mapping needs three things:
 1. A coverage file in `data/framework-coverage/` that passes `scripts/validate_json.py`. Use control ids from `data/controls/`, which are SP 800-53 Rev 5 base controls in the form `AC-02`. Where a published crosswalk to SP 800-53 exists, start from it: NIST's catalogue of registered crosswalks (OLIR) lists many. Give the framework the next free number in `data/framework-numbers.json`, and repeat it in the file's `framework_number`.
 2. The same mappings on the control side. Every control file gets the framework's key under `compliance_mappings`, holding the clauses that name that control, or an empty list. The two sides must agree.
 3. An entry in the website's framework registry. The site's source is not in this repository, so we add that.
+
+Every pattern and mapping has a version. Run `python3 scripts/versions.py` before you commit a change to one, and it writes the new version and what changed. If you'd rather not, send the change as it is and we'll run it.
 
 In the pull request, say what the mapping is based on: a published crosswalk, which you should name, or your own analysis.
 

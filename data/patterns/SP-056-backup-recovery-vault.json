@@ -10,14 +10,16 @@
   "metadata": {
     "release": "26.12",
     "classification": "Incident Response & Resilience",
-    "status": "draft",
+    "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-23",
-    "dateModified": "2026-12-24",
+    "dateModified": "2026-12-26",
     "authors": [
       "Vitruvius"
     ],
-    "reviewers": [],
+    "reviewers": [
+      "Spinoza"
+    ],
     "provenance": "Drafted in December 2026 to fill a gap found by OSA's review of its patterns: none covered the recovery vault or the clean room. Built from NIST SP 800-209 and SP 800-184, the NCSC's principles for ransomware-resistant backups, CISA's #StopRansomware guide, Article 12 of DORA and MITRE ATT&CK. The first OSA pattern written as a model, with its diagram drawn from the data."
   },
   "diagram": {
@@ -227,7 +229,7 @@
         "from": "services",
         "to": "backup-server",
         "does": "Back up data and settings",
-        "note": "RPO sets the interval; one full copy: data, directory, keys, images, config",
+        "note": "RPO sets the interval; one full copy: data, directory, keys, images, code",
         "icon": "osa_backup",
         "controls": [
           "CP-09",
@@ -287,6 +289,23 @@
         "see": "SP-031"
       },
       {
+        "id": "prove",
+        "phase": "daily",
+        "from": "locked-store",
+        "to": "rebuilt-services",
+        "does": "Test that a copy restores",
+        "note": "Weekly automated sample; one critical service a month, timed against its RTO",
+        "icon": "osa_test",
+        "controls": [
+          "CP-04",
+          "CP-09",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Ask for the record of last month's restore. Expect the date, the time taken, and a user of the service who opened the data.",
+        "see": "SP-034"
+      },
+      {
         "id": "open",
         "phase": "attack",
         "from": "keepers",
@@ -318,6 +337,22 @@
         ],
         "test": "Rebuild the directory in the clean room, then try an old administrator password. Expect a refusal.",
         "see": "SP-010"
+      },
+      {
+        "id": "build",
+        "phase": "attack",
+        "from": "trusted-images",
+        "to": "rebuilt-services",
+        "does": "Build the servers from code",
+        "note": "IaC from the vault, run by the clean room's own pipeline; no manual steps",
+        "icon": "osa_pipeline",
+        "controls": [
+          "CM-02",
+          "CM-03",
+          "CP-10"
+        ],
+        "test": "Ask an engineer who did not write the code to build a service from the vault. Expect success, with no call to the usual expert.",
+        "see": "SP-028"
       },
       {
         "id": "restore",
@@ -373,7 +408,7 @@
         "from": "keepers",
         "to": "keepers",
         "does": "Rehearse the full recovery",
-        "note": "Full-restore drill on SP-034's schedule; RTO and RPO measured",
+        "note": "Quarterly rebuild, yearly full restore, led by a deputy; RTO and RPO measured",
         "icon": "osa_clock",
         "controls": [
           "CP-04",
@@ -386,7 +421,7 @@
   },
   "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps run every day, the next follow an attack, and the last is the rehearsal. Solid badges are critical controls. Click a badge to read the control.",
   "content": {
-    "description": "Attackers go for the backups first. MITRE ATT&CK lists it as a technique of its own, Inhibit System Recovery (T1490): delete the snapshots, corrupt the backups, turn off versioning in the cloud, then encrypt production. An attacker with an administrator's account can reach whatever that account reaches. Where the same administrators run production and backup, that includes every copy.\n\nThis pattern assumes production is lost. It puts one more copy in a recovery vault with its own network, sign-in and keys. The vault starts every transfer: it opens the link, pulls the new copy and shuts the link again. It then locks the copy for a fixed time, so that nobody can change or delete it early. That includes the vault's own keepers.\n\nRestoring the data is one part of a recovery. The team also has to decide which copy came before the break-in, rebuild sign-in so that people and systems can prove who they are, and remove whatever the attacker left behind. That work happens in a clean room, the recovery environment that SP-034 prepares, with its own sign-in, DNS, time and certificate authority. There the team restores, scans, patches and tests a service before its users return.\n\nSP-034 Cyber Resilience decides which services matter, how long each may be down and how the business copes meanwhile. This pattern builds the vault that meets those targets, and restores into the clean room that SP-034 provides. SP-036 Incident Response runs the incident and says when recovery starts.\n\nBuild it in the size you need. A small organisation can start with a cloud backup that locks its copies, held under a separate account, and a restore test. A bank may run a second site with its own staff. The steps are the same in both, and the examples show each.",
+    "description": "Attackers go for the backups first. MITRE ATT&CK lists it as a technique of its own, Inhibit System Recovery (T1490): delete the snapshots, corrupt the backups, turn off versioning in the cloud, then encrypt production. An attacker with an administrator's account can reach whatever that account reaches. Where the same administrators run production and backup, that includes every copy.\n\nThis pattern assumes production is lost. It puts one more copy in a recovery vault with its own network, sign-in and keys. The vault starts every transfer: it opens the link, pulls the new copy and shuts the link again. It then locks the copy for a fixed time, so that nobody can change or delete it early. That includes the vault's own keepers.\n\nRestoring the data is one part of a recovery. The team also has to decide which copy came before the break-in, rebuild sign-in so that people and systems can prove who they are, and remove whatever the attacker left behind. That work happens in a clean room, the recovery environment that SP-034 prepares, with its own sign-in, DNS, time and certificate authority. There the team restores, scans, patches and tests a service before its users return.\n\nA copy that nobody has ever restored is only slightly better than no copy, and a recovery that takes too long can cost the business as much as one that fails. So the team tests a restore every month, and rehearses the whole recovery. It builds services from code, because a pipeline can repeat the work quickly, and a server built by hand waits for the one person who remembers how.\n\nSP-034 Cyber Resilience decides which services matter, how long each may be down and how the business copes meanwhile. This pattern builds the vault that meets those targets, and restores into the clean room that SP-034 provides. SP-036 Incident Response runs the incident and says when recovery starts.\n\nBuild it in the size you need. A small organisation can start with a cloud backup that locks its copies, held under a separate account, and a restore test. A bank may run a second site with its own staff. The steps are the same in both, and the examples show each.",
     "keyControlAreas": [
       "What to copy, and how often (CP-09, RA-09): List the services the business depends on most, and work back to everything they need: the sign-in directory, DNS, certificates, encryption keys, access lists and configuration. NIST SP 800-209 asks for all of these in the recovery copy, because one missing part can stop the restore. Set how often you copy by how much work each service can afford to lose. Keep at least one full copy that stands on its own, since an incremental copy needs its baseline.",
       "A vault that production can't reach (SC-07, AC-04, IA-09, SC-08): Put the vault in a separate cloud account, tenant or site. The vault starts each transfer and closes the link when it finishes. Both ends prove who they are, and the transfer is encrypted. Allow the backup protocol in one direction and close everything else. Give the vault's management systems their own isolated network too, because an attacker who holds the management tool holds the vault.",
@@ -396,10 +431,12 @@
       "Alerts on changes to the copies (SI-04, AU-06, AU-09, CM-03): Raise an alert for every attempt to delete a copy, shorten retention, change encryption or add a keeper, whether or not it succeeds. Raise one when a copy fails to arrive, too. Send alerts by a route that works while the company's own mail and chat are down, and store the log where the keepers can't edit it. Agree planned changes beforehand, so that an unplanned one stands out.",
       "Backup software and suppliers (SI-02, RA-05, PE-03, SA-09): Backup software reaches the systems it protects, which makes it a target. CISA's catalogue of exploited vulnerabilities includes flaws in backup products from Veeam, Veritas, Commvault, NAKIVO, Acronis and Arcserve, and marks several as used in ransomware campaigns. Patch the backup service and the vault ahead of ordinary systems, and scan both. Control who can walk up to the hardware. When a supplier holds the copies, set out in the contract how you get them back if the supplier fails, and what check it makes before it closes your account.",
       "A clean room for the rebuild (CP-10, CM-02, IA-05, IR-04, SI-02, SI-03, SI-07): Restore into the clean room, which SP-034 builds with no link to the damaged systems. Its own sign-in serves the recovery team alone. Rebuild the company directory first, from trusted images in the vault, then change every privileged credential and signing key, since the attacker may hold the old ones. Restore the data next, scan it, close the flaw the attacker used, and compare the result with a known good state. A service leaves the room when it has passed SP-034's check, SP-036's commander has released it and its owner has decided to return.",
-      "A rehearsed recovery plan (CP-02, CP-03, CP-04): Write down the order of recovery, who decides, and how to reach them when company systems are down. Keep a printed copy. Rehearse the whole path, from opening the vault to a user signing in to a restored service. SP-034 sets how often. Time it, compare the result with the target the business set, and fix what broke. Train more people than you need, because an attack can fall on a holiday. Check the vault's isolation at least once a year, as SP 800-209 advises, and after every major change."
+      "Services built from code (CM-02, CM-03, CP-10): Speed decides whether a recovery saves the business, and a server set up by hand is slow to rebuild. Describe each service in code: its servers, network, settings and deployment. [CISA advises](https://www.cisa.gov/stopransomware/ransomware-guide) version control for that code, and an offline copy. Keep the code in the vault, with the pipeline that runs it and the software it installs. Deploy through the same pipeline on ordinary days, so that every release also practises the rebuild. The knowledge then sits in the code, and the recovery no longer waits for one person. SP-028 covers the security of the pipeline.",
+      "Old systems that code can't rebuild (CP-02, CP-09, RA-09): Legacy takes the longest. The British Library says its [complex legacy infrastructure](https://www.bl.uk/stories/blogs/posts/learning-lessons-from-the-cyber-attack) slowed the return of its services after the attack of October 2023. List every service that you can't yet build from code. For each one, keep a full machine image, the installation files and licence keys, hardware that can run it, and a written procedure that a second person has followed. Time the restore, and give the business the measured figure. Move the most critical services to code first, and have each owner accept the risk for the rest.",
+      "A rehearsed recovery plan (CP-02, CP-03, CP-04): Treat a backup as unproven until you have restored from it. Write down the order of recovery, who decides, and how to reach them when company systems are down. Keep a printed copy. Rehearse the whole path, from opening the vault to a user signing in to a restored service. SP-034 sets how often: one service's data every month, one service rebuilt every quarter, and the whole recovery every year. Time each one, compare the result with the target the business set, and fix what broke. Train more people than you need, because an attack can fall on a holiday. Let a deputy lead, with the usual expert watching, so that the gaps in the written plan show. Check the vault's isolation at least once a year, as SP 800-209 advises, and after every major change."
     ],
     "assumptions": "An attacker may hold any account in production, including a domain or cloud administrator's. The business has ranked its services and knows how long each can be down. Production backups already run, and this pattern adds a copy to them. People outside production operations can act as keepers of the vault. Storage that locks a copy for a fixed time is available, as a cloud service or an appliance.",
-    "typicalChallenges": "The sign-in directory is the hard part. Almost every service needs it, so it has to come back first, and rebuilding one takes practice. Choosing the recovery point is a judgement made on incomplete facts, because the attacker may have been inside for some time before anyone noticed. Locked storage costs more as data grows, and a lock set too long can't be shortened. Retention can also conflict with a duty to erase personal data, so agree the period with whoever answers for privacy. Convenience wears the separation away: a shared administrator here, a monitoring agent there, until the vault depends on production again.",
+    "typicalChallenges": "The sign-in directory is the hard part. Almost every service needs it, so it has to come back first, and rebuilding one takes practice. Old systems come next, since nobody may remember how they were built. Choosing the recovery point is a judgement made on incomplete facts, because the attacker may have been inside for some time before anyone noticed. Locked storage costs more as data grows, and a lock set too long can't be shortened. Retention can also conflict with a duty to erase personal data, so agree the period with whoever answers for privacy. Convenience wears the separation away: a shared administrator here, a monitoring agent there, until the vault depends on production again.",
     "indications": "Use this pattern when losing production would stop the business for longer than it can bear. It suits organisations that depend on one sign-in directory, hold data they can't recreate, or have to show a regulator that they can restore on separate systems, as Article 12 of DORA requires of financial entities. It also suits a smaller organisation whose backups sit under the same administrator account as everything else.",
     "contraIndications": "A service that holds no data and is rebuilt from code each time needs its images and code in the vault, and little more. This pattern protects against loss of data. Where publication of stolen data is the greater harm, start with SP-013. A site that runs industrial machinery also needs the control system supplier's recovery procedure: see SP-023.",
     "threatResistance": "The pattern answers attacks that destroy or lock data: ransomware, wipers, and a hostile administrator acting alone. A stolen production account can't reach the vault, and a locked copy outlives a request to delete it. Some risk remains. A patient attacker may be in the copies too, so how far back you can go depends on how long you keep them. Two keepers acting together could stop new copies, though the locked ones stay. A way in that nobody found can be used again. Even a practised recovery takes time, and SP-034 covers how the business runs until it's done.",
@@ -459,10 +496,16 @@
       "The team resets the krbtgt account and every privileged password before other servers join",
       "Servers are rebuilt from trusted images, and only their data comes from the backup"
     ],
+    "Company With Old Systems": [
+      "The payroll system from 2009 is restored from a full machine image onto spare hardware twice a year",
+      "A second engineer follows the written procedure while the expert watches, and corrects the text afterwards",
+      "The three services that hurt most when they're down move to code first, and deploy through the pipeline every week",
+      "The board sees the measured recovery time for each old system beside the time the business asked for"
+    ],
     "Developing Areas": [
       "Backup products now scan copies for malware and for signs of encryption as they arrive. Use the result as one signal, because a scan finds what it knows.",
       "Data in software services needs the same care. Ask each provider what it can restore and how far back, and whether you can export a copy to your own vault.",
-      "NIST published a new ransomware profile for the Cybersecurity Framework 2.0 in June 2026 (IR 8374 Rev. 1). It gives boards and auditors a shared list of outcomes to check a vault against.",
+      "NIST published [a new ransomware profile](https://csrc.nist.gov/pubs/ir/8374/r1/final) for the Cybersecurity Framework 2.0 in June 2026 (IR 8374 Rev. 1). It gives boards and auditors a shared list of outcomes to check a vault against.",
       "Copies kept for many years outlive today's encryption. SP-040 covers the move to quantum-safe algorithms."
     ]
   },
@@ -500,7 +543,7 @@
     {
       "title": "CISA: #StopRansomware Guide",
       "url": "https://www.cisa.gov/stopransomware/ransomware-guide",
-      "note": "Offline and encrypted backups, golden images, and a response checklist."
+      "note": "Offline and encrypted backups, regular restore tests, trusted images, infrastructure code, and a response checklist."
     },
     {
       "title": "CISA: Known Exploited Vulnerabilities Catalog",
@@ -526,6 +569,11 @@
       "title": "Amazon S3: Locking objects with Object Lock",
       "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
       "note": "The difference between governance and compliance mode, and what still removes a locked copy."
+    },
+    {
+      "title": "British Library: Learning lessons from the cyber-attack",
+      "url": "https://www.bl.uk/stories/blogs/posts/learning-lessons-from-the-cyber-attack",
+      "note": "The library's own account of the attack of October 2023, and how its old systems slowed the return of its services."
     }
   ],
   "relatedPatterns": [
@@ -1239,13 +1287,14 @@
     {
       "id": "T-BRV-011",
       "name": "Recovery takes longer than the business can last",
-      "description": "The copies are good, and the team restores them in the wrong order, waits for people who aren't there, or finds that the network can't move the data in time. A ranked list of services, a written order of recovery and a timed rehearsal show the gap while there's time to close it.",
+      "description": "The copies are good, and the team restores them in the wrong order, waits for people who aren't there, builds old servers by hand, or finds that the network can't move the data in time. A ranked list of services, builds from code and a timed rehearsal show the gap while there's time to close it.",
       "mitigatedBy": [
         "CP-02",
         "CP-03",
         "CP-04",
         "RA-09",
-        "CP-10"
+        "CP-10",
+        "CM-02"
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
@@ -1269,6 +1318,33 @@
       ],
       "status": "partially-mitigated",
       "reason": "A forged or mistaken closure can take the supplier's copy at once, so the second copy has to be complete and recent."
+    },
+    {
+      "id": "T-BRV-013",
+      "name": "A copy that was never tested fails to restore",
+      "description": "The backup reports success for years. On the day, a database comes back incomplete, a file format has no reader, or a setting was never copied. A sample restored every week and a critical service every month find the fault while production still runs.",
+      "mitigatedBy": [
+        "CP-04",
+        "CP-09",
+        "SI-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A sample can miss a fault, so the yearly full restore still matters."
+    },
+    {
+      "id": "T-BRV-014",
+      "name": "Only one person knows how to rebuild a service",
+      "description": "An experienced engineer built the server years ago and has kept it going since. On the day of the attack they're ill, on holiday or gone. Code in the vault, a written procedure and a deputy who has done the rebuild take their place.",
+      "mitigatedBy": [
+        "CM-02",
+        "CP-02",
+        "CP-03",
+        "CP-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some old systems can't be written as code yet, and a written procedure goes out of date."
     }
   ]
 }

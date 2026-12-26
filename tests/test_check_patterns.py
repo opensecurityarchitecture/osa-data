@@ -206,6 +206,19 @@ class Rules(unittest.TestCase):
         self.assertEqual(found(flows=[{**call, "note": "Signed by the QZX"}, {**record, "test": "Ask WQY"}]),
                          {"model-abbreviations": {"QZX", "WQY"}})
 
+    def test_a_link_goes_to_a_reference_from_text_the_site_links(self):
+        source = GOOD["references"][0]["url"]
+        text = f"In 2024 [the defense centre reported]({source}) an attack."
+
+        def found(**paths):
+            return self.found(changed(**paths)).get("links")
+
+        self.assertIsNone(found(content={**GOOD["content"], "assumptions": text.replace("defense", "defence")}))
+        self.assertIsNone(found(examples={"Developing Areas": [text.replace("defense", "defence")]}))
+        self.assertEqual(found(threats=[{**GOOD["threats"][0], "description": text}, GOOD["threats"][1]]), {source})
+        # The words of a link are read like any others, and its address isn't
+        self.assertEqual(self.found(changed(content={**GOOD["content"], "assumptions": text})).get("british-spelling"), {"defense"})
+
     def test_each_rule_finds_its_fault(self):
         threat = GOOD["threats"][0]
         content = GOOD["content"]
@@ -224,6 +237,7 @@ class Rules(unittest.TestCase):
             "family-counts": (changed(controlFamilySummary={"AC": 3, "AU": 1}), {"AC"}),
             "references": (changed(references=[*GOOD["references"], {"title": "Old", "url": "http://example.org/", "note": "Why."}]), {"Old"}),
             "plain-text": (changed(description="<p>Protects a thing.</p>"), {"p"}),
+            "links": (changed(content={**content, "assumptions": "See [the report](https://example.com/)."}), {"https://example.com/"}),
             "british-spelling": (changed(description="How to organize it."), {"organize"}),
         }
         for rule, (pattern, items) in cases.items():

@@ -53,6 +53,7 @@ SKIP_STATUS = {"deprecated", "reserved"}
 
 CONTROL_ID = re.compile(r"\b(AC|AT|AU|CA|CM|CP|IA|IR|MA|MP|PE|PL|PM|PS|PT|RA|SA|SC|SI|SR)-(\d{1,2})(?!\d)")
 THREAT_ID = re.compile(r"T-[A-Z0-9]+-\d{3}")
+LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]*)\)")
 HTML = re.compile(r"</?(?:p|h[1-6]|ul|ol|li|a|b|i|strong|em|br|div|span|table|dl|dt|dd|code)\b[^>]*>")
 # The site is written in British English
 AMERICAN = re.compile(r"\b(?:organiz|prioritiz|authoriz|centraliz|minimiz|recogniz|utiliz|behavior|defense)\w*", re.I)
@@ -100,6 +101,7 @@ RULES = {
     "family-counts": "controlFamilySummary matches the control list",
     "references": "at least five references, each with a title, an https address and a note",
     "plain-text": "the text holds no HTML",
+    "links": "a link in the text, [words](https://address), stands in `content` or in Developing Areas, and its address is one of the pattern's references",
     "british-spelling": "the text is in British English",
     "area": "metadata.classification names one of the twelve areas of the Capability Landscape (AREAS in check_patterns.py)",
     "size": "a pattern has the size its readers are used to (SIZES in check_patterns.py)",
@@ -141,9 +143,9 @@ ENCRYPTS = {"SC-08", "SC-13"}
 
 
 def texts(value):
-    """Every string inside a value."""
+    """Every string inside a value, with a link's words and without its address."""
     if isinstance(value, str):
-        yield value
+        yield LINK.sub(r"\1", value)
     elif isinstance(value, dict):
         for item in value.values():
             yield from texts(item)
@@ -196,6 +198,18 @@ def archived() -> frozenset:
     return frozenset(entry["id"] for entry in entries if entry.get("status") == "deprecated")
 
 
+def stray_links(pattern: dict) -> set:
+    """Addresses the text links to that aren't among the references, and links where the site prints plain text"""
+    cited = {r.get("url") for r in pattern.get("references", [])}
+    linked = {"content": pattern.get("content"), "areas": (pattern.get("examples") or {}).get("Developing Areas")}
+    # preconditions are data, and no page prints them
+    if isinstance(linked["content"], dict):
+        linked["content"] = {k: v for k, v in linked["content"].items() if k != "preconditions"}
+    addresses = [url for _, url in LINK.findall(json.dumps(linked, ensure_ascii=False))]
+    everywhere = [url for _, url in LINK.findall(json.dumps(pattern, ensure_ascii=False))]
+    return {url for url in addresses if url not in cited} | set((collections.Counter(everywhere) - collections.Counter(addresses)))
+
+
 def findings(pattern: dict, withdrawn: set) -> dict:
     """The items in one pattern that miss each rule: {rule: {item, ...}}"""
     found = collections.defaultdict(set)
@@ -241,6 +255,7 @@ def findings(pattern: dict, withdrawn: set) -> dict:
     found["references"] |= {r.get("title") or "no title" for r in references
                             if not (r.get("title") and r.get("note") and str(r.get("url", "")).startswith("https://"))}
 
+    found["links"] |= stray_links(pattern)
     prose = [pattern.get("description", ""), content, pattern.get("legend", ""),
              [t.get("description", "") for t in threats]]
     found["plain-text"] |= {tag.split()[0].strip("</>") for text in texts(prose) for tag in HTML.findall(text)}

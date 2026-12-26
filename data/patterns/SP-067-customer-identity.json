@@ -1,0 +1,1669 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-067",
+  "slug": "customer-identity",
+  "title": "Customer Identity",
+  "summary": "CIAM: customer sign-up, passkeys, bot defence, account recovery and consent",
+  "description": "Customer identity and access management (CIAM) for the people outside your organisation who hold accounts with you. Covers guest use, sign-up, limits on automated traffic, outside sign-in, passkeys, risk checks, a fresh proof before risky changes, consent, helpers, recovery, support and account takeover. Maps 43 NIST 800-53 controls to the steps where they act. Use it for a shop, a bank, a health portal, a public service or a subscription, whether you build the sign-in service or buy it.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-067",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Identity & Access Management",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 at a founder's request: OSA's identity patterns began with staff and partners, and none followed a customer's account from sign-up to closure. Built from NIST SP 800-63-4, the investigation into 23andMe by the Canadian and UK regulators, the New York Attorney General's guide, OWASP, the NCSC, the FIDO Alliance, the OpenID Foundation, published research on accounts and telephone numbers, EU law and MITRE ATT&CK."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-067-customer-identity.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "outside",
+        "name": "Customer zone",
+        "trust": "Unmanaged devices; unknown until proven",
+        "icon": "osa_home"
+      },
+      {
+        "id": "internet-edge",
+        "name": "Internet edge",
+        "trust": "Filters traffic; proves no identity",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "identity",
+        "name": "Customer identity",
+        "trust": "No staff accounts; each change recorded",
+        "icon": "osa_user_identity",
+        "protected": true
+      },
+      {
+        "id": "services",
+        "name": "Services and support",
+        "trust": "Accept only customer sign-in's tokens",
+        "icon": "osa_server_application"
+      },
+      {
+        "id": "teams",
+        "name": "Internal teams",
+        "trust": "Staff with phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      }
+    ],
+    "components": [
+      {
+        "id": "customer",
+        "name": "Customer",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "customer",
+        "description": "Opens, uses, shares and closes the account, and chooses what you may do with their data."
+      },
+      {
+        "id": "browser",
+        "name": "Browser or mobile app",
+        "zone": "outside",
+        "kind": "system",
+        "type": "browser",
+        "icon": "osa_window",
+        "description": "The customer's own device, which you can't manage. It holds the passkey and the session."
+      },
+      {
+        "id": "outside-sign-in",
+        "name": "Outside sign-in or wallet",
+        "zone": "outside",
+        "kind": "service",
+        "type": "partner-sign-in",
+        "icon": "osa_supplier",
+        "description": "A sign-in the customer already has, such as Google, Apple or an EU Digital Identity Wallet."
+      },
+      {
+        "id": "edge",
+        "name": "Edge service",
+        "zone": "internet-edge",
+        "kind": "service",
+        "type": "edge-service",
+        "icon": "osa_globe",
+        "description": "Receives every request, tells people from programs and limits how often each may try."
+      },
+      {
+        "id": "sign-in",
+        "name": "Customer sign-in service",
+        "zone": "identity",
+        "kind": "service",
+        "type": "sign-in-service",
+        "icon": "osa_server_identity",
+        "description": "Opens accounts, checks passkeys and codes, runs recovery and issues tokens. It is separate from the staff sign-in."
+      },
+      {
+        "id": "risk",
+        "name": "Risk check",
+        "zone": "identity",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_risk",
+        "description": "Compares each attempt with how the customer usually signs in, and asks for more proof when it differs."
+      },
+      {
+        "id": "directory",
+        "name": "Customer directory",
+        "zone": "identity",
+        "kind": "database",
+        "type": "directory",
+        "icon": "osa_server_directory",
+        "description": "One random ID for each customer, with public keys of passkeys, hashed passwords and confirmed addresses."
+      },
+      {
+        "id": "profile",
+        "name": "Profile and consent store",
+        "zone": "identity",
+        "kind": "database",
+        "type": "data-service",
+        "icon": "osa_server_database",
+        "description": "What the customer told you, what they agreed to and when, and who else may use the account."
+      },
+      {
+        "id": "application",
+        "name": "Online service",
+        "zone": "services",
+        "kind": "service",
+        "type": "web-application",
+        "icon": "osa_server_web",
+        "description": "The shop, portal or app the customer came for. It decides what each customer may see and do."
+      },
+      {
+        "id": "console",
+        "name": "Support console",
+        "zone": "services",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_dashboard",
+        "description": "Where support staff see part of a customer's record and send a recovery on its way."
+      },
+      {
+        "id": "monitoring",
+        "name": "Account monitoring",
+        "zone": "services",
+        "kind": "service",
+        "type": "security-monitoring",
+        "icon": "osa_server_monitor",
+        "description": "Joins sign-ins, changes, recoveries and support cases across all accounts, and raises alerts."
+      },
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Decides what a customer may do at each level of proof, and answers for lost customers as well as lost accounts.",
+        "answersFor": [
+          "AC-14",
+          "CP-02",
+          "RA-03",
+          "SA-09",
+          "SA-11",
+          "SC-05"
+        ]
+      },
+      {
+        "id": "identity-engineer",
+        "name": "Customer Identity Engineer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Runs the customer sign-in service, its directory, its tokens and its logs.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-04",
+          "AC-07",
+          "AC-12",
+          "AU-02",
+          "AU-03",
+          "AU-12",
+          "CM-03",
+          "CM-06",
+          "CP-09",
+          "IA-04",
+          "IA-05",
+          "IA-08",
+          "IA-09",
+          "IA-10",
+          "IA-11",
+          "IA-13",
+          "SC-08",
+          "SC-23",
+          "SC-28",
+          "SI-11"
+        ]
+      },
+      {
+        "id": "support-agent",
+        "name": "Support Agent",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "service-desk",
+        "description": "Helps customers with their accounts, and sends every recovery through the same checks a customer would meet.",
+        "answersFor": [
+          "AC-05",
+          "AC-06",
+          "AT-03",
+          "IA-02",
+          "IA-12"
+        ]
+      },
+      {
+        "id": "fraud-analyst",
+        "name": "Fraud Analyst",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates account takeovers and false accounts, freezes them and returns stolen accounts to their owners.",
+        "answersFor": [
+          "AU-06",
+          "IR-04",
+          "IR-06",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "privacy-officer",
+        "name": "Privacy Officer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Decides which data may be asked for, for which purpose and for how long, and answers customers' requests.",
+        "answersFor": [
+          "AC-21",
+          "PT-02",
+          "PT-03",
+          "PT-04",
+          "PT-05",
+          "SI-12"
+        ]
+      }
+    ],
+    "map": [
+      "customer browser . risk directory monitoring",
+      "outside-sign-in . edge sign-in profile application",
+      ". . . . . console",
+      ". service-owner identity-engineer privacy-officer support-agent fraud-analyst"
+    ],
+    "phases": [
+      {
+        "id": "set-up",
+        "name": "Set the rules"
+      },
+      {
+        "id": "sign-up",
+        "name": "Sign up"
+      },
+      {
+        "id": "use",
+        "name": "Sign in and use"
+      },
+      {
+        "id": "recover",
+        "name": "Recover"
+      },
+      {
+        "id": "respond",
+        "name": "Monitor and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "levels",
+        "phase": "set-up",
+        "from": "service-owner",
+        "to": "sign-in",
+        "does": "Set the proof for each action",
+        "note": "Guest, signed in, or passkey now: a level per action, asked for as in RFC 9470",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-14",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Take ten actions from the list and try each one level too low. Expect ten refusals, and each time a request for the right proof."
+      },
+      {
+        "id": "filter",
+        "phase": "sign-up",
+        "from": "browser",
+        "to": "edge",
+        "does": "Limit automated traffic",
+        "note": "Limits per account, device, network and phone prefix; challenge without puzzles",
+        "icon": "osa_filter",
+        "controls": [
+          "SC-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Try 500 test accounts once each from many addresses. Expect most attempts blocked, and an alert within the hour.",
+        "see": "SP-061"
+      },
+      {
+        "id": "register",
+        "phase": "sign-up",
+        "from": "edge",
+        "to": "sign-in",
+        "does": "Open an account",
+        "note": "Few fields; same reply for any address; no use until a code confirms the address",
+        "icon": "osa_user_customer",
+        "controls": [
+          "IA-08",
+          "SI-11",
+          "PT-02",
+          "PT-05",
+          "SC-08"
+        ],
+        "test": "Sign up with a known address, then a new one. Expect the same page after the same time, and no use before the code."
+      },
+      {
+        "id": "link",
+        "phase": "sign-up",
+        "from": "outside-sign-in",
+        "to": "sign-in",
+        "does": "Accept an outside sign-in",
+        "note": "OIDC; matched on issuer and subject, not email; joined after sign-in",
+        "icon": "osa_link",
+        "controls": [
+          "IA-08",
+          "IA-13",
+          "SC-08"
+        ],
+        "test": "Open an account with a colleague's email. Let the colleague sign in with Google. Expect two accounts, or a request to prove both.",
+        "see": "SP-032"
+      },
+      {
+        "id": "store",
+        "phase": "sign-up",
+        "from": "sign-in",
+        "to": "directory",
+        "does": "Store identity data separately",
+        "note": "Random customer ID; salted hashes; addresses encrypted with a key of their own",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-28",
+          "IA-04",
+          "IA-05",
+          "AC-04"
+        ],
+        "test": "Read the order database with its own role. Expect customer IDs, and no email address, telephone number or password hash.",
+        "see": "SP-013"
+      },
+      {
+        "id": "passkey",
+        "phase": "use",
+        "from": "edge",
+        "to": "sign-in",
+        "does": "Sign in with a passkey",
+        "note": "WebAuthn first; or a 15+ character password, checked against leaked passwords",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-08",
+          "IA-05",
+          "AC-07",
+          "SC-08"
+        ],
+        "test": "Copy your sign-in page to another domain and use a passkey there. Then set a leaked password. Expect two refusals.",
+        "see": "SP-033"
+      },
+      {
+        "id": "risk-check",
+        "phase": "use",
+        "from": "sign-in",
+        "to": "risk",
+        "does": "Check the risk of each sign-in",
+        "note": "New device, network, speed, SIM change; may ask for more proof, never for less",
+        "icon": "osa_risk",
+        "controls": [
+          "IA-10"
+        ],
+        "test": "Sign in with the right password from a new device and country. Expect a second check and a message to the customer."
+      },
+      {
+        "id": "session",
+        "phase": "use",
+        "from": "sign-in",
+        "to": "application",
+        "does": "Open the service",
+        "note": "ID token: signature, issuer, audience, nonce; owner checked for every record",
+        "icon": "osa_id_card",
+        "controls": [
+          "SC-23",
+          "AC-03",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Sign in as one customer and ask for another's order by its number. Expect a refusal and a record of the attempt.",
+        "see": "SP-032"
+      },
+      {
+        "id": "step-up",
+        "phase": "use",
+        "from": "customer",
+        "to": "browser",
+        "does": "Confirm a risky change",
+        "note": "New address, payout, export, sharing: fresh passkey, with the change on screen",
+        "icon": "osa_approval",
+        "controls": [
+          "IA-11"
+        ],
+        "test": "With a copied session cookie, change the payout account. Expect a request for a passkey, and no change without one."
+      },
+      {
+        "id": "consent",
+        "phase": "use",
+        "from": "application",
+        "to": "profile",
+        "does": "Change consent or close account",
+        "note": "Purpose, wording and time kept; export; each system confirms the deletion",
+        "icon": "osa_privacy",
+        "controls": [
+          "PT-04",
+          "PT-03",
+          "SI-12",
+          "AC-21",
+          "AC-02",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Withdraw consent to marketing in as many clicks as it took to give. Expect every system that uses it to stop within a day.",
+        "see": "SP-013"
+      },
+      {
+        "id": "recover",
+        "phase": "recover",
+        "from": "edge",
+        "to": "sign-in",
+        "does": "Recover an account",
+        "note": "Two separate proofs; other addresses told; sessions ended; risky changes wait",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "IA-05",
+          "IA-08",
+          "AC-12",
+          "SC-08"
+        ],
+        "test": "Start a recovery with the customer's mailbox alone. Expect a request for a second proof, and a warning at the other address.",
+        "see": "SP-033"
+      },
+      {
+        "id": "case",
+        "phase": "recover",
+        "from": "support-agent",
+        "to": "console",
+        "does": "Open a support case",
+        "note": "Staff MFA; masked record; opens for a case, not by searching for a name",
+        "icon": "osa_checklist",
+        "controls": [
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "As a support agent, look up a well-known customer with no open case. Expect a refusal, and an entry that a manager sees."
+      },
+      {
+        "id": "assist",
+        "phase": "recover",
+        "from": "console",
+        "to": "sign-in",
+        "does": "Send the customer to recovery",
+        "note": "Starts step 11 only; agent sees no code and can't change an address or passkey",
+        "icon": "osa_phone",
+        "controls": [
+          "AC-05",
+          "IA-12",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "As a support agent, try to read out a code, add an address and remove a passkey. Expect three refusals.",
+        "see": "SP-048"
+      },
+      {
+        "id": "log",
+        "phase": "respond",
+        "from": "sign-in",
+        "to": "monitoring",
+        "does": "Record account events",
+        "note": "Sign-ins, failures, changes, recoveries; customer and device ID; no secrets",
+        "icon": "osa_log",
+        "controls": [
+          "AU-12",
+          "AU-02",
+          "AU-03",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Change an address on a test account. Expect the time, device, level of proof and old value in the log within a minute.",
+        "see": "SP-031"
+      },
+      {
+        "id": "detect",
+        "phase": "respond",
+        "from": "monitoring",
+        "to": "fraud-analyst",
+        "does": "Detect account takeovers",
+        "note": "Many accounts on one device; slow failures over weeks; changes after recovery",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Sign in to 50 test accounts from one device over a week. Expect one alert that names all 50."
+      },
+      {
+        "id": "freeze",
+        "phase": "respond",
+        "from": "fraud-analyst",
+        "to": "sign-in",
+        "does": "Freeze a stolen account",
+        "note": "Sessions, tokens and links ended; changes undone; owner goes through step 11",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IR-06",
+          "AC-12",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Freeze a test account that is signed in on two devices. Expect both to be signed out within five minutes, and orders held.",
+        "see": "SP-036"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "Customer identity and access management (CIAM) looks after the accounts of the people you serve. It covers how a customer signs up, signs in, recovers a lost account, decides what you may do with their data, and leaves. You didn't hire these people, and their phones and computers are their own. So the design has to work without a managed laptop, a training course or a desk where somebody can show a badge.\n\nMost attacks on customer accounts need no flaw in your software. A program tries passwords that leaked from other sites. A criminal asks for a password reset, or persuades a support agent to help. Between April and September 2023 an attacker [opened 18,222 accounts at 23andMe](https://www.priv.gc.ca/en/opc-actions-and-decisions/investigations/investigations-into-businesses/2025/pipeda-2025-001/) with reused passwords. A feature that shares data between relatives then showed the attacker details of almost 7 million people. The UK's regulator [fined the company £2.31 million](https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2025/06/23andme-fined-for-failing-to-protect-uk-users-genetic-data/).\n\nThis pattern treats the life of an account as one design, because an attacker looks for its weakest part. Customers sign in with a passkey first. Each action has a level of proof: a visitor can browse and buy as a guest, and a change of payout account asks for a passkey at that moment. Recovery asks for as much proof as signing in. Support staff can start a recovery, and the customer completes it.\n\nLimits on programs come before the sign-in page, and a separate team looks for takeovers across all accounts. Consent, export and closure are part of the same design, since the service that knows the customer has to carry out their choices.\n\nUse the pattern for an online shop, a bank, a health portal, a public service or a subscription, whether you run the sign-in service yourself or buy it. SP-010 covers the identities of your staff and partners. SP-032 has the details of tokens and protocols, and SP-033 of passkeys. SP-030 protects the APIs behind the service, and SP-061 the edge in front of it. Start with steps 1 and 6.",
+    "keyControlAreas": [
+      "Levels of proof (AC-14, IA-11, RA-03): List what a customer can do, and give each action a level: guest, signed in, or confirmed with a passkey at that moment. Put the lasting changes in the top level: a new address, a new payout account, an export, a sharing right, a new passkey. The application asks for a level, and the sign-in service obtains it. [RFC 9470](https://www.rfc-editor.org/rfc/rfc9470) defines the message for this. Write down why each guest action is safe without an account.",
+      "Limits on automated traffic (SC-05, SI-04): Count attempts for each account, device, network and phone prefix, and for the whole site. A limit for each address alone misses an attack spread over thousands of them. New York's Attorney General [found more than 1.1 million stolen customer accounts at 17 companies](https://ag.ny.gov/publications/business-guide-credential-stuffing-attacks), and called bot detection one of the most effective safeguards. Use signals the customer never sees, and challenge the attempts that look automated. A picture puzzle shuts people out, and [WCAG 2.2 asks for a way in without one](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html).",
+      "Opening an account (IA-08, SI-11, PT-02, PT-05): Ask for the fields you need today. Say what each is for, beside the field. Give the same reply whether or not the address has an account, after the same time, so that nobody can test a list of names. The account does nothing until a code confirms the address. This also stops an attacker opening an account in someone's name and waiting for them. Researchers [found this weakness in at least 35 of 75 popular services](https://arxiv.org/abs/2205.10174).",
+      "Checking a legal identity (IA-12): Most services never need to know who a customer is in law. A bank, a betting site or a health service does. Buy the check from a specialist or accept a wallet, store the result and the date, and leave the picture of the passport with the specialist. SP-052 covers wallets.",
+      "Outside sign-in (IA-08, IA-13, SA-09): Match an outside account by its issuer and its subject number. Never match by email address, because the address may belong to someone else by now. Join it to an existing account after the customer has signed in to both. Offer a second way in, so that a customer who loses the outside account keeps yours.",
+      "Identity data (SC-28, IA-04, AC-04, CP-09): Give each customer a random ID, and let every other system use that. Names, addresses and hashes stay in the directory, encrypted with a key that the other databases don't have. Hash passwords with a slow, salted function such as Argon2id. The key and the backup of the directory need as much care as the directory.",
+      "Passkeys and passwords (IA-05, IA-08): Offer a passkey at sign-up and after each password sign-in. The [FIDO Alliance's index for 2026](https://fidoalliance.org/passkey-index-2026/) reports that 93% of passkey sign-ins succeed, against 78% of traditional multi-factor ones. The UK's NCSC [names passkeys as the default for consumers](https://www.ncsc.gov.uk/guidance/authentication-methods-choosing-the-right-type). Where a password remains, follow [NIST's rules](https://pages.nist.gov/800-63-4/sp800-63b.html): 15 characters when it is the only factor, no rules on symbols, no regular change, and a check against leaked passwords. Remove the password once a customer has two passkeys and agrees.",
+      "Codes by text message (IA-05, SC-05): Keep these for customers who have nothing better, and tell them so. NIST lists the telephone network as a restricted method. Numbers move to new owners: Princeton researchers [found that 171 of 259 available numbers](https://recyclednumbers.cs.princeton.edu/) were still tied to someone's account at a popular site. Ask the operator about a recent SIM change first. Limit messages by country and number range too, because fraudsters [earn a share of the cost of each message](https://www.twilio.com/docs/verify/preventing-toll-fraud).",
+      "Risk checks (IA-10, AC-07): Compare each sign-in with the customer's usual device, place, speed and time. A difference asks for more proof. A good score never removes a proof that the action needs. When attempts fail, slow down the device or the network that makes them. Locking the account would let anyone lock a customer out.",
+      "Sessions (SC-23, AC-12, IA-09, SC-08): Encrypt every connection, and have the application accept tokens from your own sign-in service alone. Bind the session to the device where the browser allows it, and keep the token out of reach of scripts. Show each customer their devices and sessions, with a button that ends them. End all of them after a recovery, a new password or a freeze.",
+      "Records and sharing (AC-03, AC-21): Check on every request that the record belongs to this customer. Then look at the features that show one customer's data to another. Ask what a thief with one account could collect through them in a day, and limit that. The 23andMe case turned on such a feature.",
+      "Helpers and shared accounts (AC-21, AC-02): People share accounts with a partner, a parent or a carer. Give a helper their own sign-in, with listed rights and an end date, so that nobody has to share a password. Plan for the day it goes wrong. A customer can remove a helper alone, and no message goes to the person removed unless the customer chooses it.",
+      "Consent and closure (PT-03, PT-04, SI-12): Keep the purpose, the wording and the time of each consent. Under the [GDPR](https://publications.europa.eu/resource/celex/32016R0679) it must be as easy to withdraw as to give. Send a withdrawal to every system that uses the data, and check that each one has acted. Close an account on the same terms: a fresh passkey, an export, a short wait, then deletion that each system confirms. Keep what the law requires, and tell the customer what that is.",
+      "Recovery (IA-05, IA-12, AC-12): Recovery is a second front door, so give it the same lock. NIST asks for two recovery codes by different routes, or one code and another factor, when the account has two factors. A code sent by text lasts 10 minutes, and one sent by email 24 hours. Tell every address you hold. Then hold the riskiest changes for 72 hours, so that the real owner has time to object. The 72 hours are OSA's figure.",
+      "Support staff (AC-05, AC-06, AT-03, IA-02): Support sees a masked record, and only with a case open. The console can send the customer to recovery. It can't show a code, add an address or remove a passkey. In one case that New York's Attorney General found, attackers [had support staff send them the code](https://ag.ny.gov/publications/business-guide-credential-stuffing-attacks). Train with real recordings. SP-048 covers faked voices.",
+      "Monitoring and response (AU-02, AU-03, AU-06, AU-12, IR-04, IR-06): Slow attacks look like ordinary failures, one account at a time. Join sign-ins, changes, recoveries, support cases and orders, and look across all accounts. Take a claim of stolen data seriously: 23andMe [dismissed one as a hoax in August 2023](https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2025/06/23andme-fined-for-failing-to-protect-uk-users-genetic-data/), two months before it confirmed the breach. Practise ending every session and resetting every password in an hour. Signals such as [RISC](https://openid.net/specs/openid-risc-1_0-final.html) let you tell another company that an account was taken over.",
+      "Running the service (CM-03, CM-06, SA-09, SA-11, CP-02): When sign-in stops, the business stops. Keep the settings of the sign-in service as code, with a second person's approval for each change. Test the flows of sign-up and recovery for abuse before each release. If you buy the service, agree how you export the directory and the password hashes, so that you can leave. Decide what customers can still do while sign-in is down."
+    ],
+    "assumptions": "Customers use their own devices, and many of them share a device or an email address with somebody. Some have no smartphone, and some have a disability that rules out certain checks. You know which laws apply to your customers' data and which actions need a legal identity. Your staff sign in through a separate service. The online service can check a token and the owner of each record.",
+    "tradeOffs": [
+      {
+        "choice": "Offer a guest checkout",
+        "gain": "More people finish an order, and you hold fewer accounts and less personal data.",
+        "cost": "You can't show past orders, and a repeat fraudster is harder to recognise.",
+        "chooseWhen": "Offer it for single purchases, and ask for an account when there is something lasting to protect, such as a subscription or a medical record."
+      },
+      {
+        "choice": "Challenge every sign-up",
+        "gain": "Fewer false accounts, and a smaller bill for text messages.",
+        "cost": "Each extra step loses some real customers, and a puzzle shuts out some disabled people.",
+        "chooseWhen": "Challenge the attempts that look automated, and everyone for the few hours of an attack."
+      },
+      {
+        "choice": "Ask for a second proof every time",
+        "gain": "A leaked password alone opens nothing.",
+        "cost": "Customers without a passkey take longer, and more of them call support.",
+        "chooseWhen": "Do it when the account holds money, health data or other people's data. Elsewhere, ask when the risk check finds a difference."
+      },
+      {
+        "choice": "Delay risky changes after a recovery",
+        "gain": "The real owner sees the warning and can stop a thief before anything leaves.",
+        "cost": "An honest customer with a new phone waits up to three days for a payout or an export.",
+        "chooseWhen": "Use it where a loss can't be reversed, and let customers shorten the wait by visiting a branch or using a wallet."
+      }
+    ],
+    "typicalChallenges": "The marketing team wants fewer steps, the fraud team wants more, and nobody owns the number of customers lost to each. Measure both and give them to one owner. Old accounts have no confirmed address, a password from years ago and a telephone number that has changed hands. Move them when their owners next sign in, and close the ones nobody uses. Several brands often hold the same customer three times. Support staff are judged by the length of a call, which rewards the short cut that an attacker asks for. And a passkey in one company's cloud doesn't always reach a customer's other devices, so ask each customer to add a second one.",
+    "indications": "Use this pattern when people outside your organisation hold accounts with you: customers, patients, citizens, students, members or subscribers. It fits a new service, a move from passwords to passkeys, several brands joining one sign-in, and the review after a wave of takeovers. It also helps when you choose a product for customer identity, because the steps and their tests make a list of questions for the supplier.",
+    "contraIndications": "Staff, contractors and business partners belong in SP-010, where someone can vouch for them and a manager approves their access. Don't put customers and staff in one directory: they need different rules, and a flaw in one would reach the other. If your service has nothing to protect, offer it without an account. For a national identity scheme or a service that issues credentials, start with SP-052.",
+    "threatResistance": "A leaked password meets a limit, a list of leaked passwords and a second proof. A copied sign-in page gets nothing from a customer who uses a passkey. An account opened in someone else's name stays closed. A thief with a stolen session can look around, and has to show a passkey before changing anything that lasts. The weakest places are the ones people need when things go wrong: recovery, codes by text message, and support. The pattern slows those down and warns the owner. It can't help a customer whose own device is under someone else's control, though the record of devices and helpers can show it.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "An edge service in front of the site absorbs floods and filters known attacks.",
+        "pattern": "SP-061"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff have accounts of their own with phishing-resistant sign-in, in a separate directory.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The application and its APIs check the token and the owner of each record.",
+        "pattern": "SP-030"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Personal data has a class, a purpose and a deletion date.",
+        "pattern": "SP-013"
+      },
+      {
+        "kind": "environment",
+        "statement": "Customers' devices are their own, and some are shared or infected."
+      }
+    ]
+  },
+  "examples": {
+    "Online Shop": [
+      "Visitors buy as guests, and the shop offers an account with a passkey after the order",
+      "A stored card works for the usual address, and a new address asks for a passkey",
+      "Sign-ups from one phone range stop at 20 an hour",
+      "Support can start a recovery, and refunds go to the card that paid"
+    ],
+    "Retail Bank": [
+      "A new customer's identity is checked once by a specialist, and the bank keeps the result",
+      "Each new payee needs a passkey on a registered phone, with the name and amount on screen",
+      "After a recovery, new payees wait 72 hours or a visit to a branch",
+      "The fraud team can freeze an account and end its sessions at any hour"
+    ],
+    "Health Portal": [
+      "Patients sign in with a passkey, or with a card reader at the surgery",
+      "A daughter has her own sign-in to her father's appointments, and it ends after a year",
+      "Test results never appear in a message, which only says that there is news",
+      "Each view of a record is listed for the patient to see"
+    ],
+    "Small Subscription Service": [
+      "The company buys its sign-in service, and has tested an export of all accounts",
+      "Customers use a passkey or an outside sign-in, and there are no passwords",
+      "Closing an account takes one page, and the data goes after 14 days",
+      "Two people get an alert when failures double within an hour"
+    ],
+    "Developing Areas": [
+      "The EU Digital Identity Wallet will reach customers' phones. Private services that must use strong authentication, small companies aside, [have to accept it](https://publications.europa.eu/resource/celex/32024R1183) by 24 December 2027 when a customer asks. Plan the link between a wallet and an existing account now.",
+      "European data protection authorities [drafted advice in December 2025](https://www.edpb.europa.eu/public-consultations/recommendations-22025-on-the-legal-basis-for-requiring-the-creation-of-user_en) on when an online shop may insist on an account. The consultation closed in February 2026. A guest route prepares you for either result.",
+      "A customer may let an AI agent shop or book for them. An agent that borrows the customer's session has all the customer's rights. Give it a sign-in of its own, with listed rights and a limit, as you would a helper. SP-047 covers the agent.",
+      "Companies can now warn each other about stolen accounts. The OpenID Foundation finished its shared signals standards in August 2025, and a provider can use them to say that an email address or a number has a new owner.",
+      "Chrome on Windows can, since version 145, [bind a session to the device](https://developer.chrome.com/blog/dbsc-windows-announcement), so that a copied cookie stops working elsewhere within minutes. Browsers without this keep the ordinary cookie, so keep the passkey check for every risky change."
+    ]
+  },
+  "references": [
+    {
+      "title": "NIST SP 800-63B-4: Authentication and Authenticator Management",
+      "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+      "note": "The rules for passwords, passkeys, codes by text message and account recovery, with the lifetimes of each code."
+    },
+    {
+      "title": "NCSC: Authentication Methods, Choosing the Right Type",
+      "url": "https://www.ncsc.gov.uk/guidance/authentication-methods-choosing-the-right-type",
+      "note": "The UK's advice on what to offer customers, with passkeys as the default."
+    },
+    {
+      "title": "FIDO Alliance: Passkey Index 2026",
+      "url": "https://fidoalliance.org/passkey-index-2026/",
+      "note": "How often passkey sign-ins succeed at large consumer services, compared with other methods."
+    },
+    {
+      "title": "Privacy Commissioner of Canada and ICO: Joint Investigation into 23andMe",
+      "url": "https://www.priv.gc.ca/en/opc-actions-and-decisions/investigations/investigations-into-businesses/2025/pipeda-2025-001/",
+      "note": "The attack of 2023 step by step: how many accounts, how long it ran, and which signs were missed."
+    },
+    {
+      "title": "ICO: 23andMe Fined £2.31 Million",
+      "url": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2025/06/23andme-fined-for-failing-to-protect-uk-users-genetic-data/",
+      "note": "The regulator's findings on missing multi-factor sign-in and a slow response."
+    },
+    {
+      "title": "New York Attorney General: Business Guide for Credential Stuffing Attacks",
+      "url": "https://ag.ny.gov/publications/business-guide-credential-stuffing-attacks",
+      "note": "Safeguards ranked by how well they worked at 17 companies, with the ways round them."
+    },
+    {
+      "title": "OWASP Credential Stuffing Prevention Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html",
+      "note": "Defences to combine, and what each one costs the customer."
+    },
+    {
+      "title": "OWASP Forgot Password Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html",
+      "note": "How a reset keeps quiet about which accounts exist."
+    },
+    {
+      "title": "OWASP Automated Threats to Web Applications",
+      "url": "https://owasp.org/www-project-automated-threats-to-web-applications/",
+      "note": "Names for each kind of automated abuse, false accounts and card testing among them."
+    },
+    {
+      "title": "Sudhodanan and Paverd: Pre-hijacked Accounts",
+      "url": "https://arxiv.org/abs/2205.10174",
+      "note": "Five ways to prepare an account before its owner arrives, tested on 75 services."
+    },
+    {
+      "title": "Princeton University: Security and Privacy Risks of Number Recycling",
+      "url": "https://recyclednumbers.cs.princeton.edu/",
+      "note": "What a new owner of a telephone number can open, from a sample of 259 numbers."
+    },
+    {
+      "title": "Twilio: Preventing Fraud in Verify",
+      "url": "https://www.twilio.com/docs/verify/preventing-toll-fraud",
+      "note": "How criminals earn from the text messages you send, and the limits that stop them."
+    },
+    {
+      "title": "FBI: Internet Crime Report 2025",
+      "url": "https://www.ic3.gov/AnnualReport/Reports/2025_IC3Report.pdf",
+      "note": "Complaints and losses from SIM swaps over three years."
+    },
+    {
+      "title": "RFC 9470: OAuth 2.0 Step Up Authentication Challenge Protocol",
+      "url": "https://www.rfc-editor.org/rfc/rfc9470",
+      "note": "How an application asks for a stronger or more recent sign-in."
+    },
+    {
+      "title": "OpenID RISC Profile 1.0",
+      "url": "https://openid.net/specs/openid-risc-1_0-final.html",
+      "note": "Signals between companies: an account taken over, disabled or recovered, or an address with a new owner."
+    },
+    {
+      "title": "Chrome: Device Bound Session Credentials on Windows",
+      "url": "https://developer.chrome.com/blog/dbsc-windows-announcement",
+      "note": "Sessions tied to a key in the device, and what happens in a browser without them."
+    },
+    {
+      "title": "W3C: Accessible Authentication in WCAG 2.2",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html",
+      "note": "Why a sign-in may not depend on a puzzle or a memory test alone."
+    },
+    {
+      "title": "Regulation (EU) 2016/679, GDPR",
+      "url": "https://publications.europa.eu/resource/celex/32016R0679",
+      "note": "Consent and its withdrawal in Article 7, erasure in Article 17 and breach notice in Article 33."
+    },
+    {
+      "title": "Regulation (EU) 2024/1183, European Digital Identity",
+      "url": "https://publications.europa.eu/resource/celex/32024R1183",
+      "note": "Article 5f says which private services have to accept a wallet."
+    },
+    {
+      "title": "EDPB Recommendations 2/2025, Version for Consultation",
+      "url": "https://www.edpb.europa.eu/public-consultations/recommendations-22025-on-the-legal-basis-for-requiring-the-creation-of-user_en",
+      "note": "When a shop may require an account, and the case for a guest route."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-003",
+    "SP-008",
+    "SP-010",
+    "SP-013",
+    "SP-026",
+    "SP-030",
+    "SP-031",
+    "SP-032",
+    "SP-033",
+    "SP-036",
+    "SP-042",
+    "SP-047",
+    "SP-048",
+    "SP-050",
+    "SP-052",
+    "SP-061"
+  ],
+  "relatedPatternNames": [
+    "Privacy Mobile Device Pattern",
+    "Public Web Server Pattern",
+    "Identity Management Pattern",
+    "Data Security Pattern",
+    "PCI Full Environment",
+    "API Security",
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Passkey Authentication",
+    "Incident Response",
+    "Third Party Risk Management",
+    "Secure Agentic AI Frameworks",
+    "Offensive AI and Deepfake Defence",
+    "Mobile Security Architecture",
+    "Decentralised Identity & Verifiable Credentials",
+    "Internet Edge"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-003": "SP-003 protects personal data on staff phones. This pattern covers the accounts of customers, on phones you can't manage.",
+    "SP-008": "SP-008 secures the web application and the visitor's session in it. This pattern runs the accounts behind that session.",
+    "SP-010": "SP-010 runs the identities of staff, contractors and partners, where a manager or a contract vouches for each one. This pattern covers people who vouch for themselves.",
+    "SP-013": "SP-013 sets classes, purposes and deletion dates for all data. This pattern applies them to what a customer tells you, and carries out what they choose.",
+    "SP-026": "SP-026 protects card data. This pattern decides which proof a customer gives before a stored card is used at a new address.",
+    "SP-030": "SP-030 checks the token and the owner of each record at an API. This pattern issues the token and says which level of proof it stands for.",
+    "SP-031": "SP-031 runs security monitoring for the whole organisation. This pattern says which account events to join, and gives them to a fraud team.",
+    "SP-032": "SP-032 designs the sign-in protocols, the tokens and their lifetimes. This pattern uses them for customers, and adds sign-up, recovery, consent and closure.",
+    "SP-033": "SP-033 covers the passkey itself: enrolling, synced and device-bound keys, and replacing one. This pattern decides when a customer has to use one, and what else can prove who they are.",
+    "SP-036": "SP-036 runs the response to an incident. This pattern gives it the steps to freeze, reset and return customer accounts.",
+    "SP-042": "SP-042 assesses the supplier when you buy the sign-in service. This pattern lists what to test, and what you need to be able to leave.",
+    "SP-047": "SP-047 controls an AI agent and its tools. This pattern gives an agent that acts for a customer its own limited access.",
+    "SP-048": "SP-048 defends people against faked voices and faces. This pattern makes sure that a support agent who is fooled can't hand over an account.",
+    "SP-050": "SP-050 builds the mobile app and binds it to the customer's phone. This pattern runs the account the app signs in to.",
+    "SP-052": "SP-052 issues, holds and checks credentials in a wallet. This pattern links a wallet to a customer's account.",
+    "SP-061": "SP-061 absorbs floods and filters known attacks at the edge. This pattern adds limits on sign-ups, sign-ins and codes for each account and device."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-07",
+      "name": "Unsuccessful Logon Attempts",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-12",
+      "name": "Session Termination",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-14",
+      "name": "Permitted Actions Without Identification or Authentication",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-21",
+      "name": "Information Sharing",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-04",
+      "name": "Identifier Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-10",
+      "name": "Adaptive Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-11",
+      "name": "Re-authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-12",
+      "name": "Identity Proofing",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-13",
+      "name": "Identity Providers and Authorization Servers",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PT-02",
+      "name": "Authority to Process Personally Identifiable Information",
+      "family": "PT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PT-03",
+      "name": "Personally Identifiable Information Processing Purposes",
+      "family": "PT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PT-04",
+      "name": "Consent",
+      "family": "PT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PT-05",
+      "name": "Privacy Notice",
+      "family": "PT",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-11",
+      "name": "Error Handling",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 9,
+    "AT": 1,
+    "AU": 4,
+    "CM": 2,
+    "CP": 2,
+    "IA": 9,
+    "IR": 2,
+    "PT": 4,
+    "RA": 1,
+    "SA": 2,
+    "SC": 4,
+    "SI": 3
+  },
+  "threats": [
+    {
+      "id": "T-CID-001",
+      "name": "Leaked passwords open accounts",
+      "description": "A program tries names and passwords that leaked from other sites. Many people use one password everywhere, so some fit. Here attempts are limited, leaked passwords are refused, and a sign-in from a new device needs a second proof.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-10",
+        "SC-05",
+        "IA-08",
+        "SI-04",
+        "AU-06",
+        "AU-02",
+        "AU-03",
+        "AU-12",
+        "IR-04",
+        "IR-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A customer who still has a password and no second factor depends on the risk check. An attacker with a rented computer near the customer's home can look ordinary.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1110.004"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-002",
+      "name": "A copied page captures a sign-in",
+      "description": "A message leads the customer to a copy of your page, which passes the password and the code on to the real one at once. A passkey works on your own domain alone, so the copy gets nothing.",
+      "mitigatedBy": [
+        "IA-08",
+        "IA-05",
+        "IA-11",
+        "IA-09",
+        "SC-08",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Passwords and codes can still be captured from customers who have no passkey, and a copied page can ask for them after claiming that the passkey failed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-003",
+      "name": "Programs open false accounts",
+      "description": "Thousands of accounts are opened to collect a welcome offer, test stolen cards or write reviews. Here sign-ups are limited for each device, network and number range, and an account does nothing until its address is confirmed.",
+      "mitigatedBy": [
+        "SC-05",
+        "SI-04",
+        "IA-08",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "People can be paid to open accounts by hand, one at a time, with real addresses."
+    },
+    {
+      "id": "T-CID-004",
+      "name": "An account is opened in the victim's name",
+      "description": "An attacker opens an account with the victim's email address and a password, then waits. Later the victim signs in through Google, and a careless service joins the two. Here an account with no confirmed address can't be used, and two accounts are joined only after a sign-in to both.",
+      "mitigatedBy": [
+        "IA-08",
+        "IA-13",
+        "AC-12"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-08"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-005",
+      "name": "Recovery gives the account to a thief",
+      "description": "A thief who can read the customer's mail says that the passkey is lost. If one code by email is enough, the account changes hands. Here recovery takes two separate proofs, every address is told, and risky changes wait 72 hours.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-12",
+        "AC-12",
+        "IA-10",
+        "SI-04",
+        "AU-12",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone who holds the unlocked phone may have the mailbox and the telephone number together. The wait and the warning then depend on the owner seeing the message elsewhere.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1111"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-006",
+      "name": "A telephone number changes hands",
+      "description": "A criminal persuades the operator to move the victim's number to a new SIM card, or simply receives a number that someone else gave up. Codes by text message then reach the wrong person. Here a code by text is never the only proof for a recovery, and a recent SIM change blocks it.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-10",
+        "IA-11",
+        "IA-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Not every operator says when a number moved, and some customers have no other method. The FBI recorded 971 complaints about SIM swaps in 2025.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1111"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-007",
+      "name": "A support agent hands over an account",
+      "description": "A caller with a sad story, a faked voice or an offer of money asks support to change the email address. Here the console has no way to do that. The agent can only send the caller through recovery.",
+      "mitigatedBy": [
+        "AC-05",
+        "AC-06",
+        "IA-02",
+        "IA-12",
+        "AT-03",
+        "AU-06",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An agent may still tell a caller what they see on the screen. Someone who can change the console's own settings gets round it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1684"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-008",
+      "name": "A stolen session is used elsewhere",
+      "description": "Malware on the customer's computer copies the session cookie, and the thief carries on without signing in. Here the session is tied to the device where the browser allows it, and each risky change asks for a passkey.",
+      "mitigatedBy": [
+        "SC-23",
+        "SC-08",
+        "IA-11",
+        "AC-12",
+        "IA-10",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "In a browser that can't bind sessions, the thief can read whatever the customer could see until the session ends.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-009",
+      "name": "One account shows other customers' data",
+      "description": "A feature lets customers find friends, relatives or colleagues. A thief with a few thousand accounts collects data about millions through it. That happened at 23andMe in 2023. Here sharing needs a separate yes, shows few fields and has a daily limit for each account.",
+      "mitigatedBy": [
+        "AC-21",
+        "AC-03",
+        "PT-03",
+        "IA-11",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A slow thief with many accounts still collects what each one is allowed to see.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-010",
+      "name": "The customer directory is copied",
+      "description": "Through a flaw or a stolen backup, someone copies the directory. Here passwords are slow salted hashes, passkeys leave only public keys, and addresses are encrypted with a key kept elsewhere.",
+      "mitigatedBy": [
+        "SC-28",
+        "IA-05",
+        "IA-04",
+        "AC-04",
+        "AC-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone who takes over the running sign-in service can read what that service reads. Weak passwords can be guessed from their hashes in time.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.006"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-011",
+      "name": "Sign-up reveals who has an account",
+      "description": "Someone types a list of addresses into the sign-up or reset page and reads the different replies. For a clinic or a dating site the answer alone does harm. Here the reply and its timing are the same for every address.",
+      "mitigatedBy": [
+        "SI-11",
+        "SC-05",
+        "SA-11"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Other pages can still give it away, such as an invitation or a search for friends.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1589.002"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-012",
+      "name": "Fraudsters profit from your text messages",
+      "description": "A program asks for thousands of codes to numbers in one range, and the fraudster gets a share of what you pay for each message. Here messages are limited for each number range, country and hour, and an unused range is closed.",
+      "mitigatedBy": [
+        "SC-05",
+        "SI-04",
+        "SA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some messages go out before the limit is reached, and real customers in that range wait too.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1496.003"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-013",
+      "name": "An outside sign-in fails or is taken over",
+      "description": "Many customers sign in through another company. If a thief takes that account, yours opens with it. If the company closes it, the customer is locked out of yours. Here risky changes ask for a passkey of your own, and each customer is asked to add a second way in.",
+      "mitigatedBy": [
+        "IA-13",
+        "IA-11",
+        "IA-10",
+        "SA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Everything below the top level of proof opens with the outside account, until its owner or the other company tells you.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-014",
+      "name": "An attacker locks customers out",
+      "description": "Someone sends wrong passwords for every customer on a list, so that a service with a fixed limit locks all of them. Here failures slow down the device or network that makes them, and a passkey keeps working.",
+      "mitigatedBy": [
+        "AC-07",
+        "SC-05",
+        "IA-08"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A large attack from the customer's own network, such as a mobile operator's shared address, slows real customers too.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1531"
+        }
+      ]
+    },
+    {
+      "id": "T-CID-015",
+      "name": "The sign-in service stops",
+      "description": "A fault, a bad change or a supplier's failure stops sign-in, and every service behind it. Here changes have a second approval, the directory has a tested backup, and the plan says what customers can do meanwhile.",
+      "mitigatedBy": [
+        "CP-02",
+        "CP-09",
+        "CM-03",
+        "CM-06",
+        "SA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Nobody can sign in for the first time during the failure, and a bought service comes back when the supplier says so."
+    },
+    {
+      "id": "T-CID-016",
+      "name": "Someone close controls the account",
+      "description": "A partner or relative knows the customer's phone code, or set up the account for them. They read messages and move money while every check says that the customer is there. Here the customer can see each device and helper, remove one alone, and ask support for a private way to start again.",
+      "mitigatedBy": [
+        "AC-21",
+        "AC-02",
+        "AC-12",
+        "IA-12",
+        "AT-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone with the customer's unlocked phone passes the same checks as the customer. Trained staff and a private route help more than another check."
+    },
+    {
+      "id": "T-CID-017",
+      "name": "Data is used in ways nobody agreed to",
+      "description": "A customer gives a telephone number for security, and marketing calls it. Or a customer withdraws consent, and an old copy stays in use. Here each field has a purpose, each consent has a record, and each system confirms a withdrawal.",
+      "mitigatedBy": [
+        "PT-02",
+        "PT-03",
+        "PT-04",
+        "PT-05",
+        "SI-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An export to a spreadsheet leaves the systems that confirm. SP-013 and SP-062 look for those."
+    },
+    {
+      "id": "T-CID-018",
+      "name": "A guest link opens too much",
+      "description": "A link to follow an order needs no sign-in. Anyone who has the link, or guesses the next number, sees the name, the address and the rest of the account. Here a list says what a guest may see and why, links hold a long random value, and the page shows that one order alone.",
+      "mitigatedBy": [
+        "AC-14",
+        "RA-03",
+        "AC-03",
+        "SA-11"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A customer who forwards the link shows that order to whoever receives it."
+    }
+  ]
+}

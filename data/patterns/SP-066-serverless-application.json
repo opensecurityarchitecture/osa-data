@@ -1,0 +1,1709 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-066",
+  "slug": "serverless-application",
+  "title": "Serverless Application",
+  "summary": "Cloud functions: least-privilege roles, trigger policies, event checks, limits",
+  "description": "Protects an application built from cloud functions: small pieces of code that the platform starts for a request, a message, a new file or a set time. Each function has a role of its own and a named source for its trigger. It checks every event, processes it once and keeps nothing for the next caller. Limits hold back a flood, and records leave before the copy is gone. Maps 41 NIST 800-53 controls to the steps where they act. Use it on AWS, Google Cloud, Azure or your own Knative cluster, for a whole application or a few functions that join other systems.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-066",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Cloud & Platform Security",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026, when a founder asked for better cloud coverage: no pattern covered functions that run for one event. Built from the documentation of AWS, Google Cloud, Microsoft Azure, Cloudflare and Knative, the CloudEvents specification, OWASP's advice on serverless, reports by Unit 42 and Tenable, the React team's notice of December 2025 and MITRE ATT&CK."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-066-serverless-application.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "control",
+        "name": "Delivery and logs",
+        "trust": "Own accounts; functions only add logs",
+        "icon": "osa_pipeline"
+      },
+      {
+        "id": "sources",
+        "name": "Event sources",
+        "trust": "Every event is untrusted input",
+        "icon": "osa_queue"
+      },
+      {
+        "id": "runtime",
+        "name": "Serverless platform",
+        "trust": "Short-lived copies; one role each",
+        "icon": "osa_function"
+      },
+      {
+        "id": "stored",
+        "name": "Stored data",
+        "trust": "Admits listed roles and networks only",
+        "icon": "osa_server_database",
+        "protected": true
+      }
+    ],
+    "components": [
+      {
+        "id": "developer",
+        "name": "Application Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Writes the functions, and answers for their checks, their packages and what they log.",
+        "answersFor": [
+          "AU-03",
+          "IA-05",
+          "RA-05",
+          "SA-11",
+          "SC-04",
+          "SC-23",
+          "SC-24",
+          "SI-02",
+          "SI-10",
+          "SI-11",
+          "SR-04"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the cloud accounts and the pipeline, and answers for roles, triggers, networks and the right to deploy.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "AC-05",
+          "AC-06",
+          "CA-07",
+          "CM-03",
+          "CM-05",
+          "CM-06",
+          "CM-14",
+          "IA-02",
+          "IA-09",
+          "SC-07",
+          "SC-08",
+          "SC-28",
+          "SI-07",
+          "SR-03"
+        ]
+      },
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Decides the limits, the cost and how long data is kept, and closes functions that nobody needs.",
+        "answersFor": [
+          "CM-07",
+          "CM-08",
+          "SA-09",
+          "SA-22",
+          "SC-05",
+          "SC-06",
+          "SI-12"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors how each role is used, investigates alerts and stops a compromised function.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "AU-12",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "pipeline",
+        "name": "Delivery pipeline",
+        "zone": "control",
+        "kind": "service",
+        "type": "build-pipeline",
+        "icon": "osa_pipeline",
+        "description": "Holds the code, roles, triggers and limits of each function, tests each change and deploys it."
+      },
+      {
+        "id": "logs",
+        "name": "Logs and traces",
+        "zone": "control",
+        "kind": "database",
+        "type": "log-store",
+        "icon": "osa_log",
+        "description": "Records of each run, each use of a role and each change, in an account that the functions and their developers can't alter."
+      },
+      {
+        "id": "gateway",
+        "name": "API gateway",
+        "zone": "sources",
+        "kind": "service",
+        "type": "api-gateway",
+        "icon": "osa_server_gateway",
+        "description": "Receives requests from people and partners, checks their tokens and calls a function."
+      },
+      {
+        "id": "queue",
+        "name": "Queue, bus or schedule",
+        "zone": "sources",
+        "kind": "service",
+        "type": "message-queue",
+        "icon": "osa_queue",
+        "description": "Delivers messages, events from other services and timed starts, often at least once and in any order."
+      },
+      {
+        "id": "uploads",
+        "name": "Upload storage",
+        "zone": "sources",
+        "kind": "database",
+        "type": "file-store",
+        "icon": "osa_server_file",
+        "description": "Holds files from outside, and announces each new one with an event."
+      },
+      {
+        "id": "function",
+        "name": "Functions",
+        "zone": "runtime",
+        "kind": "service",
+        "type": "workload",
+        "icon": "osa_function",
+        "description": "Your code, started for an event. The platform adds copies when many events arrive, and reuses or removes them afterwards."
+      },
+      {
+        "id": "request-function",
+        "name": "Request functions",
+        "zone": "runtime",
+        "kind": "service",
+        "type": "workload",
+        "icon": "osa_api",
+        "description": "Answer the gateway while the user waits.",
+        "partOf": "function"
+      },
+      {
+        "id": "worker-function",
+        "name": "Worker functions",
+        "zone": "runtime",
+        "kind": "service",
+        "type": "workload",
+        "icon": "osa_function",
+        "description": "Take messages, files and timed starts, with nobody waiting.",
+        "partOf": "function"
+      },
+      {
+        "id": "edge-function",
+        "name": "Edge functions",
+        "zone": "runtime",
+        "kind": "service",
+        "type": "workload",
+        "icon": "osa_globe",
+        "description": "Run at the edge service, close to the visitor. They call the API and hold no way into the database.",
+        "partOf": "function"
+      },
+      {
+        "id": "packages",
+        "name": "Packages and layers",
+        "zone": "runtime",
+        "kind": "service",
+        "type": "shared-packages",
+        "icon": "osa_artifact",
+        "description": "Code from elsewhere that runs inside a function, with that function's role.",
+        "partOf": "function"
+      },
+      {
+        "id": "workflow",
+        "name": "Workflow service",
+        "zone": "runtime",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_lifecycle",
+        "description": "Runs functions in order, waits, repeats what failed and keeps a history of each run."
+      },
+      {
+        "id": "database",
+        "name": "Application database",
+        "zone": "stored",
+        "kind": "database",
+        "type": "data-service",
+        "icon": "osa_database",
+        "description": "The application's records, and the IDs of the events already processed."
+      },
+      {
+        "id": "secrets",
+        "name": "Secrets store",
+        "zone": "stored",
+        "kind": "service",
+        "type": "secrets-store",
+        "icon": "osa_safe",
+        "description": "Passwords and keys for the few systems that still need one."
+      },
+      {
+        "id": "failed",
+        "name": "Failed events",
+        "zone": "stored",
+        "kind": "service",
+        "type": "message-queue",
+        "icon": "osa_queue",
+        "description": "A dead-letter queue: events that failed every try, kept with their data until someone deals with them."
+      }
+    ],
+    "routes": [
+      {
+        "from": "sources",
+        "to": "stored",
+        "through": "function"
+      }
+    ],
+    "map": [
+      "gateway . . . . secrets",
+      "queue . function function . database",
+      "uploads . workflow . . failed",
+      ". . pipeline logs . .",
+      ". developer platform-engineer service-owner security-operations ."
+    ],
+    "phases": [
+      {
+        "id": "set-up",
+        "name": "Set up"
+      },
+      {
+        "id": "release",
+        "name": "Release"
+      },
+      {
+        "id": "handle",
+        "name": "Handle events"
+      },
+      {
+        "id": "operate",
+        "name": "Monitor and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "role",
+        "phase": "set-up",
+        "from": "platform-engineer",
+        "to": "pipeline",
+        "does": "Assign one role to each function",
+        "note": "Named actions and resources, no wildcards; an app that shares one role is split",
+        "icon": "osa_id_card",
+        "controls": [
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Read a table that only another function needs, with this function's role. Expect a refusal.",
+        "see": "SP-057"
+      },
+      {
+        "id": "trigger",
+        "phase": "set-up",
+        "from": "platform-engineer",
+        "to": "pipeline",
+        "does": "Name the source of each trigger",
+        "note": "Exact source and its account; a queue names its senders; no public address",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-03",
+          "CM-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Send an event from a source in another account, then call the function without signing in. Expect two refusals."
+      },
+      {
+        "id": "limits",
+        "phase": "set-up",
+        "from": "service-owner",
+        "to": "pipeline",
+        "does": "Set limits for each function",
+        "note": "Cap on copies, timeout, retries; share for vital ones; output apart from input",
+        "icon": "osa_clock",
+        "controls": [
+          "SC-05",
+          "SC-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Send one function ten times its normal events. Expect it to stay near its cap, and the other functions to keep their speed."
+      },
+      {
+        "id": "submit",
+        "phase": "release",
+        "from": "developer",
+        "to": "pipeline",
+        "does": "Submit code, role and trigger",
+        "note": "One change, second approver; packages pinned by hash, layers by version",
+        "icon": "osa_code",
+        "controls": [
+          "CM-03",
+          "AC-05",
+          "SR-03",
+          "SR-04",
+          "SA-11",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Submit a change to a function's role alone, with no second approval. Expect no release.",
+        "see": "SP-058"
+      },
+      {
+        "id": "deploy",
+        "phase": "release",
+        "from": "pipeline",
+        "to": "function",
+        "does": "Deploy through the pipeline",
+        "note": "Pipeline identity holds the deploy right; signature and runtime checked first",
+        "icon": "osa_artifact",
+        "controls": [
+          "CM-05",
+          "CM-14",
+          "SI-07",
+          "SA-22",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "As a developer, upload code by hand, then change a trigger in the console. Expect two refusals and an alert.",
+        "see": "SP-028"
+      },
+      {
+        "id": "request",
+        "phase": "handle",
+        "from": "gateway",
+        "to": "function",
+        "does": "Accept calls from the gateway",
+        "note": "Gateway calls with its own identity; function's own web address turned off",
+        "icon": "osa_api",
+        "controls": [
+          "AC-03",
+          "IA-09",
+          "SC-07",
+          "SC-08"
+        ],
+        "test": "Call the function's own web address from the internet with a valid user token. Expect no answer from the function.",
+        "see": "SP-030"
+      },
+      {
+        "id": "check",
+        "phase": "handle",
+        "from": "uploads",
+        "to": "function",
+        "does": "Check each event before use",
+        "note": "Schema, size, type; no event field becomes part of a command, path or query",
+        "icon": "osa_checklist",
+        "controls": [
+          "SI-10",
+          "SI-11",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Upload a file named as a shell command, then one far too large. Expect both refused and logged, and no command run."
+      },
+      {
+        "id": "once",
+        "phase": "handle",
+        "from": "queue",
+        "to": "function",
+        "does": "Process each event once",
+        "note": "Event source and ID saved with the result; repeats and older versions dropped",
+        "icon": "osa_ledger",
+        "controls": [
+          "SC-23",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Send one event twice, then an older version after a newer one. Expect one result, and the newer value kept.",
+        "see": "SP-005"
+      },
+      {
+        "id": "join",
+        "phase": "handle",
+        "from": "workflow",
+        "to": "function",
+        "does": "Run several steps in order",
+        "note": "May start listed functions only; passes record IDs; retries capped; undo steps",
+        "icon": "osa_link",
+        "controls": [
+          "AC-06",
+          "SC-24"
+        ],
+        "test": "Make the third step fail. Expect the first two undone, and no personal data in the workflow's history."
+      },
+      {
+        "id": "secret",
+        "phase": "handle",
+        "from": "function",
+        "to": "secrets",
+        "does": "Fetch secrets at run time",
+        "note": "Settings hold a reference, never the value; fetched again after a change",
+        "icon": "osa_safe",
+        "controls": [
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Read a function's settings as a developer. Expect the name of each secret and no value.",
+        "see": "SP-057"
+      },
+      {
+        "id": "read",
+        "phase": "handle",
+        "from": "function",
+        "to": "database",
+        "does": "Read only the records needed",
+        "note": "User ID from a checked token; role accepted from the function's network only",
+        "icon": "osa_database",
+        "controls": [
+          "AC-03",
+          "AC-04",
+          "AC-06",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Ask as one user for another's record. Then use the function's role from your own computer. Expect two refusals."
+      },
+      {
+        "id": "clear",
+        "phase": "handle",
+        "from": "function",
+        "to": "function",
+        "does": "Clear data between callers",
+        "note": "No user data in globals; temporary files deleted; one caller at a time if needed",
+        "icon": "osa_disposal",
+        "controls": [
+          "SC-04"
+        ],
+        "test": "Send requests for two users at the same moment, then one after the other. Expect each to get their own data only."
+      },
+      {
+        "id": "fail",
+        "phase": "handle",
+        "from": "function",
+        "to": "failed",
+        "does": "Set failed events aside",
+        "note": "After the last retry; encrypted; few readers; alert on arrival; deletion date",
+        "icon": "osa_filter",
+        "controls": [
+          "SC-28",
+          "SC-24",
+          "SI-12",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Send an event that can't be processed. Expect it in the failed queue, an alert, and none of its data in the logs."
+      },
+      {
+        "id": "log",
+        "phase": "operate",
+        "from": "function",
+        "to": "logs",
+        "does": "Send logs during each run",
+        "note": "Event ID, caller, version, result; secrets masked; security events never sampled",
+        "icon": "osa_log",
+        "controls": [
+          "AU-12",
+          "AU-02",
+          "AU-03",
+          "AU-09",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Run a test function once, then delete it. Expect its log, its caller and its version in the log account.",
+        "see": "SP-031"
+      },
+      {
+        "id": "detect",
+        "phase": "operate",
+        "from": "logs",
+        "to": "security-operations",
+        "does": "Detect unusual use of a role",
+        "note": "Role used from outside; rise in cost or errors; change made around the pipeline",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "CA-07",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Use a test function's role from another network, then change its trigger by hand. Expect an alert for each.",
+        "see": "SP-031"
+      },
+      {
+        "id": "stop",
+        "phase": "operate",
+        "from": "security-operations",
+        "to": "function",
+        "does": "Stop a compromised function",
+        "note": "Triggers off, address closed; role blocked; secrets changed; version kept",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Stop a test function, then use a token it already held. Expect no new run, and the token refused within 15 minutes.",
+        "see": "SP-036"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "A serverless application is a set of small functions that a cloud platform runs when something happens: a customer's request, a message in a queue, a new file, a time of day. The platform starts copies when events arrive and removes them afterwards, and you look after no servers. Three things are left to you: the code, the role each function runs with, and the trigger that starts it.\n\nControl of any one of them can be enough. Someone who can change the code can do whatever the role allows. Someone who can change the role gives the same code more power, and someone who can change the trigger decides who may start it. This pattern puts the three into one change, approved by a second person and released by the pipeline.\n\nEvery event is input from someone else, whichever way it came. The name of an uploaded file can carry a command. A trigger that names a service and leaves out the account can accept an event from a stranger's bucket. So each trigger names its source, and each function checks what it was sent.\n\nA break-in here can be over in minutes, and the copy it happened in is gone. In May 2022 an attacker took a function's temporary credentials and used them from elsewhere. The role had few rights, so most calls were refused, yet the attacker still sent phishing mail through the customer's cloud account. Here each function has a small role, the database accepts it only from the function's own network, and its use from outside raises an alert.\n\nThe pattern covers functions that run for one event, edge functions, the workflow service that joins them, and the managed services around them, on AWS, Google Cloud, Azure or your own Knative cluster. A service that runs all the time in a cluster belongs to SP-059, and calls between such services to SP-005. SP-030 covers the client's route to the gateway, and SP-028 the pipeline. Start with steps 1 and 2.",
+    "keyControlAreas": [
+      "One small role for each function (AC-06): Name the actions, tables and queues the function needs, with no wildcards. When twenty functions share a role, a flaw in one gives an attacker the rights of all twenty. On Azure, the functions in one app share its settings and its identity, so put functions with different needs in separate apps. Replace the default role too. Google's default service account may be able to edit the whole project, depending on your organisation's policy.",
+      "A named source for each trigger (AC-03, CM-06): Name the exact source and the account that owns it. On AWS a bucket's identifier holds no account number, so once a bucket is deleted, a stranger can create one with the same name. Google's event triggers call with a service account: let it start one function. Where the function collects messages from a queue, control who may write to the queue. Knative accepts any sender in the cluster until you turn on sender identity, which v1.24 still marks alpha, and write an event policy. Until then, rely on the network rules of SP-059.",
+      "The function's own web address (AC-03, IA-09, SC-07, CM-07): Several platforms give a function an address on the internet. Turn it off, or accept the gateway's identity alone, so that nobody goes round the gateway. An access key in the address is a shared password, so never rely on it alone. A partner's webhook that can't sign in is the exception. Send it through the gateway too, and have the function check the sender's signature and the time first.",
+      "Limits on load and cost (SC-05, SC-06): Functions grow with the number of events, and the bill grows with them. Cap the copies of each function, or of each app on Azure, and reserve some for the vital ones. On AWS all functions in an account and Region share 1,000 at a time by default, so a flood at one can stop the others. Google Cloud caps each version at 100 by default. Knative sets no cap, and some edge platforms offer none, so limit the requests there. Budget alerts come hours late, and few budgets stop anything.",
+      "Loops (SC-05, SC-24): A function that writes to the place that triggers it starts itself again. Keep input and output in separate buckets and queues. AWS stops some loops after about 16 rounds, for certain services only. Elsewhere, refuse an event older than an agreed age.",
+      "One review for code, role and trigger (CM-03, AC-05, SA-11): Keep all three in one repository, and have a second person approve each change. On Azure, whoever holds the key to the storage account behind an app may be able to change its code. In 2024 researchers showed that the right to update a Google function gave the rights of the account that built it. Google has changed this for new projects.",
+      "Deployment (CM-05, CM-14, SI-07, CA-07, IA-02): Give the right to deploy to the pipeline's identity, and take it from people. Two exceptions remain: a responder may stop a function without changing its code, and emergency access goes through SP-037. The pipeline checks the signature, because the platform's own check varies. AWS can refuse an unsigned .zip package once you change its default from Warn to Enforce. Google's signature policy covers containers and has to exempt functions built from source. On Knative the cluster checks, as in SP-059. Compare what runs with the repository every day.",
+      "Packages and layers (SR-03, SR-04, SI-07): A package, a layer or a monitoring extension runs with the function's role and sees every event. Pin packages by hash and take them from the registry in SP-058. Check a layer from another account, copy it into your own and name the exact version.",
+      "Runtime and patches (SI-02, SA-22, RA-05, SA-09): The provider patches the servers and, unless you choose otherwise, the language runtime. Your packages are yours to patch, and so is everything in a container image. A flaw in React Server Components (CVE-2025-55182) was published on 3 December 2025, and two days later CISA listed it as used in attacks. Functions on a retired runtime keep running on AWS and Azure without fixes, so move each one before its end date. SP-038 sets the fix times.",
+      "Event checks (SI-10, SI-11): Check every event against a schema, your own queue's included: size, type and allowed values. Pass its fields as parameters, so that a file name never becomes part of a command, path or query. Send the caller a short error and log the details.",
+      "The user's own records (AC-03): For a request, take the user's ID from the token that the function has checked, and ask the database for that user's records. A queued event has no token. Check the user's right before it goes into the queue, and let that sender alone write there.",
+      "Repeats and order (SC-23, SC-24): Most sources deliver an event at least once, so a function will get some twice. The CloudEvents format gives each event a source and an ID that are unique together. Save both in the same transaction as the result, and drop a repeat. For a payment or an email, pass the ID to the other service, so that it can drop the repeat. Use a version number to stop an old event overwriting a newer value.",
+      "Secrets (IA-05, SC-28): Anyone who may read a function's settings can read a password stored there. Keep the value in the secrets store and a reference in the settings. A value loaded when a copy starts stays until that copy ends, so fetch it again when the other system refuses it.",
+      "Reused copies (SC-04): After an event, the platform may keep the copy for the next one, with its global variables and temporary files. Keep a caller's data in local variables, and delete temporary files before returning. AWS by default gives each copy one event at a time. Google Cloud, Azure, Knative and edge platforms can give it many at once, in the same memory. For the most sensitive work, set the limit to one.",
+      "Network path (SC-07, AC-04, SC-08): On most platforms a function can reach the whole internet by default. Attach those that read sensitive data to a private network with a list of permitted destinations, and have the database accept their role from that network alone. A copied credential then fails on the thief's computer. Functions outside that network, edge functions among them, get no route to sensitive data and call the API. A few managed services can't check the caller's network: list them, and rely on the alert there. On Knative, events travel unencrypted inside the cluster until you turn encryption on.",
+      "Workflows (AC-06, SC-24, SI-12): Let the workflow's role start the functions on its list and nothing else. Its history can keep the input and output of each step, for 90 days on AWS, so pass a record's ID and let the function fetch the rest. Write an undo step for each step that changes something.",
+      "Failed events (SC-28, SI-12, SC-24): They hold the same data as live ones, so give them the same encryption and fewer readers. Set a deletion date later than the source queue's, because on some queues the clock starts when the event was first sent. An event sent again goes through the same checks.",
+      "Records that outlive the copy (AU-12, AU-02, AU-03, AU-09, AU-11): Nothing stays behind to examine, so send each record out during the run. AWS leaves function starts out of its audit trail until you turn them on, and its edge functions write their logs in the Region where they ran. Azure's telemetry drops records above 20 a second unless you exempt a type. Leave the event's content out, and keep the records as long as SP-031 says.",
+      "Detection and response (SI-04, AU-06, IR-04): Alert when a role is used from outside its network, and when cost or errors jump. To stop a function, turn off its triggers and close its address. Setting the cap to zero works on AWS, but on Knative and some Azure plans zero means no cap. Then block its credentials. On AWS, deny every session issued before now. On Google Cloud, disable the service account. An Azure token can last 24 hours, so give an identity its rights directly at each resource and remove them there. Change an Azure app's master key too. OSA's target is 15 minutes.",
+      "Forgotten functions (CM-08, CM-07): List each function with its owner, runtime, trigger and last use. OSA recommends removing one that hasn't run for 90 days. An old version may keep an address of its own, so close it with the release that replaces it."
+    ],
+    "assumptions": "You can change the functions' code, roles and triggers, and the application is described as code. The provider keeps its own servers patched and its customers apart, and SP-042 covers how you check that. Developers and platform engineers are separate people, or a second person approves in a small team. Your data has classes, so you know which functions handle sensitive records.",
+    "typicalChallenges": "Teams give one broad role to every function because a narrow one takes several tries to get right. An old application keeps passwords in its settings, and nobody knows which functions read them. A private network adds cost, and a function there needs a route for each outside service. One customer action can pass through ten functions, so without a shared event ID nobody can follow it. Caps set too low refuse real customers, and caps set too high protect nothing. A step that sends an email or a payment is hard to undo.",
+    "indications": "Use this pattern when your code runs as functions in a cloud, at the edge or on your own cluster, and events start them. It fits a whole application, a few functions that join other systems, and the scheduled jobs that run a cloud account. It also fits the functions that an AI agent calls as tools.",
+    "contraIndications": "Work that runs for hours at full load, or needs a fixed machine, is better on a container platform (SP-059) or a server. An application that must answer within a few milliseconds every time may suffer when a new copy starts. A system that has to keep working while the cloud is out of reach, such as plant control, needs something local.",
+    "threatResistance": "An outsider can't start a function from an account you haven't named, and a flaw in one function gives the rights of that one alone. Credentials copied from it open no sensitive data from another network. A flood stops at the cap. Some risk remains. While attackers can run code inside a function, they can do whatever its role allows, from the right network. A harmful package stays hidden until someone finds it. A flood still slows the function it hits. Some calls to outside services can happen twice. And a few managed services accept a role from anywhere, so there you depend on the alert.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Cloud accounts are separate for each environment, and basic rules are in force in all of them.",
+        "pattern": "SP-011"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A pipeline tests, signs and deploys changes with an identity of its own.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Requests from outside pass an API gateway that checks the user's token.",
+        "pattern": "SP-030"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts and has the authority to stop a function.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "The platform can name who may start a function, cap its copies and record each start."
+      }
+    ]
+  },
+  "examples": {
+    "Online Shop": [
+      "The gateway calls one function for the basket and another for payment, each with its own role",
+      "Reserved capacity keeps the payment function running during a sale",
+      "A payment event delivered twice charges the card once, because the provider gets the event's ID",
+      "Images uploaded by sellers go to one bucket, and the resized copies to another"
+    ],
+    "Insurer's Claims Intake": [
+      "A photo of a damaged car starts a workflow, which passes the claim's number and no personal data",
+      "Functions that read medical reports handle one event at a time, on a private network",
+      "Failed claims wait in an encrypted queue, open to two people, for 14 days",
+      "If the last step fails, the workflow releases the payment it had reserved"
+    ],
+    "Manufacturer with Its Own Cluster": [
+      "Functions run on Knative in the factory's data centre, each with its own service account",
+      "Network rules admit events from the broker alone while sender identity is still alpha",
+      "Each function has a cap on its copies, because the platform sets none",
+      "The cluster refuses an image that the pipeline didn't sign"
+    ],
+    "Small Software Company": [
+      "Six functions in one cloud account have six roles, written as code",
+      "The two founders approve each other's changes, and neither can deploy by hand",
+      "The payment provider's webhook comes through the gateway, and the function checks its signature",
+      "An alert goes to both phones when a role is used from an unknown address"
+    ],
+    "Developing Areas": [
+      "One copy now often serves several callers at once, on platforms where that used to be rare. AWS has added two such options, managed instances and web functions. Look for user data in global variables before you switch one on.",
+      "Functions can now wait. With AWS's durable functions one piece of work can run for up to a year, and Azure offers something similar. The saved state then outlives several releases, so keep personal data out of it and test an old run against new code.",
+      "AI agents call functions as tools, and Azure Functions can offer them through the Model Context Protocol (MCP). The agent's request is one more event from a stranger. SP-047 covers the agent.",
+      "Two end dates need a plan. Amazon Linux 2 reached the end of its support on 30 June 2026, and functions built on it need a newer runtime. Azure retires its Linux Consumption plan on 30 September 2028.",
+      "Knative is building sender identity and encrypted delivery into its event system. When they are stable, a function on your own cluster will be able to check who sent an event, as it can in the large clouds."
+    ]
+  },
+  "references": [
+    {
+      "title": "AWS Lambda: Granting Function Access to AWS Services",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/permissions-function-services.html",
+      "note": "Why a trigger's policy names both the source and its account, with the deleted bucket as the example."
+    },
+    {
+      "title": "AWS Lambda: Execution Environment Lifecycle",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html",
+      "note": "What a reused copy keeps in memory and in temporary files, and which rights extensions share."
+    },
+    {
+      "title": "AWS Lambda: Function Scaling and Concurrency",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html",
+      "note": "The default of 1,000 shared by an account's functions in a Region, and how to reserve a part."
+    },
+    {
+      "title": "AWS Lambda: Code Signing",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html",
+      "note": "Which packages and layers the platform checks, and the difference between Warn and Enforce."
+    },
+    {
+      "title": "AWS Lambda: Shared Responsibility for Runtimes",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html",
+      "note": "Who patches what for managed runtimes and container images, and what happens after the end date."
+    },
+    {
+      "title": "AWS IAM: Revoke Temporary Credentials of a Role",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html",
+      "note": "How to refuse every session issued before a chosen time."
+    },
+    {
+      "title": "Google Cloud Run: Public Access and the Invoker Check",
+      "url": "https://docs.cloud.google.com/run/docs/authenticating/public",
+      "note": "How the platform checks a caller, and the two settings that open a function to everyone."
+    },
+    {
+      "title": "Google Cloud Run: Concurrent Requests per Instance",
+      "url": "https://docs.cloud.google.com/run/docs/about-concurrency",
+      "note": "The default number of requests in one copy, the lack of separation between them, and how to set one."
+    },
+    {
+      "title": "Google Cloud Run: Binary Authorization",
+      "url": "https://docs.cloud.google.com/run/docs/securing/binary-authorization",
+      "note": "The signature check for containers, and the exemption that functions built from source need."
+    },
+    {
+      "title": "Google Cloud: Respond to Compromised Credentials",
+      "url": "https://docs.cloud.google.com/docs/security/compromised-credentials",
+      "note": "How long a service account's tokens last, and how to block them."
+    },
+    {
+      "title": "Azure Functions: Security Concepts",
+      "url": "https://learn.microsoft.com/en-us/azure/azure-functions/security-concepts",
+      "note": "Access keys and their limits, the master key, and why functions with different rights need separate apps."
+    },
+    {
+      "title": "Azure Functions: Storage Considerations",
+      "url": "https://learn.microsoft.com/en-us/azure/azure-functions/storage-considerations",
+      "note": "What the linked storage account holds, and how write access to it can lead to running code."
+    },
+    {
+      "title": "Microsoft Entra: Best Practices for Managed Identities",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/managed-identity-best-practice-recommendations",
+      "note": "Tokens that are kept for about 24 hours, and why rights given directly can be withdrawn sooner."
+    },
+    {
+      "title": "Knative Eventing: Sender Identity",
+      "url": "https://knative.dev/docs/eventing/features/sender-identity/",
+      "note": "The default without a check of the sender, and the alpha feature that adds one."
+    },
+    {
+      "title": "Knative Eventing: Handling Delivery Failure",
+      "url": "https://knative.dev/docs/eventing/event-delivery/",
+      "note": "Retries, the place for failed events, and when an event is dropped."
+    },
+    {
+      "title": "CloudEvents Specification",
+      "url": "https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md",
+      "note": "The open format for events. A source and an ID together are unique for each event."
+    },
+    {
+      "title": "OWASP Serverless and FaaS Security Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Serverless_FaaS_Security_Cheat_Sheet.html",
+      "note": "Short advice for every platform on roles, events, secrets and reused copies."
+    },
+    {
+      "title": "Palo Alto Networks Unit 42: Compromised Cloud Compute Credentials",
+      "url": "https://unit42.paloaltonetworks.com/compromised-cloud-compute-credentials/",
+      "note": "The attack of May 2022, call by call, with a second case on another provider."
+    },
+    {
+      "title": "Tenable: ConfusedFunction",
+      "url": "https://www.tenable.com/blog/confusedfunction-a-privilege-escalation-vulnerability-impacting-gcp-cloud-functions",
+      "note": "How the right to update a function gave the rights of the build account, and what the provider changed."
+    },
+    {
+      "title": "React: Critical Security Vulnerability in React Server Components",
+      "url": "https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components",
+      "note": "The flaw of December 2025, and the advice to update even where a host has blocked the attack."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-005",
+    "SP-011",
+    "SP-012",
+    "SP-013",
+    "SP-028",
+    "SP-030",
+    "SP-031",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-047",
+    "SP-057",
+    "SP-058",
+    "SP-059",
+    "SP-061",
+    "SP-064"
+  ],
+  "relatedPatternNames": [
+    "Microservices and Service Mesh",
+    "Cloud Landing Zone",
+    "Secure Software Development Lifecycle",
+    "Data Security Pattern",
+    "Secure DevOps Pipeline",
+    "API Security",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Secure Agentic AI Frameworks",
+    "Workload Identity, Secrets and Certificates",
+    "Software Supply Chain",
+    "Container Platform",
+    "Internet Edge",
+    "Cloud Data Platform"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-005": "SP-005 covers calls and messages between services that run all the time, and has the sender sign a message that passes through a broker. This pattern starts when the broker hands an event to a function.",
+    "SP-011": "SP-011 lays out the cloud accounts, their networks and their rules. This pattern builds one application of functions inside them.",
+    "SP-012": "SP-012 covers design, coding and testing for any software. This pattern adds the checks that events and reused copies need.",
+    "SP-013": "SP-013 sets the classes of data and the deletion dates. This pattern applies them to failed events, workflow history and temporary files.",
+    "SP-028": "SP-028 secures the pipeline: its jobs, its signing and its credentials. This pattern says what goes through it, and takes the right to deploy away from people.",
+    "SP-030": "SP-030 covers the client's token, the checks at the gateway and the user's right to each record. This pattern starts when the gateway calls a function.",
+    "SP-031": "SP-031 runs the monitoring and keeps the records. This pattern says what each function has to send and which use of a role is unusual.",
+    "SP-036": "SP-036 runs the response to an incident. This pattern gives it the steps for stopping a function and blocking its credentials.",
+    "SP-037": "SP-037 controls administrators and emergency access. This pattern sends every change by hand through it.",
+    "SP-038": "SP-038 sets the times for blocking an attack and fixing a flaw. This pattern says which parts of a function you patch and which the provider does.",
+    "SP-042": "SP-042 assesses the cloud provider and the partners who send events. This pattern limits what each of them can start.",
+    "SP-047": "SP-047 controls an AI agent and the tools it may call. This pattern secures a function that serves as one of those tools.",
+    "SP-057": "SP-057 gives workloads their identity, and keeps and changes their secrets. This pattern decides what each function's role may do, and where it may be used.",
+    "SP-058": "SP-058 checks packages, keeps the parts list and runs the registry. This pattern adds the layers and extensions that run inside a function.",
+    "SP-059": "SP-059 secures a Kubernetes cluster and the services that run on it all the time. When functions run on your own cluster, it covers the cluster and this pattern covers the functions, their triggers and their events.",
+    "SP-061": "SP-061 covers the edge service, its account and the floods it absorbs. This pattern covers the code you run there and what it may reach.",
+    "SP-064": "SP-064 builds a shared data platform. This pattern covers a function that delivers data to it."
+  },
+  "controls": [
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-22",
+      "name": "Unsupported System Components",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-04",
+      "name": "Information in Shared System Resources",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-06",
+      "name": "Resource Availability",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-24",
+      "name": "Fail in Known State",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-11",
+      "name": "Error Handling",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SR-03",
+      "name": "Supply Chain Controls and Processes",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-04",
+      "name": "Provenance",
+      "family": "SR",
+      "emphasis": "standard",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 4,
+    "AU": 6,
+    "CA": 1,
+    "CM": 6,
+    "IA": 3,
+    "IR": 1,
+    "RA": 1,
+    "SA": 3,
+    "SC": 8,
+    "SI": 6,
+    "SR": 2
+  },
+  "threats": [
+    {
+      "id": "T-SLS-001",
+      "name": "A hostile event runs a command",
+      "description": "Someone uploads a file whose name holds a shell command, or puts a query into a form field. The function builds a command from it and runs it with its own role. Here each event is checked first, and its fields are passed as parameters.",
+      "mitigatedBy": [
+        "SI-10",
+        "SA-11",
+        "AC-06",
+        "SI-11",
+        "RA-05"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "One unsafe line in old code is enough, and a flaw in the library that reads the file can act before your check.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.009"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-002",
+      "name": "A stranger calls a function directly",
+      "description": "A function's own web address was left open. Anyone who finds it can start the function and miss every check at the gateway. Here the address is off, or accepts the gateway's identity alone.",
+      "mitigatedBy": [
+        "AC-03",
+        "IA-09",
+        "SC-07",
+        "CM-06",
+        "CM-07",
+        "CA-07"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-03"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "A partner's webhook that can't sign in has to stay open. There the check of its signature is the only one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1648"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-003",
+      "name": "Another account's source starts a function",
+      "description": "A policy lets the provider's storage service start the function and names no account. An attacker points a bucket of their own at it and sends events. This is the confused deputy: the service is allowed, and acts for the wrong customer. Here the policy names the source and its account.",
+      "mitigatedBy": [
+        "AC-03",
+        "CM-06",
+        "CA-07",
+        "SI-10"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-03"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "On Knative the check of the sender is still marked alpha. A cluster without it accepts events from whatever its network rules let through.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1546"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1648"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-004",
+      "name": "Stolen credentials are used elsewhere",
+      "description": "Through a flaw in the code, an attacker reads the function's temporary credentials and uses them from a rented server. This happened in May 2022. Here the role is small, sensitive data accepts it from one network only, and use from outside raises an alert.",
+      "mitigatedBy": [
+        "AC-06",
+        "SC-07",
+        "SI-04",
+        "AU-06",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker who can still run code in the function uses the role from the right network. A few managed services accept a role from anywhere until someone blocks it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-005",
+      "name": "One shared role opens everything",
+      "description": "All functions run with one role that may do anything to any table. A flaw in the least important function then opens the whole application. Here each has its own role, or its own app where the platform gives an app one identity.",
+      "mitigatedBy": [
+        "AC-06",
+        "CM-03",
+        "AC-05",
+        "CA-07"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-06"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-006",
+      "name": "Secrets are read from a function's settings",
+      "description": "A database password sits in an environment variable. A support tool, a contractor or an attacker with read access to the settings sees it. Here the settings hold a reference, and the value stays in the secrets store.",
+      "mitigatedBy": [
+        "IA-05",
+        "AC-06",
+        "SC-28"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-05"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "Whoever can run code in the function can still make it print the secret. That includes anyone who may change the code or open a debugging console.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-007",
+      "name": "A caller sees another customer's data",
+      "description": "A function keeps the last user's record in a global variable or a temporary file. The next caller gets the same copy, and the record with it. Here user data stays in local variables, and sensitive functions take one caller at a time.",
+      "mitigatedBy": [
+        "SC-04",
+        "SA-11",
+        "AC-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A library can keep data in memory without telling you. A test with two users at once finds the common cases."
+    },
+    {
+      "id": "T-SLS-008",
+      "name": "A harmful package runs in the function",
+      "description": "A package or a layer from another account is altered by an attacker. It runs with the function's role, reads each event and sends the data out. Here packages are pinned by hash, layers are your own copies, and the network permits listed destinations only.",
+      "mitigatedBy": [
+        "SR-03",
+        "SR-04",
+        "SI-07",
+        "RA-05",
+        "AC-04",
+        "SC-07",
+        "AC-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A package that was harmful when you approved it still runs, and it can send data through any destination on the list.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-009",
+      "name": "A function is changed around the pipeline",
+      "description": "Someone uploads code by hand, widens a role, adds a trigger or writes to the storage that holds the code. Any of these gives them the function. Here the pipeline alone holds the right to deploy, and a daily check compares what runs with the repository.",
+      "mitigatedBy": [
+        "CM-05",
+        "CM-03",
+        "AC-05",
+        "IA-02",
+        "CM-14",
+        "SI-07",
+        "CA-07",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Emergency access can still make such a change, and two people who work together can approve one. The alert shows it afterwards.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1648"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1546"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1578.005"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-010",
+      "name": "An old runtime or package has a known flaw",
+      "description": "The provider stops fixing a language version, and the function runs on without a warning. Or a flaw is found in a package, which the provider doesn't patch for you. Here each function is listed with its runtime and packages, and replaced before the end date.",
+      "mitigatedBy": [
+        "SI-02",
+        "SA-22",
+        "RA-05",
+        "CM-08",
+        "SA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Attackers can use a new flaw between its announcement and your release. A block at the gateway shortens that time.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-011",
+      "name": "A flood or a loop uses capacity and money",
+      "description": "An attacker sends millions of requests, or a function triggers itself. The platform starts more and more copies, the bill grows, and other functions in the account find no room. Here each has a cap, and vital functions have a reserve.",
+      "mitigatedBy": [
+        "SC-05",
+        "SC-06",
+        "SC-24",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The function that is hit stays slow at its cap, and you pay for the copies up to the cap.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1496"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-012",
+      "name": "An event is processed twice or too late",
+      "description": "A queue delivers an order twice, and the customer pays twice. Or an old address arrives after the new one and replaces it. An attacker who can send an event again does the same on purpose. Here the ID of each event is saved with its result, and an older version is dropped.",
+      "mitigatedBy": [
+        "SC-23",
+        "SC-24",
+        "SA-11"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An outside service that takes no event ID can't recognise a repeat, so an email or a call to it can still happen twice."
+    },
+    {
+      "id": "T-SLS-013",
+      "name": "Failed events leak or get lost",
+      "description": "Events that failed wait for months in a queue that nobody watches and many can read. Or the platform drops them, and nobody notices the missing orders. Here they have few readers, an alert and a deletion date.",
+      "mitigatedBy": [
+        "SC-28",
+        "SI-12",
+        "SC-24",
+        "AC-06",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone has to read a failed event to repair it, and what they copy is outside these controls.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-014",
+      "name": "A workflow stops halfway or keeps data",
+      "description": "The third step fails, and the money taken in the first is never returned. Or the workflow's history shows each customer's details to anyone who can open it. Here every change has an undo step, and the history holds record IDs.",
+      "mitigatedBy": [
+        "SC-24",
+        "AC-06",
+        "SI-12",
+        "SA-11"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An undo step can fail as well. A person then has to repair the record by hand."
+    },
+    {
+      "id": "T-SLS-015",
+      "name": "No evidence is left after an attack",
+      "description": "The copy that was attacked is gone before anyone looks. Its log was sampled, or the platform never recorded who started it. Here each run sends its record to another account while it runs.",
+      "mitigatedBy": [
+        "AU-12",
+        "AU-02",
+        "AU-03",
+        "AU-09",
+        "AU-11"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker who runs code in a function can falsify what that function reports. The platform's own record of each start and each use of the role remains.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-016",
+      "name": "Traffic is read or changed on its way",
+      "description": "Someone on the network reads an event or a query between a source, a function and the database, or answers in place of one of them. Here both ends of each connection prove who they are, and the traffic is encrypted.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-08"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-09",
+            "SC-08"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "On your own Knative cluster, events travel without encryption or a check of the sender until you turn both on, or use a service mesh as in SP-005.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-SLS-017",
+      "name": "A forgotten function stays open",
+      "description": "A test function or an old version keeps its trigger, its role and an outdated package. Nobody watches it, so an attacker can use it for months. Here each function has an owner, and unused ones are removed.",
+      "mitigatedBy": [
+        "CM-08",
+        "CM-07",
+        "AC-03",
+        "SA-22"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A function created outside the listed accounts is on nobody's list. SP-011 keeps new accounts under the same rules.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1648"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    }
+  ]
+}

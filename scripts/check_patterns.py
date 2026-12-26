@@ -88,6 +88,7 @@ UNWANTED = re.compile(
 RULES = {
     "summary": "one line says what the pattern covers, in the terms an architect searches for: 30 to 80 characters, no full stop",
     "sections": "every section of the text is filled in",
+    "trade-offs": "the pattern leaves its reader three or four decisions in content.tradeOffs, each an action without a full stop, with whole sentences beside it, and no other pattern has the same one",
     "controls-listed": "the pattern lists controls",
     "controls-current": "every control is one NIST still publishes",
     "critical-is-a-minority": "at most half the controls are critical",
@@ -223,6 +224,11 @@ def findings(pattern: dict, withdrawn: set) -> dict:
     if not is_summary(pattern.get("summary", "")):
         found["summary"].add(f"{len(pattern.get('summary', ''))} characters")
     found["sections"] |= {s for s in SECTIONS if not content.get(s)}
+    offers = content.get("tradeOffs", [])
+    if not 3 <= len(offers) <= 4:
+        found["trade-offs"].add(f"{len(offers)} decisions")
+    found["trade-offs"] |= {t.get("choice", "no choice") for t in offers
+                            if t.get("choice", ".").endswith(".") or not all(t.get(k, "").endswith(".") for k in ("gain", "cost", "advice"))}
     if not controls:
         found["controls-listed"].add("none")
     found["controls-current"] |= listed & withdrawn
@@ -531,8 +537,13 @@ def load_patterns() -> dict:
 
 
 def scan() -> dict:
-    withdrawn = withdrawn_controls()
-    return {pid: findings(pattern, withdrawn) for pid, pattern in load_patterns().items()}
+    withdrawn, patterns = withdrawn_controls(), load_patterns()
+    found = {pid: findings(pattern, withdrawn) for pid, pattern in patterns.items()}
+    choices = collections.Counter(t["choice"].lower() for p in patterns.values() for t in p["content"].get("tradeOffs", []))
+    for pid, pattern in patterns.items():
+        if shared := {t["choice"] for t in pattern["content"].get("tradeOffs", []) if choices[t["choice"].lower()] > 1}:
+            found[pid].setdefault("trade-offs", set()).update(shared)
+    return found
 
 
 def compare(found: dict, record: dict) -> tuple:

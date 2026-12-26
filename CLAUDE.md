@@ -139,7 +139,7 @@ SP-000, the Pattern Style Guide, tells people outside OSA the same things. It ke
 - `controls[]` — NIST 800-53 control mappings with `emphasis` (critical/important/standard)
 - `threats[]` — threat catalogue with `mitigatedBy` control references
 - `content.keyControlAreas[]` — key areas with inline NIST references
-- `content.tradeOffs[]`: decisions left to the reader, each with `choice`, `gain`, `cost` and `advice`. SP-067 and SP-068 have them so far
+- `content.tradeOffs[]`: three or four decisions left to the reader, each with `choice`, `gain`, `cost` and `advice`
 - A link in the text is written `[words](https://address)`, in `content` or `examples['Developing Areas']`, and its address is one of `references[]`. The site links a pattern's number (`SP-030`) by itself
 - `examples{}`, `references[]`, `relatedPatterns[]`
 

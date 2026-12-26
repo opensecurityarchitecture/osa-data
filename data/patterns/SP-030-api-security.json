@@ -624,6 +624,32 @@
       "Verify each connection (SC-08, SC-13, SC-17, IA-09): Use TLS 1.2 or later on every hop, inside your network too. The gateway and the service check each other's certificates, which SP-057 issues and renews. The gateway swaps the caller's token for one that names this service alone (RFC 8693). On a WebSocket, check the origin and the token at the start and the caller's rights on each message, and close it when the token expires. Check a webhook's signature over the raw body, refuse old and repeated ones, and sign those you send.",
       "Report unusual calls and revoke stolen tokens (AU-02, AU-03, AU-06, SI-04, IR-04): Record the client, the user, the operation, the record ID and the decision, and leave tokens out. Alert on a run of refusals, record IDs in sequence and bulk reads. Practise revoking a client: who decides, how long it takes and how a new key is issued."
     ],
+    "tradeOffs": [
+      {
+        "choice": "Ask the identity provider about each token",
+        "gain": "A token that you revoke stops working at the next call.",
+        "cost": "Every call waits for one more answer, and your API stops when the identity provider does.",
+        "advice": "Do it for payments and changes of access. For other personal data, keep a list of revoked tokens at the gateway. Elsewhere, accept the 15 minutes until a token ends."
+      },
+      {
+        "choice": "Keep an old version open for the last partner",
+        "gain": "The partner's service keeps working, and you keep the contract.",
+        "cost": "You patch, test and monitor two versions, and the old one keeps the weaknesses of its design.",
+        "advice": "Agree once, with a written end date, and let that partner's client alone call the old version. Refuse if the old version doesn't check who may see each record."
+      },
+      {
+        "choice": "Start every new client with low limits",
+        "gain": "A stolen key or a faulty program does little harm before somebody notices.",
+        "cost": "A good customer who grows quickly gets refusals, and your team has to answer requests for more.",
+        "advice": "Do it when anyone can register for your API. For a partner with a contract, agree the expected volume first and set the limit a little above it."
+      },
+      {
+        "choice": "Offer GraphQL to outside callers",
+        "gain": "Callers get the fields they need in one request, and you build fewer operations.",
+        "cost": "One query can cost as much as many small ones, and you have to check the caller's rights on every field.",
+        "advice": "Offer it to partners you know, with limits on query depth and batches. For public callers, offer REST operations, whose cost you can predict."
+      }
+    ],
     "assumptions": "Callers are outside your control, and some are hostile. An identity provider can issue OAuth 2.0 tokens. You own the service's code, or can require changes to it, because the gateway can't make the most important checks. A pipeline runs tests on every change. An edge service or a network provider can absorb a flood that is larger than your own connection.",
     "typicalChallenges": "Old APIs use a shared key, return whole records and have callers nobody can name. Teams publish an API for one project and forget it. The specification says one thing and the code does another, so tests pass against an API that doesn't exist. Partners resist a new sign-in method, and an old version stays for the last of them. Limits are hard to set: a low one blocks your best customer, a high one lets abuse through. A check on record ownership has to be written for each kind of record, and one is easily missed. Agents retry quickly and at any hour, and look like an attack.",
     "indications": "Use this pattern for any API that somebody outside your organisation can call. It may serve a mobile app or a single-page website, partners, open banking or the customers of a SaaS product. It may carry data transfers between companies, or be a tool for software agents. It also helps you review an API that is already running. Start with the inventory and the access tests.",

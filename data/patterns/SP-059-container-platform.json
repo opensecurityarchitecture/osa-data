@@ -497,6 +497,32 @@
       "Record and monitor activity (AU-02, AU-12, AU-09, SI-04): Turn on the API audit log, which is off until you give the API server a policy, and send it out of the cluster as it is written. Watch the nodes too, for a new process, a new outside connection or a change to a file that should stay the same. Raise an alert when someone opens a shell in a container, grants rights across the cluster or starts a privileged pod, and when a service account's token is used from a new place.",
       "Prepare to isolate and rebuild (IR-04, CP-10, CP-09, IA-05): Copy the evidence first, since deleting a pod deletes its files. Then block the pod's traffic and take its node out of use. Assume the attacker read every secret and token on that node, and change them all. If they reached the control plane, build a new cluster from code and bring the data back from a copy they could not change, as SP-056 describes. Practise the rebuild twice a year, and time it."
     ],
+    "tradeOffs": [
+      {
+        "choice": "Give each team a cluster of its own",
+        "gain": "A break-in, or a flaw in one control plane, stops at that team's applications.",
+        "cost": "You have more clusters to upgrade and monitor, and each one needs spare capacity.",
+        "advice": "Do it for customers, and for teams whose data would do serious harm if it leaked. Teams that trust each other can share one, with separate nodes for sensitive work."
+      },
+      {
+        "choice": "Let a cloud provider run the control plane",
+        "gain": "The provider patches the control plane and keeps its database running, day and night.",
+        "cost": "You depend on the provider for the date of a fix and for some settings, and may have to close a public address.",
+        "advice": "Choose it unless the workloads have to stay on your premises. A team with a few containers can use a managed container service and have no cluster at all."
+      },
+      {
+        "choice": "Give a container a kernel of its own",
+        "gain": "An attacker who uses a kernel flaw controls that one container, and still has to break out of the sandbox to reach the node.",
+        "cost": "Each container starts more slowly and uses more memory, and some programs and drivers won't work there.",
+        "advice": "Use it for code you don't trust, such as customers' own programs. For your own workloads, turn on user namespaces and keep the exposed ones on separate nodes."
+      },
+      {
+        "choice": "Refuse add-ons that want cluster-wide rights",
+        "gain": "A flaw in a supplier's add-on can't read every secret or change every team's workloads.",
+        "cost": "You do without a useful tool, or spend weeks asking the supplier for a shorter list of rights.",
+        "advice": "Refuse a reporting or convenience tool that could read every secret. Accept wide rights for the network and storage parts that the cluster needs, and update those first."
+      }
+    ],
     "assumptions": "At least one application will be broken into, through a flaw of its own or a stolen token. The teams that share a cluster work for the same organisation, and customers' own code runs elsewhere or in a sandbox. If a cloud provider manages the control plane, it patches the control plane while you choose the version, the settings and who may use it. Your images are built and signed before they reach the platform.",
     "typicalChallenges": "Older images expect to run as root, so the Restricted level breaks some of them, and each needs a small change. Nobody has a full list of which service talks to which, so record the traffic for a few weeks before you deny it. Suppliers' add-ons often ask for rights across the whole cluster, and it takes persistence to get a shorter list. Upgrades are easy to put off until a version loses support. Many small clusters are easier to isolate and harder to keep up to date than a few large ones.",
     "indications": "Use this pattern when you run Kubernetes or a platform built on it, in your own data centre or as a managed service. It matters most when several teams share a cluster, when any of its workloads face the internet, or when the cluster handles personal or payment data. It also suits a cluster that has grown up quickly, where nobody can say who has full rights.",

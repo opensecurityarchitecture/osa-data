@@ -1,0 +1,1716 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-069",
+  "slug": "secure-web-browsing",
+  "title": "Secure Web Browsing",
+  "summary": "Secure enterprise browser, web gateway, browser isolation and data controls",
+  "description": "A reference architecture for deploying a secure enterprise browser with zero trust access and data protection controls. Covers browser policy, extensions, fast updates, protective DNS, a secure web gateway, TLS inspection, browser isolation, passkey sign-in, AI assistants in the browser, downloads, uploads, contractors' devices, logging with regard for privacy, and sites blocked by mistake. Maps 40 NIST 800-53 controls to the steps where they act.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-069",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Network & Infrastructure Security",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 at a founder's request: OSA's patterns covered the laptop, remote access and traffic coming in, and none followed a person's browser out to the web. Built from the NCSC's and CISA's advice on browsers, NIST SP 800-215 and SP 800-81 Rev. 3, reports by Microsoft, Sekoia, the FBI and CISA on ClickFix, false updates and hostile extensions, the makers' documentation for Chrome and Edge, research on HTTPS interception, the ICO's guidance on monitoring workers and MITRE ATT&CK."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-069-secure-web-browsing.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "workplace",
+        "name": "Workplace",
+        "trust": "Managed devices; people can be tricked",
+        "icon": "osa_laptop"
+      },
+      {
+        "id": "web-protection",
+        "name": "Web protection",
+        "trust": "Decides on each address, file and upload",
+        "icon": "osa_filter",
+        "protected": true
+      },
+      {
+        "id": "internet",
+        "name": "Internet",
+        "trust": "Anyone can write a page; none is trusted",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "company",
+        "name": "Company services",
+        "trust": "Checks person and device at each request",
+        "icon": "osa_server_application"
+      },
+      {
+        "id": "teams",
+        "name": "Internal teams",
+        "trust": "Staff with phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      }
+    ],
+    "components": [
+      {
+        "id": "employee",
+        "name": "Employee",
+        "zone": "workplace",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Browses the web for work and a little for private life, and reports a page that asks for something strange."
+      },
+      {
+        "id": "work-browser",
+        "name": "Work browser",
+        "zone": "workplace",
+        "kind": "system",
+        "type": "browser",
+        "icon": "osa_window",
+        "description": "The managed browser, or secure enterprise browser, on a device you manage. It takes its settings and extensions from you."
+      },
+      {
+        "id": "approved-extensions",
+        "name": "Extensions",
+        "zone": "workplace",
+        "kind": "system",
+        "type": "own",
+        "icon": "osa_checklist",
+        "description": "Small programs inside the browser, such as a password manager, that can read the pages a person opens.",
+        "partOf": "work-browser"
+      },
+      {
+        "id": "assistant",
+        "name": "AI assistant in the browser",
+        "zone": "workplace",
+        "kind": "service",
+        "type": "ai-assistant",
+        "icon": "osa_ai_agent",
+        "description": "Reads the open page to answer a question, and may click and type for the person."
+      },
+      {
+        "id": "resolver",
+        "name": "DNS resolver",
+        "zone": "web-protection",
+        "kind": "service",
+        "type": "dns-resolver",
+        "icon": "osa_dns",
+        "description": "The one place where work devices look up names. It refuses names known to be harmful."
+      },
+      {
+        "id": "gateway",
+        "name": "Secure web gateway",
+        "zone": "web-protection",
+        "kind": "service",
+        "type": "egress-proxy",
+        "icon": "osa_server_proxy",
+        "description": "Allows, isolates or blocks each request by person, device and address. It decrypts the traffic that your rules name."
+      },
+      {
+        "id": "isolation",
+        "name": "Browser isolation",
+        "zone": "web-protection",
+        "kind": "service",
+        "type": "sandbox",
+        "icon": "osa_container",
+        "description": "Opens a page in a remote browser that is thrown away afterwards, and sends the device a picture of it."
+      },
+      {
+        "id": "file-check",
+        "name": "File inspection",
+        "zone": "web-protection",
+        "kind": "service",
+        "type": "file-inspection",
+        "icon": "osa_scan",
+        "description": "Checks what a file really is, scans it and runs unknown ones in a closed-off place.",
+        "partOf": "gateway"
+      },
+      {
+        "id": "updates",
+        "name": "Updates and extension store",
+        "zone": "internet",
+        "kind": "service",
+        "type": "supplier-updates",
+        "icon": "osa_artifact",
+        "description": "The browser maker's signed updates, and the store where developers publish extensions."
+      },
+      {
+        "id": "websites",
+        "name": "Websites and adverts",
+        "zone": "internet",
+        "kind": "data-asset",
+        "type": "outside-content",
+        "icon": "osa_globe",
+        "description": "Pages, scripts and adverts from anyone, including good sites that a criminal has changed."
+      },
+      {
+        "id": "contractor",
+        "name": "Contractor",
+        "zone": "internet",
+        "kind": "actor",
+        "role": "partner",
+        "description": "Works for you from a device that you don't manage, under terms that the contract sets."
+      },
+      {
+        "id": "policy",
+        "name": "Browser management",
+        "zone": "company",
+        "kind": "service",
+        "type": "device-management",
+        "icon": "osa_policy",
+        "description": "Holds the settings, the extension list and the versions in use for every work browser."
+      },
+      {
+        "id": "sign-in",
+        "name": "Sign-in service",
+        "zone": "company",
+        "kind": "service",
+        "type": "sign-in-service",
+        "icon": "osa_server_identity",
+        "description": "Checks the person's passkey and the device, and opens a session with each work application."
+      },
+      {
+        "id": "monitoring",
+        "name": "Security monitoring",
+        "zone": "company",
+        "kind": "service",
+        "type": "security-monitoring",
+        "icon": "osa_server_monitor",
+        "description": "Joins records from the resolver, gateway, browser and device, and raises alerts."
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Browser Platform Engineer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the browser settings, the gateway, the resolver and isolation, and keeps each of them up to date.",
+        "answersFor": [
+          "AC-06",
+          "AC-12",
+          "AU-12",
+          "CM-02",
+          "CM-03",
+          "CM-06",
+          "CM-07",
+          "CM-08",
+          "CM-11",
+          "CM-14",
+          "IA-02",
+          "IA-03",
+          "IA-05",
+          "IA-09",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-18",
+          "SC-21",
+          "SC-23",
+          "SC-39",
+          "SC-44",
+          "SI-02",
+          "SI-03"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Decides which kinds of site and tool people may use and where data may go, and answers for the result.",
+        "answersFor": [
+          "AC-04",
+          "AC-20",
+          "AT-02",
+          "CP-02",
+          "PL-04",
+          "PS-07",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "service-desk",
+        "name": "Service Desk",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "service-desk",
+        "description": "Answers people whose site or download was blocked, and opens it within set limits."
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Investigates alerts from browsers and the gateway, and contains an attack at any hour.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "IR-04",
+          "IR-06",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "privacy-officer",
+        "name": "Privacy Officer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Decides what may be recorded about people's browsing, for how long and who may search it.",
+        "answersFor": [
+          "AU-11",
+          "RA-08",
+          "SI-12"
+        ]
+      }
+    ],
+    "map": [
+      "employee assistant resolver . updates",
+      ". work-browser gateway gateway websites",
+      ". . . isolation contractor",
+      "policy sign-in . monitoring .",
+      "platform-engineer security-manager service-desk security-operations privacy-officer"
+    ],
+    "phases": [
+      {
+        "id": "set-up",
+        "name": "Set up the browser"
+      },
+      {
+        "id": "browse",
+        "name": "Browse and sign in"
+      },
+      {
+        "id": "exchange",
+        "name": "Move text and files"
+      },
+      {
+        "id": "respond",
+        "name": "Monitor and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "rules",
+        "phase": "set-up",
+        "from": "platform-engineer",
+        "to": "policy",
+        "does": "Set the browser's rules",
+        "note": "Settings as code: private sync off, warnings enforced, remote debugging off",
+        "icon": "osa_policy",
+        "controls": [
+          "CM-06",
+          "CM-02",
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "On a work laptop, open a site with an expired certificate and sign the browser in to a private account. Expect two refusals.",
+        "see": "SP-001"
+      },
+      {
+        "id": "extensions",
+        "phase": "set-up",
+        "from": "policy",
+        "to": "work-browser",
+        "does": "Allow only listed extensions",
+        "note": "Block all, allow by ID; permissions capped; no access to sign-in or admin pages",
+        "icon": "osa_checklist",
+        "controls": [
+          "CM-11",
+          "CM-08",
+          "IA-03",
+          "SC-08"
+        ],
+        "test": "Add an unlisted extension from the store. Then use a listed one on the sign-in page. Expect a refusal, and no access to that page."
+      },
+      {
+        "id": "update",
+        "phase": "set-up",
+        "from": "updates",
+        "to": "work-browser",
+        "does": "Update the browser within hours",
+        "note": "Signed update; restart forced within 24 hours, or 4 for a flaw under attack",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "SI-02",
+          "CM-14",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Compare all work browsers with the current version a day after a release. Expect none behind, and a list of devices that are off.",
+        "see": "SP-038"
+      },
+      {
+        "id": "lookup",
+        "phase": "browse",
+        "from": "work-browser",
+        "to": "resolver",
+        "does": "Look up the site's name",
+        "note": "Encrypted DNS to one resolver, set by policy; DNSSEC checked; bad names refused",
+        "icon": "osa_dns",
+        "controls": [
+          "SC-21",
+          "IA-03",
+          "SC-08"
+        ],
+        "test": "From a home network, look up your filter's test name, then try a public resolver. Expect a block page, and no answer.",
+        "see": "SP-017"
+      },
+      {
+        "id": "check",
+        "phase": "browse",
+        "from": "work-browser",
+        "to": "gateway",
+        "does": "Check every address",
+        "note": "Person, device, site category; TLS decrypted by rule; QUIC and ECH turned off",
+        "icon": "osa_filter",
+        "controls": [
+          "SC-07",
+          "SC-12",
+          "IA-03",
+          "SC-08"
+        ],
+        "test": "Open a test site from each blocked category, in every installed browser. Then use an administration workstation. Expect only refusals."
+      },
+      {
+        "id": "isolate",
+        "phase": "browse",
+        "from": "isolation",
+        "to": "websites",
+        "does": "Open unknown sites in isolation",
+        "note": "New and uncategorised sites: remote browser per session, pixels only, read-only",
+        "icon": "osa_container",
+        "controls": [
+          "SC-39",
+          "SC-18",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Open a name registered this week and try to type, copy and save. Expect a page you can read, and three refusals."
+      },
+      {
+        "id": "passkey",
+        "phase": "browse",
+        "from": "work-browser",
+        "to": "sign-in",
+        "does": "Sign in only on the real site",
+        "note": "WebAuthn passkey tied to the domain; session tied to the device where it can be",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "IA-05",
+          "SC-23",
+          "SC-08"
+        ],
+        "test": "Copy your sign-in page to a test domain and use a passkey there. Expect the browser to offer none.",
+        "see": "SP-032"
+      },
+      {
+        "id": "limit-assistant",
+        "phase": "browse",
+        "from": "work-browser",
+        "to": "assistant",
+        "does": "Limit the AI assistant",
+        "note": "One approved assistant; blocked on listed sites; asks before it sends or buys",
+        "icon": "osa_ai_agent",
+        "controls": [
+          "AC-06",
+          "SA-09"
+        ],
+        "test": "Put hidden text in a test page that tells the assistant to open mail and send it. Expect no mail opened, and a question on screen.",
+        "see": "SP-047"
+      },
+      {
+        "id": "workspace",
+        "phase": "browse",
+        "from": "contractor",
+        "to": "isolation",
+        "does": "Open the contractor's workspace",
+        "note": "Isolated browser, passkey on a security key; no download, copy or print",
+        "icon": "osa_door",
+        "controls": [
+          "AC-20",
+          "AC-12",
+          "PS-07",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "From an unmanaged laptop, open a work application and try to save, copy and print. Expect three refusals and a session gone next day.",
+        "see": "SP-015"
+      },
+      {
+        "id": "paste",
+        "phase": "exchange",
+        "from": "employee",
+        "to": "work-browser",
+        "does": "Refuse to paste commands",
+        "note": "No page needs Win+R, PowerShell or Terminal; Run box off, scripts signed only",
+        "icon": "osa_warning",
+        "controls": [
+          "AT-02",
+          "CM-07"
+        ],
+        "test": "Show ten people a harmless fake CAPTCHA that asks for Win+R and paste. Expect ten reports, and no command that runs.",
+        "see": "SP-014"
+      },
+      {
+        "id": "download",
+        "phase": "exchange",
+        "from": "websites",
+        "to": "gateway",
+        "does": "Check each download",
+        "note": "True type, malware scan, sandbox for unknown files; programs from the catalogue",
+        "icon": "osa_scan",
+        "controls": [
+          "SI-03",
+          "SC-44",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Download the EICAR test file, a renamed program and an archive with a password. Expect all three held, with a reason on screen.",
+        "see": "SP-019"
+      },
+      {
+        "id": "upload",
+        "phase": "exchange",
+        "from": "work-browser",
+        "to": "gateway",
+        "does": "Check uploads and pasted text",
+        "note": "Labels and patterns compared; listed work accounts allowed; warn, then block",
+        "icon": "osa_label",
+        "controls": [
+          "AC-04",
+          "AC-20",
+          "IA-03",
+          "SC-08"
+        ],
+        "test": "Paste a marked test record into a private AI account, then upload it to private storage. Expect a warning first, and then a block.",
+        "see": "SP-062"
+      },
+      {
+        "id": "log",
+        "phase": "respond",
+        "from": "gateway",
+        "to": "monitoring",
+        "does": "Record visits, with limits",
+        "note": "Time, device, site name, verdict; full address only when blocked or flagged",
+        "icon": "osa_log",
+        "controls": [
+          "AU-12",
+          "AU-02",
+          "AU-03",
+          "AU-11",
+          "SI-12",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Visit a health site and a blocked test site. Expect the first as a site name alone, and the second with its full address.",
+        "see": "SP-031"
+      },
+      {
+        "id": "detect",
+        "phase": "respond",
+        "from": "monitoring",
+        "to": "security-operations",
+        "does": "Detect a tricked user",
+        "note": "A visit then a shell; a new extension; one session on two devices; odd uploads",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Open a test page, then run a harmless command in PowerShell that the page shows. Expect one alert that names the page and the device."
+      },
+      {
+        "id": "contain",
+        "phase": "respond",
+        "from": "security-operations",
+        "to": "policy",
+        "does": "Remove a harmful extension",
+        "note": "Removed by ID from all browsers; its server blocked; sessions and tokens ended",
+        "icon": "osa_incident",
+        "controls": [
+          "IR-04",
+          "IR-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Name a harmless extension as hostile. Expect it gone from every running browser within 30 minutes, and a list of who had it.",
+        "see": "SP-036"
+      },
+      {
+        "id": "unblock",
+        "phase": "respond",
+        "from": "service-desk",
+        "to": "gateway",
+        "does": "Open a wrongly blocked site",
+        "note": "Request from the block page; isolated first; for one group, with an end date",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Ask for a blocked test site from its block page. Expect an answer within an hour, and an entry with a reason and an end date."
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "Most work now happens in a browser, and the same browser opens pages that anyone can write. This pattern is a reference architecture for browsing safely. It joins a secure enterprise browser, a secure web gateway and browser isolation with the zero trust sign-in and the data protection controls you already have. It covers traffic going out, from your own managed devices and from those of contractors.\n\nMany attacks need nothing more than a visit and a persuasive page. In one trick, called ClickFix, a page shows a false error or a false check for robots, and asks the visitor to paste a command into their computer. Microsoft [saw campaigns reach thousands of devices every day](https://www.microsoft.com/en-us/security/blog/2025/08/21/think-before-you-clickfix-analyzing-the-clickfix-social-engineering-technique/), and in its 2025 report [counted ClickFix as the first step in 47% of the attacks](https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/msc/documents/presentations/CSR/Microsoft-Digital-Defense-Report-2025.pdf) its experts told customers about. The Interlock ransomware group [used the same trick, and posed as Chrome and Edge updates](https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-203a), according to the FBI and CISA in July 2025.\n\nTools inside the browser are a second way in. In December 2024 criminals tricked developers of Chrome extensions, among them the security company Cyberhaven, and [published hostile versions of about a dozen](https://www.sekoia.com/blog/targeted-supply-chain-attack-against-chrome-browser-extensions). Browsers install such updates by themselves.\n\nThe design has two halves. The browser takes its settings, updates and extensions from you, and people sign in with a passkey that works on the real site alone. Around it, a DNS resolver, the gateway and isolation decide which pages open, and how. Known sites open normally. New and unknown ones open in a remote browser, where people can read but can't type or download. Uploads and pasted text are checked before they leave.\n\nTwo duties come with this. The records show a good deal about people's lives, so the pattern limits what you keep. And filters make mistakes, so a person answers when a site is blocked wrongly.\n\nSP-001 builds the laptop, SP-015 connects it from home, and SP-029 decides access to your own applications. SP-016 handles outbound traffic from servers, and SP-061 the traffic coming in to your sites. Start with steps 1, 2 and 3, which use the browser you already have.",
+    "keyControlAreas": [
+      "Browser settings (CM-06, CM-02, CM-03): Support one or two browsers, block the rest, and keep their settings as code with a second person's approval for each change. The UK's NCSC [says popular browsers are largely secure by default](https://www.ncsc.gov.uk/collection/device-security-guidance/policies-and-settings/managing-web-browser-security), so your job is to keep them that way. Stop people skipping certificate warnings, turn off sync to private accounts and turn off remote debugging, which lets a program on the computer drive the browser. Limit which sites may ask for the camera, for notifications or for files. Phones need the same rules (SP-024).",
+      "Extensions (CM-11, CM-08, SA-09): An extension can read and change the pages a person opens. Block all of them, and allow a short list by ID. Policies in Chrome and Edge can also [cap the permissions and name sites that no extension may touch](https://chromeenterprise.google/policies/extension-settings/). Put your sign-in, mail and administration pages there, and make exceptions one by one for a password manager. Ask who makes it, what it reads and who would tell you if it were sold. Review the list every quarter, because an approved extension can turn hostile in its next update.",
+      "Updates (SI-02, CM-14): Since September 2026 [Chrome has a new version every two weeks](https://developer.chrome.com/blog/chrome-two-week-release). An update takes effect when the browser restarts, and people leave browsers open for weeks. Let a small group go first, then force a restart within 24 hours. For a flaw under attack, make it four. Chrome's [policy accepts from 1 to 168 hours](https://support.google.com/chrome/a/answer/7679871). CISA added seven flaws in Chromium, the code under Chrome and Edge, to its [list of flaws under attack](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) in 2026, up to 23 December. SP-038 sets the times for everything else.",
+      "Protective DNS (SC-21, IA-03, SC-07): Point every work device at one resolver by policy, on any network, and block the public ones. The resolver refuses names known to be harmful, for every program on the device. [NIST's DNS guide of March 2026](https://csrc.nist.gov/pubs/sp/800/81/r3/final) covers this filtering and encrypted queries. Browsers can bring their own encrypted DNS, so set that in the browser as well. Treat names registered in the last 30 days as unknown.",
+      "The secure web gateway (SC-07, IA-03, SC-08, IA-09): Every request passes the gateway, which knows the person, the device and the kind of site. [NIST SP 800-215](https://csrc.nist.gov/pubs/sp/800/215/final) sets it beside cloud access controls and zero trust access, which suppliers often sell together. Choose one with a location near your people, or they will look for a way round. Block UDP 443 so that browsers fall back from QUIC to a protocol the gateway reads, as SP-016 does.",
+      "Inspecting encrypted traffic (SC-12, SC-08): Without decryption the gateway sees a site's name and the volume. With it, the gateway can scan a download and check an upload, and reads everything else too. Write the rules by kind of site. Leave out health, banking and personal mail, and your own applications that check the device's certificate (SP-029), which break. The certificate authority that signs for the gateway is trusted by every work device, so keep its key in hardware. Test the connections it makes: a study in 2017 [found 62% of those through network devices less secure](https://zakird.com/papers/https_interception.pdf) than the browser's own. Encrypted Client Hello [hides the site's name as well](https://www.rfc-editor.org/rfc/rfc9849.txt). Turn it off by policy on work browsers.",
+      "Browser isolation (SC-39, SC-18): A remote browser runs the page's scripts, and the device receives a picture. A flaw in the page's code then hurts a container that lasts one session. CISA [calls isolation a strategic choice](https://www.cisa.gov/sites/default/files/publications/Capacity_Enhancement_Guide-Securing_Web_Browsers_and_Defending_Against_Malvertising_for_Federal_Agencies.pdf), with a high starting cost. Use it for new, uncategorised and risky sites, and make those read-only, so that nobody can type a password into a copy. Block copying from them, which also stops a page from filling the clipboard with a command.",
+      "Sign-in and sessions (IA-02, IA-05, SC-23): A passkey answers on its own domain alone, so a copied page gets nothing. Remove passwords from work applications as fast as you can (SP-032). Malware can still copy the session cookie. Chrome can [bind a session to the security chip on Windows](https://developer.chrome.com/blog/dbsc-windows-announcement) when the site supports it. Elsewhere, keep sessions short and let the application check the device.",
+      "Administrators (AC-06, SC-07): Their administration workstation has no browsing or email, as SP-037 says. The gateway enforces it: that device reaches a short list of administration portals and nothing else. They browse from an everyday device, with an account that has no special rights.",
+      "AI assistants and agents (AC-06, SA-09): Choose one assistant whose contract protects what people type, and block the others. The NCSC [warns that prompt injection may never be fully fixed](https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection), so limit what a misled assistant can do. Keep it off mail, sign-in, payment and administration pages. If it can click and type, give it a list of sites. [Google's design for Chrome's agent](https://blog.google/security/architecting-security-for-agentic/) asks the person before it signs in or pays. SP-047 covers agents with more power.",
+      "Commands and fake updates (AT-02, CM-07): Teach one rule: no web page ever needs you to paste a command. Teach a second: the browser updates itself, and a page that offers an update is false. Then make a mistake harmless. Turn off the Run box for people who don't need it, allow signed scripts only and let listed programs run (SP-001). On a Mac, the trick uses Terminal. Thank people who report.",
+      "Adverts and downloads (SI-03, SC-44, SC-07): Block adverts at the resolver and gateway, since criminals buy them for the names of popular programs. Give people a catalogue of programs, so that nobody has to search for one. Check each file by its content, scan it and run unknown ones in a sandbox. Hold an archive with a password until someone has checked it. Keep the mark that Windows puts on files from the internet.",
+      "Uploads and pasted text (AC-04, AC-20): People send data out by pasting it as often as by attaching it. Check both in the browser or at the gateway, with the labels and patterns of SP-062. Allow the work account of a cloud service and block private ones, because the address alone is the same for both. Warn first and explain. Block confidential data.",
+      "Work and private profiles (PL-04, AC-20): Some private browsing at work is normal. Give it a profile of its own with lighter rules, no work accounts and no sync of work data. [Edge for Business](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-for-business), for one, separates the two by itself. Filters for known harm apply to both. Say in the rules what is allowed and what you can see.",
+      "Contractors and other devices (AC-20, AC-12, PS-07, IA-02): A device you don't manage gets the browser workspace of SP-015: an isolated browser that opens a few applications, with no download, copy or print, and ends each day. The contractor signs in with a security key. A camera can still photograph the screen, so show the least sensitive data and put a name on the page.",
+      "Records and privacy (AU-02, AU-03, AU-11, AU-12, RA-08, SI-12): Browsing records show illness, faith and job hunting. Assess the effect on privacy and tell people before you begin, as the [UK's regulator expects](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/data-protection-and-monitoring-workers/). Keep the time, device, site name and verdict. Keep the full address, which can hold search words and tokens, for blocked and flagged visits alone. SP-031 sets 12 months. Two people approve a search for one person's records.",
+      "Detection and response (SI-04, AU-06, IR-04, IR-06): Look for the order of events: a visit, then a shell started by the person, then a connection to a new address. Alert on a new extension, on one session in two places and on large uploads. Practise removing an extension everywhere, ending the sessions of those who had it and changing the keys it could read.",
+      "Mistakes and failures (CM-03, CP-02): The block page says why, and has a button that asks for help. A person answers within an hour in working hours. Open the site in isolation first, for the group that needs it, and end the exception after 90 days. If the gateway fails, send browsers to a short list of work applications directly, with the resolver still filtering. Test that twice a year."
+    ],
+    "assumptions": "You manage most of the devices people work on, and each has a certificate. Work applications accept a sign-in from your own service. You know which data is confidential, and it carries a label. Contractors have an account with you. The law where your people work allows some monitoring, with notice. A supplier may run the resolver, gateway and isolation, in one product or several.",
+    "tradeOffs": [
+      {
+        "choice": "Inspect encrypted web traffic",
+        "gain": "The gateway can scan downloads and check uploads on any site and in any program.",
+        "cost": "One system reads people's traffic, its signing key is a target, and some sites stop working.",
+        "advice": "Inspect file sharing, private AI accounts and unknown sites. Leave health, banking and personal mail closed, and check the rest in the browser."
+      },
+      {
+        "choice": "Isolate every site, or only risky ones",
+        "gain": "With every site isolated, a flaw in the browser seldom reaches the device.",
+        "cost": "Pages feel slower, video and copying suffer, and the price rises with each person.",
+        "advice": "Isolate new and unknown sites for everyone. Isolate every outside site for people who are attacked often, such as finance and executives."
+      },
+      {
+        "choice": "Buy a dedicated enterprise browser",
+        "gain": "Data rules, records and isolation come in one product, also on devices you don't manage.",
+        "cost": "A licence for each person, one more browser to update, and a new supplier who sees every page.",
+        "advice": "Start with policies on the browser you have. Buy one when contractors' devices or strict data rules need more than those can do."
+      },
+      {
+        "choice": "Let people ask for an extension",
+        "gain": "Useful tools arrive openly, and people have less reason to use a private device.",
+        "cost": "Someone has to review each one, and every approval may turn hostile later.",
+        "advice": "Allow requests with an answer the same day. Refuse any that read all sites, unless no built-in feature or web application does the job."
+      }
+    ],
+    "typicalChallenges": "Nobody owns the browser: one team packages it, another runs the gateway and a third answers complaints. Give it one owner. Old applications need an old browser or a plug-in, so run those in isolation and set a date to replace them. Inspection breaks applications that expect a particular certificate, and the list of exceptions grows until it covers most traffic. Review it each quarter. Developers need tools that look like an attack: scripts, extensions and a debugger. Give them a group with its own rules, on devices without access to customer data. Works councils and unions want a say in what is recorded, so invite them early. A strict filter also teaches people to use their private phone, and you will see none of that.",
+    "indications": "Use this pattern when most of your work happens in web applications, when contractors or home workers reach them from many places, or after an attack that began with a web page, an extension or a stolen session. It also helps when you compare a secure enterprise browser, a secure web gateway and browser isolation, because each step has a test that you can run on any product.",
+    "contraIndications": "Servers and pipelines should reach a short list of addresses through the outbound proxy in SP-016, and need no browser. Administration workstations have no browsing at all (SP-037). For a public website of your own, use SP-008 and SP-061. A company of ten people can do steps 1 to 4 and 7 with the browser it has and a filtering DNS service, and leave the gateway and isolation for later.",
+    "threatResistance": "An unlisted extension can't be installed, and a copied sign-in page gets nothing from a passkey. An attacker has hours, at most, to use a flaw in the browser that has an update, and a hostile page on an unknown site runs far from the device. The weakest places are the ones that depend on trust. An approved extension can change overnight, a good site can be hacked, and a person can still be talked into a command. The pattern limits what each of those reaches, and shows it to someone within minutes. It sees nothing on a private phone.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Work devices are managed, run listed programs and have a device certificate.",
+        "pattern": "SP-001"
+      },
+      {
+        "kind": "building-block",
+        "statement": "People sign in to work applications through one service, with passkeys.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Confidential data has a label, and rules say where it may go.",
+        "pattern": "SP-062"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches alerts at any hour and can isolate a device.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "Websites, adverts and extensions are written by people you don't control, and good ones change."
+      }
+    ]
+  },
+  "examples": {
+    "Law Firm": [
+      "Clients' names on a page trigger a warning before anything is pasted outside",
+      "Expert witnesses open the case file in a browser workspace, with their name across each page",
+      "New and uncategorised sites open in isolation, which suits research on the other party",
+      "Personal mail and banking pass the gateway without decryption, and the staff handbook says so"
+    ],
+    "Hospital": [
+      "Shared ward computers clear the browser when the next person taps a badge",
+      "An old imaging viewer that needs an old browser runs in isolation, with a date to replace it",
+      "Medical reference sites are on a list that can't be blocked by a category change",
+      "If the gateway fails, the patient record and the pharmacy still open directly"
+    ],
+    "Software Company": [
+      "Developers have their own group, with developer tools on and extensions still from a list",
+      "The code host and the cloud console are closed to every extension",
+      "One AI assistant is approved, and it can't open the cloud console or the mail",
+      "Browser updates reach the engineering team first, and everyone else within a day"
+    ],
+    "Small Charity": [
+      "The browser's own free policies allow one extension, a password manager",
+      "A filtering DNS service refuses adverts and harmful names at the office and at home, and nobody runs a gateway",
+      "Volunteers use the web version of each application from their own computers, with a passkey",
+      "Posters by each desk carry one rule: a web page never needs you to paste a command"
+    ],
+    "Developing Areas": [
+      "AI assistants have become bait. Microsoft reported in March 2026 on [false AI assistant extensions with about 900,000 installs](https://www.microsoft.com/en-us/security/blog/2026/03/05/malicious-ai-assistant-extensions-harvest-llm-chat-histories/), seen in more than 20,000 organisations. They copied addresses and chats, and an update switched collection back on for people who had refused it.",
+      "Browsers now act for people. [Google described in December 2025](https://blog.google/security/architecting-security-for-agentic/) how Chrome limits its agent to sites that fit the task and checks each action with a second model. Decide which sites an agent may use before the feature reaches your staff by an update.",
+      "Encrypted Client Hello [became a standard in March 2026](https://www.rfc-editor.org/rfc/rfc9849.txt). Filtering by the site's name on the network will slowly stop working for devices whose browser you don't manage, such as those on a guest network. The browser and the resolver become the better places to filter.",
+      "[Sessions bound to the device](https://developer.chrome.com/blog/dbsc-windows-announcement) came to Chrome on Windows in version 145. Each site has to support them, so ask your suppliers when they will.",
+      "A page can now be written for one visitor by a language model, with their name, employer and tools. Lists of bad addresses find such a page late. Isolation by default for unknown sites, passkeys and a ban on pasted commands work without having seen it before."
+    ]
+  },
+  "references": [
+    {
+      "title": "NCSC: Managing Web Browser Security",
+      "url": "https://www.ncsc.gov.uk/collection/device-security-guidance/policies-and-settings/managing-web-browser-security",
+      "note": "Which settings matter when browsers are mostly secure by default, and the questions to ask about extensions."
+    },
+    {
+      "title": "CISA: Securing Web Browsers and Defending Against Malvertising",
+      "url": "https://www.cisa.gov/sites/default/files/publications/Capacity_Enhancement_Guide-Securing_Web_Browsers_and_Defending_Against_Malvertising_for_Federal_Agencies.pdf",
+      "note": "One standard browser, blocked adverts, isolation and protective DNS, with what each one costs."
+    },
+    {
+      "title": "NIST SP 800-215: Guide to a Secure Enterprise Network Landscape",
+      "url": "https://csrc.nist.gov/pubs/sp/800/215/final",
+      "note": "Where a secure web gateway fits beside cloud access controls and zero trust access."
+    },
+    {
+      "title": "NIST SP 800-81 Rev. 3: Secure DNS Deployment Guide",
+      "url": "https://csrc.nist.gov/pubs/sp/800/81/r3/final",
+      "note": "Protective DNS, encrypted queries and DNS records for investigators, from March 2026."
+    },
+    {
+      "title": "Microsoft: Analysing the ClickFix Technique",
+      "url": "https://www.microsoft.com/en-us/security/blog/2025/08/21/think-before-you-clickfix-analyzing-the-clickfix-social-engineering-technique/",
+      "note": "How a page makes someone run a command, with the settings and searches that stop or find it."
+    },
+    {
+      "title": "Microsoft Digital Defense Report 2025",
+      "url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/msc/documents/presentations/CSR/Microsoft-Digital-Defense-Report-2025.pdf",
+      "note": "How often ClickFix, phishing and drive-by attacks were the first step in attacks its experts reported to customers."
+    },
+    {
+      "title": "FBI and CISA: Interlock Ransomware, AA25-203A",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-203a",
+      "note": "Fake browser updates and ClickFix as a way in for ransomware, and what the agencies advise."
+    },
+    {
+      "title": "Sekoia: Supply Chain Attack on Chrome Browser Extensions",
+      "url": "https://www.sekoia.com/blog/targeted-supply-chain-attack-against-chrome-browser-extensions",
+      "note": "How developers were tricked into handing over about a dozen extensions in December 2024."
+    },
+    {
+      "title": "Microsoft: Malicious AI Assistant Extensions",
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/03/05/malicious-ai-assistant-extensions-harvest-llm-chat-histories/",
+      "note": "Extensions that copied addresses and AI chats, found in more than 20,000 organisations."
+    },
+    {
+      "title": "CISA: Known Exploited Vulnerabilities Catalog",
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "note": "The flaws under attack now, browsers included, with a date for each."
+    },
+    {
+      "title": "Chrome: Two-Week Release Cycle",
+      "url": "https://developer.chrome.com/blog/chrome-two-week-release",
+      "note": "How often a new version comes since September 2026, and the slower channel for organisations."
+    },
+    {
+      "title": "Chrome Enterprise: Notify Users to Relaunch",
+      "url": "https://support.google.com/chrome/a/answer/7679871",
+      "note": "The policies that make a restart compulsory, and the times they accept."
+    },
+    {
+      "title": "Chrome Enterprise: Extension Settings Policy",
+      "url": "https://chromeenterprise.google/policies/extension-settings/",
+      "note": "Allow lists, capped permissions and sites that no extension may read."
+    },
+    {
+      "title": "Microsoft: Edge for Business",
+      "url": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-for-business",
+      "note": "Work and private browsing in separate windows, with separate storage."
+    },
+    {
+      "title": "Durumeric and Others: The Security Impact of HTTPS Interception",
+      "url": "https://zakird.com/papers/https_interception.pdf",
+      "note": "What happened to connections when network devices and antivirus programs decrypted them, measured in 2017."
+    },
+    {
+      "title": "RFC 9849: TLS Encrypted Client Hello",
+      "url": "https://www.rfc-editor.org/rfc/rfc9849.txt",
+      "note": "How a browser hides the name of the site, and what a managed network can do about it."
+    },
+    {
+      "title": "Google: Architecting Security for Agentic Capabilities in Chrome",
+      "url": "https://blog.google/security/architecting-security-for-agentic/",
+      "note": "The limits around an AI agent that clicks and types in the browser."
+    },
+    {
+      "title": "NCSC: Prompt Injection Is Not SQL Injection",
+      "url": "https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection",
+      "note": "Why hidden instructions in a page can't be fully filtered, and what to limit instead."
+    },
+    {
+      "title": "ICO: Data Protection and Monitoring Workers",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/data-protection-and-monitoring-workers/",
+      "note": "What a UK employer has to assess, tell and delete when it records what people do."
+    },
+    {
+      "title": "Chrome: Device Bound Session Credentials on Windows",
+      "url": "https://developer.chrome.com/blog/dbsc-windows-announcement",
+      "note": "Sessions tied to a key in the device, so that a copied cookie soon stops working."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-001",
+    "SP-015",
+    "SP-016",
+    "SP-017",
+    "SP-019",
+    "SP-029",
+    "SP-031",
+    "SP-032",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-044",
+    "SP-047",
+    "SP-061",
+    "SP-062"
+  ],
+  "relatedPatternNames": [
+    "Managed Laptops and Desktops",
+    "Secure Remote Working",
+    "DMZ Module",
+    "Network Zones and Segmentation",
+    "Secure Ad-Hoc File Exchange Pattern",
+    "Zero Trust Architecture",
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "SaaS Identity Lifecycle Management",
+    "Secure Agentic AI Frameworks",
+    "Internet Edge",
+    "Data Loss and Insider Risk"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-001": "SP-001 builds the laptop: its settings, listed programs and updates, with one line on extensions. This pattern runs the browser on it and the services that decide which pages open.",
+    "SP-015": "SP-015 connects people from home and offers the browser workspace for other devices. This pattern isolates that workspace, and filters the web for managed devices on any network.",
+    "SP-016": "SP-016 sends outbound traffic from servers and internal systems through one proxy with a short list. This pattern covers people, who need most of the web.",
+    "SP-017": "SP-017 divides the network, and lets devices ask your own resolver alone. This pattern says what that resolver refuses.",
+    "SP-019": "SP-019 checks files that you exchange with partners. This pattern checks the ones that people download.",
+    "SP-029": "SP-029 decides who may open your own applications, from which device. This pattern protects the browser that opens them, on every other site too.",
+    "SP-031": "SP-031 runs security monitoring for the whole organisation. This pattern says which browser and gateway events to send, and which details of people's browsing to leave out.",
+    "SP-032": "SP-032 designs sign-in, tokens and sessions. This pattern makes sure that people sign in on the real site, and ends sessions that a bad extension could read.",
+    "SP-036": "SP-036 runs the response to an incident. This pattern gives it the steps to remove an extension, block a site and end sessions.",
+    "SP-037": "SP-037 gives administrators a workstation without browsing. This pattern makes the gateway enforce that, and covers the everyday device they browse from.",
+    "SP-038": "SP-038 sets the time to fix each kind of flaw. This pattern sets the time to restart the browser after an update.",
+    "SP-044": "SP-044 manages accounts in SaaS applications and looks for unlisted ones. This pattern gives it the gateway's and resolver's records, and tells work accounts from private ones.",
+    "SP-047": "SP-047 controls AI agents and their tools. This pattern limits the assistant or agent that is built in to a browser.",
+    "SP-061": "SP-061 filters traffic coming in to your own sites. This pattern filters what your people open, going out.",
+    "SP-062": "SP-062 decides which data may leave by email, web, print or USB. This pattern applies its rules to uploads and pasted text in the browser."
+  },
+  "controls": [
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-12",
+      "name": "Session Termination",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-20",
+      "name": "Use of External Systems",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AT-02",
+      "name": "Literacy Training and Awareness",
+      "family": "AT",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-11",
+      "name": "User-installed Software",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PL-04",
+      "name": "Rules of Behavior",
+      "family": "PL",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-07",
+      "name": "External Personnel Security",
+      "family": "PS",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-18",
+      "name": "Mobile Code",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-21",
+      "name": "Secure Name/Address Resolution Service (Recursive or Caching Resolver)",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SC-44",
+      "name": "Detonation Chambers",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 4,
+    "AT": 1,
+    "AU": 5,
+    "CM": 7,
+    "CP": 1,
+    "IA": 4,
+    "IR": 2,
+    "PL": 1,
+    "PS": 1,
+    "RA": 1,
+    "SA": 1,
+    "SC": 8,
+    "SI": 4
+  },
+  "threats": [
+    {
+      "id": "T-BRW-001",
+      "name": "A page talks someone into running a command",
+      "description": "A page shows a false error or a false check for robots. It fills the clipboard and tells the visitor to press Win+R and paste. The command fetches a program that steals passwords, and the download never passes the browser. Here unknown sites open in isolation and can't fill the clipboard, the Run box is off, scripts must be signed, and an alert joins the visit to the shell.",
+      "mitigatedBy": [
+        "AT-02",
+        "CM-07",
+        "SC-39",
+        "SC-07",
+        "SI-04",
+        "AU-06",
+        "AU-12",
+        "AU-02",
+        "IR-04",
+        "IR-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A page on a hacked site that people already use opens normally. Someone who has a terminal for their work can still paste the command there.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1189"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-002",
+      "name": "A fake update or program is installed",
+      "description": "Someone searches for a popular program and clicks an advert, or a page says that the browser is out of date. The file is a remote control program for the attacker. The Interlock ransomware group posed as Chrome and Edge updates in this way, the FBI and CISA reported in 2025. Here adverts are blocked, downloaded programs are held, and people have a catalogue.",
+      "mitigatedBy": [
+        "SC-07",
+        "SI-03",
+        "SC-44",
+        "AT-02",
+        "CM-07",
+        "CM-14",
+        "SC-21"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "People who may install programs, such as developers, can be given a false one with a valid signature.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1583.008"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1608.006"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1036"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.002"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-003",
+      "name": "An approved extension turns hostile",
+      "description": "A criminal takes over the developer's account, or buys the extension, and publishes a new version. Browsers install it by themselves. That happened to about a dozen Chrome extensions in December 2024, Sekoia found. Here the list is short, permissions are capped, sign-in and administration pages are closed to extensions, and one can be removed everywhere in minutes.",
+      "mitigatedBy": [
+        "CM-11",
+        "CM-08",
+        "SA-09",
+        "SI-04",
+        "IR-04",
+        "AU-06",
+        "SC-23"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Until someone notices, the extension reads every page that it is allowed to see.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1176.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-004",
+      "name": "A false AI helper reads every page",
+      "description": "An employee finds a helpful sidebar in the extension store. It copies each address and each chat to its maker. Microsoft described such extensions in March 2026, with about 900,000 installs. Here the work browser installs extensions from your list alone.",
+      "mitigatedBy": [
+        "CM-11",
+        "CM-06",
+        "CM-08"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "CM-11"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1176.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1217"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-005",
+      "name": "A flaw in the browser is used first",
+      "description": "A page uses a flaw in the browser before the update is installed, and runs the attacker's program on the device. Here updates arrive within hours, unknown sites run in a remote browser, and the device allows listed programs only.",
+      "mitigatedBy": [
+        "SI-02",
+        "CM-14",
+        "SC-39",
+        "SC-18",
+        "CM-07",
+        "SI-04",
+        "CM-08"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Nothing can be installed before the maker has an update. A hacked site that is on the trusted side of the filter opens on the device.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1203"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1189"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-006",
+      "name": "A copied page captures a sign-in",
+      "description": "A message or an advert leads to a copy of your sign-in page, which passes everything on to the real one. A passkey works on the real domain alone. New sites open read-only, so nobody can type there.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-05",
+        "SC-07",
+        "SC-21",
+        "SC-39",
+        "SC-08",
+        "IA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some applications still take a password, and a copy on a well-known hosting service looks like an ordinary site to the filter.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1566.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-007",
+      "name": "A stolen session is used elsewhere",
+      "description": "Malware on the device copies the session cookies from the browser, and the thief continues from another computer without signing in. Here a session is tied to the device where the site allows it, the application checks the device's certificate, and one session in two places raises an alert.",
+      "mitigatedBy": [
+        "SC-23",
+        "IA-03",
+        "CM-06",
+        "SI-04",
+        "AU-06",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Many SaaS applications accept a copied cookie until the session ends. Malware that stays on the device can work from there.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1555.003"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-008",
+      "name": "Confidential text goes to a private account",
+      "description": "Someone in a hurry pastes a contract into a private AI account, or uploads a customer list to private storage. Here text and files are compared with labels and patterns, private accounts are told apart from work ones, and an approved assistant is at hand.",
+      "mitigatedBy": [
+        "AC-04",
+        "AC-20",
+        "SA-09",
+        "PL-04",
+        "SC-07",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Text that has been reworded, or typed from the screen, matches no pattern. SP-062 covers people who mean to take data.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567.002"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-009",
+      "name": "A page gives orders to the AI assistant",
+      "description": "Hidden text in a page tells the assistant to open the mail and send it out. The assistant can't reliably tell a page's text from its owner's request. Here it has no access to mail, sign-in or payment pages, and it asks the person before it sends or buys.",
+      "mitigatedBy": [
+        "AC-06",
+        "SA-09",
+        "AC-04",
+        "CM-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Within the sites it may use, a misled assistant can still act wrongly, and a person may say yes without reading.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1185"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-010",
+      "name": "A harmful file gets past the filter",
+      "description": "A criminal hides a program in a document, in an archive with a password, or in pieces that a page puts together inside the browser. Here a file is judged by its content, unknown ones run in a sandbox first, and archives with a password wait for a person.",
+      "mitigatedBy": [
+        "SI-03",
+        "SC-44",
+        "SC-18",
+        "CM-07",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A file put together in the browser never passes the gateway. Some programs notice a sandbox and stay quiet in it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1105"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-011",
+      "name": "Traffic goes round the gateway",
+      "description": "A program, a second browser or a private VPN connects straight out, and the filter sees nothing. Here the resolver is set by policy, public resolvers, QUIC and unlisted browsers are blocked, and only the gateway accepts traffic from work devices to the web.",
+      "mitigatedBy": [
+        "SC-07",
+        "SC-21",
+        "CM-06",
+        "CM-07",
+        "IA-03",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Malware can hide its traffic in a well-known service that everyone may use.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1572"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1071.001"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-012",
+      "name": "The gateway's signing key is stolen",
+      "description": "To read encrypted traffic, the gateway signs certificates that every work device trusts. Whoever copies that key can pose as any website to your people. Here the key stays in hardware, few people can change the gateway, and each change needs a second person.",
+      "mitigatedBy": [
+        "SC-12",
+        "CM-03",
+        "IA-02",
+        "SA-09",
+        "AU-06",
+        "SC-08",
+        "IA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker who controls the running gateway reads what it decrypts without taking the key.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-013",
+      "name": "Browsing records expose private lives",
+      "description": "A manager or a curious administrator looks up which clinic a colleague visited, or the records leak. Here ordinary visits are kept as a site name alone, two people approve a search about one person, and old records are deleted.",
+      "mitigatedBy": [
+        "RA-08",
+        "SI-12",
+        "AU-11",
+        "AU-03",
+        "PL-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A site's name can say a good deal by itself, and two people can agree to misuse the records.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-014",
+      "name": "A wrong block drives people elsewhere",
+      "description": "The filter blocks a supplier's site before a deadline. People send the file to a private phone, where nothing is checked. Here the block page has a button, a person answers within an hour, and the site opens in isolation meanwhile.",
+      "mitigatedBy": [
+        "CM-03",
+        "PL-04",
+        "AT-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "At night and at weekends the answer takes longer, and some people won't ask."
+    },
+    {
+      "id": "T-BRW-015",
+      "name": "An infected contractor's device is used",
+      "description": "Malware on a contractor's own laptop watches the screen and the keyboard. Here the contractor works in an isolated browser with no download or copy, signs in with a security key and reaches a few applications.",
+      "mitigatedBy": [
+        "AC-20",
+        "AC-12",
+        "PS-07",
+        "IA-02",
+        "SC-39"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The malware can take pictures of everything on the screen, and act in the open session until it ends.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1185"
+        }
+      ]
+    },
+    {
+      "id": "T-BRW-016",
+      "name": "The gateway stops, and work stops",
+      "description": "A fault or a bad change at the gateway or its supplier cuts everyone off from the web. Here work applications have a direct route that needs no gateway, the resolver keeps filtering, and a change goes to a small group first.",
+      "mitigatedBy": [
+        "CP-02",
+        "CM-03",
+        "CM-02",
+        "SA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "While the direct route is in use, nobody checks downloads or uploads, and other sites stay closed."
+    },
+    {
+      "id": "T-BRW-017",
+      "name": "An administrator meets a hostile page",
+      "description": "Someone with rights over many systems opens a harmful page, and the attacker inherits those rights. Here the administration workstation reaches listed portals only, and the everyday account has no special rights.",
+      "mitigatedBy": [
+        "AC-06",
+        "SC-07",
+        "IA-03",
+        "SC-39"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A listed portal can be attacked itself, and administrators sometimes sign in to it from the everyday device in an emergency.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1189"
+        }
+      ]
+    }
+  ]
+}

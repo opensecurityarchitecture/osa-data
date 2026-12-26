@@ -57,9 +57,16 @@ def number_faults(register: dict, coverage: dict) -> list:
     if list(register) != expected:
         odd = next((f"{have} where {want} belongs" for have, want in zip(register, expected) if have != want), "")
         problems.append(f"framework-numbers.json: the numbers must run from FM-001 in order, with none left out ({odd})")
-    holders = {}
+    holders, before = {}, ""
     for number, entry in register.items():
         framework = entry.get("framework_id")
+        added = str(entry.get("added", ""))
+        if not re.fullmatch(r"20\d\d-[01]\d-[0-3]\d", added):
+            problems.append(f"framework-numbers.json: {number} needs `added`, the day OSA first published the mapping, such as 2026-12-26")
+        elif added < before:
+            problems.append(f"framework-numbers.json: {number} was added on {added}, before the number ahead of it ({before})")
+        else:
+            before = added
         if framework in holders:
             problems.append(f"framework-numbers.json: {framework} has two numbers, {holders[framework]} and {number}")
         holders[framework] = number

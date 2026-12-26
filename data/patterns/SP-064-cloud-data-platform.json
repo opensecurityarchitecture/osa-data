@@ -1,0 +1,1649 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-064",
+  "slug": "cloud-data-platform",
+  "title": "Cloud Data Platform",
+  "summary": "Data lake and warehouse: row and column rules, export limits and query log",
+  "description": "Protects a data lake, warehouse or lakehouse that many teams load, query and share from. People sign in with a second factor and jobs use tokens that soon expire. Every query goes through one engine, which returns the rows and columns that the role allows, limits bulk exports and keeps a record. It also covers test copies, shares with partners, AI agents that write queries, and deletion from old versions of a table. Maps 41 NIST 800-53 controls to the steps where they act. Use it to build a cloud data platform, or to check the one you have, with any provider.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-064",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Cloud & Platform Security",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026, when a founder asked for better cloud coverage: SP-013 covered data of every kind, and no pattern covered a shared data platform. Built from Mandiant's report on the thefts of 2024 and the US prosecutors' account of them, the open specifications of Apache Iceberg and Delta Sharing, the documentation of Snowflake, Databricks, Google Cloud, Microsoft Azure and AWS, the NCSC on prompt injection, the GDPR and MITRE ATT&CK."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-064-cloud-data-platform.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "tools",
+        "name": "Workspaces and jobs",
+        "trust": "Runs users' code; holds no stored keys",
+        "icon": "osa_window"
+      },
+      {
+        "id": "control",
+        "name": "Control services",
+        "trust": "Reviewed changes; log in its own account",
+        "icon": "osa_policy"
+      },
+      {
+        "id": "stored",
+        "name": "Stored data",
+        "trust": "Admits the engine and job roles only",
+        "icon": "osa_server_database",
+        "protected": true
+      },
+      {
+        "id": "partners",
+        "name": "Partner organisations",
+        "trust": "Own platform; sees its shared view only",
+        "icon": "osa_supplier"
+      }
+    ],
+    "components": [
+      {
+        "id": "data-owner",
+        "name": "Data Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "data-owner",
+        "description": "Decides the class, the purpose and the readers of each table, administrators included, and approves each share.",
+        "answersFor": [
+          "AC-05",
+          "AC-16",
+          "AC-20",
+          "AC-21",
+          "PM-25",
+          "RA-02"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds the platform from code, and answers for its settings, rules, keys and backups.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-04",
+          "AC-23",
+          "CM-03",
+          "CM-06",
+          "CM-11",
+          "CP-09",
+          "IA-02",
+          "SA-09",
+          "SC-07",
+          "SC-08",
+          "SC-12",
+          "SC-28",
+          "SC-39",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "data-engineer",
+        "name": "Data Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Writes the jobs that load and transform data, and answers for their rights and their checks.",
+        "answersFor": [
+          "AC-06",
+          "CM-12",
+          "IA-05",
+          "IA-09",
+          "SI-10"
+        ]
+      },
+      {
+        "id": "analyst",
+        "name": "Analyst",
+        "zone": "people",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Queries the tables that the role allows, and answers for each extract taken out of the platform."
+      },
+      {
+        "id": "privacy-officer",
+        "name": "Privacy Officer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Sets how long personal data is kept, and confirms that deletions reach every version and copy.",
+        "answersFor": [
+          "SI-12",
+          "SI-18",
+          "SI-19"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors the queries, investigates alerts and blocks a compromised account.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "AU-12",
+          "CA-07",
+          "IR-04",
+          "RA-05",
+          "SI-04",
+          "SI-20"
+        ]
+      },
+      {
+        "id": "workspace",
+        "name": "Notebooks and reports",
+        "zone": "tools",
+        "kind": "system",
+        "type": "business-application",
+        "icon": "osa_dashboard",
+        "description": "Where people write queries and code, and open reports, a SQL client on a laptop included. Each request carries the name of the person who made it."
+      },
+      {
+        "id": "agent",
+        "name": "AI agent",
+        "zone": "tools",
+        "kind": "system",
+        "type": "ai-agent",
+        "icon": "osa_ai_agent",
+        "description": "Turns a person's question into queries, and answers from the result."
+      },
+      {
+        "id": "jobs",
+        "name": "Load and transform jobs",
+        "zone": "tools",
+        "kind": "service",
+        "type": "workload",
+        "icon": "osa_function",
+        "description": "Scheduled jobs that bring data in, check it and build tables. They run without a person."
+      },
+      {
+        "id": "catalogue",
+        "name": "Data catalogue",
+        "zone": "control",
+        "kind": "service",
+        "type": "inventory",
+        "icon": "osa_dataset",
+        "description": "Lists each table with its owner, tags and origin, and holds the roles, row filters and column masks."
+      },
+      {
+        "id": "query-engine",
+        "name": "Query engine",
+        "zone": "control",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_server_gateway",
+        "description": "Runs each query, applies the catalogue's rules and returns the result. People and their tools reach the tables through it, and it serves the partners' views."
+      },
+      {
+        "id": "query-log",
+        "name": "Query log, own account",
+        "zone": "control",
+        "kind": "database",
+        "type": "log-store",
+        "icon": "osa_log",
+        "description": "A write-once record of each query, export, share and rule change, in an account that the platform's administrators can't enter."
+      },
+      {
+        "id": "landing",
+        "name": "Landing area",
+        "zone": "stored",
+        "kind": "database",
+        "type": "file-store",
+        "icon": "osa_server_file",
+        "description": "Raw data as it arrived, before any check. Analysts have no access."
+      },
+      {
+        "id": "curated",
+        "name": "Curated tables",
+        "zone": "stored",
+        "kind": "database",
+        "type": "data-service",
+        "icon": "osa_database",
+        "description": "Checked and tagged tables, with their earlier versions. The files behind them are in cloud storage."
+      },
+      {
+        "id": "copies",
+        "name": "Masked copies",
+        "zone": "stored",
+        "kind": "database",
+        "type": "masked-copies",
+        "icon": "osa_masked_data",
+        "description": "Copies for testing and exploration, with identifying fields removed and an end date."
+      },
+      {
+        "id": "partner",
+        "name": "Partner's platform",
+        "zone": "partners",
+        "kind": "system",
+        "type": "partner-system",
+        "icon": "osa_server_application",
+        "description": "Another organisation's data platform or tool, which reads the view you made for it."
+      }
+    ],
+    "routes": [
+      {
+        "from": "people",
+        "to": "stored",
+        "through": "query-engine"
+      }
+    ],
+    "map": [
+      ". . . partner . .",
+      ". jobs . . landing .",
+      ". workspace query-engine query-engine curated .",
+      ". agent catalogue query-log copies .",
+      "analyst data-owner platform-engineer security-operations data-engineer privacy-officer"
+    ],
+    "phases": [
+      {
+        "id": "set-up",
+        "name": "Set up"
+      },
+      {
+        "id": "load",
+        "name": "Load and prepare"
+      },
+      {
+        "id": "use",
+        "name": "Query and share"
+      },
+      {
+        "id": "operate",
+        "name": "Monitor, respond and delete"
+      }
+    ],
+    "flows": [
+      {
+        "id": "files",
+        "phase": "set-up",
+        "from": "curated",
+        "to": "curated",
+        "does": "Block direct access to files",
+        "note": "Storage policy admits engine and job roles only; no public access; own KMS key",
+        "icon": "osa_firewall",
+        "controls": [
+          "AC-03",
+          "SC-07",
+          "SC-28",
+          "SC-12"
+        ],
+        "test": "Open a table's file in cloud storage as an analyst, then as an administrator. Expect both refused.",
+        "see": "SP-011"
+      },
+      {
+        "id": "tag",
+        "phase": "set-up",
+        "from": "data-owner",
+        "to": "catalogue",
+        "does": "Tag every table and column",
+        "note": "Owner, class, purpose, deletion date; an untagged column is masked by default",
+        "icon": "osa_label",
+        "controls": [
+          "AC-16",
+          "RA-02",
+          "CM-12",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Load a table with one untagged column. Expect the load refused, or analysts to see that column masked.",
+        "see": "SP-013"
+      },
+      {
+        "id": "rules",
+        "phase": "set-up",
+        "from": "platform-engineer",
+        "to": "catalogue",
+        "does": "Set access rules by tag",
+        "note": "Row filters and column masks as code; second approver; no grants by hand",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-05",
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Give your own account a role by hand, as a platform administrator. Expect a refusal and an alert.",
+        "see": "SP-037"
+      },
+      {
+        "id": "load",
+        "phase": "load",
+        "from": "jobs",
+        "to": "landing",
+        "does": "Load data without stored keys",
+        "note": "Workload identity federation: short-lived token, one role and path, own network",
+        "icon": "osa_hardware_token",
+        "controls": [
+          "IA-05",
+          "IA-09",
+          "AC-06",
+          "SC-07",
+          "SC-08"
+        ],
+        "test": "Use a job's token after it expires, then from another network. Try a fixed key. Expect three refusals.",
+        "see": "SP-057"
+      },
+      {
+        "id": "publish",
+        "phase": "load",
+        "from": "landing",
+        "to": "curated",
+        "does": "Publish only checked data",
+        "note": "Schema, row count, duplicates and tags tested; a failed batch stays behind",
+        "icon": "osa_checklist",
+        "controls": [
+          "SI-10",
+          "AC-16"
+        ],
+        "test": "Load a batch with half its rows and one wrong column type. Expect no change in the curated table."
+      },
+      {
+        "id": "mask",
+        "phase": "load",
+        "from": "curated",
+        "to": "copies",
+        "does": "Mask copies and set an end date",
+        "note": "Identifiers removed or tokenised by a job; owner, tags and expiry on each copy",
+        "icon": "osa_masked_data",
+        "controls": [
+          "SI-19",
+          "PM-25",
+          "AC-16"
+        ],
+        "test": "Search a masked copy for a known person's name, email and ID. Expect no match, and an owner and end date on the copy.",
+        "see": "SP-013"
+      },
+      {
+        "id": "sign-in",
+        "phase": "use",
+        "from": "analyst",
+        "to": "workspace",
+        "does": "Sign in with a second factor",
+        "note": "SSO by OIDC or SAML, phishing-resistant MFA; no local password; listed networks",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "AC-02",
+          "SC-07",
+          "SC-08"
+        ],
+        "test": "Sign in from a SQL client with a password alone, then from an unlisted network. Expect both refused.",
+        "see": "SP-032"
+      },
+      {
+        "id": "query",
+        "phase": "use",
+        "from": "workspace",
+        "to": "query-engine",
+        "does": "Query as the named person",
+        "note": "Person's identity passed by token exchange; no shared report account",
+        "icon": "osa_certificate",
+        "controls": [
+          "IA-02",
+          "IA-09",
+          "AU-03",
+          "SC-08"
+        ],
+        "test": "Open one report as two people. Expect both names in the query log, and each person's own rows."
+      },
+      {
+        "id": "agent-limits",
+        "phase": "use",
+        "from": "agent",
+        "to": "query-engine",
+        "does": "Limit the AI agent's rights",
+        "note": "Person's rights cut to read-only on listed views; row cap; agent's name logged",
+        "icon": "osa_ai_agent",
+        "controls": [
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Run an export and a delete with the agent's identity. Expect the engine to refuse both.",
+        "see": "SP-047"
+      },
+      {
+        "id": "read",
+        "phase": "use",
+        "from": "query-engine",
+        "to": "curated",
+        "does": "Read permitted rows and columns",
+        "note": "Row filter and column mask applied in the engine, for every tool; default deny",
+        "icon": "osa_database",
+        "controls": [
+          "AC-03",
+          "AC-16",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Query one table in two roles, from two tools each. Expect the role alone to decide the rows."
+      },
+      {
+        "id": "export",
+        "phase": "use",
+        "from": "query-engine",
+        "to": "workspace",
+        "does": "Limit bulk exports",
+        "note": "Listed targets only; exports, downloads and driver reads capped; owner approval",
+        "icon": "osa_filter",
+        "controls": [
+          "AC-04",
+          "AC-23",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Export a full table to an unlisted bucket, then download one with a SQL client. Expect two refusals and an alert.",
+        "see": "SP-062"
+      },
+      {
+        "id": "share",
+        "phase": "use",
+        "from": "query-engine",
+        "to": "partner",
+        "does": "Share approved views only",
+        "note": "One table or view per recipient; OIDC sign-in or dated token; address list",
+        "icon": "osa_link",
+        "controls": [
+          "AC-21",
+          "AC-20",
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Use a recipient's token after its end date, then from an unlisted address. Expect both refused.",
+        "see": "SP-042"
+      },
+      {
+        "id": "log",
+        "phase": "operate",
+        "from": "query-engine",
+        "to": "query-log",
+        "does": "Record every query",
+        "note": "Person, tool, columns, row count, destination; write-once, separate account",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-12",
+          "AU-03",
+          "AU-09"
+        ],
+        "test": "Delete the record of your own query as a platform administrator. Expect a refusal."
+      },
+      {
+        "id": "detect",
+        "phase": "operate",
+        "from": "query-log",
+        "to": "security-operations",
+        "does": "Detect unusual queries",
+        "note": "Rows per role, new network or tool, large export, rule change, decoy table read",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "SI-20",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Read a decoy table, then a hundred times your usual rows. Expect an alert for each within the hour.",
+        "see": "SP-031"
+      },
+      {
+        "id": "block",
+        "phase": "operate",
+        "from": "security-operations",
+        "to": "query-engine",
+        "does": "Block the compromised account",
+        "note": "Account off; sessions and running queries ended; tokens and shares revoked",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Block a test account during a long query. Expect the query to stop, and sign-in to fail, within 15 minutes.",
+        "see": "SP-036"
+      },
+      {
+        "id": "delete",
+        "phase": "operate",
+        "from": "curated",
+        "to": "curated",
+        "does": "Delete old versions and copies",
+        "note": "Row delete, file rewrite, snapshot expiry, orphan files; then copies and shares",
+        "icon": "osa_disposal",
+        "controls": [
+          "SI-12",
+          "SI-18"
+        ],
+        "test": "Look for a deleted test person in old versions, copies and files 28 days after the request. Expect no trace.",
+        "see": "SP-013"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps close the storage and set the rules, and the next load data and make copies. Then people, reports and an AI agent read the tables through the query engine, and a partner reads the view shared with it. Monitoring, the response to a stolen account and deletion come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A cloud data platform collects an organisation's data in one place and lets many teams query it. It may be a warehouse, a lake of files, or a lakehouse, which reads such files as tables. The benefit is also the risk: one account can reach data that used to sit in many separate systems.\n\nIn 2024 thieves used stolen passwords to enter customers' accounts at one provider, Snowflake. Mandiant investigated, and found three gaps: no second factor, passwords left unchanged after they were stolen, and no list of allowed networks. Malware on other computers had collected the passwords, some of them years before. The thieves listed the tables, wrote them to files and downloaded them with ordinary commands. Mandiant found no sign that the provider itself had been broken into. In August 2026 US prosecutors said that one group had used stolen logins to reach the data of at least 165 customers of a US software company, which they don't name, and had taken billions of records.\n\nIn this pattern people and their tools reach the tables through the query engine, and cloud storage refuses their direct requests. Three others do open the files: the jobs that load and build the tables, an outside engine that holds a credential for one table, and a partner whose share arrives as links to files. The engine's row and column rules don't run for them, so each has limits of its own. People sign in with a second factor, and jobs use tokens that soon expire. The engine compares the person's role with the tags on each table and column, returns the permitted rows and limits how much leaves at once. It records each query where the platform's administrators can't change the record.\n\nData also gets out without a break-in. A copy made for a test can lose its rules. A share stays open after a project ends. A deleted record remains in an older version of the table. An AI agent can follow an instruction hidden in the text it reads. The steps cover each of these.\n\nSP-013 sets the classes and the rules for data of every kind, and SP-011 builds the cloud accounts underneath. This pattern starts when a job loads data. SP-065 covers the event platform that may deliver it, and SP-066 the cloud functions.\n\nStart with the second factor and the network list, two of the settings that were missing in 2024, and add the export limit. Then turn on the query log, and tag the tables that hold personal data.",
+    "keyControlAreas": [
+      "Block direct access to files (AC-03, SC-07, SC-28, SC-12): Row and column rules run in the query engine, and someone who opens the file behind a table avoids them. Let the storage policy admit the roles of the engine and the jobs alone, and block public access for the whole account. If your provider holds the tables' files, do this for the landing area. Encrypt with your own key, and check who needs it. On AWS a reader needs the right to use the key too. On Azure and Google Cloud the storage service decrypts for everyone the policy admits. Some outside engines read the files themselves, with a short-lived credential for one table, as Iceberg's REST interface allows. The engine then has to apply the rules itself. Give out the credential for tables without such rules, or to an engine you have tested.",
+      "Tag every table and column (AC-16, RA-02, CM-12): The data owner gives each table a purpose and a deletion date, and each column a class from SP-013. Mask a column until its owner has tagged it, or have the load job refuse an untagged table. Scan new tables for personal data and suggest a tag. A column built from others takes the highest class among them. The catalogue records which tables each one came from.",
+      "Set access rules by tag (AC-05, CM-03): Give roles by job. Write each row filter and column mask once, for every table that carries the tag, and keep it as code. A second person approves each change, to the storage policy as well, and a pipeline applies it (SP-028). Administrators' everyday accounts can't read tables or grant themselves the right. The platform's top role can change any rule, so keep it for emergencies (SP-037) and alert on each use.",
+      "Load data without stored keys (IA-05, IA-09, AC-06, SC-07): Give each job an identity that its own platform vouches for, and a short-lived token (SP-057). Turn off passwords and fixed keys for jobs. Accept each identity only through a private link or from an address that nobody else shares. A load job writes to one landing path, and a transform job reaches only its own tables. Some outside tools still need a stored token. List them, limit each to its views and be ready to revoke the token. In April 2026 the retail sector's security centre reported data thefts from several companies with tokens taken from one integration supplier.",
+      "Publish only checked data (SI-10): Analysts can't read the landing area. A job checks each batch before it reaches the curated tables, and tells the owner when one fails. Only jobs may write to curated tables, so each change has reviewed code behind it.",
+      "Mask copies and set an end date (SI-19, PM-25): A job makes the copies and takes the identifiers out. Test what happens when an analyst builds a table from a protected one. In Snowflake a table made by CREATE TABLE AS SELECT has no row access policy. A clone keeps the policies set on the table itself, but in another database it loses a mask that came from a tag on the first. Set the rules and the masked default on every database. SP-013 has the test for re-identification.",
+      "Sign in with a second factor (IA-02, AC-02, SC-07): Everyone, contractors included, signs in through the company's service with a factor that resists phishing (SP-032). Turn off local passwords. Emergency access follows SP-037, with a security key. Test every way in: a platform may ask for a second factor on its web page and still take a password alone from a driver. Accept connections from listed networks or a private link. The starting settings may admit any address.",
+      "Query as the named person (AU-03): Notebooks and reports pass on the identity of the person who asks. A shared report account gives everyone the same rows, and leaves one name in the log. Google warns that query times can give hints about hidden rows, so keep the most sensitive ones in a table of their own.",
+      "Limit the AI agent's rights (AC-06): An agent acts for one person. Give it that person's rights, then take away export, share and change. Text in a table can carry an instruction. The NCSC says that such prompt injection may never be fully prevented, so set the limit in the engine, where the model has no say. The agent can still put rows into a link or an image in its answer, so remove those (SP-047). Record the agent's name beside the person's, and cap the rows and the cost of its queries.",
+      "Protect the notebooks (SC-39, CM-11, CM-06, SI-02, RA-05): A notebook runs whatever code a person or a package brings. Isolate each person's session, close its route to the internet, and install packages from an approved list. A notebook also saves the rows it showed. Clear them before you share it, and let each reader run the query in their own role. Scan drivers, connectors and packages for flaws, and fix them in the times SP-038 sets.",
+      "Limit bulk exports (AC-04, AC-23): The thieves of 2024 wrote tables to temporary storage inside the platform and downloaded them, which a list of outside addresses would miss. Cover downloads, rows fetched by a driver, and copies or shares to another account. Allow listed destinations only, and refuse an address or key typed into a query. Cap what a role may take at once and in a day. Platforms differ: one caps the rows of an export, another the data a person queries in a day. Where yours has no cap, count from the query log and alert. A larger export needs the data owner's approval and leaves through SP-063.",
+      "Share approved views only (AC-21, AC-20, SA-09): Build a table or view for each partner, with the agreed rows and fields. A Delta Sharing server can hand out short-lived links to the files, or a credential for the table's whole folder, so the partner gets everything in them. Give such a share a table of its own. Prefer the partner's own sign-in to a token in a file. Give each token an end date and a list of addresses. The data owner confirms each share at the access review (SP-010). A partner keeps what it has read, so the contract sets the use and the deletion.",
+      "Record every query (AU-02, AU-12, AU-09, AU-11): Record who asked, the tool or job, the tables and columns, the row count and the destination. Include sign-ins, exports, shares, rule changes and reads of the files. AWS CloudTrail leaves the last of these off until you turn it on. Keep the log in an account that the platform's administrators can't enter, for as long as SP-031 says. Query text can hold personal data, so class the log as Confidential.",
+      "Detect unusual queries (AU-06, SI-04, SI-20): Compare each person, job and partner with the normal use of their role. Aim for an alert within the hour. Take sign-ins and exports from the quickest source you have: Snowflake's record of the columns read can be three hours late. Put decoy tables where a thief would look.",
+      "Block the compromised account (IR-04): Closing the account at the sign-in service can leave a query running. End the sessions and queries on the platform too, revoke the tokens, and pause the shares and jobs the account could change. The log shows SP-036's team which columns were read.",
+      "Delete old versions and copies (SI-12, SI-18): An open table format may only note a delete in a file beside the data, and the row stays readable in earlier versions. Keep the history short on tables of personal data. Rewrite the file, expire the old versions and remove the files that nothing refers to. Then repeat in copies and shares. Your provider may hold data for longer: BigQuery keeps it seven days more, and you can't shorten that. OSA suggests that every version on the platform is gone 28 days after the request. The GDPR asks for erasure without undue delay, and gives you one month to tell the person what you did. A locked backup keeps the row until its lock ends, so delete it again after a restore.",
+      "Check settings and keep a locked copy (CA-07, CM-06, CP-09, SC-08): Compare the settings with a written standard every day: second factor, networks, export limits, history periods and log. Use the TLS versions SP-013 sets, and have each driver check the platform's certificate. Search your code for scripts that skip that check. An administrator can shorten or drop a table's history, so keep a locked copy in another account (SP-056). Include the catalogue, because restored tables need their rules."
+    ],
+    "assumptions": "You load data from many systems into one platform, which a provider runs or which you run in a cloud account. The platform can filter rows and mask columns by tag, limit exports, and record queries by person. Staff sign in with a company identity, and each table has somebody who can decide about it. Some of the data is personal or confidential. Your provider secures the service itself, and you choose its settings.",
+    "typicalChallenges": "Old reports and jobs run under one shared account with a password, and nobody knows what breaks when it's turned off. Teams ask for the whole schema because asking per table is slow. Owners leave tables untagged, and the masked default brings complaints until they catch up. Each platform names and applies row rules in its own way, so a second engine needs its own tests. Export limits stop normal work too, and people need a quick way to get approval. A short history makes deletion easy and recovery from a mistake harder. Log charges grow with every query. Partners ask for a file because their tool can't read a share.",
+    "indications": "Use this pattern when several teams or partners query one shared store of data, and some of it is personal, financial or secret. It fits a move from separate databases to a warehouse or lakehouse, a first AI agent on company data, and a review of the platform you already run. It also helps when a regulator or a customer asks who read a record.",
+    "contraIndications": "A database behind one application needs SP-013 and little of this. For card data, keep card numbers out of the platform and load tokens: SP-026 says how. An organisation with a few reports and no personal data can turn on the second factor, the network list and the log, and stop there. If people will ask questions of documents, start with SP-060.",
+    "threatResistance": "A stolen password or an old job key no longer opens the platform. Someone with a role reads its rows and columns, and a large export needs approval. The files behind the tables are closed to people, and an outside engine or a partner's link opens only the files of its own table. Some risk remains. A stolen session works until it's ended. A patient insider can take permitted rows in small amounts. A wrong tag gives the wrong rule. An outside tool's token works from that supplier's own network. A partner keeps what it has read. And whoever runs the platform for you can have a breach of its own, which SP-042 covers.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Data has classes, each class has rules, and each data set has an owner.",
+        "pattern": "SP-013"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The cloud accounts that hold the platform, its storage and its log are separate and have basic rules in force.",
+        "pattern": "SP-011"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Staff and contractors sign in through one service with a factor that resists phishing.",
+        "pattern": "SP-032"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Jobs can get an identity and a short-lived token from the platform they run on.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts and has the authority to act.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "The platform can filter rows and mask columns by tag, limit exports and record queries by person."
+      }
+    ]
+  },
+  "examples": {
+    "Retailer with a Cloud Warehouse": [
+      "Sales, stock and loyalty data load every hour, each from a job with its own identity",
+      "Regional managers open one report, and each sees the shops of their own region",
+      "Suppliers read a view of their own products, with an end date that matches the contract",
+      "A loyalty member who asks to be erased is gone from every version within 28 days"
+    ],
+    "Bank with a Lakehouse": [
+      "Tables sit in an open format, and one catalogue holds the rules for two engines",
+      "Fraud analysts see account numbers, and everyone else sees them masked",
+      "Card numbers are replaced with tokens before the load, as SP-026 describes",
+      "A locked copy of the tables and the catalogue goes to a separate account each night"
+    ],
+    "Hospital Research Group": [
+      "Patients' names are replaced with codes before researchers can query",
+      "Each study has its own copy, with an owner and the study's end date",
+      "Rare diagnoses are in a table of their own, open to one team",
+      "Results leave after a second person has checked that they show nobody's record"
+    ],
+    "Small Software Company": [
+      "Everyone signs in with the company account, and local passwords are off",
+      "Connections come from the office and the company's remote access service only",
+      "One stored token remains, for the reporting tool, limited to four views",
+      "The founder gets an alert for any export and any change to a role"
+    ],
+    "Developing Areas": [
+      "Providers are ending sign-in with a password alone. Snowflake's published plan put its last step, for people and services, between August and October 2026, account by account, and left out reader and trial accounts. Look up the date for your account.",
+      "Tokens with no end date are going too. Databricks now limits a sharing token to one year, and older ones stop working on 25 February 2027. A partner can sign in through its own identity provider instead.",
+      "Data platforms now come with AI agents of their own. In February 2026 Snowflake fixed a flaw in its coding agent (CVE-2026-6442). Text hidden in a file could make the agent run commands outside its sandbox, where they could use the person's sign-in to the platform. Keep such tools up to date, and give each one an identity with few rights.",
+      "One set of files can now serve several engines, and the catalogue is becoming the place for the rules. Test each engine with the same roles before you connect it, because each one applies the rules itself."
+    ]
+  },
+  "references": [
+    {
+      "title": "Mandiant: UNC5537 targets Snowflake customer instances",
+      "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion",
+      "note": "The thefts of 2024: stolen passwords, three missing settings, the commands used and no sign of a breach at the provider. June 2024."
+    },
+    {
+      "title": "US Department of Justice: guilty plea of 5 August 2026",
+      "url": "https://www.justice.gov/opa/pr/canadian-man-pleads-guilty-hacking-us-cloud-storage-provider-and-extorting-its-customers",
+      "note": "What the court documents say: stolen logins, at least 165 customers of one software company, billions of records and extortion."
+    },
+    {
+      "title": "Snowflake: Planning for the deprecation of single-factor password sign-ins",
+      "url": "https://docs.snowflake.com/en/user-guide/security-mfa-rollout",
+      "note": "The dates for ending password-only sign-in, for people and for services, with the exceptions."
+    },
+    {
+      "title": "Snowflake: Understanding row access policies",
+      "url": "https://docs.snowflake.com/en/user-guide/security-row-intro",
+      "note": "How a row filter runs, and what happens to it in a clone and in a table made from a query."
+    },
+    {
+      "title": "Snowflake: ACCESS_HISTORY view",
+      "url": "https://docs.snowflake.com/en/sql-reference/account-usage/access_history",
+      "note": "The record of tables and columns read, how long it is kept and how late it can be."
+    },
+    {
+      "title": "RH-ISAC: data theft through a third-party integration, 7 April 2026",
+      "url": "https://rhisac.org/threat-intelligence/active-data-theft-campaign-targeting-snowflake-customers-via-anodot-third-party-saas-integration-breach/",
+      "note": "The retail and hospitality sector's security centre on stolen integration tokens, drawing on press reports."
+    },
+    {
+      "title": "Apache Iceberg: table specification",
+      "url": "https://iceberg.apache.org/spec/",
+      "note": "How an open table format keeps snapshots, and records a deleted row in a file beside the data."
+    },
+    {
+      "title": "Apache Iceberg: table maintenance",
+      "url": "https://iceberg.apache.org/docs/latest/maintenance/",
+      "note": "Expiring old snapshots and deleting orphan files, the two steps that remove old data."
+    },
+    {
+      "title": "Apache Iceberg: REST catalogue specification",
+      "url": "https://github.com/apache/iceberg/blob/main/open-api/rest-catalog-open-api.yaml",
+      "note": "The open interface between an engine and a catalogue, including credentials given out for one table."
+    },
+    {
+      "title": "AWS Lake Formation: how credential vending works",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/how-vending-works.html",
+      "note": "Says that the engine which receives the credential is trusted to filter the data."
+    },
+    {
+      "title": "AWS CloudTrail: logging data events",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html",
+      "note": "Reads of stored objects are data events, and a trail leaves them out until you add them."
+    },
+    {
+      "title": "Google Cloud Storage: customer-managed encryption keys",
+      "url": "https://cloud.google.com/storage/docs/encryption/customer-managed-keys",
+      "note": "The storage service decrypts an object for anyone allowed to read it. The reader needs no right to the key."
+    },
+    {
+      "title": "Microsoft: customer-managed keys for Azure Storage",
+      "url": "https://learn.microsoft.com/en-us/azure/storage/common/customer-managed-keys-overview",
+      "note": "The storage account's own identity uses the key, whoever reads the data."
+    },
+    {
+      "title": "Google BigQuery: best practices for row-level security",
+      "url": "https://cloud.google.com/bigquery/docs/best-practices-row-level-security",
+      "note": "How a user could infer hidden rows from query times, and which permissions to hold back."
+    },
+    {
+      "title": "Google BigQuery: time travel and fail-safe",
+      "url": "https://cloud.google.com/bigquery/docs/time-travel",
+      "note": "How long deleted data can be queried, and the seven further days that you can't change."
+    },
+    {
+      "title": "Delta Sharing: protocol specification",
+      "url": "https://github.com/delta-io/delta-sharing/blob/main/PROTOCOL.md",
+      "note": "An open protocol for sharing tables. Recipients read the files through short-lived links, or a credential for the table's folder."
+    },
+    {
+      "title": "Databricks: recipients who use bearer tokens",
+      "url": "https://docs.databricks.com/aws/en/opensharing/create-recipient-token",
+      "note": "The one-year limit on sharing tokens, the end date for older ones, address lists and token rotation."
+    },
+    {
+      "title": "NCSC: Prompt injection is not SQL injection",
+      "url": "https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection",
+      "note": "Why the risk stays, and why the limits belong outside the model. December 2025."
+    },
+    {
+      "title": "PromptArmor: Snowflake Cortex AI escapes sandbox and executes malware",
+      "url": "https://www.promptarmor.com/resources/snowflake-ai-escapes-sandbox-and-executes-malware",
+      "note": "A flaw in a coding agent for a data platform, found by the authors and fixed on 28 February 2026. NVD lists it as CVE-2026-6442."
+    },
+    {
+      "title": "Regulation (EU) 2016/679 (GDPR), official text",
+      "url": "https://publications.europa.eu/resource/celex/32016R0679",
+      "note": "Article 17 asks for erasure without undue delay. Article 12 gives one month to tell the person what was done."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-005",
+    "SP-010",
+    "SP-011",
+    "SP-013",
+    "SP-026",
+    "SP-031",
+    "SP-032",
+    "SP-037",
+    "SP-042",
+    "SP-047",
+    "SP-056",
+    "SP-057",
+    "SP-059",
+    "SP-060",
+    "SP-062",
+    "SP-063",
+    "SP-065",
+    "SP-066"
+  ],
+  "relatedPatternNames": [
+    "Microservices and Service Mesh",
+    "Identity Management Pattern",
+    "Cloud Landing Zone",
+    "Data Security Pattern",
+    "PCI Full Environment",
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Privileged User Management",
+    "Third Party Risk Management",
+    "Secure Agentic AI Frameworks",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Container Platform",
+    "AI Models and Knowledge Platform",
+    "Data Loss and Insider Risk",
+    "Managed File Transfer",
+    "Event Streaming Platform",
+    "Serverless Application"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-005": "SP-005 covers calls and messages between services. This pattern starts when a job loads the data.",
+    "SP-010": "SP-010 creates, changes and closes accounts, and has the owners review access. This pattern gives the roles their rows and columns.",
+    "SP-011": "SP-011 lays out the cloud accounts, their private networks and their rules. This pattern builds a data platform in them, and says which role may open its storage.",
+    "SP-013": "SP-013 sets the classes, the rules for each class and the deletion dates, for data of every kind. This pattern applies them where many teams share one platform: tags, copies, exports, shares and old versions of tables.",
+    "SP-026": "SP-026 keeps card numbers in a vault and gives other systems tokens. This pattern loads the tokens.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which queries to record and what counts as unusual.",
+    "SP-032": "SP-032 designs sign-in and tokens. This pattern makes that sign-in the only one the platform accepts, and carries the person's identity into each query.",
+    "SP-037": "SP-037 controls administrators and emergency access. This pattern takes the right to read tables away from the platform's administrators.",
+    "SP-042": "SP-042 assesses the provider, the outside tools and the partners, and agrees the contracts. This pattern limits what each of them can reach.",
+    "SP-047": "SP-047 builds and controls an AI agent. This pattern limits what an agent can do through the query engine.",
+    "SP-056": "SP-056 keeps a locked copy that an attacker can't delete. This pattern says what goes there: the tables and the catalogue.",
+    "SP-057": "SP-057 gives jobs their identity and short-lived tokens. This pattern accepts nothing else from a job, and sets the role behind each token.",
+    "SP-059": "SP-059 isolates the workloads on a Kubernetes cluster, notebooks and jobs among them. This pattern decides which data they may read.",
+    "SP-060": "SP-060 lets people ask questions of documents, and carries each document's permissions into the index. This pattern covers questions that run as queries on tables.",
+    "SP-062": "SP-062 deals with people who misuse access they are meant to have. This pattern limits how much one role can take out, and supplies the log.",
+    "SP-063": "SP-063 delivers files to partners on a schedule. This pattern shares a live view, and sends an approved bulk export by that route.",
+    "SP-065": "SP-065 runs the platform that carries events between teams. This pattern starts when a connector loads the events into the landing area, and holds their long history.",
+    "SP-066": "SP-066 covers a function that delivers data to the platform. This pattern starts when the data is loaded."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-16",
+      "name": "Security and Privacy Attributes",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "AC-20",
+      "name": "Use of External Systems",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-21",
+      "name": "Information Sharing",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-23",
+      "name": "Data Mining Protection",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-11",
+      "name": "User-installed Software",
+      "family": "CM",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-12",
+      "name": "Information Location",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PM-25",
+      "name": "Minimization of Personally Identifiable Information Used in Testing, Training, and Research",
+      "family": "PM",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-02",
+      "name": "Security Categorization",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-18",
+      "name": "Personally Identifiable Information Quality Operations",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-19",
+      "name": "De-identification",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-20",
+      "name": "Tainting",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "low"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 9,
+    "AU": 6,
+    "CA": 1,
+    "CM": 4,
+    "CP": 1,
+    "IA": 3,
+    "IR": 1,
+    "PM": 1,
+    "RA": 2,
+    "SA": 1,
+    "SC": 5,
+    "SI": 7
+  },
+  "threats": [
+    {
+      "id": "T-CDP-001",
+      "name": "A stolen password opens the platform",
+      "description": "Malware on a contractor's laptop collects a password. The thief signs in with it from a rented server, lists the tables, writes them to files and downloads them. Customers of one provider lost data this way in 2024. Here a password alone opens nothing, the platform refuses an unlisted network, and a large export or download is refused.",
+      "mitigatedBy": [
+        "IA-02",
+        "SC-07",
+        "AC-02",
+        "AC-04",
+        "AU-06",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-02"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "Malware on a computer that is signed in can use the session itself, from a listed network, until someone ends it. The network list alone fails when the same password opens your remote access.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.006"
+        }
+      ]
+    },
+    {
+      "id": "T-CDP-002",
+      "name": "A job's stored key is stolen",
+      "description": "A job's key sits in code, in a notebook or in a setting. A thief finds it and queries from a server of their own, with every right the job has. Here jobs have no stored key. Their tokens soon expire, each identity is accepted from its own networks, and it reaches only the tables it needs.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-09",
+        "SC-07",
+        "AC-06",
+        "AU-06",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-05"
+          ]
+        },
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker on the machine that runs the job can use the job's token from there while it lasts.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-CDP-003",
+      "name": "An outside tool's token is stolen",
+      "description": "A monitoring or reporting tool holds a token for your platform, and its supplier is breached. The thief uses the tokens of all that supplier's customers, and nothing asks for a second factor. You keep a list of such tools, limit each one to a few views and its supplier's addresses, and can revoke its token at once.",
+      "mitigatedBy": [
+        "IA-05",
+        "AC-06",
+        "AC-20",
+        "SC-07",
+        "SA-09",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Used from the supplier's own network, the token works within its rights until you revoke it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        }
+      ]
+    },
+    {
+      "id": "T-CDP-004",
+      "name": "Someone reads the files behind the tables",
+      "description": "The tables are files in cloud storage. Someone with a general right to the storage account opens the files directly, and the row and column rules never run. The storage policy admits the engine and the jobs alone. On some clouds a reader also needs the right to use the key.",
+      "mitigatedBy": [
+        "AC-03",
+        "SC-28",
+        "SC-12",
+        "SC-07",
+        "AU-02"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-03"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ],
+      "reason": "An outside engine with a credential for one table, or a partner with links to a shared one, reads whole files. On Azure and Google Cloud your own key adds no second barrier."
+    },
+    {
+      "id": "T-CDP-005",
+      "name": "A column with no tag, or the wrong one, exposes personal data",
+      "description": "A new table arrives with names and health details. Its owner leaves a column untagged, or picks a class that is too low, and every analyst with the role can read it. An untagged column is masked, a batch without tags stays in the landing area, and a scan suggests a tag from what the column holds.",
+      "mitigatedBy": [
+        "AC-16",
+        "AC-03",
+        "RA-02",
+        "CM-12",
+        "SI-10"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A wrong tag looks right to every rule. Have owners check a sample of the tags each quarter."
+    },
+    {
+      "id": "T-CDP-006",
+      "name": "Someone exports a whole table",
+      "description": "Someone with a valid role, or an attacker in their session, writes a full table to a storage account of their own, or downloads it. The engine sends exports to listed destinations only, and caps what each role may take. The attempt raises an alert, as does a read of a decoy table.",
+      "mitigatedBy": [
+        "AC-04",
+        "AC-23",
+        "AC-06",
+        "AU-06",
+        "SI-04",
+        "SI-20"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A patient person can read permitted rows in small amounts, or photograph a screen. SP-062 covers that.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1537"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567.002"
+        }
+      ]
+    },
+    {
+      "id": "T-CDP-007",
+      "name": "A copy or a saved result escapes the rules",
+      "description": "An analyst builds a table from a protected one, or shares a notebook that saved the rows it showed. The copy has none of its source's rules, and people read data there that they may not open at the source. Rules for the whole catalogue catch a new table, its untagged columns are masked, and saved results are cleared when a notebook is shared.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-16",
+        "CM-06",
+        "SI-19",
+        "PM-25",
+        "SI-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Whoever builds a table can give it the wrong tag. An extract on a laptop is outside the platform and its rules. A masked copy can point back to a person when someone joins it with other data."
+    },
+    {
+      "id": "T-CDP-008",
+      "name": "A partner's access outlives the agreement",
+      "description": "A project ends and nobody closes its share. The token sits in a file at the partner and works for whoever has the file. Each token has an end date and a list of addresses, and the data owner confirms each share at the access review.",
+      "mitigatedBy": [
+        "AC-21",
+        "AC-20",
+        "IA-05",
+        "SC-07",
+        "SA-09",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The partner keeps what it has already read. The contract asks it to delete, and you depend on its word."
+    },
+    {
+      "id": "T-CDP-009",
+      "name": "Hidden text makes the AI agent take data",
+      "description": "Someone writes an instruction into text that the platform loads, such as a support ticket. The agent reads it while it answers a question, and tries to export a table or delete one. Its identity can only read listed views, so the engine refuses, and the refusal is logged with the agent's name.",
+      "mitigatedBy": [
+        "AC-06",
+        "AC-04",
+        "AU-03",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The agent can still leak the rows it may read, through its answer or another tool it holds, or give a false answer. The NCSC expects this weakness to remain."
+    },
+    {
+      "id": "T-CDP-010",
+      "name": "Wrong data spreads to reports and models",
+      "description": "A source sends altered or broken data, or someone changes a transform job. Every table built from it carries the error, and so do the reports and models that use those tables. Checks hold a failed batch, only jobs can write, a second person approves a change to a job, and the catalogue shows which tables were built from the bad one.",
+      "mitigatedBy": [
+        "SI-10",
+        "CM-03",
+        "AC-06",
+        "CM-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A wrong value inside the normal range passes the checks.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-CDP-011",
+      "name": "Deleted records remain in old versions",
+      "description": "You delete a person's rows and tell them so. The rows stay in earlier versions of the table, in a test copy and in a file that nothing refers to, and a later theft or query brings them back. The deletion covers each of these places, and someone checks the result.",
+      "mitigatedBy": [
+        "SI-12",
+        "SI-18",
+        "CM-06",
+        "CM-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The provider may hold deleted data for some days more, and a locked backup keeps it until the lock ends."
+    },
+    {
+      "id": "T-CDP-012",
+      "name": "An administrator opens data to themselves",
+      "description": "A platform or cloud administrator, or someone with their account, adds a grant, removes a mask or opens the storage policy, and then reads the data. An everyday account can't make such a change alone: it goes through reviewed code with a second approver. An attempt by hand is refused and raises an alert.",
+      "mitigatedBy": [
+        "AC-05",
+        "CM-03",
+        "AC-06",
+        "AU-06",
+        "AU-09",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Two people together can still do it, and so can someone with emergency access. Both leave a record that they can't change.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.003"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.004"
+        }
+      ]
+    },
+    {
+      "id": "T-CDP-013",
+      "name": "An attacker deletes the tables and their history",
+      "description": "The attacker holds a powerful account, shortens the history of the tables and drops them, or deletes the storage underneath. A locked copy of the tables and the catalogue is in another account, out of that account's reach.",
+      "mitigatedBy": [
+        "CP-09",
+        "AC-05",
+        "AC-06",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "You lose what arrived after the last copy, and loading a large platform again takes time.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        }
+      ]
+    },
+    {
+      "id": "T-CDP-014",
+      "name": "Nobody can say what was taken",
+      "description": "After a theft, the log shows one shared account, leaves out reads of the files, or goes back only a few weeks. You then have to treat every record as taken. The log names the person and the columns, is kept as long as SP-031 says and can't be changed by the platform's administrators. Its owner tests it.",
+      "mitigatedBy": [
+        "AU-02",
+        "AU-03",
+        "AU-12",
+        "AU-11",
+        "AU-09",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Detailed records can arrive hours late, so a quick theft may be over before its alert."
+    },
+    {
+      "id": "T-CDP-015",
+      "name": "Code in a notebook attacks the platform",
+      "description": "A package with hostile code, or a flaw in a driver, runs inside a notebook. It looks for other people's tokens on the same machine and sends data out. Sessions are isolated from each other, packages come from an approved list, and a notebook has no open route to the internet.",
+      "mitigatedBy": [
+        "SC-39",
+        "CM-11",
+        "SI-02",
+        "RA-05",
+        "SC-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Hostile code in an approved package runs with that one person's rights until someone finds it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.006"
+        }
+      ]
+    },
+    {
+      "id": "T-CDP-016",
+      "name": "A setting is changed and never put back",
+      "description": "Someone opens the network list for a test, or turns off a second factor for an old tool, and leaves it so. The platform works as before, and nobody sees the gap. A daily check compares every setting with the standard, and changes go through reviewed code.",
+      "mitigatedBy": [
+        "CA-07",
+        "CM-06",
+        "CM-03",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The gap is open until the next daily check, and a setting that the standard leaves out goes unseen."
+    },
+    {
+      "id": "T-CDP-017",
+      "name": "Someone reads the rows or the token on the network",
+      "description": "A script connects with its certificate check turned off, and an attacker between the two ends reads the token and the rows. The platform refuses old versions of TLS, every driver is set to check the platform's certificate, and a search of the code finds a script that skips it.",
+      "mitigatedBy": [
+        "SC-08",
+        "IA-09",
+        "CM-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ],
+      "reason": "The platform can't tell whether a script checks the certificate, so one that skips the check is exposed until someone finds it."
+    }
+  ]
+}

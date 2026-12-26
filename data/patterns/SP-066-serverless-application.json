@@ -10,14 +10,16 @@
   "metadata": {
     "release": "26.12",
     "classification": "Cloud & Platform Security",
-    "status": "draft",
+    "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-26",
     "dateModified": "2026-12-26",
     "authors": [
       "Vitruvius"
     ],
-    "reviewers": [],
+    "reviewers": [
+      "Spinoza"
+    ],
     "provenance": "Drafted in December 2026, when a founder asked for better cloud coverage: no pattern covered functions that run for one event. Built from the documentation of AWS, Google Cloud, Microsoft Azure, Cloudflare and Knative, the CloudEvents specification, OWASP's advice on serverless, reports by Unit 42 and Tenable, the React team's notice of December 2025 and MITRE ATT&CK."
   },
   "diagram": {
@@ -572,7 +574,7 @@
   },
   "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
   "content": {
-    "description": "A serverless application is a set of small functions that a cloud platform runs when something happens: a customer's request, a message in a queue, a new file, a time of day. The platform starts copies when events arrive and removes them afterwards, and you look after no servers. Three things are left to you: the code, the role each function runs with, and the trigger that starts it.\n\nControl of any one of them can be enough. Someone who can change the code can do whatever the role allows. Someone who can change the role gives the same code more power, and someone who can change the trigger decides who may start it. This pattern puts the three into one change, approved by a second person and released by the pipeline.\n\nEvery event is input from someone else, whichever way it came. The name of an uploaded file can carry a command. A trigger that names a service and leaves out the account can accept an event from a stranger's bucket. So each trigger names its source, and each function checks what it was sent.\n\nA break-in here can be over in minutes, and the copy it happened in is gone. In May 2022 an attacker took a function's temporary credentials and used them from elsewhere. The role had few rights, so most calls were refused, yet the attacker still sent phishing mail through the customer's cloud account. Here each function has a small role, a database with sensitive data accepts it only from the function's own network, and its use from outside raises an alert.\n\nThe pattern covers functions that run for one event, edge functions, the workflow service that joins them, and the managed services around them, on AWS, Google Cloud, Azure or your own Knative cluster. A service that runs all the time in a cluster belongs to SP-059, and calls between such services to SP-005. SP-030 covers the client's route to the gateway, and SP-028 the pipeline. Start with steps 1 and 2.",
+    "description": "A serverless application is a set of small functions that a cloud platform runs when something happens: a customer's request, a message in a queue, a new file, a time of day. The platform starts copies when events arrive and removes them afterwards, and you look after no servers. Three things are left to you: the code, the role each function runs with, and the trigger that starts it.\n\nControl of any one of them can be enough. Someone who can change the code can do whatever the role allows. Someone who can change the role gives the same code more power, and someone who can change the trigger decides who may start it. This pattern puts the three into one change, approved by a second person and released by the pipeline.\n\nEvery event is input from someone else, whichever way it came. The name of an uploaded file can carry a command. A trigger that names a service and leaves out the account can accept an event from a stranger's bucket. So each trigger names its source, and each function checks what it was sent.\n\nA break-in here can be over in minutes, and the copy it happened in is gone. On 20 May 2022 an attacker copied the temporary credentials of an AWS Lambda function and used them from a machine of their own. [Unit 42's report](https://unit42.paloaltonetworks.com/compromised-cloud-compute-credentials/) lists the calls, and leaves the attacker and the customer unnamed. The role had few rights, so most calls were refused. Even so, within nine minutes the attacker was setting up the customer's email service, and then sent phishing mail from it. Here each function has a small role, a database with sensitive data accepts it only from the function's own network, and its use from outside raises an alert.\n\nThe pattern covers functions that run for one event, edge functions, the workflow service that joins them, and the managed services around them, on AWS, Google Cloud, Azure or your own Knative cluster. A service that runs all the time in a cluster belongs to SP-059, and calls between such services to SP-005. SP-030 covers the client's route to the gateway, and SP-028 the pipeline. Start with steps 1 and 2.",
     "keyControlAreas": [
       "One small role for each function (AC-06): Name the actions, tables and queues the function needs, with no wildcards. On Azure, the functions in one app share its settings and its identity, so put functions with different needs in separate apps, each with its own storage account. Replace the default role too: Google's may be able to edit the whole project.",
       "A named source for each trigger (AC-03, CM-06): Name the exact source and the account that owns it. On AWS a bucket's identifier holds no account number, so a stranger can reuse the name of a deleted bucket. Google's event triggers call with a service account: let it start one function. Where the function collects messages from a queue, control who may write to it. Knative accepts any sender in the cluster until you turn on sender identity, which v1.24 still marks alpha, and write an event policy. Until then, rely on the network rules of SP-059.",
@@ -1376,7 +1378,7 @@
     {
       "id": "T-SLS-004",
       "name": "Stolen credentials are used elsewhere",
-      "description": "An attacker reads a function's temporary credentials, often through a flaw in its code, and uses them from elsewhere. One such theft in May 2022 ended in a phishing campaign. Here the role is small, sensitive data accepts it from one network only, and use from outside raises an alert.",
+      "description": "An attacker reads a function's temporary credentials, often through a flaw in its code, and uses them from elsewhere. In an attack of May 2022 that Unit 42 reported, they were used to send phishing mail. Here the role is small, sensitive data accepts it from one network only, and use from outside raises an alert.",
       "mitigatedBy": [
         "AC-06",
         "SC-07",

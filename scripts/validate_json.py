@@ -174,6 +174,7 @@ def consistency_checks() -> list:
     for path in sorted((DATA_DIR / "framework-coverage").glob("*.json")):
         coverage = json.load(open(path, encoding="utf-8"))
         framework = coverage.get("framework_id")
+        problems += [f"{path.name}: {fault}" for fault in heading_faults(coverage)]
         if not framework:
             problems.append(f"{path.name}: no framework_id")
             continue
@@ -332,6 +333,42 @@ def summary_faults(coverage: dict) -> list:
     average = sum(figures) / len(figures)
     if abs(summary["average_coverage"] - average) > 0.051:
         faults.append(f"summary.average_coverage is {summary['average_coverage']}, and its clauses give {average:.1f}")
+    return faults
+
+
+# The fields a clause may name its part in, in the order the website reads them (FIELDS in its src/lib/clause-sections.mjs)
+PART_FIELDS = ("section", "domain", "objective", "measure")
+
+
+def under(number: str, key: str) -> bool:
+    """Whether a clause number sits under a heading's key: A.5.1 under A.5, and A.51 not."""
+    if not number.startswith(key):
+        return False
+    following = number[len(key):len(key) + 1]
+    return not following or not re.match(r"[0-9]" if key[-1].isdigit() else r"[A-Za-z]", following)
+
+
+def heading_faults(coverage: dict) -> list:
+    """Where a file's headings (metadata.clause_group_titles) and its clauses disagree. The website shows
+    a framework's sections only when every clause falls under one."""
+    titles = coverage.get("metadata", {}).get("clause_group_titles")
+    if titles is None:
+        return []
+    keys = sorted(titles, key=len, reverse=True)
+    homeless, used = [], set()
+    for clause in coverage["clauses"]:
+        numbers = [str(n) for n in (*(clause.get(f) for f in PART_FIELDS), clause["id"], re.sub(r"^[A-Za-z]+\.?\s+", "", clause["id"])) if n]
+        # A heading may name a chapter whose sections have headings too, so each one above the clause counts as used
+        found = [k for n in numbers for k in keys if under(n, k)]
+        used.update(found)
+        if not found:
+            homeless.append(clause["id"])
+    faults = []
+    if homeless:
+        faults.append(f"clause_group_titles has no heading for {len(homeless)} clauses, such as {', '.join(homeless[:4])}")
+    empty = [k for k in titles if k not in used]
+    if empty:
+        faults.append(f"clause_group_titles names {', '.join(empty)}, and no clause sits there")
     return faults
 
 

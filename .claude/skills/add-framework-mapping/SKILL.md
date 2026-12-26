@@ -125,6 +125,8 @@ Write OSA's own short title for each clause unless step 1 allows quoting the pub
 
 Keep the publisher's facts about each clause in fields of their own, such as CIS's `implementation_group`, and say what each holds in `metadata.clause_fields`. Where the clauses come in named parts with an order of their own, as CSF 2.0's GV, ID, PR and so on, give that order in `metadata.clause_groups`.
 
+Name the framework's parts in `metadata.clause_group_titles`, a heading for the start of each clause's number: `"A.5": "Organisational controls"` covers A.5.1 to A.5.37. The website lists the clauses under these headings and shows them as a side list. Where the numbers don't show the part, as in a law whose articles run on through its chapters, give each clause a `section` and use that as the key. Write the headings in OSA's own words in six words or fewer, unless step 1 allows quoting the publisher's, and say in `clause_titles_note` that OSA wrote them. Every clause needs a heading, and `validate_json.py` names any that has none. A framework of one short list, such as the OWASP Top 10, needs no headings.
+
 ## 5. Write the control side
 
 Every control file gets the framework's id under `compliance_mappings`. Write it with a script in the session's scratchpad, never in `scripts/`, and run it from the osa-data root. It is safe to run twice, and it ends by checking that the two sides agree.

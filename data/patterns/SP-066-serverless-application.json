@@ -597,6 +597,32 @@
       "Detection and response (SI-04, AU-06, IR-04): Alert when a role is used from outside its network or the platform, and when cost or errors jump. To stop a function, first turn off its triggers and close its address. Queued events wait, and callers get an error. A cap of zero works on AWS, but on Knative and some Azure plans zero means no cap. Then block the credentials already issued. On AWS, deny every session issued before now. On Google Cloud, disable the service account. An Azure token can last 24 hours, so give an identity its rights directly at each resource and remove them there. Change an Azure app's master key too. On Knative, remove the function's account from each service that accepts it. OSA's target is 15 minutes.",
       "Forgotten functions (CM-08, CM-07): List each function with its owner, runtime, trigger and last use. OSA recommends removing one that hasn't run for 90 days. An old version may keep an address of its own, so close it with the release that replaces it."
     ],
+    "tradeOffs": [
+      {
+        "choice": "Put functions on a private network",
+        "gain": "A copied credential opens no sensitive data elsewhere, because the database accepts the role from that network alone.",
+        "cost": "You pay for the network, and a function there needs a route for each outside service it calls.",
+        "advice": "Do it for every function that reads sensitive data. Leave the others outside, without a route to that data, and let them call your API."
+      },
+      {
+        "choice": "Handle one event at a time in each copy",
+        "gain": "Two customers' data is never in the same memory at the same moment.",
+        "cost": "The platform starts more copies at busy times, which costs more and makes some callers wait.",
+        "advice": "Set it for functions that handle payments or health records, on a platform that lets you. For the others, allow several at once and test with two users at the same moment."
+      },
+      {
+        "choice": "Set the cap close to normal load",
+        "gain": "A flood or a loop costs little, and the other functions in the account keep their room.",
+        "cost": "A busy day reaches the cap too, and real customers get errors until somebody raises it.",
+        "advice": "Do it for background work, which can wait in a queue. For functions that customers call, set the cap at the most your database can serve, and alert well before it."
+      },
+      {
+        "choice": "Join the steps with a workflow service",
+        "gain": "One place shows where an order stopped, and runs the undo steps in the right order.",
+        "cost": "You have one more service to pay for, every step depends on it, and its history keeps whatever you pass in.",
+        "advice": "Choose it when a payment or a booking has to be undone after a failure. When the steps don't depend on each other, let each function react to the event itself."
+      }
+    ],
     "assumptions": "You can change the functions' code, roles and triggers, and the application is described as code. The provider keeps its own servers patched and its customers apart, and SP-042 covers how you check that. Developers and platform engineers are separate people, or a second person approves in a small team. Your data has classes, so you know which functions handle sensitive records.",
     "typicalChallenges": "Teams give one broad role to every function because a narrow one takes several tries to get right. An old application keeps passwords in its settings, and nobody knows which functions read them. A private network adds cost, and a function there needs a route for each outside service. One customer action can pass through ten functions, so without a shared event ID nobody can follow it. Caps set too low refuse real customers, and caps set too high protect nothing. A step that sends an email or a payment is hard to undo.",
     "indications": "Use this pattern when your code runs as functions in a cloud, at the edge or on your own cluster, and events start them. It fits a whole application, a few functions that join other systems, and the scheduled jobs that run a cloud account. It also fits the functions that an AI agent calls as tools.",

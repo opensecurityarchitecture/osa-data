@@ -587,7 +587,7 @@
       "Protect the access platform (AC-05, CM-03, SC-12, SC-28, SI-02, RA-05, SA-09): A change to a rule, an approver or an integration takes two people, and bulk password requests are blocked and reported. Keep the master key in a hardware security module, with recovery shares held by several people. The vault's own account for changing passwords can open every system, so let it sign in from the vault alone. Keep the platform off the internet, behind the gateway that staff and suppliers use (SP-029), and fix it first (SP-038). If a supplier runs the platform, restrict the supplier's own keys and staff.",
       "Separate administration by tier (AC-06, AC-03, SC-07, CM-06): Tier 0 includes the identity platform, the access platform, credential issuers, network controllers, hypervisors, backup, device management and the deployment pipeline. Give tier 0 its own workstations and broker, and refuse its accounts on the other tiers. The network admits administration from the broker and the emergency workstation, and denies the rest. In Active Directory, put administrators in Protected Users, which blocks NTLM and ends a ticket after four hours. Try a few accounts first, because lockouts happen. In the cloud, the right to grant roles, change trust or edit the organisation's policies is tier 0. Create those administrators in the cloud itself, so that a break-in at your own directory doesn't reach them, and accept them from a tier 0 workstation alone (SP-032).",
       "Use a separate workstation (CM-07, CM-06, IA-03): Administer from a computer that has no email, chat or browsing and runs listed software only. The broker accepts registered workstations alone.",
-      "Request access for one task (IA-11, IA-02, AT-03): Each request names a ticket, a system, a role and a number of hours. Ask for the hardware key again each time. Replace a lost key in person, or after a call back and the manager's confirmation. Train approvers and the service desk to expect callers who pose as administrators.",
+      "Request access for one task (IA-11, IA-02, AT-03): Each request names a ticket, a system, a role and a number of hours. Ask for the hardware key again each time. Replace a lost key in person, with a second administrator present, because a caller can fake a voice (SP-033). Train approvers and the service desk to expect callers who pose as administrators.",
       "Approve the request (AC-05, CM-05): The system's owner approves, with a deputy for nights and holidays, and nobody approves their own request. Tier 0 needs two approvers, and so does a command to every device or server at once (SP-024, SP-038). A rule may approve a listed routine task outside tier 0, if the ticket is open, assigned to that person and names the system.",
       "Grant access for set hours (AC-02, AC-12): OSA recommends one hour at most for tier 0 and four hours elsewhere. For longer work, such as a six-hour migration, the approvers agree the whole window once. The administrator renews the right with the hardware key before each period ends, and the session stays open. Without a renewal, the platform closes the session and removes the right. Run long jobs on the server, so that a closed session doesn't stop them. Close an idle session after 15 minutes. In an outage, an administrator's session at the zero trust gateway gets no extension (SP-029).",
       "Single access route (AC-17, MA-04, SC-07, SC-08, IA-09): Every administrator's session goes through the broker, from the office as well as from home. That includes cloud consoles and SaaS settings. Where the broker can't sit in the path, make the identity platform refuse the administrator's role outside a registered workstation (SP-032).",
@@ -598,6 +598,26 @@
       "Review access every quarter (CA-02, PS-04, AC-02): A daily scan compares the real administrators with the list. Every three months each owner confirms who may ask for what. No answer removes the right. When someone leaves, close the administrator account within the hour (SP-010) and change every password they knew. The aim is no permanent rights, apart from the emergency accounts.",
       "Open emergency access (CP-13, AC-02, IA-02, PE-03): Keep two emergency accounts on each platform that could lock everyone out: the identity platform, each cloud organisation, the zero trust gateway and the access platform. Each has full rights on that platform alone. At the gateway they reach a short list of systems (SP-029). They need no federation, broker or approval, and no sign-in rule may block them. Each has its own hardware key, and the keys lie in two safes. A single root user, as on AWS, has both. Active Directory alone can't check a FIDO2 key, so use a smart card or a long sealed password. Two people on call can open a safe at any hour, for a declared incident or outage. The lock, the call list and a spare administrator workstation work without the directory and the office network. Phones get an alert within minutes of a sign-in or a change to the account. OSA recommends a review of each action within 24 hours, then a new credential and seal. Test both accounts every 90 days. Any other system gets one emergency account, with its password in the vault. For tier 0, such as hypervisors and backup, seal a copy in the safe. The vault's offline copy serves the rest. Alert and review in the same way, and test a sample.",
       "Restore the access platform (CP-02, CP-04, CP-09, CP-10): Run the broker, the vault and the recording store in two places, because a session closes when its recording stops. Agree which work can wait. Keep a daily encrypted copy offline, apart from its key shares. OSA recommends a rebuild from it twice a year, without help from the platform itself. After an attack, change every password it held (SP-036)."
+    ],
+    "tradeOffs": [
+      {
+        "choice": "Let a rule approve routine tasks",
+        "gain": "Everyday work starts at once, and approvers have time to read the requests that carry more risk.",
+        "cost": "No person looks at these requests, so a convincing false ticket can open access by itself.",
+        "advice": "Allow it for a short written list of tasks outside tier 0, when the ticket is open and names the system and the person. Keep two approvers for tier 0."
+      },
+      {
+        "choice": "Use your cloud's own time-limited roles",
+        "gain": "You have no extra product to buy, patch and protect, and engineers keep the tools they know.",
+        "cost": "Each cloud has its own rules and records, you may have no recording of the screen, and old servers stay outside.",
+        "advice": "Choose it for a small organisation in one cloud, with a dedicated laptop and two hardware keys for each administrator. Add a broker when you run your own servers or let suppliers in."
+      },
+      {
+        "choice": "Let software read every session recording",
+        "gain": "Every session gets a check, and an unusual command stands out on the day someone typed it.",
+        "cost": "The software monitors your administrators closely and raises false alarms, and you need a privacy assessment first.",
+        "advice": "Do it for tier 0, once you've assessed the effect on staff and told them. For other tiers, keep the alerts and the monthly sample. People still need a case number to open a recording."
+      }
     ],
     "assumptions": "Your organisation has systems that people administer, and a sign-in service that can ask for a hardware key. An attacker will control some staff laptops at some point, and may be a colleague. Each system has an owner who can judge a request. Someone answers alerts at any hour. Some equipment is too old to work with a broker or a certificate, and needs a stored password. Management accepts that administrators will wait a few minutes for access.",
     "typicalChallenges": "Administrators who have held permanent rights for years see the change as distrust. Bring them into the design, and start with a fast approval. Approvers click yes to everything when requests are many, so keep routine tasks on a list. Old equipment accepts one shared password. Rights hide in nested groups and in a cloud role that can grant other roles. A forgotten program breaks when the vault changes a password it was using. The access platform needs the identity platform for sign-in, whose administrators need the access platform, so the two fail together. Emergency keys are locked away and never tested. Each cloud, database and network team brings its own tool, and gaps open between them.",
@@ -749,7 +769,9 @@
     "SP-047",
     "SP-056",
     "SP-057",
-    "SP-062"
+    "SP-062",
+    "SP-069",
+    "SP-070"
   ],
   "relatedPatternNames": [
     "Identity Management Pattern",
@@ -765,7 +787,9 @@
     "Secure Agentic AI Frameworks",
     "Backup and Recovery Vault",
     "Workload Identity, Secrets and Certificates",
-    "Data Loss and Insider Risk"
+    "Data Loss and Insider Risk",
+    "Secure Web Browsing",
+    "Private Cloud"
   ],
   "relatedPatternBoundaries": {
     "SP-010": "SP-010 follows every identity from joining to leaving. This pattern adds the second account that administrators use, and reviews it at the same interval.",
@@ -781,7 +805,9 @@
     "SP-047": "SP-047 limits what an AI agent may do. This pattern is for people, and asks a person to approve an agent's powerful access.",
     "SP-056": "SP-056 keeps the copies that no administrator can delete, with keepers of its own. This pattern relies on it to rebuild the access platform.",
     "SP-057": "SP-057 covers service accounts, keys and certificates that programs use. This pattern covers people, and says which tier a program with administrator rights belongs to.",
-    "SP-062": "SP-062 looks for misuse of data by staff. This pattern supplies the recordings of administrators."
+    "SP-062": "SP-062 looks for misuse of data by staff. This pattern supplies the recordings of administrators.",
+    "SP-069": "SP-069 makes the web gateway refuse browsing from an administration workstation, and covers the everyday device. This pattern sets up the workstation.",
+    "SP-070": "SP-070 gives a virtualisation platform its own directory of administrators, apart from the office's. This pattern sets their approval, time limits, recording and emergency accounts."
   },
   "controls": [
     {
@@ -1490,7 +1516,7 @@
     {
       "id": "T-PUM-015",
       "name": "Someone poses as an administrator to get access",
-      "description": "A caller claims to have lost a key, or an attacker sends requests until a tired approver accepts one. The service desk replaces an administrator's key in person or after a call back. The approver sees the ticket and the reason, and tier 0 needs a second approver.",
+      "description": "A caller claims to have lost a key, or an attacker sends requests until a tired approver accepts one. The service desk replaces an administrator's key in person alone, with a second administrator present. The approver sees the ticket and the reason, and tier 0 needs a second approver.",
       "mitigatedBy": [
         "AT-03",
         "AC-05",

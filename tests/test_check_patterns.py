@@ -21,7 +21,8 @@ GOOD = {
     "description": "Protects a thing.",
     "metadata": {"status": "active", "dateModified": "2026-01-10"},
     "content": {**{section: "Text." for section in rules.SECTIONS},
-                "keyControlAreas": ["Access (AC-02, AC-03): who may enter.", "Audit (AU-2): what is recorded."]},
+                "keyControlAreas": ["Access (AC-02, AC-03): who may enter.", "Audit (AU-2): what is recorded."],
+                "tradeOffs": [{"choice": f"Choose {n}", "gain": "This.", "cost": "That.", "advice": "Do."} for n in range(3)]},
     "controls": [{"id": "AC-02", "name": "Account Management", "emphasis": "critical"},
                  {"id": "AC-03", "emphasis": "important"}, {"id": "AU-02", "emphasis": "standard"}],
     "controlFamilySummary": {"AC": 2, "AU": 1},
@@ -224,6 +225,7 @@ class Rules(unittest.TestCase):
         content = GOOD["content"]
         cases = {
             "sections": (changed(content={**content, "assumptions": ""}), {"assumptions"}),
+            "trade-offs": (changed(content={**content, "tradeOffs": [*content["tradeOffs"][:1], {**content["tradeOffs"][1], "choice": "Stop."}]}), {"2 decisions", "Stop."}),
             "controls-listed": (changed(controls=[], controlFamilySummary={}), {"none"}),
             "summary": (changed(summary="Protecting a thing."), {"19 characters"}),
             "critical-is-a-minority": (changed(controls=[{**c, "emphasis": "critical"} for c in GOOD["controls"]]), {"over half"}),
@@ -388,6 +390,10 @@ class Numbers(unittest.TestCase):
         self.assertIn("Aurelius reserved", rules.number_problems(["SP-900"], {"SP-900": entry})[0])
         for wrong in ({"by": "Claude"}, {"title": ""}, {"summary": "Short."}, {"area": "Elsewhere"}):
             self.assertIn("its entry", rules.number_problems([], {"SP-901": {**entry, **wrong}})[0])
+
+    def test_the_manifest_counts_every_pattern_file(self):
+        manifest = json.loads((rules.PATTERNS / "_manifest.json").read_text())
+        self.assertEqual(manifest["total_patterns"], len(list(rules.PATTERNS.glob("SP-*.json"))))
 
 
 class Dates(unittest.TestCase):

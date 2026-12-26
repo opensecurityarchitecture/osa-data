@@ -5,7 +5,7 @@
   "slug": "event-streaming-platform",
   "title": "Event Streaming Platform",
   "summary": "Event broker security: topic access, schemas, connectors, replay and deletion",
-  "description": "Protects a shared log of events that many teams' applications write to and read from, on Kafka, Pulsar or a cloud provider's own service. Each application has its own identity and its own list of topics. Connectors run apart, consumers check an event before they act, and quotas keep one team from slowing the rest. It also covers schemas, replay of old events, copies to other regions and partners, the record of who read what, and how to delete one person's data from a log. Maps 41 NIST 800-53 controls to the steps where they act. Use it to build an event platform, or to check the one you have.",
+  "description": "Protects a shared log of events that many teams' applications write to and read from, on Kafka, Pulsar or a cloud provider's own service. Each application has its own identity and its own list of topics. Connectors run apart, consumers check an event before they act, and quotas cap the load of each team. It also covers schemas, replay of old events, copies to other regions and partners, the record of who read what, and how to make one person's data unreadable in a log. Maps 41 NIST 800-53 controls to the steps where they act. Use it to build an event platform, or to check the one you have.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-065",
   "metadata": {
     "release": "26.12",
@@ -18,7 +18,7 @@
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Drafted in December 2026, when a founder asked for better cloud coverage: SP-005 covered messages between services, and no pattern covered an event platform that many teams share. Built from the security models, design notes and advisories of Apache Kafka and Apache Pulsar, the documentation of Amazon MSK and Kinesis, Azure Event Hubs, Google Pub/Sub, Confluent, Redpanda and Debezium, the CloudEvents specification, CISA's list of exploited flaws, NIST SP 800-88 Rev. 2, the EDPB's guidelines on blockchains and MITRE ATT&CK."
+    "provenance": "Drafted in December 2026, when a founder asked for better cloud coverage: SP-005 covered messages between services, and no pattern covered an event platform that many teams share. Built from the security models, design notes and advisories of Apache Kafka and Apache Pulsar, the documentation of Amazon MSK and Kinesis, Azure Event Hubs, Google Pub/Sub, Confluent, Redpanda and Debezium, the CloudEvents specification, AWS's limits on keys, CISA's list of exploited flaws, NIST SP 800-88 Rev. 2, the GDPR, the EDPB's guidelines on blockchains and MITRE ATT&CK."
   },
   "diagram": {
     "svg": "/images/drawn/sp-065-event-streaming-platform.svg"
@@ -135,7 +135,7 @@
         "zone": "people",
         "kind": "actor",
         "role": "key-custodian",
-        "description": "Runs the key service, has no rights on the brokers, and destroys a person's key when a deletion is approved.",
+        "description": "Runs the key service, has no rights on the brokers, and destroys a person's key, with a second person, when a deletion is approved.",
         "answersFor": [
           "SC-12"
         ]
@@ -179,12 +179,22 @@
       },
       {
         "id": "consumer",
-        "name": "Consuming application",
+        "name": "Consumers",
         "zone": "apps",
         "kind": "service",
         "type": "business-application",
         "icon": "osa_server_application",
-        "description": "Reads events and acts on them. Its instances share the work as one consumer group."
+        "description": "Read events and act on them. The instances of one application share the work as a consumer group, which Pulsar and Pub/Sub call a subscription."
+      },
+      {
+        "id": "acting",
+        "name": "Business application",
+        "zone": "apps",
+        "kind": "service",
+        "type": "business-application",
+        "icon": "osa_server_application",
+        "partOf": "consumer",
+        "description": "Acts on an event, such as by booking a payment or sending a parcel."
       },
       {
         "id": "processing",
@@ -193,7 +203,8 @@
         "kind": "service",
         "type": "workload",
         "icon": "osa_function",
-        "description": "Reads several topics, joins or sums their events, and writes the result to a new topic."
+        "description": "Reads several topics, joins or sums their events, and writes the result to a new topic.",
+        "partOf": "consumer"
       },
       {
         "id": "config",
@@ -211,7 +222,7 @@
         "kind": "service",
         "type": "key-management-service",
         "icon": "osa_key",
-        "description": "Holds the main keys, and one wrapped key for each person whose data is in the events. It has its own administrators."
+        "description": "Holds a few main keys, and a table with one wrapped data key for each person. Writers and permitted readers call it. It has its own administrators."
       },
       {
         "id": "access-log",
@@ -267,9 +278,9 @@
       }
     ],
     "map": [
-      "keys producer connectors processing consumer .",
-      "access-log topics topics topics . mirror",
-      "config registry . . failed .",
+      "keys consumer consumer producer connectors .",
+      "access-log . topics topics topics mirror",
+      "config failed . registry . .",
       "topic-owner security-operations platform-engineer data-engineer developer key-custodian"
     ],
     "phases": [
@@ -297,7 +308,7 @@
         "from": "topics",
         "to": "topics",
         "does": "Close the open default settings",
-        "note": "No plaintext or anonymous access; no public address; default deny on every topic",
+        "note": "No plaintext or anonymous access; private route only; default deny on each topic",
         "icon": "osa_firewall",
         "controls": [
           "CM-06",
@@ -305,7 +316,7 @@
           "CM-07",
           "AC-03"
         ],
-        "test": "Connect from the internet, then from inside with no credential. Expect both refused.",
+        "test": "Connect from the internet with a valid credential, then from inside with none. Expect both refused.",
         "see": "SP-011"
       },
       {
@@ -314,7 +325,7 @@
         "from": "topic-owner",
         "to": "config",
         "does": "Register each topic and reader",
-        "note": "Owner, class, retention, schema and named readers, in one entry as code",
+        "note": "Owner, class, retention, schema, named readers; derived topics as well",
         "icon": "osa_label",
         "controls": [
           "RA-02",
@@ -323,7 +334,7 @@
           "IA-02",
           "SC-08"
         ],
-        "test": "Request a topic without an owner, then a reader the owner has not approved. Expect the pipeline to refuse both.",
+        "test": "Request a reader the owner has not approved, then a derived topic classed below its inputs. Expect the pipeline to refuse both.",
         "see": "SP-013"
       },
       {
@@ -332,7 +343,7 @@
         "from": "config",
         "to": "topics",
         "does": "Set access and quotas from code",
-        "note": "ACLs by topic, group and transactional ID; quota per identity; second approver",
+        "note": "Rules by topic and consumer group; quota per identity or team; second approver",
         "icon": "osa_policy",
         "controls": [
           "AC-05",
@@ -384,7 +395,7 @@
         "from": "producer",
         "to": "keys",
         "does": "Encrypt personal data per person",
-        "note": "AES-256-GCM on the fields; one data key per person, wrapped by the KMS",
+        "note": "AES-256-GCM on the fields; one data key per person, wrapped by a main key",
         "icon": "osa_encrypted_data",
         "controls": [
           "SC-28",
@@ -401,7 +412,7 @@
         "from": "producer",
         "to": "topics",
         "does": "Write to approved topics only",
-        "note": "mTLS or OAuth token; signature, issuer and audience checked; ACL by topic",
+        "note": "mTLS, cloud role or OAuth token: signature, issuer, audience checked; topic ACL",
         "icon": "osa_certificate",
         "controls": [
           "IA-09",
@@ -418,13 +429,13 @@
         "from": "topics",
         "to": "registry",
         "does": "Reject malformed events",
-        "note": "Schema, size and decompressed size checked before the event is stored",
+        "note": "Broker or gateway checks schema, size and decompressed size; readers check again",
         "icon": "osa_checklist",
         "controls": [
           "SI-10",
           "SC-05"
         ],
-        "test": "Send an event with a wrong field type, then one that expands to a gigabyte. Expect both refused."
+        "test": "Send an event with a wrong field type, then one that expands to a gigabyte. Expect both refused before a consumer acts."
       },
       {
         "id": "read",
@@ -440,15 +451,32 @@
           "IA-09",
           "SC-08"
         ],
-        "test": "Join another application's group, then read a topic off your list. Expect both refused."
+        "test": "Use another application's group or subscription, then read a topic off your list. Expect both refused."
+      },
+      {
+        "id": "decrypt",
+        "phase": "read",
+        "from": "consumer",
+        "to": "keys",
+        "does": "Decrypt approved fields only",
+        "note": "Own identity; right to the main key; data key kept in memory 1 hour at most",
+        "icon": "osa_key",
+        "controls": [
+          "SC-12",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Ask for a person's key with an application that has no right to it. Expect a refusal, and an entry in the key log.",
+        "see": "SP-013"
       },
       {
         "id": "check",
         "phase": "read",
         "from": "consumer",
         "to": "failed",
-        "does": "Reject forged or broken events",
-        "note": "Signature, event ID and order checked; after 3 tries, to a restricted topic",
+        "does": "Reject forged or repeated events",
+        "note": "Signature over ID and time; repeat dropped; after 3 tries, to a restricted topic",
         "icon": "osa_shield_check",
         "controls": [
           "SI-07",
@@ -461,29 +489,12 @@
         "see": "SP-005"
       },
       {
-        "id": "derive",
-        "phase": "read",
-        "from": "processing",
-        "to": "topics",
-        "does": "Keep the class on derived topics",
-        "note": "Highest class of the inputs; owner and readers set before the first write",
-        "icon": "osa_label",
-        "controls": [
-          "AC-16",
-          "AC-06",
-          "IA-09",
-          "SC-08"
-        ],
-        "test": "Join a Confidential topic with a Public one. Expect the result closed to the Public topic's readers.",
-        "see": "SP-013"
-      },
-      {
         "id": "copy-out",
         "phase": "read",
         "from": "topics",
         "to": "mirror",
         "does": "Mirror listed topics only",
-        "note": "Topic allowlist; own identity per link; same ACLs, keys and deletion there",
+        "note": "Topic allowlist; own identity per link; same access rules and expiry there",
         "icon": "osa_link",
         "controls": [
           "AC-04",
@@ -511,7 +522,7 @@
           "IA-09",
           "SC-08"
         ],
-        "test": "Read a topic, then ask who read it that day. Expect your identity, group and address.",
+        "test": "Read a topic, then ask who read it that day. Expect your identity and address.",
         "see": "SP-031"
       },
       {
@@ -520,7 +531,7 @@
         "from": "access-log",
         "to": "security-operations",
         "does": "Detect unusual reading",
-        "note": "New identity or group, read from the oldest event, denials, silent log",
+        "note": "New reader or group, more data read than usual, denials, silent log",
         "icon": "osa_alert",
         "controls": [
           "AU-06",
@@ -554,46 +565,47 @@
         "from": "keys",
         "to": "keys",
         "does": "Destroy a deleted person's key",
-        "note": "Every version and backup of the key; events then expire on their own schedule",
+        "note": "Every copy: table, replicas, backups, memory; events then expire on schedule",
         "icon": "osa_disposal",
         "controls": [
           "SI-18",
           "SC-12",
           "SI-12"
         ],
-        "test": "Destroy a test person's key, then read the topic, the mirror and a restored backup. Expect no personal data.",
+        "test": "Destroy a test person's key and wait an hour. Read the topic, mirror and a restored backup. Expect no readable personal field.",
         "see": "SP-013"
       }
     ]
   },
-  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps close the default settings, register the topics and isolate the connectors. Then connectors and applications write events, and others read, check and copy them. The record of readers, the response to a stolen identity and the deletion of one person's data come last. Solid badges are critical controls. Click a badge to read the control.",
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps close the default settings, register the topics and isolate the connectors. Then connectors and applications write events, and others read, decrypt, check and copy them. The record of readers, the response to a stolen identity and the deletion of one person's data come last. Solid badges are critical controls. Click a badge to read the control.",
   "content": {
-    "description": "An event streaming platform keeps a shared log of events, such as orders, payments and changes in a database. An application writes an event once. Any number of others can read it, at once or weeks later. Apache Kafka, Apache Pulsar, Amazon Kinesis, Azure Event Hubs and Google Pub/Sub work this way, with differences that matter for security.\n\nThe writer often can't tell who reads. An access rule covers a whole topic, so a new reader gets every event still kept there. A personal detail or a password that one team wrote months ago is then open to a team that joined today. Events also cause actions. Whoever can write to the right topic can start a payment or a delivery in another system.\n\nThe starting settings may be open. The Kafka project says that its security is off by default, and the Pulsar project says the same of Pulsar. In September 2023 CISA added Apache RocketMQ, another event broker, to its list of exploited flaws: its parts could be reached from outside and checked no permission. On 28 October 2026 the Kafka project published twelve flaws in one day. In one, a broker with a setting missing accepted a forged token in any user's name.\n\nIn this pattern each application has its own identity and its own list of topics. People change topics, access and quotas through reviewed code. Connectors run apart from the brokers, because they hold passwords to other systems and run plug-in code. A consumer checks an event before it acts. Personal fields are encrypted with a key for each person, so that destroying the key makes every encrypted copy unreadable, in the log, its mirrors and its backups.\n\nSP-005 covers calls and messages between services, with the queue that belongs to one application. This pattern starts where many teams share a platform. It ends where an event starts a serverless function, which is a subject of its own.\n\nStart with the settings and the private network. Then give each application its own identity and list of topics, and turn on the record of readers. Set up the encryption before the first personal data arrives, because it can't protect events that are already stored.",
+    "description": "An event streaming platform keeps a shared log of events, such as orders, payments and changes in a database. An application writes an event once. Many others can read it, at once or weeks later. Apache Kafka, Apache Pulsar, Amazon Kinesis, Azure Event Hubs and Google Pub/Sub work this way, with differences that matter for security.\n\nThe writer often can't tell who reads. An access rule covers a whole topic, so a new reader can usually go back to the oldest event still kept there. A personal detail or a password that one team wrote months ago is then open to a team that joined today. Events also cause actions. Whoever can write to the right topic can start a payment or a delivery in another system.\n\nThe starting settings may be open. The Kafka project says that its security is off by default, and the Pulsar project says the same of Pulsar. In September 2023 CISA added Apache RocketMQ, another event broker, to its list of exploited flaws: its parts could be reached from outside and checked no permission. On 28 October 2026 the Kafka project published twelve flaws in one day. In one, a broker with a setting missing accepted a forged token in any user's name.\n\nIn this pattern each application has its own identity and its own list of topics. People change topics, access and quotas through reviewed code. Connectors run apart from the brokers, because they hold passwords to other systems and run plug-in code. A consumer checks an event before it acts. Personal fields are encrypted with a key for each person, which writers and permitted readers get from a separate key service. Destroying that key makes the fields unreadable in the log, its mirrors and its backups. Your privacy officer decides whether that is enough for a deletion.\n\nSP-005 covers calls and messages between services, with the queue that belongs to one application. This pattern starts where many teams share a platform. It ends where an event starts a serverless function, which is a subject of its own.\n\nStart with the settings and the private network. Then give each application its own identity and list of topics, and turn on the record of readers. Set up the encryption before the first personal data arrives, because it can't protect events that are already stored.",
     "keyControlAreas": [
-      "Close the open default settings (CM-06, SC-07, CM-07, SC-08): Turn off every listener without sign-in or encryption, for clients, brokers, controllers and metrics. Accept TLS 1.2 or later. Refuse access to a topic that has no rule. Read your service's own starting settings. Amazon MSK, where it uses Kafka's access rules, opens a topic without a rule to every client. Event Hubs accepts a valid credential from anywhere on the internet until you add network rules. Give brokers no public address. Stop a client from creating a topic just by naming one. Check the settings every day (CA-07).",
-      "Register each topic and reader (RA-02, AC-16, CM-12): The topic owner records the purpose, the class from SP-013, the retention, the schema and each reader. The owner can then say who will receive a new field. Keep personal data out of topic names, event keys and headers, because brokers and monitoring tools may record them. The CloudEvents specification gives the same advice for its attributes. Use a random ID as the key.",
-      "Set access and quotas from code (AC-05, CM-03, SC-05, IA-02): Give rights by topic, consumer group and transactional ID. A client that joins another application's group takes a share of its events, and one that uses its transactional ID can end its open transactions. Set a quota for bytes, requests and connections, with a default for an identity that has none. A second person approves each change, and a pipeline applies it. Nobody holds a standing superuser account. Emergency access follows SP-037.",
-      "Isolate each team's connectors (SC-39, SC-07, CM-11, CM-07): Kafka's documentation says that its connector interface asks for no sign-in by default and doesn't separate one connector from another. It advises against admitting anyone you wouldn't trust as a cluster administrator. Run a separate worker group for each team, and let only the pipeline reach the interface. Install plug-ins from an approved list (SP-058), and limit the client settings a connector may override.",
-      "Copy approved columns only (AC-06, IA-05): Give a connector a replication account that reads the listed tables. Debezium, an open source connector, warns against a superuser account. List the columns to copy, so that a new one stays out until the topic owner approves it. Look at the primary key as well: Debezium puts its columns into every event, even those you excluded. The connector fetches the database password from the secrets store (SP-057).",
-      "Encrypt personal data per person (SC-28, SC-12): Disk encryption leaves events readable to whoever runs the brokers. Encrypt the personal fields in the producer or the connector. Make a data key for each person, wrap it with a main key and put the key's ID in the event. A permitted consumer asks the key service to unwrap it. The key custodian has no rights on the brokers, and the platform engineers have none on the keys. Pulsar's clients can also encrypt a whole event for a named reader. A broker or a job can't search a field that it can't read, so choose the fields with their readers.",
-      "Write to approved topics only (AC-03, IA-09): Give each application its own certificate or short-lived token. The broker checks a token's signature, issuer and audience. Test it with a forged token after every upgrade, because the broker in the flaw of October 2026 gave no warning that it had skipped the signature.",
-      "Reject malformed events (SI-10): The pipeline refuses a schema change that breaks existing readers. Find out what your broker checks as an event arrives. Pub/Sub refuses one that doesn't fit the schema, while Confluent's broker check covers the schema's ID. Where the broker checks too little, add a gateway in front, and have every consumer check as well. Limit the size after decompression. Kafka leaves that limit open until you set it, even in the versions with the fix.",
-      "Read approved topics only (AC-03, AC-06): A reader gets every field of every event in the topic. Split the topic when readers need different fields, or encrypt the extra ones. Give each application its own group. Include the consoles and command-line tools that show events to people, and have people sign in there by name.",
-      "Limit retention and replay (SI-12): Reading old events again helps after a fault, and it lets a new reader start from the beginning. Keep events for the shortest time their readers need. Move older ones to an archive with its own list of readers, such as the tables of SP-064. Scan topics for passwords and tokens. When you find one, change it at its source, because every past reader may have it.",
-      "Reject forged or broken events (SI-07, SI-10, SI-17): Where an event moves money, gives access or controls a machine, the producer signs it and the consumer checks the signature, as SP-005 describes. Confirm the largest actions with the source. Expect repeats: Kafka delivers at least once by default. Save the event's ID in the same transaction as the result, and drop a repeat. Order holds within one partition, so give related events the same key and check a sequence number. After three failed tries, move the event to a restricted topic and alert the owner. Decide for each topic whether the consumer then goes on or stops.",
-      "Keep the class on derived topics (AC-16): A processing job reads several topics and writes a new one. The result takes the highest class of its inputs until an owner approves a lower one. The job's own working topics hold the same data, so only the job may open them.",
-      "Mirror listed topics only (AC-04, AC-20, AC-21, SA-09): List the topics that may leave, and check that the law lets their data go to that region. The copy needs the same access rules, retention and log, and a fresh check that they are in force. Give a partner a topic made for it, with the agreed fields. The contract sets how the partner deletes (SP-042).",
-      "Record every reader (AU-02, AU-12, AU-03, AU-09, AU-11): Kafka can log each refusal and each permitted request, at two levels of detail, and leaves it to you to move the log off the broker. Event Hubs totals the reads by the minute, on its higher tiers. Pub/Sub keeps no audit log of reads and writes. There, record who holds each subscription, and alert on a new one. Keep the log as long as SP-031 says.",
-      "Detect unusual reading (AU-06, SI-04): An application reads the same topics every day, so a change stands out. Alert on a new identity or group, a read from the oldest event, a run of refusals, a rule changed outside the pipeline and a log that falls silent. Aim for an alert within the hour.",
-      "Block the compromised identity (IR-04, AC-02): Prepare the deny rule in advance, so that nobody waits for a review during an attack. End open connections too, because the end of a token may leave them in place. Keep the group's position, so that the repaired application can go on from there. Then trace the events that the identity wrote, since consumers may have acted on them.",
-      "Destroy a deleted person's key (SI-18): Taking one event out of the log is rarely possible. A compacted topic keeps the last event of each key until you send a delete marker, and in Kafka the clean-up has no latest time until you set one. Destroying the person's key covers the topic, the mirror and the backups together. NIST's conditions are that nothing was stored in clear first and that every copy of the key is accounted for. The EDPB, writing about blockchains, says that encrypted personal data is still personal data. Ask your privacy officer whether the key is enough. Delete the events on schedule as well, and list the consumers that keep a decrypted copy.",
-      "Fix flaws and keep a locked copy (SI-02, RA-05, CP-09): Brokers, connectors, registries and client libraries all need updates. In April 2026 the Kafka project reported that its Java producer could deliver an event to the wrong topic. Block a flaw under attack within minutes and fix it within hours (SP-038). An administrator can delete a topic or cut its retention. Keep the configuration, and each topic that is the only record of something, in a locked copy (SP-056)."
+      "Close the open default settings (CM-06, SC-07, CM-07, SC-08): Turn off every listener without sign-in or encryption, metrics included. Use the TLS versions that SP-013 sets. Refuse access to a topic that has no rule: Amazon MSK, where it uses Kafka's access rules, opens one to every client. Event Hubs accepts a valid credential from anywhere on the internet until you set network rules. Give brokers no public address, and use a cloud service's private connection. Stop clients creating topics by naming them. Check the settings every day (CA-07).",
+      "Register each topic and reader (RA-02, AC-16, CM-12): The topic owner records the purpose, the class from SP-013, the retention, the schema and each reader. Keep personal data out of topic names, event keys and headers, which brokers and monitoring tools may record. The CloudEvents specification says the same of its attributes. Use a random ID as the key.",
+      "Set access and quotas from code (AC-05, CM-03, SC-05, IA-02): Give rights by topic and by consumer group, because a client that joins another's group takes a share of its events. In Kafka, limit the transactional IDs too. In Kinesis, which has no groups, protect the table where its client library keeps each reader's place. Kafka gives each identity a quota on each broker, and Event Hubs does so on its higher tiers. Elsewhere the limit covers a topic (Pulsar), a stream (Kinesis) or a project (Pub/Sub), so give a busy team its own. A second person approves each change. Nobody holds a standing superuser account, and emergency access follows SP-037.",
+      "Isolate each team's connectors (SC-39, SC-07, CM-11, CM-07): Kafka's connector interface asks for no sign-in by default, and whoever reaches it controls every connector. They can also have it look up a password in the secrets store. Run a separate worker group for each team, and let only the pipeline reach the interface. Install plug-ins from an approved list (SP-058), and limit the client settings a connector may override.",
+      "Copy approved columns only (AC-06, IA-05): Give a connector a replication account that reads the listed tables. Debezium, an open source connector, warns against a superuser account. List the columns to copy, so that a new one waits for the topic owner's approval. Check the primary key too, because Debezium puts its columns into every event. The password comes from the secrets store (SP-057).",
+      "Encrypt personal data per person (SC-28, SC-12): Have the producer or the connector encrypt the personal fields, with a data key for each person. A few main keys wrap the data keys, and a table holds the wrapped ones. A main key for each person fails at scale: AWS charges for every one, and allows an account 100,000 in a region by default. Put only the data key's ID in the event, because a wrapped key stored there would still open after a deletion. Losing the table makes everyone's fields unreadable, so back it up, and let each backup expire within days. Give the keys and the brokers different administrators.",
+      "Write to approved topics only (AC-03, IA-09): Give each application its own certificate, cloud role or short-lived token. The broker checks a token's signature, issuer and audience. Test it with a forged token after every upgrade, because the broker in October 2026's flaw skipped the signature without a warning.",
+      "Reject malformed events (SI-10): Only the pipeline changes a schema, once existing readers can take the new one. Turn off changes by writers, which Confluent's clients and Pulsar allow by default. Pub/Sub refuses an event that doesn't fit the schema, Confluent's broker checks the schema's ID alone, and Event Hubs leaves the check to its clients. Where the broker checks too little, add a gateway in front, and have every consumer check. Limit the size after decompression, which Kafka leaves open even in its fixed versions.",
+      "Read approved topics only (AC-03, AC-06): A reader gets every field of every event. Split the topic, or encrypt some fields, when readers need different ones. Make clients sign in again on a timer, which Kafka leaves off by default. Treat a console that shows events to people as one more application, where they sign in by name.",
+      "Decrypt approved fields only (SC-12, AC-06): A reader asks the key service for a person's data key under its own identity. Only readers that need the fields have the right. They may keep a key in memory for an hour at most. A job that decrypts a field encrypts it again with the same key before it writes it to a new topic, a failed event or a log.",
+      "Limit retention and replay (SI-12): Replay helps after a fault, and lets a new reader start from the beginning. Keep events for the shortest time their readers need, and move older ones to an archive with its own readers, such as SP-064's tables. Scan topics for passwords, and change each one you find at its source.",
+      "Reject forged or repeated events (SI-07, SI-10, SI-17): Where an event moves money, gives access or controls a machine, the producer signs it, its ID and its time, and the consumer checks the signature (SP-005). Expect repeats, because Kafka delivers at least once by default. Save the event's ID in the same transaction as the result, drop a repeat, and refuse an event older than the IDs you keep. Order holds within one partition, so give related events the same key and check a sequence number. Move a forged event to a restricted topic at once, and a broken one after three tries. Decide for each topic whether the consumer then goes on or stops.",
+      "Keep the class on derived topics (AC-16): A processing job joins several topics into a new one. The pipeline knows what the job reads, and gives the result the highest class among them until an owner approves a lower one. Only the job may open its working topics.",
+      "Mirror listed topics only (AC-04, AC-20, AC-21, SA-09): List the topics that may leave, because Kafka's own mirror tool copies them all by default. Event Hubs' geo-replication copies a whole namespace, so give those topics their own. Check that the law lets the data go there, and that the copy has the same access rules, retention and log. Give a partner a topic made for it. The contract sets how the partner deletes (SP-042).",
+      "Record every reader (AU-02, AU-12, AU-03, AU-09, AU-11): Kafka can log each refusal and each permitted request, and leaves it to you to move the log off the broker. Event Hubs totals the reads by the minute, on its higher tiers. Kinesis records them in CloudTrail once you turn on data events. Pub/Sub keeps no audit log of reads and writes, so record who holds each subscription, and use the key service's log. Keep the log as long as SP-031 says.",
+      "Detect unusual reading (AU-06, SI-04): Alert on a new identity or group, a jump in the data or keys one reader takes, a run of refusals, a rule changed outside the pipeline and a silent log. Kafka's access log doesn't show how far back a read began, so count the bytes too. Aim for an alert within the hour.",
+      "Block the compromised identity (IR-04, AC-02): Prepare the deny rule in advance, so that nobody waits for a review. Take away the right to the keys too. End open connections, because the end of a token may leave them in place. Keep the group's position for the repaired application. Then trace the events that the identity wrote.",
+      "Destroy a deleted person's key (SI-18): Destroying the person's data key covers the topic, the mirror and the backups. NIST's conditions are that nothing was stored in clear first and that every copy of the key is known, in replicas, backups and readers' memory. SP-013 has the rules for approval and legal holds. The law, in the GDPR's Article 17, asks you to erase the data and doesn't mention keys. The EDPB's guidance, for blockchains, says that deleting the key makes the data unintelligible while the encryption holds. It adds that encrypted personal data is still personal data, better kept off a chain. Using the method for streams is OSA's own reading, so ask your privacy officer whether it is enough. Let the events expire too. A compacted topic keeps the last event of each key, so send it a delete marker and set a time limit for the clean-up. Then delete what consumers saved decrypted.",
+      "Fix flaws and keep a locked copy (SI-02, RA-05, CP-09): Update brokers, connectors, registries and client libraries in the times SP-038 sets. Keep the configuration, and each topic that is the only record of something, in a locked copy (SP-056)."
     ],
-    "assumptions": "You run brokers yourself or rent them, and several teams share them. The platform can limit access by topic and by group, and set a quota for each client. Each topic has somebody who can decide about it. Some events carry personal or confidential data, and some cause an action. Your provider secures the service underneath, and you choose its settings. One of the applications will be broken into one day.",
+    "assumptions": "You run brokers yourself or rent them, and several teams share them. The platform can limit access by topic, and either sets a quota for each client or lets you give a team limits of its own. Each topic has somebody who can decide about it. Some events carry personal or confidential data, and some cause an action. Your provider secures the service underneath, and you choose its settings. One of the applications will be broken into one day.",
     "typicalChallenges": "The cluster began as one team's trial with no sign-in, and forty applications now depend on it. Nobody knows who reads the oldest topics, so nobody dares to close them. Teams share one password. A connector has a database administrator's account because the set-up guide used one. Rules with wildcards let new topics open to everyone. Retention is set to for ever, in case somebody needs the events. Encrypted fields break a job that searched them. The topic for failed events holds full customer records, and the whole company can read it. Each platform records reading in its own way, or leaves it out.",
     "indications": "Use this pattern when several teams write to and read from one event platform, on your own servers or as a managed service. It fits a move from nightly files to events, copying database changes to other systems, and a review of a cluster that grew without rules. It also helps when a regulator or a customer asks who read a person's data.",
     "contraIndications": "For one application's queue, or calls between services, use SP-005. Readings from a plant leave through the DMZ that SP-023 describes, and this pattern starts where they arrive. If two applications exchange a file once a night, SP-063 is simpler. A small team with one managed stream and no personal data can set the network rules, one identity for each application and the log, and stop there.",
-    "threatResistance": "A cluster with this pattern gives nothing to a client without an identity. A stolen identity reaches its listed topics alone, and leaves a record. A forged event from another application is refused before anything happens, and one team's load can't stop the rest. Some risk remains. A permitted reader gets every event in its topic and can keep what it has read. An application that is broken into can sign its own false events. Fields left in clear are open to whoever runs the brokers. A person's data stays readable wherever a consumer saved it decrypted. A new flaw can stop a broker before the sign-in check runs.",
+    "threatResistance": "A client without an identity is refused. A stolen identity reaches its listed topics alone, and on most platforms leaves a record. A forged event from another application is refused before anything happens, and one team's load is held back. Some risk remains. A permitted reader gets every event in its topic and can keep what it has read. An application that is broken into can sign its own false events. Fields left in clear are open to whoever runs the brokers. A person's data stays readable wherever a consumer saved it decrypted. Permitted loads can add up to more than the brokers carry. A new flaw can stop a broker before the sign-in check runs.",
     "preconditions": [
       {
         "kind": "building-block",
@@ -622,7 +634,7 @@
       },
       {
         "kind": "environment",
-        "statement": "The platform can limit access by topic and by group, and set a quota for each client."
+        "statement": "The platform can limit access by topic, and set limits for each client or for each team."
       }
     ]
   },
@@ -631,7 +643,7 @@
       "Orders, stock and deliveries each have a topic, an owner and a list of readers",
       "The warehouse system reads orders without the customer's name or email address",
       "A new marketing job asks for a topic by pull request, and the owner answers the same day",
-      "A customer who leaves has one key destroyed, and the copies in two regions go with it"
+      "A customer asks for deletion: one key is destroyed, and the encrypted fields in both regions become unreadable"
     ],
     "Bank with Payment Events": [
       "The payment service signs each instruction, and the ledger refuses any other signature",
@@ -655,19 +667,14 @@
       "Starting settings are getting safer. From version 4.4.0 a Kafka broker that checks tokens against an issuer's keys refuses to start until you name the issuer and the audience. The project plans to limit what a connector may override by default in version 5.0. An older cluster needs both set by hand.",
       "Researchers now find flaws in these platforms in large numbers. In October 2026 the Pulsar project published fifteen in one day, a week before Kafka's twelve. Some of Pulsar's let one tenant reach another tenant's events or code packages. Where two sets of data must never meet, give each its own cluster.",
       "A topic can now also be a table. Redpanda, for example, stores a topic's events as Apache Iceberg files, which analytics tools open directly in cloud storage. The table needs access rules of its own, and SP-064 has them.",
-      "In July 2026 the EDPB finished its guidelines on personal data in blockchains. They say that data whose key is destroyed is unreadable only until the encryption is broken, or if the key has leaked. The same reasoning applies to a stream that you keep for many years."
+      "In July 2026 the EDPB finished its guidelines on personal data in blockchains. They say that once a key is deleted, the data stays unintelligible until someone breaks the encryption, unless the key had already leaked. OSA sees the same risk in a stream that you keep for many years."
     ]
   },
   "references": [
     {
-      "title": "Apache Kafka 4.4: Security model",
+      "title": "Apache Kafka 4.4: Security model, with its page on Kafka Connect",
       "url": "https://kafka.apache.org/44/security/security-model/",
-      "note": "Security is off by default. What brokers, administrators and plug-ins are trusted with, how access rules work, and what the log records."
-    },
-    {
-      "title": "Apache Kafka 4.4: Kafka Connect security model",
-      "url": "https://kafka.apache.org/44/security/security-model-connect/",
-      "note": "Connectors run arbitrary code, share one identity by default, and have an interface without sign-in until you add one."
+      "note": "Security is off by default. What administrators and plug-ins are trusted with, how access rules work and what the log records. Its page on Connect covers the interface without sign-in and the shared identity of connectors."
     },
     {
       "title": "Apache Kafka: list of security vulnerabilities",
@@ -677,17 +684,12 @@
     {
       "title": "Apache Kafka 4.4: Design",
       "url": "https://kafka.apache.org/44/design/design/",
-      "note": "Delivery guarantees, consumer groups, transactions, compaction with delete markers, and why shared clusters need quotas."
+      "note": "Delivery guarantees, consumer groups, transactions, compaction with delete markers, and quotas for each client on each broker."
     },
     {
       "title": "Apache Pulsar: Security overview",
       "url": "https://pulsar.apache.org/docs/next/security-overview/",
       "note": "By default Pulsar sets up no encryption, authentication or authorisation."
-    },
-    {
-      "title": "Apache Pulsar: End-to-end encryption",
-      "url": "https://pulsar.apache.org/docs/next/security-encryption/",
-      "note": "How a producer encrypts an event for the consumers that hold a private key, so that the broker can't read it."
     },
     {
       "title": "Apache Pulsar: Security advisories",
@@ -705,9 +707,9 @@
       "note": "The starting setting that lets every client use a topic with no access rule."
     },
     {
-      "title": "Amazon Kinesis Data Streams: Handle duplicate records",
-      "url": "https://docs.aws.amazon.com/streams/latest/dev/kinesis-record-processor-duplicates.html",
-      "note": "Why a record can arrive twice, and why to put a primary key in it."
+      "title": "Amazon Kinesis Data Streams: Log API calls with AWS CloudTrail",
+      "url": "https://docs.aws.amazon.com/streams/latest/dev/logging-using-cloudtrail.html",
+      "note": "Reads and writes are among the calls that CloudTrail can record, each with the identity that made it."
     },
     {
       "title": "Azure Event Hubs: IP firewall rules",
@@ -718,6 +720,11 @@
       "title": "Azure Event Hubs: Monitoring data reference",
       "url": "https://learn.microsoft.com/en-us/azure/event-hubs/monitor-event-hubs-reference",
       "note": "Runtime audit logs total the send and receive operations by the minute, in the premium and dedicated tiers."
+    },
+    {
+      "title": "Azure Event Hubs: Resource governance with application groups",
+      "url": "https://learn.microsoft.com/en-us/azure/event-hubs/resource-governance-overview",
+      "note": "Limits for each client application, in the premium and dedicated tiers."
     },
     {
       "title": "Google Pub/Sub: Audit logging",
@@ -750,6 +757,11 @@
       "note": "A topic stored as an Apache Iceberg table in object storage, open to analytics tools."
     },
     {
+      "title": "AWS KMS: Resource quotas",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/resource-limits.html",
+      "note": "100,000 keys for each account and region by default, which is why a few main keys wrap the data keys of many people."
+    },
+    {
       "title": "NIST SP 800-88 Rev. 2: Guidelines for Media Sanitization",
       "url": "https://csrc.nist.gov/pubs/sp/800/88/r2/final",
       "note": "Section 3.2 says when destroying a key counts as erasing the data, and warns about earlier plaintext and backed-up keys. September 2025."
@@ -757,7 +769,7 @@
     {
       "title": "EDPB Guidelines 02/2025 on blockchain technologies, version 2.0",
       "url": "https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf",
-      "note": "Paragraph 51 on destroying a key, and why encrypted personal data is still personal data. July 2026."
+      "note": "Paragraph 51 on destroying a key, and why encrypted personal data is still personal data. Paragraph 104 advises against putting it on a chain. July 2026."
     }
   ],
   "relatedPatterns": [
@@ -1298,7 +1310,7 @@
     {
       "id": "T-ESP-001",
       "name": "A stranger reads an open cluster",
-      "description": "A new cluster starts with its default settings: no sign-in, no encryption and no access rules. An attacker scans the internet, finds the broker's port and reads every topic. Here the broker has no public address, refuses a client without an identity and denies a topic that has no rule. A daily check finds a setting that was changed back.",
+      "description": "A team starts a cluster with its default settings: no sign-in, no encryption and no access rules. An attacker scans the internet, finds the broker's port and reads every topic. The brokers of this platform have no public address, refuse a client without an identity and deny a topic that has no rule. A daily check finds a setting that was changed back.",
       "mitigatedBy": [
         "CM-06",
         "SC-07",
@@ -1309,18 +1321,7 @@
         "CA-07",
         "SI-04"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "SC-07"
-          ]
-        },
-        {
-          "controls": [
-            "IA-09"
-          ]
-        }
-      ],
+      "stoppedBy": [],
       "status": "partially-mitigated",
       "reason": "A trial cluster that someone starts outside this platform has none of these settings. SP-046 looks for it from the outside.",
       "catalogueRefs": [
@@ -1347,13 +1348,7 @@
         "SI-04",
         "IR-04"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "IA-09"
-          ]
-        }
-      ],
+      "stoppedBy": [],
       "status": "partially-mitigated",
       "reason": "Another flaw in the check could open the same way in, until the fix is installed.",
       "catalogueRefs": [
@@ -1382,15 +1377,10 @@
           "controls": [
             "IA-05"
           ]
-        },
-        {
-          "controls": [
-            "SC-07"
-          ]
         }
       ],
       "status": "partially-mitigated",
-      "reason": "An attacker who takes over an application's own machine can read that application's topics from there until you block it.",
+      "reason": "An attacker who takes over an application's own machine can read that application's topics from there until you block it. The private network alone fails against someone who is already inside it.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1432,15 +1422,9 @@
         "SI-02",
         "SI-04"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "SC-07"
-          ]
-        }
-      ],
+      "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "An attacker who first takes over a connector's own machine gets the passwords that this one connector uses.",
+      "reason": "An attacker who first takes over a connector's own machine reaches the interface from there, and gets the passwords of that team's connectors.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
@@ -1470,7 +1454,7 @@
     {
       "id": "T-ESP-007",
       "name": "A forged event triggers a payment",
-      "description": "An attacker takes over a small application and writes an event that approves a refund, in the name of the order service. The payment service would act on it. The broker lets only the order service write to that topic, and the payment service checks the order service's signature on each event.",
+      "description": "An attacker takes over a small application and writes an event that approves a refund, in the name of the order service. The payment service would act on it. The broker lets only the order service write to that topic, and the payment service checks the order service's signature on each event. It drops a copy of an old signed event as a repeat.",
       "mitigatedBy": [
         "SI-07",
         "AC-03",
@@ -1482,12 +1466,14 @@
       "stoppedBy": [
         {
           "controls": [
-            "SI-07"
+            "SI-07",
+            "SI-10"
           ]
         },
         {
           "controls": [
-            "AC-03"
+            "AC-03",
+            "IA-09"
           ]
         }
       ],
@@ -1536,31 +1522,26 @@
     {
       "id": "T-ESP-010",
       "name": "One team's load stops the other teams",
-      "description": "An application reads a year of events at full speed, or a faulty loop writes millions. The brokers run out of network or memory, and orders stop for everyone. Each identity has a quota for bytes, requests and connections, and an identity without one gets a low default.",
+      "description": "An application reads a year of events at full speed, or a faulty loop writes millions. The brokers run out of network or memory, and orders stop for everyone. Each identity has a quota for bytes and requests, and an identity without one gets a low default. Where the platform has no such quota, a busy team has a stream or project of its own.",
       "mitigatedBy": [
         "SC-05",
         "SI-04",
         "CM-03"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "SC-05"
-          ]
-        }
-      ],
-      "status": "mitigated",
+      "stoppedBy": [],
+      "status": "partially-mitigated",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
           "id": "T1499.003"
         }
-      ]
+      ],
+      "reason": "A quota acts after sign-in, so a flood of new connections needs a limit of its own. Permitted loads can also add up to more than the brokers carry, so compare the sum with their capacity."
     },
     {
       "id": "T-ESP-011",
       "name": "A flaw in the platform is attacked before the fix",
-      "description": "An attacker uses a new flaw in a broker, a connector or a client library. Several of Kafka's flaws of October 2026 worked before any access rule was checked, and one could exhaust a broker's memory before sign-in. The private network keeps strangers away, a parts list shows which versions run, and updates go out one broker at a time.",
+      "description": "An attacker uses a new flaw in a broker, a connector or a client library. Some flaws do harm without an attacker: in April 2026 the Kafka project reported that its Java producer could deliver an event to the wrong topic. Several of Kafka's flaws of October 2026 worked before any access rule was checked, and one could exhaust a broker's memory before sign-in. The private network keeps strangers away, a parts list shows which versions run, and updates go out one broker at a time.",
       "mitigatedBy": [
         "SI-02",
         "RA-05",
@@ -1596,7 +1577,7 @@
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "Events written before the encryption began stay in clear until they expire, and a consumer may have saved a decrypted copy."
+      "reason": "Events written before the encryption began stay in clear until they expire. A consumer may have saved a decrypted copy, and a reader may hold the key in memory for up to an hour. A privacy officer has to judge whether a destroyed key is enough."
     },
     {
       "id": "T-ESP-013",
@@ -1622,7 +1603,7 @@
     {
       "id": "T-ESP-014",
       "name": "An administrator reads personal data on the brokers",
-      "description": "Someone with administrator rights on the brokers, or an attacker with that account, opens the stored files and looks for people's details. No access rule for topics applies there. The personal fields are encrypted before they reach the broker, and the key service has other administrators.",
+      "description": "Someone with administrator rights on the brokers, or an attacker with that account, opens the stored files and looks for people's details. No access rule for topics applies there, and disk encryption doesn't stop them. The personal fields are encrypted before they reach the broker, and the key service has other administrators.",
       "mitigatedBy": [
         "SC-28",
         "SC-12",
@@ -1630,16 +1611,9 @@
         "AU-09",
         "SI-04"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "SC-12",
-            "SC-28"
-          ]
-        }
-      ],
+      "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "The administrator still sees the topic names, the event keys, the times and every field left in clear.",
+      "reason": "The administrator still sees the topic names, the event keys, the times and every field left in clear. Free text in such a field can hold a person's details.",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",

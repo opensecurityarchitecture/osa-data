@@ -1,0 +1,1711 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-065",
+  "slug": "event-streaming-platform",
+  "title": "Event Streaming Platform",
+  "summary": "Event broker security: topic access, schemas, connectors, replay and deletion",
+  "description": "Protects a shared log of events that many teams' applications write to and read from, on Kafka, Pulsar or a cloud provider's own service. Each application has its own identity and its own list of topics. Connectors run apart, consumers check an event before they act, and quotas keep one team from slowing the rest. It also covers schemas, replay of old events, copies to other regions and partners, the record of who read what, and how to delete one person's data from a log. Maps 41 NIST 800-53 controls to the steps where they act. Use it to build an event platform, or to check the one you have.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-065",
+  "metadata": {
+    "release": "26.12",
+    "classification": "Cloud & Platform Security",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-26",
+    "dateModified": "2026-12-26",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026, when a founder asked for better cloud coverage: SP-005 covered messages between services, and no pattern covered an event platform that many teams share. Built from the security models, design notes and advisories of Apache Kafka and Apache Pulsar, the documentation of Amazon MSK and Kinesis, Azure Event Hubs, Google Pub/Sub, Confluent, Redpanda and Debezium, the CloudEvents specification, CISA's list of exploited flaws, NIST SP 800-88 Rev. 2, the EDPB's guidelines on blockchains and MITRE ATT&CK."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-065-event-streaming-platform.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Internal teams",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "apps",
+        "name": "Client applications",
+        "trust": "One identity each; listed topics only",
+        "icon": "osa_server_application"
+      },
+      {
+        "id": "control",
+        "name": "Control services",
+        "trust": "Separate admins; each change is reviewed",
+        "icon": "osa_policy"
+      },
+      {
+        "id": "stream",
+        "name": "Event platform",
+        "trust": "Private network; every client signs in",
+        "icon": "osa_queue",
+        "protected": true
+      },
+      {
+        "id": "others",
+        "name": "Other clusters",
+        "trust": "Own admins; receives listed topics only",
+        "icon": "osa_globe"
+      }
+    ],
+    "components": [
+      {
+        "id": "topic-owner",
+        "name": "Topic Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "data-owner",
+        "description": "Decides the class, the readers and the retention of each topic, approves each copy, and answers for deletion in all of them.",
+        "answersFor": [
+          "AC-16",
+          "AC-20",
+          "AC-21",
+          "CM-12",
+          "RA-02",
+          "SI-12",
+          "SI-18"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds the platform from code, and answers for its settings, access rules, quotas and updates.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "AC-05",
+          "CA-07",
+          "CM-03",
+          "CM-06",
+          "CM-07",
+          "CP-09",
+          "IA-02",
+          "IA-09",
+          "RA-05",
+          "SA-09",
+          "SC-05",
+          "SC-07",
+          "SC-08",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "data-engineer",
+        "name": "Data Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Runs the connectors and the processing jobs, and answers for their rights, plug-ins and passwords.",
+        "answersFor": [
+          "AC-06",
+          "CM-11",
+          "IA-05",
+          "SC-39"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Application Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Writes the applications that send events and act on them, and answers for their checks and encryption.",
+        "answersFor": [
+          "SC-28",
+          "SI-07",
+          "SI-10",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "key-custodian",
+        "name": "Key Custodian",
+        "zone": "people",
+        "kind": "actor",
+        "role": "key-custodian",
+        "description": "Runs the key service, has no rights on the brokers, and destroys a person's key when a deletion is approved.",
+        "answersFor": [
+          "SC-12"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors who reads and writes, investigates alerts and blocks a compromised identity.",
+        "answersFor": [
+          "AC-02",
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-09",
+          "AU-11",
+          "AU-12",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "connectors",
+        "name": "Connectors",
+        "zone": "apps",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_hub",
+        "description": "Copy a database's changes into a topic, or a topic into a store. They run plug-in code and hold passwords to other systems."
+      },
+      {
+        "id": "producer",
+        "name": "Producing application",
+        "zone": "apps",
+        "kind": "service",
+        "type": "business-application",
+        "icon": "osa_server_application",
+        "description": "Writes an event when something happens, such as an order or a change of address."
+      },
+      {
+        "id": "consumer",
+        "name": "Consuming application",
+        "zone": "apps",
+        "kind": "service",
+        "type": "business-application",
+        "icon": "osa_server_application",
+        "description": "Reads events and acts on them. Its instances share the work as one consumer group."
+      },
+      {
+        "id": "processing",
+        "name": "Stream processing job",
+        "zone": "apps",
+        "kind": "service",
+        "type": "workload",
+        "icon": "osa_function",
+        "description": "Reads several topics, joins or sums their events, and writes the result to a new topic."
+      },
+      {
+        "id": "config",
+        "name": "Platform configuration",
+        "zone": "control",
+        "kind": "service",
+        "type": "source-repository",
+        "icon": "osa_code",
+        "description": "Holds the topics, readers, access rules and quotas as code. A pipeline applies each approved change."
+      },
+      {
+        "id": "keys",
+        "name": "Key service",
+        "zone": "control",
+        "kind": "service",
+        "type": "key-management-service",
+        "icon": "osa_key",
+        "description": "Holds the main keys, and one wrapped key for each person whose data is in the events. It has its own administrators."
+      },
+      {
+        "id": "access-log",
+        "name": "Access log",
+        "zone": "control",
+        "kind": "database",
+        "type": "log-store",
+        "icon": "osa_log",
+        "description": "A write-once record of who wrote and read each topic and who changed a rule, kept in a separate account."
+      },
+      {
+        "id": "topics",
+        "name": "Brokers and topics",
+        "zone": "stream",
+        "kind": "service",
+        "type": "message-queue",
+        "icon": "osa_queue",
+        "description": "Keep each topic as an ordered log of events, and check every client that writes or reads."
+      },
+      {
+        "id": "registry",
+        "name": "Schema registry",
+        "zone": "stream",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_repository",
+        "description": "Holds the agreed form of the events in each topic, with every version of it."
+      },
+      {
+        "id": "failed",
+        "name": "Failed events",
+        "zone": "stream",
+        "kind": "service",
+        "type": "message-queue",
+        "icon": "osa_server_file",
+        "description": "Topics for events that a consumer could not use, each with the same access rules as its source."
+      },
+      {
+        "id": "mirror",
+        "name": "Mirror cluster",
+        "zone": "others",
+        "kind": "system",
+        "type": "own",
+        "icon": "osa_site-data-centre",
+        "description": "A copy of chosen topics in another region or at a partner, on brokers with administrators of their own."
+      }
+    ],
+    "routes": [
+      {
+        "from": "people",
+        "to": "stream",
+        "through": "config"
+      }
+    ],
+    "map": [
+      "keys producer connectors processing consumer .",
+      "access-log topics topics topics . mirror",
+      "config registry . . failed .",
+      "topic-owner security-operations platform-engineer data-engineer developer key-custodian"
+    ],
+    "phases": [
+      {
+        "id": "set-up",
+        "name": "Set up"
+      },
+      {
+        "id": "write",
+        "name": "Write events"
+      },
+      {
+        "id": "read",
+        "name": "Read and copy"
+      },
+      {
+        "id": "operate",
+        "name": "Monitor, respond and delete"
+      }
+    ],
+    "flows": [
+      {
+        "id": "defaults",
+        "phase": "set-up",
+        "from": "topics",
+        "to": "topics",
+        "does": "Close the open default settings",
+        "note": "No plaintext or anonymous access; no public address; default deny on every topic",
+        "icon": "osa_firewall",
+        "controls": [
+          "CM-06",
+          "SC-07",
+          "CM-07",
+          "AC-03"
+        ],
+        "test": "Connect from the internet, then from inside with no credential. Expect both refused.",
+        "see": "SP-011"
+      },
+      {
+        "id": "register",
+        "phase": "set-up",
+        "from": "topic-owner",
+        "to": "config",
+        "does": "Register each topic and reader",
+        "note": "Owner, class, retention, schema and named readers, in one entry as code",
+        "icon": "osa_label",
+        "controls": [
+          "RA-02",
+          "AC-16",
+          "CM-12",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Request a topic without an owner, then a reader the owner has not approved. Expect the pipeline to refuse both.",
+        "see": "SP-013"
+      },
+      {
+        "id": "access",
+        "phase": "set-up",
+        "from": "config",
+        "to": "topics",
+        "does": "Set access and quotas from code",
+        "note": "ACLs by topic, group and transactional ID; quota per identity; second approver",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-05",
+          "CM-03",
+          "SC-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Write at ten times one application's quota. Expect it slowed, and no added delay for other teams.",
+        "see": "SP-028"
+      },
+      {
+        "id": "isolate",
+        "phase": "set-up",
+        "from": "connectors",
+        "to": "connectors",
+        "does": "Isolate each team's connectors",
+        "note": "One worker group per team; private admin API; listed plug-ins and overrides",
+        "icon": "osa_container",
+        "controls": [
+          "SC-39",
+          "SC-07",
+          "CM-11",
+          "CM-07"
+        ],
+        "test": "Call one team's connector API from another team's job. Expect no connection, and an alert.",
+        "see": "SP-059"
+      },
+      {
+        "id": "copy",
+        "phase": "write",
+        "from": "connectors",
+        "to": "topics",
+        "does": "Copy approved columns only",
+        "note": "Replication account reads listed tables; column allowlist; password from a store",
+        "icon": "osa_filter",
+        "controls": [
+          "AC-06",
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Add a column to a copied table. Expect no new field in the topic until its owner approves it.",
+        "see": "SP-057"
+      },
+      {
+        "id": "encrypt",
+        "phase": "write",
+        "from": "producer",
+        "to": "keys",
+        "does": "Encrypt personal data per person",
+        "note": "AES-256-GCM on the fields; one data key per person, wrapped by the KMS",
+        "icon": "osa_encrypted_data",
+        "controls": [
+          "SC-28",
+          "SC-12",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Read a test event as a broker administrator. Expect the personal fields to be unreadable.",
+        "see": "SP-013"
+      },
+      {
+        "id": "write",
+        "phase": "write",
+        "from": "producer",
+        "to": "topics",
+        "does": "Write to approved topics only",
+        "note": "mTLS or OAuth token; signature, issuer and audience checked; ACL by topic",
+        "icon": "osa_certificate",
+        "controls": [
+          "IA-09",
+          "IA-05",
+          "AC-03",
+          "SC-08"
+        ],
+        "test": "Present an unsigned token that names an administrator. Expect the broker to refuse the connection.",
+        "see": "SP-057"
+      },
+      {
+        "id": "schema",
+        "phase": "write",
+        "from": "topics",
+        "to": "registry",
+        "does": "Reject malformed events",
+        "note": "Schema, size and decompressed size checked before the event is stored",
+        "icon": "osa_checklist",
+        "controls": [
+          "SI-10",
+          "SC-05"
+        ],
+        "test": "Send an event with a wrong field type, then one that expands to a gigabyte. Expect both refused."
+      },
+      {
+        "id": "read",
+        "phase": "read",
+        "from": "topics",
+        "to": "consumer",
+        "does": "Read approved topics only",
+        "note": "ACL by topic and group; no wildcards; clients sign in again on a timer",
+        "icon": "osa_database",
+        "controls": [
+          "AC-03",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Join another application's group, then read a topic off your list. Expect both refused."
+      },
+      {
+        "id": "check",
+        "phase": "read",
+        "from": "consumer",
+        "to": "failed",
+        "does": "Reject forged or broken events",
+        "note": "Signature, event ID and order checked; after 3 tries, to a restricted topic",
+        "icon": "osa_shield_check",
+        "controls": [
+          "SI-07",
+          "SI-10",
+          "SI-17",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Send a refund signed by the wrong application, then a valid one twice. Expect one refund.",
+        "see": "SP-005"
+      },
+      {
+        "id": "derive",
+        "phase": "read",
+        "from": "processing",
+        "to": "topics",
+        "does": "Keep the class on derived topics",
+        "note": "Highest class of the inputs; owner and readers set before the first write",
+        "icon": "osa_label",
+        "controls": [
+          "AC-16",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Join a Confidential topic with a Public one. Expect the result closed to the Public topic's readers.",
+        "see": "SP-013"
+      },
+      {
+        "id": "copy-out",
+        "phase": "read",
+        "from": "topics",
+        "to": "mirror",
+        "does": "Mirror listed topics only",
+        "note": "Topic allowlist; own identity per link; same ACLs, keys and deletion there",
+        "icon": "osa_link",
+        "controls": [
+          "AC-04",
+          "AC-20",
+          "AC-21",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Create a topic off the list and write to it. Expect nothing at the other end.",
+        "see": "SP-042"
+      },
+      {
+        "id": "record",
+        "phase": "operate",
+        "from": "topics",
+        "to": "access-log",
+        "does": "Record every reader",
+        "note": "Identity, topic, group, address, allow or deny; write-once, separate account",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-12",
+          "AU-03",
+          "AU-09",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Read a topic, then ask who read it that day. Expect your identity, group and address.",
+        "see": "SP-031"
+      },
+      {
+        "id": "detect",
+        "phase": "operate",
+        "from": "access-log",
+        "to": "security-operations",
+        "does": "Detect unusual reading",
+        "note": "New identity or group, read from the oldest event, denials, silent log",
+        "icon": "osa_alert",
+        "controls": [
+          "AU-06",
+          "SI-04",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Read a whole topic from its oldest event with a new group. Expect an alert within the hour.",
+        "see": "SP-031"
+      },
+      {
+        "id": "block",
+        "phase": "operate",
+        "from": "security-operations",
+        "to": "config",
+        "does": "Block the compromised identity",
+        "note": "Prepared deny rule, reviewed afterwards; credential and open connections ended",
+        "icon": "osa_padlock",
+        "controls": [
+          "IR-04",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Block a test consumer while it reads. Expect it to receive no event after 15 minutes.",
+        "see": "SP-036"
+      },
+      {
+        "id": "erase",
+        "phase": "operate",
+        "from": "keys",
+        "to": "keys",
+        "does": "Destroy a deleted person's key",
+        "note": "Every version and backup of the key; events then expire on their own schedule",
+        "icon": "osa_disposal",
+        "controls": [
+          "SI-18",
+          "SC-12",
+          "SI-12"
+        ],
+        "test": "Destroy a test person's key, then read the topic, the mirror and a restored backup. Expect no personal data.",
+        "see": "SP-013"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps close the default settings, register the topics and isolate the connectors. Then connectors and applications write events, and others read, check and copy them. The record of readers, the response to a stolen identity and the deletion of one person's data come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "An event streaming platform keeps a shared log of events, such as orders, payments and changes in a database. An application writes an event once. Any number of others can read it, at once or weeks later. Apache Kafka, Apache Pulsar, Amazon Kinesis, Azure Event Hubs and Google Pub/Sub work this way, with differences that matter for security.\n\nThe writer often can't tell who reads. An access rule covers a whole topic, so a new reader gets every event still kept there. A personal detail or a password that one team wrote months ago is then open to a team that joined today. Events also cause actions. Whoever can write to the right topic can start a payment or a delivery in another system.\n\nThe starting settings may be open. The Kafka project says that its security is off by default, and the Pulsar project says the same of Pulsar. In September 2023 CISA added Apache RocketMQ, another event broker, to its list of exploited flaws: its parts could be reached from outside and checked no permission. On 28 October 2026 the Kafka project published twelve flaws in one day. In one, a broker with a setting missing accepted a forged token in any user's name.\n\nIn this pattern each application has its own identity and its own list of topics. People change topics, access and quotas through reviewed code. Connectors run apart from the brokers, because they hold passwords to other systems and run plug-in code. A consumer checks an event before it acts. Personal fields are encrypted with a key for each person, so that destroying the key makes every encrypted copy unreadable, in the log, its mirrors and its backups.\n\nSP-005 covers calls and messages between services, with the queue that belongs to one application. This pattern starts where many teams share a platform. It ends where an event starts a serverless function, which is a subject of its own.\n\nStart with the settings and the private network. Then give each application its own identity and list of topics, and turn on the record of readers. Set up the encryption before the first personal data arrives, because it can't protect events that are already stored.",
+    "keyControlAreas": [
+      "Close the open default settings (CM-06, SC-07, CM-07, SC-08): Turn off every listener without sign-in or encryption, for clients, brokers, controllers and metrics. Accept TLS 1.2 or later. Refuse access to a topic that has no rule. Read your service's own starting settings. Amazon MSK, where it uses Kafka's access rules, opens a topic without a rule to every client. Event Hubs accepts a valid credential from anywhere on the internet until you add network rules. Give brokers no public address. Stop a client from creating a topic just by naming one. Check the settings every day (CA-07).",
+      "Register each topic and reader (RA-02, AC-16, CM-12): The topic owner records the purpose, the class from SP-013, the retention, the schema and each reader. The owner can then say who will receive a new field. Keep personal data out of topic names, event keys and headers, because brokers and monitoring tools may record them. The CloudEvents specification gives the same advice for its attributes. Use a random ID as the key.",
+      "Set access and quotas from code (AC-05, CM-03, SC-05, IA-02): Give rights by topic, consumer group and transactional ID. A client that joins another application's group takes a share of its events, and one that uses its transactional ID can end its open transactions. Set a quota for bytes, requests and connections, with a default for an identity that has none. A second person approves each change, and a pipeline applies it. Nobody holds a standing superuser account. Emergency access follows SP-037.",
+      "Isolate each team's connectors (SC-39, SC-07, CM-11, CM-07): Kafka's documentation says that its connector interface asks for no sign-in by default and doesn't separate one connector from another. It advises against admitting anyone you wouldn't trust as a cluster administrator. Run a separate worker group for each team, and let only the pipeline reach the interface. Install plug-ins from an approved list (SP-058), and limit the client settings a connector may override.",
+      "Copy approved columns only (AC-06, IA-05): Give a connector a replication account that reads the listed tables. Debezium, an open source connector, warns against a superuser account. List the columns to copy, so that a new one stays out until the topic owner approves it. Look at the primary key as well: Debezium puts its columns into every event, even those you excluded. The connector fetches the database password from the secrets store (SP-057).",
+      "Encrypt personal data per person (SC-28, SC-12): Disk encryption leaves events readable to whoever runs the brokers. Encrypt the personal fields in the producer or the connector. Make a data key for each person, wrap it with a main key and put the key's ID in the event. A permitted consumer asks the key service to unwrap it. The key custodian has no rights on the brokers, and the platform engineers have none on the keys. Pulsar's clients can also encrypt a whole event for a named reader. A broker or a job can't search a field that it can't read, so choose the fields with their readers.",
+      "Write to approved topics only (AC-03, IA-09): Give each application its own certificate or short-lived token. The broker checks a token's signature, issuer and audience. Test it with a forged token after every upgrade, because the broker in the flaw of October 2026 gave no warning that it had skipped the signature.",
+      "Reject malformed events (SI-10): The pipeline refuses a schema change that breaks existing readers. Find out what your broker checks as an event arrives. Pub/Sub refuses one that doesn't fit the schema, while Confluent's broker check covers the schema's ID. Where the broker checks too little, add a gateway in front, and have every consumer check as well. Limit the size after decompression. Kafka leaves that limit open until you set it, even in the versions with the fix.",
+      "Read approved topics only (AC-03, AC-06): A reader gets every field of every event in the topic. Split the topic when readers need different fields, or encrypt the extra ones. Give each application its own group. Include the consoles and command-line tools that show events to people, and have people sign in there by name.",
+      "Limit retention and replay (SI-12): Reading old events again helps after a fault, and it lets a new reader start from the beginning. Keep events for the shortest time their readers need. Move older ones to an archive with its own list of readers, such as the tables of SP-064. Scan topics for passwords and tokens. When you find one, change it at its source, because every past reader may have it.",
+      "Reject forged or broken events (SI-07, SI-10, SI-17): Where an event moves money, gives access or controls a machine, the producer signs it and the consumer checks the signature, as SP-005 describes. Confirm the largest actions with the source. Expect repeats: Kafka delivers at least once by default. Save the event's ID in the same transaction as the result, and drop a repeat. Order holds within one partition, so give related events the same key and check a sequence number. After three failed tries, move the event to a restricted topic and alert the owner. Decide for each topic whether the consumer then goes on or stops.",
+      "Keep the class on derived topics (AC-16): A processing job reads several topics and writes a new one. The result takes the highest class of its inputs until an owner approves a lower one. The job's own working topics hold the same data, so only the job may open them.",
+      "Mirror listed topics only (AC-04, AC-20, AC-21, SA-09): List the topics that may leave, and check that the law lets their data go to that region. The copy needs the same access rules, retention and log, and a fresh check that they are in force. Give a partner a topic made for it, with the agreed fields. The contract sets how the partner deletes (SP-042).",
+      "Record every reader (AU-02, AU-12, AU-03, AU-09, AU-11): Kafka can log each refusal and each permitted request, at two levels of detail, and leaves it to you to move the log off the broker. Event Hubs totals the reads by the minute, on its higher tiers. Pub/Sub keeps no audit log of reads and writes. There, record who holds each subscription, and alert on a new one. Keep the log as long as SP-031 says.",
+      "Detect unusual reading (AU-06, SI-04): An application reads the same topics every day, so a change stands out. Alert on a new identity or group, a read from the oldest event, a run of refusals, a rule changed outside the pipeline and a log that falls silent. Aim for an alert within the hour.",
+      "Block the compromised identity (IR-04, AC-02): Prepare the deny rule in advance, so that nobody waits for a review during an attack. End open connections too, because the end of a token may leave them in place. Keep the group's position, so that the repaired application can go on from there. Then trace the events that the identity wrote, since consumers may have acted on them.",
+      "Destroy a deleted person's key (SI-18): Taking one event out of the log is rarely possible. A compacted topic keeps the last event of each key until you send a delete marker, and in Kafka the clean-up has no latest time until you set one. Destroying the person's key covers the topic, the mirror and the backups together. NIST's conditions are that nothing was stored in clear first and that every copy of the key is accounted for. The EDPB, writing about blockchains, says that encrypted personal data is still personal data. Ask your privacy officer whether the key is enough. Delete the events on schedule as well, and list the consumers that keep a decrypted copy.",
+      "Fix flaws and keep a locked copy (SI-02, RA-05, CP-09): Brokers, connectors, registries and client libraries all need updates. In April 2026 the Kafka project reported that its Java producer could deliver an event to the wrong topic. Block a flaw under attack within minutes and fix it within hours (SP-038). An administrator can delete a topic or cut its retention. Keep the configuration, and each topic that is the only record of something, in a locked copy (SP-056)."
+    ],
+    "assumptions": "You run brokers yourself or rent them, and several teams share them. The platform can limit access by topic and by group, and set a quota for each client. Each topic has somebody who can decide about it. Some events carry personal or confidential data, and some cause an action. Your provider secures the service underneath, and you choose its settings. One of the applications will be broken into one day.",
+    "typicalChallenges": "The cluster began as one team's trial with no sign-in, and forty applications now depend on it. Nobody knows who reads the oldest topics, so nobody dares to close them. Teams share one password. A connector has a database administrator's account because the set-up guide used one. Rules with wildcards let new topics open to everyone. Retention is set to for ever, in case somebody needs the events. Encrypted fields break a job that searched them. The topic for failed events holds full customer records, and the whole company can read it. Each platform records reading in its own way, or leaves it out.",
+    "indications": "Use this pattern when several teams write to and read from one event platform, on your own servers or as a managed service. It fits a move from nightly files to events, copying database changes to other systems, and a review of a cluster that grew without rules. It also helps when a regulator or a customer asks who read a person's data.",
+    "contraIndications": "For one application's queue, or calls between services, use SP-005. Readings from a plant leave through the DMZ that SP-023 describes, and this pattern starts where they arrive. If two applications exchange a file once a night, SP-063 is simpler. A small team with one managed stream and no personal data can set the network rules, one identity for each application and the log, and stop there.",
+    "threatResistance": "A cluster with this pattern gives nothing to a client without an identity. A stolen identity reaches its listed topics alone, and leaves a record. A forged event from another application is refused before anything happens, and one team's load can't stop the rest. Some risk remains. A permitted reader gets every event in its topic and can keep what it has read. An application that is broken into can sign its own false events. Fields left in clear are open to whoever runs the brokers. A person's data stays readable wherever a consumer saved it decrypted. A new flaw can stop a broker before the sign-in check runs.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Each application can get an identity and a short-lived credential from the platform it runs on.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Data has classes, each class has rules, and each topic has an owner.",
+        "pattern": "SP-013"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The cloud accounts and private networks that hold the brokers have basic rules in force.",
+        "pattern": "SP-011"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A pipeline applies reviewed changes with an identity of its own.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts and has the authority to act.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "The platform can limit access by topic and by group, and set a quota for each client."
+      }
+    ]
+  },
+  "examples": {
+    "Retailer with a Shared Event Platform": [
+      "Orders, stock and deliveries each have a topic, an owner and a list of readers",
+      "The warehouse system reads orders without the customer's name or email address",
+      "A new marketing job asks for a topic by pull request, and the owner answers the same day",
+      "A customer who leaves has one key destroyed, and the copies in two regions go with it"
+    ],
+    "Bank with Payment Events": [
+      "The payment service signs each instruction, and the ledger refuses any other signature",
+      "The ledger saves each event ID with the booking, so a repeat books nothing",
+      "A failed payment holds up later events for the same account, and other accounts go on",
+      "Topics carry a token in place of the card number, as SP-026 describes"
+    ],
+    "Manufacturer with Sensor Readings": [
+      "Readings reach the platform from the plant's DMZ, and no event travels back to a machine",
+      "Each site has its own identity, its own topic prefix and a quota",
+      "Readings stay for a week in the topic and for years in the data platform (SP-064)",
+      "A supplier gets a topic with the readings of its own machines"
+    ],
+    "Small Company on a Managed Service": [
+      "The service accepts connections from the company's own cloud network only",
+      "Each application signs in with its cloud identity, and shared keys are turned off",
+      "One connector copies four tables, with a list of columns",
+      "A new subscription or a new reader raises an alert to the two people who run it"
+    ],
+    "Developing Areas": [
+      "Starting settings are getting safer. From version 4.4.0 a Kafka broker that checks tokens against an issuer's keys refuses to start until you name the issuer and the audience. The project plans to limit what a connector may override by default in version 5.0. An older cluster needs both set by hand.",
+      "Researchers now find flaws in these platforms in large numbers. In October 2026 the Pulsar project published fifteen in one day, a week before Kafka's twelve. Some of Pulsar's let one tenant reach another tenant's events or code packages. Where two sets of data must never meet, give each its own cluster.",
+      "A topic can now also be a table. Redpanda, for example, stores a topic's events as Apache Iceberg files, which analytics tools open directly in cloud storage. The table needs access rules of its own, and SP-064 has them.",
+      "In July 2026 the EDPB finished its guidelines on personal data in blockchains. They say that data whose key is destroyed is unreadable only until the encryption is broken, or if the key has leaked. The same reasoning applies to a stream that you keep for many years."
+    ]
+  },
+  "references": [
+    {
+      "title": "Apache Kafka 4.4: Security model",
+      "url": "https://kafka.apache.org/44/security/security-model/",
+      "note": "Security is off by default. What brokers, administrators and plug-ins are trusted with, how access rules work, and what the log records."
+    },
+    {
+      "title": "Apache Kafka 4.4: Kafka Connect security model",
+      "url": "https://kafka.apache.org/44/security/security-model-connect/",
+      "note": "Connectors run arbitrary code, share one identity by default, and have an interface without sign-in until you add one."
+    },
+    {
+      "title": "Apache Kafka: list of security vulnerabilities",
+      "url": "https://kafka.apache.org/community/cve-list/",
+      "note": "The twelve flaws of 28 October 2026, among them the forged token (CVE-2026-110985) and the open decompression limit (CVE-2026-114349), and the misdirected events of April 2026 (CVE-2026-35554)."
+    },
+    {
+      "title": "Apache Kafka 4.4: Design",
+      "url": "https://kafka.apache.org/44/design/design/",
+      "note": "Delivery guarantees, consumer groups, transactions, compaction with delete markers, and why shared clusters need quotas."
+    },
+    {
+      "title": "Apache Pulsar: Security overview",
+      "url": "https://pulsar.apache.org/docs/next/security-overview/",
+      "note": "By default Pulsar sets up no encryption, authentication or authorisation."
+    },
+    {
+      "title": "Apache Pulsar: End-to-end encryption",
+      "url": "https://pulsar.apache.org/docs/next/security-encryption/",
+      "note": "How a producer encrypts an event for the consumers that hold a private key, so that the broker can't read it."
+    },
+    {
+      "title": "Apache Pulsar: Security advisories",
+      "url": "https://pulsar.apache.org/security/",
+      "note": "The fifteen flaws of 21 October 2026, several of them between tenants."
+    },
+    {
+      "title": "NVD: CVE-2023-33246, Apache RocketMQ",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-33246",
+      "note": "A broker whose parts were reachable from outside and checked no permission. CISA listed it as exploited on 6 September 2023."
+    },
+    {
+      "title": "Amazon MSK: Apache Kafka ACLs",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-acls.html",
+      "note": "The starting setting that lets every client use a topic with no access rule."
+    },
+    {
+      "title": "Amazon Kinesis Data Streams: Handle duplicate records",
+      "url": "https://docs.aws.amazon.com/streams/latest/dev/kinesis-record-processor-duplicates.html",
+      "note": "Why a record can arrive twice, and why to put a primary key in it."
+    },
+    {
+      "title": "Azure Event Hubs: IP firewall rules",
+      "url": "https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-ip-filtering",
+      "note": "By default a request with a valid credential is accepted from the internet."
+    },
+    {
+      "title": "Azure Event Hubs: Monitoring data reference",
+      "url": "https://learn.microsoft.com/en-us/azure/event-hubs/monitor-event-hubs-reference",
+      "note": "Runtime audit logs total the send and receive operations by the minute, in the premium and dedicated tiers."
+    },
+    {
+      "title": "Google Pub/Sub: Audit logging",
+      "url": "https://docs.cloud.google.com/pubsub/docs/audit-logging",
+      "note": "Says that no audit log is written when messages are published, received or acknowledged."
+    },
+    {
+      "title": "Google Pub/Sub: Schema overview",
+      "url": "https://docs.cloud.google.com/pubsub/docs/schemas",
+      "note": "A message that doesn't fit the topic's schema isn't published."
+    },
+    {
+      "title": "Confluent: Validate broker-side schema IDs",
+      "url": "https://docs.confluent.io/platform/current/schema-registry/schema-validation.html",
+      "note": "The broker rejects an event without a valid schema ID for its topic, once you turn the check on."
+    },
+    {
+      "title": "Debezium: PostgreSQL connector",
+      "url": "https://debezium.io/documentation/reference/stable/connectors/postgresql.html",
+      "note": "The rights a database copy needs, the advice against a superuser account, and the key columns that are always included."
+    },
+    {
+      "title": "CNCF CloudEvents: Specification",
+      "url": "https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md",
+      "note": "An open format for events. Its privacy section keeps sensitive data out of the attributes, which others may log."
+    },
+    {
+      "title": "Redpanda: About Iceberg topics",
+      "url": "https://docs.redpanda.com/streaming/current/manage/iceberg/about-iceberg-topics/",
+      "note": "A topic stored as an Apache Iceberg table in object storage, open to analytics tools."
+    },
+    {
+      "title": "NIST SP 800-88 Rev. 2: Guidelines for Media Sanitization",
+      "url": "https://csrc.nist.gov/pubs/sp/800/88/r2/final",
+      "note": "Section 3.2 says when destroying a key counts as erasing the data, and warns about earlier plaintext and backed-up keys. September 2025."
+    },
+    {
+      "title": "EDPB Guidelines 02/2025 on blockchain technologies, version 2.0",
+      "url": "https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf",
+      "note": "Paragraph 51 on destroying a key, and why encrypted personal data is still personal data. July 2026."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-005",
+    "SP-011",
+    "SP-013",
+    "SP-023",
+    "SP-026",
+    "SP-028",
+    "SP-030",
+    "SP-031",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-056",
+    "SP-057",
+    "SP-058",
+    "SP-059",
+    "SP-063",
+    "SP-064"
+  ],
+  "relatedPatternNames": [
+    "SOA Internal Service Usage Pattern",
+    "Cloud Computing Pattern",
+    "Data Security Pattern",
+    "Industrial Control Systems",
+    "PCI Full Environment",
+    "Secure DevOps Pipeline",
+    "API Security",
+    "Security Monitoring and Response",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Software Supply Chain",
+    "Container Platform",
+    "Managed File Transfer",
+    "Cloud Data Platform"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-005": "SP-005 covers calls and messages between services, the queue that belongs to one application, and how a sender signs a message. This pattern covers an event platform that many teams share: who may read a topic, how long events stay, connectors, quotas and deletion.",
+    "SP-011": "SP-011 lays out the cloud accounts and private networks. This pattern puts the brokers in them, with no public address.",
+    "SP-013": "SP-013 sets the classes, the retention and the deletion dates for data of every kind. This pattern applies them to events, which many readers copy and which are hard to delete one by one.",
+    "SP-023": "SP-023 takes readings out of a plant one way, through a broker in its DMZ. This pattern starts where they reach the shared platform, and sends nothing back.",
+    "SP-026": "SP-026 keeps card numbers in a vault. This pattern carries the tokens.",
+    "SP-028": "SP-028 runs the pipeline and its reviews. This pattern says what goes through it: topics, readers, access rules, quotas and connector settings.",
+    "SP-030": "SP-030 answers requests from outside through a gateway, webhooks included. This pattern keeps the event platform behind that gateway, and gives a partner a mirrored topic.",
+    "SP-031": "SP-031 runs the monitoring and keeps the logs. This pattern says what to record about topics and what counts as unusual.",
+    "SP-036": "SP-036 runs the response to an incident. This pattern gives it the way to block one identity, and the record of what that identity read and wrote.",
+    "SP-037": "SP-037 controls administrators and emergency access. This pattern leaves nobody with a standing superuser account on the brokers.",
+    "SP-038": "SP-038 sets the fix times. This pattern lists what needs the fixes: brokers, connectors, registries and client libraries.",
+    "SP-042": "SP-042 assesses the provider and the partners, and agrees the contracts. This pattern limits the topics that reach them.",
+    "SP-056": "SP-056 keeps a locked copy that an attacker can't delete. This pattern says what goes there: the configuration, and topics that are the only record.",
+    "SP-057": "SP-057 gives each workload its identity and keeps the stored passwords. This pattern ties that identity to topics, groups and quotas.",
+    "SP-058": "SP-058 approves packages from outside. This pattern installs connector plug-ins from that list alone.",
+    "SP-059": "SP-059 isolates workloads on a Kubernetes cluster, brokers and connectors among them. This pattern says which of them may reach each other.",
+    "SP-063": "SP-063 delivers files on a schedule. This pattern carries single events as they happen.",
+    "SP-064": "SP-064 protects the tables that many teams query. This pattern ends where a connector loads the stream into its landing area, and sends long-term history there."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-16",
+      "name": "Security and Privacy Attributes",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-20",
+      "name": "Use of External Systems",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-21",
+      "name": "Information Sharing",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-11",
+      "name": "User-installed Software",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-12",
+      "name": "Information Location",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-02",
+      "name": "Security Categorization",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-18",
+      "name": "Personally Identifiable Information Quality Operations",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 8,
+    "AU": 6,
+    "CA": 1,
+    "CM": 5,
+    "CP": 1,
+    "IA": 3,
+    "IR": 1,
+    "RA": 2,
+    "SA": 1,
+    "SC": 6,
+    "SI": 7
+  },
+  "threats": [
+    {
+      "id": "T-ESP-001",
+      "name": "A stranger reads an open cluster",
+      "description": "A new cluster starts with its default settings: no sign-in, no encryption and no access rules. An attacker scans the internet, finds the broker's port and reads every topic. Here the broker has no public address, refuses a client without an identity and denies a topic that has no rule. A daily check finds a setting that was changed back.",
+      "mitigatedBy": [
+        "CM-06",
+        "SC-07",
+        "IA-09",
+        "AC-03",
+        "CM-07",
+        "SC-08",
+        "CA-07",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-07"
+          ]
+        },
+        {
+          "controls": [
+            "IA-09"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "A trial cluster that someone starts outside this platform has none of these settings. SP-046 looks for it from the outside.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-002",
+      "name": "A forged token opens the cluster",
+      "description": "The broker takes tokens, and one setting that turns on the signature check is missing. An attacker on any machine that can reach the broker writes a token that names an administrator. The broker checks the signature, the issuer and the audience of each token. A test with a forged token runs after every upgrade, and a daily check compares the settings with the code.",
+      "mitigatedBy": [
+        "IA-09",
+        "CM-06",
+        "CA-07",
+        "SI-02",
+        "SC-07",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-09"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "Another flaw in the check could open the same way in, until the fix is installed.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1606"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-003",
+      "name": "A shared password reads every topic",
+      "description": "Ten applications share one account with a wildcard rule, and its password is in a code repository. An attacker finds the password and reads every topic back to the oldest event, from a machine of their own. Here each application has a short-lived credential of its own, a list of topics and a private route to the broker.",
+      "mitigatedBy": [
+        "IA-05",
+        "IA-09",
+        "AC-06",
+        "SC-07",
+        "AU-06",
+        "SI-04",
+        "IR-04",
+        "AC-02"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-05"
+          ]
+        },
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker who takes over an application's own machine can read that application's topics from there until you block it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-004",
+      "name": "A team reads data that its owner never approved",
+      "description": "A new application needs one field of the customer topic, and gets the whole topic through a rule with a wildcard. The producer's team never hears of it. The owner approves each reader by name, a second person reviews the rule, and new topics are closed until a reader is listed.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "AC-05",
+        "RA-02",
+        "AC-16",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An approved reader still gets every field and every old event. Splitting topics takes work, and owners put it off."
+    },
+    {
+      "id": "T-ESP-005",
+      "name": "The connector interface gives up database passwords",
+      "description": "An attacker inside the network finds the connectors' administration interface, which asks for no sign-in in its default state. They read the settings of every connector, or start one that copies a database to them. Only the pipeline can reach the interface, each team has a separate worker group, and the plug-ins come from an approved list.",
+      "mitigatedBy": [
+        "SC-07",
+        "SC-39",
+        "CM-07",
+        "CM-11",
+        "AC-06",
+        "IA-05",
+        "SI-02",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "An attacker who first takes over a connector's own machine gets the passwords that this one connector uses.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-006",
+      "name": "A database copy publishes a private column",
+      "description": "A developer adds a column with a national ID number to a table. The connector copies whole tables, so the column reaches every reader of the topic within seconds. Here the connector copies listed columns, and its database account can't read other tables. The owner approves a new field first.",
+      "mitigatedBy": [
+        "AC-06",
+        "AC-16",
+        "CM-12",
+        "CM-03",
+        "SC-28"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Free text in an approved column can hold anything a person types, and an owner can approve a field too quickly."
+    },
+    {
+      "id": "T-ESP-007",
+      "name": "A forged event triggers a payment",
+      "description": "An attacker takes over a small application and writes an event that approves a refund, in the name of the order service. The payment service would act on it. The broker lets only the order service write to that topic, and the payment service checks the order service's signature on each event.",
+      "mitigatedBy": [
+        "SI-07",
+        "AC-03",
+        "AC-06",
+        "IA-09",
+        "SI-10",
+        "AU-03"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SI-07"
+          ]
+        },
+        {
+          "controls": [
+            "AC-03"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "If the attacker takes over the order service itself, its events pass both checks. Confirm the largest actions with the source.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-008",
+      "name": "An event is handled twice or out of order",
+      "description": "A network fault makes the producer send an event again, or a restarted consumer reads the last ones a second time. The customer is charged twice, or an old address replaces a new one. The consumer saves each event's ID with its result, drops a repeat and holds an event whose sequence number is too high.",
+      "mitigatedBy": [
+        "SI-10",
+        "SI-17",
+        "SI-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An outside system that takes no event ID, such as an email service, can still act twice."
+    },
+    {
+      "id": "T-ESP-009",
+      "name": "One malformed event stops a consumer",
+      "description": "An event that the consumer can't read arrives at the front of its partition. The consumer fails, restarts and meets the same event again, while the rest waits behind it. The broker or a gateway refuses most of these events. After three tries the consumer moves the event to a restricted topic and alerts the owner.",
+      "mitigatedBy": [
+        "SI-10",
+        "SI-17",
+        "SI-02",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An event that crashes the process before any check needs a person to skip it. Kafka fixed one such flaw in October 2026.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.004"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-010",
+      "name": "One team's load stops the other teams",
+      "description": "An application reads a year of events at full speed, or a faulty loop writes millions. The brokers run out of network or memory, and orders stop for everyone. Each identity has a quota for bytes, requests and connections, and an identity without one gets a low default.",
+      "mitigatedBy": [
+        "SC-05",
+        "SI-04",
+        "CM-03"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-05"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-011",
+      "name": "A flaw in the platform is attacked before the fix",
+      "description": "An attacker uses a new flaw in a broker, a connector or a client library. Several of Kafka's flaws of October 2026 worked before any access rule was checked, and one could exhaust a broker's memory before sign-in. The private network keeps strangers away, a parts list shows which versions run, and updates go out one broker at a time.",
+      "mitigatedBy": [
+        "SI-02",
+        "RA-05",
+        "SC-07",
+        "SC-39",
+        "SI-04",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An application inside the network can reach the brokers, so a flaw stays usable from there until the update is in.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-012",
+      "name": "A deleted person stays readable in the stream",
+      "description": "You delete a customer from the database and tell them so. The events of the past year still carry the name and address, in the topic, the mirror and the archive. Destroying the person's key makes the encrypted fields unreadable in all of them, and the events expire on schedule.",
+      "mitigatedBy": [
+        "SI-18",
+        "SC-12",
+        "SI-12",
+        "CM-12",
+        "SC-28"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Events written before the encryption began stay in clear until they expire, and a consumer may have saved a decrypted copy."
+    },
+    {
+      "id": "T-ESP-013",
+      "name": "An old password is found by replay",
+      "description": "Months ago an application wrote a password or a token into an event by mistake. A new reader, or an attacker with its identity, starts from the oldest event and finds it. Short retention limits how far back anyone can read, a scan looks for such values, and the owner changes the password at its source.",
+      "mitigatedBy": [
+        "SI-12",
+        "AC-03",
+        "SI-10",
+        "IA-05",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A scan misses a password that has no known form, and it works until someone changes it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-014",
+      "name": "An administrator reads personal data on the brokers",
+      "description": "Someone with administrator rights on the brokers, or an attacker with that account, opens the stored files and looks for people's details. No access rule for topics applies there. The personal fields are encrypted before they reach the broker, and the key service has other administrators.",
+      "mitigatedBy": [
+        "SC-28",
+        "SC-12",
+        "AC-05",
+        "AU-09",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-12",
+            "SC-28"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "The administrator still sees the topic names, the event keys, the times and every field left in clear.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-015",
+      "name": "An attacker deletes topics or cuts their retention",
+      "description": "An attacker with one administrator's account deletes topics, or sets their retention to a minute. A mirror may repeat the change. Here a change goes through reviewed code with a second approver, and nobody holds standing rights to make one directly. A locked copy of the configuration and the vital topics brings them back.",
+      "mitigatedBy": [
+        "AC-05",
+        "CM-03",
+        "IA-02",
+        "CP-09",
+        "AU-06",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Emergency access lets one person act without the second approver, and the cloud account underneath can delete the whole platform. You then lose what arrived after the last copy.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        }
+      ]
+    },
+    {
+      "id": "T-ESP-016",
+      "name": "A mirror or a partner keeps data without your rules",
+      "description": "A mirror is set to copy every topic, so new ones go to another region or a partner unnoticed. There the access rules, the retention and the log may differ. The link has a list of topics and an identity that can read nothing else, and someone checks the rules at the other end.",
+      "mitigatedBy": [
+        "AC-04",
+        "AC-20",
+        "AC-21",
+        "SA-09",
+        "CM-12",
+        "SI-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A partner keeps what it has already received, and you depend on the contract for its deletion."
+    },
+    {
+      "id": "T-ESP-017",
+      "name": "Nobody can say who read a topic",
+      "description": "After a theft, the brokers' log shows refusals only, or one shared account, or nothing older than a week. You then have to treat every event as taken. The log names each reader and its group. It goes to a separate account where the platform's administrators can't change it, and its owner tests it.",
+      "mitigatedBy": [
+        "AU-12",
+        "AU-02",
+        "AU-03",
+        "AU-09",
+        "AU-11",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some managed services keep no record of reading. There you can say who was allowed to read, and no more.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685.002"
+        }
+      ]
+    }
+  ]
+}

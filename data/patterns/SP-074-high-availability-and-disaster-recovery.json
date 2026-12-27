@@ -8,7 +8,7 @@
   "description": "Keeps a service running when a server, a data centre, a cloud region or a shared service fails, when a release goes wrong, or when demand rises. A standby site has the same patches, rules, keys and sign-in as the live one. A lease lets one site write at a time, two people order a move between regions, and each security check has a decided behaviour for the day it fails. It also covers the copy of the data, the shared parts that can stop both sites, load that is refused in a set order, and rehearsals in working hours. Maps 46 NIST 800-53 controls to the steps where they act. Use it to design a standby, or to check the one you have.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-074",
   "metadata": {
-    "version": "0.1",
+    "version": "0.2",
     "release": "26.12",
     "classification": "Incident Response & Resilience",
     "status": "draft",
@@ -19,7 +19,7 @@
       "Vitruvius"
     ],
     "reviewers": [],
-    "provenance": "Drafted in December 2026, when a founder asked for patterns on high availability and on service monitoring: SP-034 covered recovery after an attack, and no pattern covered everyday failure. Built from NIST SP 800-53 and SP 800-34, the NCSC's design and cloud principles, a CISA and FBI advisory, DORA and the NIS2 rules for digital providers, AWS's guidance on fault isolation, failover and keys, and the published reports on outages at AWS, Google Cloud, Azure, Cloudflare, GitHub and GitLab."
+    "provenance": "Drafted in December 2026, when a founder asked for patterns on high availability and on service monitoring: SP-034 covered recovery after an attack, and no pattern covered everyday failure. Built from NIST SP 800-53 and SP 800-34, the NCSC's design and cloud principles, a CISA and FBI advisory, DORA and the NIS2 rules for digital providers, AWS's guidance on fault isolation, failover and keys, and the published reports on outages at AWS, Google Cloud, Azure, Cloudflare, GitHub and GitLab. Global load balancing, the place of each shared service and split brain are named as such since Spinoza's review on 27 December 2026."
   },
   "diagram": {
     "svg": "/images/drawn/sp-074-high-availability-and-disaster-recovery.svg"
@@ -54,7 +54,7 @@
       {
         "id": "shared",
         "name": "Shared services",
-        "trust": "Stay up when either site fails",
+        "trust": "A copy at each site, or a third place",
         "icon": "osa_server_distribution"
       }
     ],
@@ -167,12 +167,12 @@
       },
       {
         "id": "director",
-        "name": "Traffic director",
+        "name": "Global load balancer",
         "zone": "traffic",
         "kind": "network",
         "type": "own",
         "icon": "osa_load_balancer",
-        "description": "Sends customers to the site that the failover control names, by DNS or a global load balancer, and refuses the least important load when there is too much."
+        "description": "Sends customers to the site that the failover control names, by an address that both sites share or by DNS, and refuses the least important load when there is too much."
       },
       {
         "id": "failover",
@@ -181,7 +181,7 @@
         "kind": "service",
         "type": "own",
         "icon": "osa_switch",
-        "description": "Holds the command that moves the service, its safety rules, and the lease that lets one site write. Runs in three places, so that two remain when one fails."
+        "description": "Holds the command that moves the service, its safety rules, and the lease that lets one site write. Runs at both sites and at a witness, so that two of three remain when one fails."
       },
       {
         "id": "live-app",
@@ -235,7 +235,7 @@
         "kind": "service",
         "type": "build-pipeline",
         "icon": "osa_pipeline",
-        "description": "Builds both sites and releases each change to one of them at a time."
+        "description": "Builds both sites and releases each change to one of them at a time. Runs away from both."
       },
       {
         "id": "keys",
@@ -244,7 +244,7 @@
         "kind": "service",
         "type": "key-management-service",
         "icon": "osa_key",
-        "description": "Holds the keys, the certificates and the sign-in settings, with a working copy at each site."
+        "description": "Holds the keys, the certificates and the sign-in settings. Each site has a working copy of its own."
       },
       {
         "id": "vault",
@@ -253,7 +253,7 @@
         "kind": "data-asset",
         "type": "backup-store",
         "icon": "osa_safe",
-        "description": "Copies from several points in time, in another account with other administrators."
+        "description": "Copies from several points in time, in a third place, in another account with other administrators."
       },
       {
         "id": "logs",
@@ -495,7 +495,7 @@
         "from": "failover",
         "to": "live-data",
         "does": "Stop writes at the old site",
-        "note": "Old lease ends before a new one starts; a lower lease number is refused",
+        "note": "Quorum of 2 of 3; old lease ends before a new one; lower lease number refused",
         "icon": "osa_padlock",
         "controls": [
           "SC-24",
@@ -512,7 +512,7 @@
         "from": "director",
         "to": "standby-app",
         "does": "Move traffic to the standby",
-        "note": "Lease, then sign-in and keys, then traffic in steps; capacity already running",
+        "note": "Lease, sign-in, keys, then traffic in steps by global load balancer or DNS",
         "icon": "osa_load_balancer",
         "controls": [
           "CP-10",
@@ -580,25 +580,25 @@
   },
   "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps find what both sites share, decide how each control fails, and build the standby. Then the data is copied, releases go to one site at a time, and the standby is checked. The move comes next: a report from outside, an order by two people, a stop to writes at the old site, and the traffic. The return and the rehearsal come last. Solid badges are critical controls. Click a badge to read the control.",
   "content": {
-    "description": "Servers stop, data centres lose power, certificates expire and new releases have faults. A service keeps running when a second site can take over. In this pattern a site is any place that can fail without the other: a cloud zone, a data centre or a region. One site is live, and the other is the standby.\n\nThe standby needs the same security as the live site. Attackers can reach it on any day, and customers depend on it on the day of a move. So it has the same patches, rules, keys and sign-in. The command that moves a service can also stop it, so it's protected like any other privileged action. Each security check also needs a decision made in advance: when the check itself fails, does work stop or go on?\n\nThe data is copied to the standby all the time. The copy is encrypted, and both ends prove who they are. Keep backups as well, because a deletion reaches the standby within seconds. A lease decides which site may write. One site holds it at a time, and a site that loses it stops writing, so only one site takes orders at any moment. In October 2018 [GitHub's tools](https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/) moved its databases to the other coast during a break of 43 seconds between two sites. Each side then held writes that the other lacked, and service was degraded for 24 hours.\n\nThe design also looks for what both sites share: DNS, sign-in, keys, certificates and the release pipeline. A fault in one of these can stop both. After a move no spare is left, and callers who failed try again, so the service refuses the least important requests first. The team rehearses the move and the return in working hours, when everyone who can help is there.\n\nThis pattern covers everyday failure, when the systems can still be trusted. After a destructive attack the standby may be as damaged as the live site, and SP-034 covers that recovery. SP-056 keeps the backups, SP-061 stops hostile floods at the edge, and SP-057 looks after certificates and secrets.\n\nThe intervals and percentages here are OSA's recommendations, unless the text names a source.",
+    "description": "Servers stop, data centres lose power, certificates expire and new releases have faults. A service keeps running when a second site can take over. In this pattern a site is any place that can fail without the other: a cloud zone, a data centre or a region. One site is live, and the other is the standby.\n\nThe standby needs the same security as the live site. Attackers can reach it on any day, and customers depend on it on the day of a move. So it has the same patches, rules, keys and sign-in. The command that moves a service can also stop it, so it's protected like any other privileged action. Each security check also needs a decision made in advance: when the check itself fails, does work stop or go on?\n\nThe data is copied to the standby all the time. The copy is encrypted, and both ends prove who they are. Keep backups as well, because a deletion reaches the standby within seconds. A lease decides which site may write. One site holds it at a time, and a site that loses it stops writing, so only one site takes orders at any moment. In October 2018 [GitHub's tools](https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/) moved its databases to the other coast during a break of 43 seconds between two sites. Each side then held writes that the other lacked, which is known as split brain, and service was degraded for 24 hours.\n\nThe design also looks for what both sites share: DNS, sign-in, keys, certificates and the release pipeline. A fault in one of these can stop both. After a move no spare is left, and callers who failed try again, so the service refuses the least important requests first. The team rehearses the move and the return in working hours, when everyone who can help is there.\n\nThis pattern covers everyday failure, when the systems can still be trusted. After a destructive attack the standby may be as damaged as the live site, and SP-034 covers that recovery. SP-056 keeps the backups, SP-061 stops hostile floods at the edge, and SP-057 looks after certificates and secrets.\n\nThe intervals and percentages here are OSA's recommendations, unless the text names a source.",
     "keyControlAreas": [
-      "Choose the redundancy each service needs (CP-02, RA-09, SI-13): SP-078 sets how soon a service has to be back (its RTO) and how much work it can lose (its RPO). Spare servers in one zone cover a broken server. A second zone covers the loss of a building, and a second region the loss of a city. A flood or a power cut can reach far, so [Germany's BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/RZ-Sicherheit/Standort-Kriterien_Rechenzentren.pdf?__blob=publicationFile&v=5) recommends about 200 km between such sites, and never under 100. Replace disks and batteries before they usually fail.",
-      "Report the shared dependencies (CM-08, SA-08, SA-09, CP-08, PE-11): List everything that both sites use. In November 2023 [one of Cloudflare's three main data centres lost power](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/). Some services built to survive that still failed, because they needed two systems that ran only there. In the cloud, [the part of AWS that changes roles and policies](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html) runs in one region. Move each shared part, add a second one, or have the owner accept the risk in writing. Give each site its own power and network route, and test its batteries and generators under load (SP-076).",
+      "Choose the redundancy each service needs (CP-02, RA-09, SI-13): SP-078 sets how soon a service has to be back (its RTO) and how much work it can lose (its RPO). A second zone covers the loss of a building, and a second region the loss of a city. [Germany's BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/RZ-Sicherheit/Standort-Kriterien_Rechenzentren.pdf?__blob=publicationFile&v=5) recommends about 200 km between such sites, and never under 100. Replace disks and batteries before they usually fail.",
+      "Report the shared dependencies (CM-08, SA-08, SA-09, CP-08, PE-11): List everything that both sites use. In November 2023 [one of Cloudflare's three main data centres lost power](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/). Some services built to survive that still failed, because they needed two systems that ran only there. [The part of AWS that changes roles and policies](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html) runs in one region. Move each shared part, add a second one, or have the owner accept the risk in writing. Sign-in, keys, DNS and time need a working copy at each site. The release pipeline, backups, logs and outside checks belong in a third place, away from both. Give each site its own power and network route, and test its batteries and generators under load (SP-076).",
       "Decide how each control fails (SI-17, SC-24, AU-05): List each security check, and what happens when it can't answer. In 2021 [attackers at an NGO](https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-074a) made its MFA service unreachable, and the default setting then let accounts sign in without it. Sign-in, MFA, access rules and firewalls should refuse. A quota check can let requests through, as [Google decided](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW). Logging should hold its records on the server and raise an alert while work goes on. Where a refusal could hurt someone, safety decides (SP-023). Set each behaviour yourself, and test it after each update.",
       "Build the standby from code (CP-07, CM-02, CM-06, SI-02): Build both sites from the same code: images, firewall rules, roles and log settings. Attackers can reach a standby that has no customers, so a fix goes to both sites within the times of SP-038.",
       "Give each site sign-in and keys (SC-12, SC-13, SC-17, IA-05, IA-09): The standby has to check a sign-in and open its data without help from the live site. Copy the keys that the data needs. [AWS copies a key to a second region only when you ask](https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html), and you set its rules there separately. Keep the public keys that check sign-in tokens at each site (SP-032). Give the sites separate certificates, renewed on different days, so a missed renewal stops one site.",
       "Copy data to the standby (SC-36, SC-08): Between zones, the database can wait until both sites hold a write. Beyond about 100 km of cable that gets slow, so the copy runs a little behind. That lag is the work you can lose. Raise an alert when it passes half the RPO. Both ends show a certificate and the link is encrypted, on a private line too. The account that copies can read changes and do nothing else. Queues and event streams need a copy too (SP-065).",
-      "Keep earlier copies in a vault (CP-09, CP-06): A mistake reaches the standby with everything else. In January 2017 [a GitLab engineer deleted the live database's files](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/) while repairing the copy to the standby. The daily backups had been failing unnoticed. Keep copies from several points in time, in another account (SP-056). After a move, the standby sends them.",
+      "Keep earlier copies in a vault (CP-09, CP-06): A mistake reaches the standby with everything else. In January 2017 [a GitLab engineer deleted the live database's files](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/) while repairing the copy to the standby. Keep copies from several points in time, in another account (SP-056). After a move, the standby sends them.",
       "Release to one site at a time (CM-03, CM-04, SC-29): Sites with the same code have the same faults. Release to one zone, watch it, then go on. Treat settings, policies, certificates and DNS records the same way, and urgent fixes too, with shorter waits. In June 2025 [a policy with blank fields](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW) reached every Google Cloud region within seconds and stopped many API requests. A change to the database's structure reaches the standby with the data, so it has to suit both the old release and the new one. For the few services that can't stop, use a second make of the most critical part.",
-      "Check the standby every day (CA-07, SI-06, SC-45): Sign in at the standby from outside, read a test record and try to save one, which the standby must refuse. Compare its patches, rules, accounts, certificates, licences and provider limits with the live site, and raise an alert on a difference. Try something the rules forbid, and look for the record in the log archive. Compare the clocks too, because tokens and certificates depend on them.",
-      "Refuse load in a set order (SC-05, SC-06): Refused requests come back as retries and add to the load. In February 2026 [an Azure identity service](https://azure.status.microsoft/en-us/status/history/?trackingId=FNJ8-VQZ) filled up in one region. Its retries went to a second region and filled that too, and more servers didn't help until traffic was cut. So cap what one site may send to another. Agree with the owners what stays, such as sign-in and payment, and what goes first, such as reports. Security checks and logging stay on. [Amazon's engineers](https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload) advise refusing early, while it costs little work. Give each customer and internal team a quota. Callers wait longer after each failure, for a partly random time.",
+      "Check the standby every day (CA-07, SI-06, SC-45): Sign in at the standby from outside, read a test record and try to save one, which the standby must refuse. Compare its patches, rules, accounts, certificates, licences and provider limits with the live site, and raise an alert on a difference. Compare the clocks too.",
+      "Refuse load in a set order (SC-05, SC-06): Refused requests come back as retries and add to the load. In February 2026 [an Azure identity service](https://azure.status.microsoft/en-us/status/history/?trackingId=FNJ8-VQZ) filled up in one region. Its retries went to a second region and filled that too, and more servers didn't help until traffic was cut. So cap what one site may send to another. Agree with the owners what stays, such as sign-in and payment, and what goes first, such as reports. Security checks and logging stay on. [Amazon's engineers](https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload) advise refusing early, while it costs little work.",
       "Report a failed site (CA-07, SI-17): Judge a site by what a customer would see, from several networks outside both sites (SP-075). In October 2025 [AWS's load balancers](https://aws.amazon.com/message/101925/) took healthy capacity out of service on false results. OSA recommends that automation takes out one zone at a time, and stops when the checks fail everywhere at once.",
       "Order the move with two people (IA-02, AC-02, AC-03, AC-05, AC-06, AU-02): Zones in one region change over by themselves while their copies are in step. A move to another region can lose work, so the on-call engineer orders it, and a second person calls back before approving. The failover control is the only way for a person to stop or move a site, and it refuses an order that would leave none live. The order has to work with the live site and the company sign-in down. [AWS advises](https://docs.aws.amazon.com/r53recovery/latest/dg/route53-arc-best-practices.regional.html) keeping credentials for this in a safe or a vault (SP-037).",
-      "Stop writes at the old site (SC-24, SI-13, AU-02): Use a lease: a right to write that lasts for seconds and has to be renewed. Keep it in three places, such as both sites and a third. A site that can't renew stops writing, so if two places fail, no site writes. It times the lease on its own timer, from the moment it asked, and [checks the time left](https://builder.aws.com/content/3Ev0vH0hfkcUizISUWYTvHibtcp/leader-election-in-distributed-systems) before each write and again before it confirms one. The standby waits until the old lease has ended, then gets one with a higher number. It refuses writes with the lower number, as does any storage both sites share. When the old site still answers, it stops first, and the standby waits for its last writes.",
-      "Move traffic to the standby (CP-10, CP-07, SC-22, SI-13): Have the capacity running before you need it, which [AWS calls static stability](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/static-stability.html). With two sites, each can carry the whole load. With three, each stays below two thirds. The standby database takes the lease first. Make sure that sign-in and keys can take the load, because nothing else starts without them. Customers follow in steps, as the load settles. Run DNS at two providers (SP-061), and let its records live for [60 or 120 seconds](https://docs.aws.amazon.com/r53recovery/latest/dg/route53-arc-best-practices.regional.html). Close connections that stay open to the old site.",
+      "Stop writes at the old site (SC-24, SI-13, AU-02): When the sites lose sight of each other and both take writes, that's split brain. Prevent it with a lease: a right to write that lasts for seconds and has to be renewed. Keep it in three places: both sites and a third, the witness. Renewing takes two of the three, a quorum. A site that can't renew stops writing. It times the lease on its own timer, from the moment it asked, and [checks the time left](https://builder.aws.com/content/3Ev0vH0hfkcUizISUWYTvHibtcp/leader-election-in-distributed-systems) before each write and again before it confirms one. The standby waits until the old lease has ended, then gets one with a higher number. It refuses writes with the lower number, as does any storage both sites share. When the old site still answers, it stops first, and the standby waits for its last writes.",
+      "Move traffic to the standby (CP-10, CP-07, SC-22, SI-13): Have the capacity running before you need it, which [AWS calls static stability](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/static-stability.html). With two sites, each can carry the whole load. With three, each stays below two thirds. The standby database takes the lease first. Make sure that sign-in and keys can take the load, because nothing else starts without them. Customers follow in steps, as the load settles. A global load balancer moves customers in seconds, behind one address for both sites, but it's one more part that they share. DNS works with any provider, and takes as long as old answers live. Run it at two providers (SP-061), and let its records live for [60 or 120 seconds](https://docs.aws.amazon.com/r53recovery/latest/dg/route53-arc-best-practices.regional.html). Close connections that stay open to the old site.",
       "Look for signs of an attack (SI-04, AU-06, AU-09, IR-04): An outage can be an attack, and the attacker's accounts and changes arrive at the standby with the data. If you already suspect one, ask the incident team before you move. Otherwise move, then look at sign-ins, changes and deletions in the hours before the fault. If you find signs, open an incident (SP-036). If data was destroyed, use SP-034.",
-      "Return in stages (CP-10, CM-02, SC-36): When the old site comes back, it stays out until two people order the return. Do that in working hours, once the cause is known. First save the old database, because it can hold writes that never reached the standby, and let the service owner decide each. Then build the old site again from code, copy the data back and compare totals. OSA recommends 5% of the traffic, then 25%, then all, with a check after each. Until the lease goes back, both sites write to the standby's database.",
-      "Rehearse the move and the return (CP-04, CP-03): [The NCSC warns](https://www.ncsc.gov.uk/collection/cloud/the-cloud-security-principles/principle-2-asset-protection-and-resilience) that a failover that doesn't work can make a service less available. OSA recommends a zone monthly and a region twice a year, with real traffic. Run on the standby for a full working day, then return. Rehearse once a year with the company sign-in switched off. A different engineer leads each time."
+      "Return in stages (CP-10, CM-02, SC-36): When the old site comes back, it stays out until two people order the return. Do that in working hours. First save the old database, because it can hold writes that never reached the standby, and let the service owner decide each. Then build the old site again from code, copy the data back and compare totals. Move the traffic back in stages, with a check after each. Until the lease goes back, both sites write to the standby's database.",
+      "Rehearse the move and the return (CP-04, CP-03): [The NCSC warns](https://www.ncsc.gov.uk/collection/cloud/the-cloud-security-principles/principle-2-asset-protection-and-resilience) that a failover that doesn't work can make a service less available. OSA recommends a zone monthly and a region twice a year, with real traffic. Run on the standby for a full working day, then return. Rehearse once a year with the company sign-in switched off."
     ],
     "assumptions": "You have two places that can fail separately, the data may be kept in both, and a third place can hold the lease. Service owners have set an RTO and an RPO for each service. Both sites are built from code by a pipeline. Checks from outside page the person on call at any hour, and a second person can be reached. You still trust the systems and the data, because the fault wasn't an attack.",
     "typicalChallenges": "Old applications often keep files or sessions on one server, or work with one database only. Dependencies hide in settings, licences and suppliers' services, and nobody finds them until a site is cut off. A standby falls behind when an urgent change goes to the live site alone. Owners don't want a rehearsal in working hours. Someone has to pay for capacity that stands idle. The team that fails over well may never have practised the return. An engineer who is woken at night by a false alarm trusts the next alarm less.",
@@ -1459,7 +1459,7 @@
     },
     {
       "id": "T-HAF-003",
-      "name": "Both sites accept writes at the same time",
+      "name": "Split brain: both sites accept writes",
       "description": "The link between the sites fails, and each side takes the other for dead. Both go on confirming orders, and the two sets of records grow apart. Here a site that can't renew its lease stops, and checks its lease again before it confirms a write. The standby starts after the old lease has ended, and refuses a write with an old lease number.",
       "mitigatedBy": [
         "SC-24",
@@ -1540,7 +1540,7 @@
     {
       "id": "T-HAF-006",
       "name": "A fault in a shared service stops both sites",
-      "description": "Both sites need the same DNS, sign-in, key, licence or lease service, and it fails. The standby is healthy and can't work. Here each shared part is on a list, and has been moved, doubled or accepted by the owner. Each site has its own keys, certificates, power and network route, the lease is kept in three places, and a rehearsal cuts one site off.",
+      "description": "Both sites need the same DNS, sign-in, key, licence or lease service, and it fails. The standby is healthy and can't work. Here each shared part is on a list, and has been moved, doubled or accepted by the owner. Each site has its own sign-in, keys, certificates, power and network route, the lease is kept in three places, and a rehearsal cuts one site off.",
       "mitigatedBy": [
         "CM-08",
         "SA-08",

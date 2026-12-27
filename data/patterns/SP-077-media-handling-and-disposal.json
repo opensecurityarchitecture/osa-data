@@ -8,18 +8,20 @@
   "description": "How to control every physical thing that holds data, from the day you buy it to the day it's destroyed: disks, backup tapes, USB sticks, paper, printers and network devices. Register and encrypt each item, refuse unapproved media, lock up what is stored and count what travels. Erase by NIST SP 800-88 Rev. 2, check a sample, and match the disposal firm's certificate to each serial number. Also covers failed drives, lease returns, legal holds, keys for cloud data and lost items. SP-013 sets the class of the data and how long to keep it, and SP-042 covers the contract with a supplier.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-077",
   "metadata": {
-    "version": "0.1",
+    "version": "1.0",
     "release": "26.12",
     "classification": "Data & Information Protection",
-    "status": "draft",
+    "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-27",
     "dateModified": "2026-12-27",
     "authors": [
       "Vitruvius"
     ],
-    "reviewers": [],
-    "provenance": "Drafted in December 2026 to fill a gap found by a comparison of the patterns with the frameworks OSA maps: 61 frameworks ask for controls on stored media and 52 on media in transport, and hardly any pattern named them. Built from NIST SP 800-88 Rev. 2 with its FAQ, NIST SP 1334, the NCSC's guidance on storage media, the SEC's and OCC's findings on Morgan Stanley, the review of HMRC's lost discs, the ICO, university research on erasing drives and on USB devices, and what two cloud providers publish. IEEE 2883, which NIST points to, is sold, so OSA names it and hasn't used its text. These figures are OSA's own suggestions: ten items each way in the test of the register, two scanning engines, a monthly count of part of the store and a yearly count of all of it, a second person's check of one erased item in 20 and of the whole first batch, the certificate matched within a week, a visit to the plant once a year, a 30-day wait before a cloud key is destroyed, and the class of a lost item known within the hour. NIST asks for a sample check only where a policy does, and the NCSC asks for every unencrypted device to be read back."
+    "reviewers": [
+      "Spinoza"
+    ],
+    "provenance": "Drafted in December 2026 to fill a gap found by a comparison of the patterns with the frameworks OSA maps: 61 frameworks ask for controls on stored media and 52 on media in transport, and hardly any pattern named them. Built from NIST SP 800-88 Rev. 2 with its FAQ, NIST SP 1334, the NCSC's guidance on storage media, the SEC's and OCC's findings on Morgan Stanley, the review of HMRC's lost discs, the ICO, university research on erasing drives and on USB devices, and what two cloud providers publish. IEEE 2883, which NIST points to, is sold, so OSA names it and hasn't used its text. These figures are OSA's own suggestions: ten items each way in the test of the register, two scanning engines, a monthly count of part of the store and a yearly count of all of it, a second person's check of one erased item in 20 and of the whole first batch, the certificate matched within a week, a visit to the plant once a year, a 30-day wait before a cloud key is destroyed, and the class of a lost item known within the hour. NIST asks for a sample check only where a policy does, and the NCSC asks for every unencrypted device to be read back. The advice on an off-site store comes from Spinoza's experience of running one, in review on 27 December 2026: a barcode scan at every handover, a regular match of the store against the register, and retention dates that drive each return. The monthly match and the unannounced recall are OSA's own figures."
   },
   "diagram": {
     "svg": "/images/drawn/sp-077-media-handling-and-disposal.svg"
@@ -190,6 +192,7 @@
           "AU-10",
           "AU-11",
           "CM-08",
+          "CP-06",
           "MP-02",
           "MP-03",
           "MP-04",
@@ -220,12 +223,12 @@
         ]
       },
       {
-        "id": "courier",
-        "name": "Courier",
+        "id": "storage-firm",
+        "name": "Storage Firm",
         "zone": "outside",
         "kind": "actor",
         "role": "supplier",
-        "description": "Carries sealed containers between your sites and signs for each one."
+        "description": "Collects sealed containers, scans each barcode at every handover, keeps the media off site and returns it on the date you set."
       },
       {
         "id": "engineer",
@@ -266,7 +269,7 @@
       ". employee responders approved-media devices .",
       ". scan-station data-owner security-manager platform-engineer .",
       ". locked-store custodian register cloud-storage .",
-      "bench technician courier disposal-firm plant engineer"
+      "bench technician storage-firm disposal-firm plant engineer"
     ],
     "phases": [
       {
@@ -369,31 +372,34 @@
         "id": "send-media",
         "phase": "use",
         "from": "custodian",
-        "to": "courier",
+        "to": "storage-firm",
         "does": "Send media sealed and encrypted",
-        "note": "Numbered seal, tracked courier; key by another route after the count",
+        "note": "Numbered seal; barcode scanned at each handover; return date set; key stays",
         "icon": "osa_media-tape",
         "controls": [
           "MP-05",
           "SC-13",
-          "AU-10"
+          "AU-10",
+          "CP-06"
         ],
         "test": "Open a container that is ready to leave. Expect encrypted media, a list of serials, and no key or password."
       },
       {
         "id": "count-arrival",
         "phase": "use",
-        "from": "courier",
+        "from": "storage-firm",
         "to": "custodian",
-        "does": "Count items on arrival",
-        "note": "Seals and serials checked against the list; a late container is a loss",
+        "does": "Reconcile the off-site store",
+        "note": "Firm's list matched to the register monthly; returns counted; late means lost",
         "icon": "osa_search",
         "controls": [
           "MP-05",
           "PE-16",
-          "AU-10"
+          "AU-10",
+          "CM-08",
+          "CP-06"
         ],
-        "test": "Leave one listed item out of a test shipment. Expect a call the same day naming its serial, and no key released."
+        "test": "Recall ten tapes picked at random from the register. Expect all ten on the agreed day, with seals unbroken and serials that match."
       },
       {
         "id": "supervise-repair",
@@ -539,22 +545,23 @@
   "content": {
     "description": "Data stays on a device after its owner has finished with it. In 2016 a moving company cleared two data centres for Morgan Stanley's wealth management business. [The SEC found](https://www.sec.gov/files/litigation/admin/2022/34-95832.pdf) that it sold about 4,900 devices, some of them disks with unencrypted customer records, and that a buyer wrote to say the data was still there. The moving company had changed its partner for the work without telling Morgan Stanley, and the new one was never asked to erase anything. The firm settled for $35 million in 2022, without admitting or denying the findings. A US bank regulator had already fined two of the group's banks [$60 million](https://www.occ.gov/news-issuances/news-releases/2020/nr-occ-2020-134.html) in 2020.\n\nThis pattern follows each item that can hold data, from purchase to destruction. One person, the media custodian, keeps the register and the locked store. Every item has a serial number, an owner and a place, and it changes hands against a signature. At the end, the disposal firm's certificate is matched to the register, one serial number at a time.\n\nEncryption from the first day carries much of the weight. A lost laptop, a stolen tape or a broken drive then holds nothing a stranger can read, and destroying the key erases a disk you can't reach. It works only if the data was never written in the clear and you know where every copy of the key is.\n\nErase first, and then destroy. A mistake by the disposal firm does far less harm to an item that was erased and checked before it left. A drive that refuses to be erased travels in a sealed cage of its own, and someone watches its destruction. [NIST SP 800-88 Rev. 2](https://csrc.nist.gov/pubs/sp/800/88/r2/final) replaced the 2014 edition in September 2025. It describes three methods, clear, purge and destroy, and asks for a programme with named people, records and checks.\n\nPaper, printers and network devices follow the same route. So does data in the cloud, with one difference: the provider destroys the disks, and you destroy the key.\n\nOther patterns meet this one at the edges. SP-013 gives each kind of data its class, its retention date and its legal holds. SP-001 and SP-024 manage laptops and phones in use, SP-056 keeps the backup copies, and SP-036 takes over when a lost item becomes an incident.",
     "keyControlAreas": [
-      "Register and mark each item (CM-08, MP-03, CM-12): Record every item that can hold data on the day it arrives: serial number, owner, place, class of data and whether it's encrypted. Include routers, machine controllers and copiers: the NCSC reports [gigabytes of documents](https://www.ncsc.gov.uk/guidance/secure-sanitisation-storage-media) found on old ones. List the drives inside a server one by one, by the number each drive reports. In one Morgan Stanley project the drives [bore several serial numbers](https://www.sec.gov/files/litigation/admin/2022/34-95832.pdf), and the firm and its supplier had noted different ones. Label each item with a barcode and a handling mark, without naming the data.",
+      "Register and mark each item (CM-08, MP-03, CM-12): Record every item that can hold data on the day it arrives: serial number, owner, place, class of data and whether it's encrypted. Include routers, machine controllers and copiers: the NCSC reports [gigabytes of documents](https://www.ncsc.gov.uk/guidance/secure-sanitisation-storage-media) found on old ones. List the drives inside a server one by one, by the number each drive reports. Label each item with a barcode and a handling mark, without naming the data.",
       "Encrypt before first use (SC-28, SC-12, SC-13): Encrypt disks, sticks and tapes before any data is written. The SEC found that Morgan Stanley's branch servers could encrypt, but the setting stayed off until 2018, and a fault then left [older data unencrypted](https://www.sec.gov/files/litigation/admin/2022/34-95832.pdf). Destroying the key can erase an item later, if no sensitive data was ever stored in the clear, the encryption has at least 128 bits of strength, and [every copy of the key goes too](https://csrc.nist.gov/pubs/sp/800/88/r2/final). So record each copy, recovery keys included. Give tapes that expire together their own key, to destroy on that date.",
-      "Refuse unapproved media (MP-07, SC-41, IA-03, PL-04, MP-01): Write one media rule and have each user accept it. Block storage on USB and card ports, and allow the encrypted sticks you issue by serial number. Disable unused ports. A device can [copy every detail that a USB allowlist checks](https://arxiv.org/abs/2409.12850), so set computers to write only to encrypted volumes that they recognise. In January 2024 the ICO acted against the Crown Prosecution Service over [a lost, unencrypted USB stick](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/security/encryption/encryption-scenarios/). Offer SP-019's file exchange first, so few people need a stick.",
+      "Refuse unapproved media (MP-07, SC-41, IA-03, PL-04, MP-01): Write one media rule and have each user accept it. Block storage on USB and card ports, and allow the encrypted sticks you issue by serial number. A device can [copy every detail that a USB allowlist checks](https://arxiv.org/abs/2409.12850), so set computers to write only to encrypted volumes that they recognise. In January 2024 the ICO acted against the Crown Prosecution Service over [a lost, unencrypted USB stick](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/security/encryption/encryption-scenarios/). Offer SP-019's file exchange first, so few people need a stick.",
       "Scan incoming media (SI-03, MP-07): Treat every stick or disc from outside [as untrusted](https://csrc.nist.gov/pubs/sp/1334/final). Hand in any stick you find, and never plug it in. Put a scan station where media arrives, off the network and updated each day. It scans with two engines, and copies only expected file types to a clean stick of your own. SP-023 sets the stricter rules for a plant.",
-      "Lock away stored media (MP-04, MP-02, PE-03, PS-04): Keep tapes, spare drives, failed drives and items waiting for erasure in a locked store. Give access to a few named people, and log the door. Each item goes out by serial number, to a person, with a return date. Count part of the store each month, and have someone other than the custodian count all of it once a year. If your tape library lists its tapes by barcode, compare that list with the register daily. When a person leaves, every item in their name comes back.",
-      "Protect paper and printers (PE-05, MP-02, MP-06): Hold each print until its owner shows a badge. Put locked bins beside printers, and empty them into a shredder or a sealed cage. Clear and purge don't work on paper, so [destroy it](https://csrc.nist.gov/pubs/sp/800/88/r2/final). The FTC's rule on consumer reports names [burning, pulverising and shredding](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-F/part-682), so that nobody can piece the pages together. A copier may keep pages on its own disk: encrypt it from the start, and erase or remove it before the lease ends.",
+      "Lock away stored media (MP-04, MP-02, PE-03, PS-04): Keep tapes, spare drives, failed drives and items waiting for erasure in a locked store. Give a few named people access, and log the door. Each item goes out by serial number, to a person, with a return date. Count part of the store each month, and have someone other than the custodian count all of it once a year. Compare your tape library's list with the register daily. When a person leaves, every item in their name comes back.",
+      "Protect paper and printers (PE-05, MP-02, MP-06): Hold each print until its owner shows a badge. Put locked bins beside printers, and empty them into a shredder or a sealed cage. Clear and purge don't work on paper, so [destroy it](https://csrc.nist.gov/pubs/sp/800/88/r2/final). A copier may keep pages on its own disk: encrypt it from the start, and erase or remove it before the lease ends.",
       "Ship media sealed and encrypted (MP-05, SC-13, AU-10, PE-16): Send files over a network where you can. Otherwise encrypt the media, and use a numbered seal and a tracked courier. Send the list of serials separately, with the day to expect them. In 2007 HMRC lost two discs with the details of [about 25 million people](https://ico.org.uk/for-the-public/ico-40/loss-of-uk-child-benefit-data/). They were missed within days, but nobody [reported an incident for two more weeks](https://webarchive.nationalarchives.gov.uk/ukgwa/+mp_/http://www.hm-treasury.gov.uk/media/0/1/poynter_review250608.pdf). The receiver checks the seal and counts, and only then gets the key, [by another route](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/security/encryption/encryption-scenarios/). A late or missing item is a loss from that moment.",
+      "Use an off-site store (CP-06, SA-09, MP-04, SI-12): Choose a firm that scans a barcode at every handover, so you can show who held each tape. Match its list to your register each month, and recall a few tapes without warning. Set each tape's return or destruction date by its retention period. The firm acts on that date only once you confirm that no hold applies. After a US bank lost a backup tape in 2008, it learned months later that [135,000 more people](https://portal.ct.gov/DOB/Newsroom/2009/Department-of-Consumer-Protection-and-Department-of-Banking-Announce-Settlement-with-Bank-of-New-Yor) were on it. Record what each tape holds before it leaves.",
       "Supervise repairs and keep failed drives (MA-02, MA-03, MA-05, SA-04): A laboratory may still read a drive that won't start. NIST counts a drive exchanged under warranty as [out of your control](https://csrc.nist.gov/pubs/sp/800/88/r2/final), so write the right to keep failed drives into the contract. Check each engineer against a list, stay with them, and lend them your own laptop. Equipment that leaves for repair leaves without its drives. Check memory dumps and logs before they go to the maker.",
       "Check retention and legal holds (SI-12, RA-02, CM-12): Before anything is erased, the data's owner confirms its class, that the retention date has passed and that no court case or investigation needs it. SP-013 keeps the dates and holds. Where a tape mixes data from several owners, the latest date decides. Mark a held item in the register, and keep its key. You can't cut one person's records out of a write-once tape: let it expire, and repeat the deletion after any restore.",
-      "Choose clear, purge or destroy (MP-06, MP-08): Clear overwrites the space a user can reach, and defeats ordinary recovery tools. Purge defeats a laboratory, and often leaves the device usable. Destroy ends its use. Purge wherever the device can do it, and destroy what fails. A solid-state drive keeps [spare cells that overwriting misses](https://csrc.nist.gov/pubs/sp/800/88/r2/final), so use its own sanitise command or destroy its key. A degausser works only on magnetic media, if it's strong enough. For techniques, Rev. 2 points to [IEEE 2883 and the NSA's rules](https://csrc.nist.gov/files/pubs/sp/800/88/r2/final/docs/sp800-88r2-faq.pdf). Erase and mark an item again before it moves to work of a lower class.",
-      "Check a sample of erased items (MP-06, AC-05, AT-03): No item counts as erased without the tool's saved result. The custodian decides whether that result suits the class of the data. NIST calls this [verification and validation](https://csrc.nist.gov/pubs/sp/800/88/r2/final), and asks for a sample only if your policy does. The NCSC asks you to [read back every device](https://www.ncsc.gov.uk/guidance/secure-sanitisation-storage-media) that has no encryption. OSA suggests a middle way: a trained second person reads random places on all of the first batch of a new model or tool version, then on one item in 20. In 2011 researchers found a drive that [reported success and kept all its data](https://www.usenix.org/legacy/event/fast11/tech/full_papers/Wei.pdf). The sample catches such a fault. It can miss one bad drive, and can't reach spare cells. One failure stops the batch.",
-      "Reuse, sell, return or donate (MP-06, CM-08): Purge suits equipment with a next owner, including a lessor who wants it back. Reset network devices and check that the settings are gone. In 2023 ESET examined 16 second-hand network devices, and [nine still held company data](https://www.eset.com/us/about/newsroom/press-releases/eset-discovers-corporate-secrets-and-data-on-recycled-company-routers-1/). So revoke the device's certificates and change any password it shared. Open the first of each model you retire, and look for storage the register misses. Remove [labels that show who owned it](https://www.ncsc.gov.uk/guidance/secure-sanitisation-storage-media).",
+      "Choose clear, purge or destroy (MP-06, MP-08): Clear overwrites the space a user can reach, and defeats ordinary recovery tools. Purge defeats a laboratory, and often leaves the device usable. Destroy ends its use. Purge wherever the device can do it, and destroy what fails. A solid-state drive keeps [spare cells that overwriting misses](https://csrc.nist.gov/pubs/sp/800/88/r2/final), so use its own sanitise command or destroy its key. A degausser works only on magnetic media. For techniques, Rev. 2 points to [IEEE 2883 and the NSA's rules](https://csrc.nist.gov/files/pubs/sp/800/88/r2/final/docs/sp800-88r2-faq.pdf). Erase and mark an item again before it moves to work of a lower class.",
+      "Check a sample of erased items (MP-06, AC-05, AT-03): No item counts as erased without the tool's saved result. NIST calls this [verification and validation](https://csrc.nist.gov/pubs/sp/800/88/r2/final), and asks for a sample only if your policy does. The NCSC asks you to [read back every device](https://www.ncsc.gov.uk/guidance/secure-sanitisation-storage-media) that has no encryption. OSA suggests a middle way: a trained second person reads random places on all of the first batch of a new model or tool version, then on one item in 20. In 2011 researchers found a drive that [reported success and kept all its data](https://www.usenix.org/legacy/event/fast11/tech/full_papers/Wei.pdf). The sample catches such a fault, but can miss one bad drive. One failure stops the batch.",
+      "Reuse, sell, return or donate (MP-06, CM-08): Purge suits equipment with a next owner, including a lessor who wants it back. Reset network devices and check that the settings are gone. In 2023 ESET examined 16 second-hand network devices, and [nine still held company data](https://www.eset.com/us/about/newsroom/press-releases/eset-discovers-corporate-secrets-and-data-on-recycled-company-routers-1/). So revoke the device's certificates and change any password it shared. Open the first of each model, and look for storage the register misses. Remove [labels that show who owned it](https://www.ncsc.gov.uk/guidance/secure-sanitisation-storage-media).",
       "Control the disposal firm (SR-12, SR-06, SA-09, PE-16): Visit the plant before you sign and once a year. The FTC's rule describes [other checks to make](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-F/part-682). Name the plant in the contract, and forbid any other firm without your written consent. At collection, check the driver's name, count the items, seal the cage and sign. SP-042 covers the contract.",
-      "Destroy and match certificates (SR-12, AU-10, AU-11, CM-08): Shredding is a second safeguard for a drive that's already erased. The NCSC asks for it where data may remain or is personal, to [particles of 6 mm or less](https://www.ncsc.gov.uk/guidance/secure-sanitisation-storage-media). Have drives that couldn't be erased, and those of your top class, melted or burned: NIST advises [against shredding](https://csrc.nist.gov/pubs/sp/800/88/r2/final) above the lowest class. The certificate has one line for each serial number, with method, date, plant and names. Read it, and match it to the register within a week. A serial with no line is a lost item. Keep certificates for as long as someone could bring a claim.",
-      "Erase data in the cloud (SC-12, SA-09, MP-06, AC-05, IA-02, SC-08): The provider owns the disks, and deletion can take months: Google allows [about 180 days](https://docs.cloud.google.com/docs/security/deletion). So encrypt with a key you control from the first write: data under the provider's own key waits for the provider. Before you destroy a key, check for legal holds and backups that need it, and detach the volumes, as one in use [keeps working](https://docs.aws.amazon.com/kms/latest/developerguide/unusable-kms-keys.html). Then destroy every version and copy. For virtual storage there [may be no other purge](https://csrc.nist.gov/pubs/sp/800/88/r2/final). Two people approve, signed in with MFA. A 30-day wait, with an alert on any use of the key, leaves time to stop a mistake.",
-      "Report a lost item at once (IR-06, IR-04): Publish one number that someone answers at any hour, without blame. The register tells security operations what was on the item and whether it was encrypted. In the EU you have [72 hours](https://publications.europa.eu/resource/celex/32016R0679) to tell the authority of a breach of personal data, unless it's unlikely to put people at risk. Encryption can spare you from writing to each person. Treat a gap in a count the same way. SP-036 leads from there."
+      "Destroy and match certificates (SR-12, AU-10, AU-11, CM-08): Shredding is a second safeguard for a drive that's already erased. The NCSC asks for it where data may remain or is personal, to [particles of 6 mm or less](https://www.ncsc.gov.uk/guidance/secure-sanitisation-storage-media). Have drives that couldn't be erased, and those of your top class, melted or burned: NIST advises [against shredding](https://csrc.nist.gov/pubs/sp/800/88/r2/final) above the lowest class. The certificate has one line for each serial number, with method, date, plant and names. Match it to the register within a week. A serial with no line is a lost item. Keep certificates for as long as someone could bring a claim.",
+      "Erase data in the cloud (SC-12, SA-09, MP-06, AC-05, IA-02, SC-08): The provider owns the disks, and deletion can take months: Google allows [about 180 days](https://docs.cloud.google.com/docs/security/deletion). So encrypt with a key you control from the first write: data under the provider's own key waits for the provider. Before you destroy a key, check for legal holds and backups that need it, and detach the volumes, as one in use [keeps working](https://docs.aws.amazon.com/kms/latest/developerguide/unusable-kms-keys.html). Then destroy every version and copy. Two people approve, signed in with MFA. A 30-day wait, with an alert on any use of the key, leaves time to stop a mistake.",
+      "Report a lost item at once (IR-06, IR-04): Publish one number that someone answers at any hour, without blame. The register tells security operations what was on the item and whether it was encrypted. In the EU you have [72 hours](https://publications.europa.eu/resource/celex/32016R0679) to tell the authority of a breach of personal data, unless it's unlikely to put people at risk. Encryption can spare you from writing to each person. SP-036 leads from there."
     ],
     "assumptions": "You have a list of your equipment, even if parts of it are out of date. Each kind of data has a class, an owner and a retention period, which SP-013 sets. You can encrypt laptops, servers, tapes and sticks, and somebody manages the keys. One person has time to act as custodian, with a deputy. A lockable room is available. Equipment gets lost, suppliers make mistakes, and a disposal firm may pass work to others without telling you.",
     "typicalChallenges": "The register misses what nobody thinks of as a computer: the copier, the old firewall, the disk in a laboratory instrument. A cupboard fills with failed drives because nobody dares to throw them out. An office move or a closed branch brings hundreds of items in one week, and the checks are skipped. The people who hire the removal firm have never read the media rule. Old servers hold data that was written before encryption was turned on. The disposal firm's certificate gives a number of boxes in place of serial numbers. Someone finds a tape that no working drive can read. Staff buy their own sticks because the approved one takes a week to arrive. Backup tapes mix data with ten different retention dates, so none of them is ever released.",
@@ -691,6 +698,11 @@
       "title": "Review of information security at HM Revenue and Customs (Poynter review)",
       "url": "https://webarchive.nationalarchives.gov.uk/ukgwa/+mp_/http://www.hm-treasury.gov.uk/media/0/1/poynter_review250608.pdf",
       "note": "June 2008. The official inquiry into the lost discs, with the internal post that was believed to be traceable and the days before anyone reported an incident."
+    },
+    {
+      "title": "Connecticut Department of Banking: Settlement with Bank of New York Mellon",
+      "url": "https://portal.ct.gov/DOB/Newsroom/2009/Department-of-Consumer-Protection-and-Department-of-Banking-Announce-Settlement-with-Bank-of-New-Yor",
+      "note": "February 2009. A backup tape lost in February 2008 affected about 640,994 people in the state. The bank learned of 135,000 of them only during the investigation."
     },
     {
       "title": "NIST SP 1334: Reducing the Cybersecurity Risks of Portable Storage Media in OT Environments",
@@ -857,6 +869,18 @@
       "family": "CM",
       "emphasis": "important",
       "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-06",
+      "name": "Alternate Storage Site",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
         "detect"
       ],
       "tier": "standard",
@@ -1226,6 +1250,7 @@
     "AT": 1,
     "AU": 2,
     "CM": 2,
+    "CP": 1,
     "IA": 2,
     "IR": 2,
     "MA": 3,
@@ -1332,14 +1357,15 @@
     {
       "id": "T-MHD-005",
       "name": "A shipment is lost or stolen on the way",
-      "description": "A container of tapes disappears between two sites. The tapes are encrypted, and the key waits for the count at the far end. Whoever has the container can't read them. The receiver knows which day to expect them, and reports the missing serial numbers that day.",
+      "description": "A container of tapes disappears on the way to the off-site store, or between two sites. The tapes are encrypted, and the key stays with you or waits for the count. Whoever has the container can't read them. The last barcode scan shows who had it, and the missing serial numbers are reported that day.",
       "mitigatedBy": [
         "MP-05",
         "SC-12",
         "SC-13",
         "PE-16",
         "AU-10",
-        "IR-04"
+        "IR-04",
+        "CP-06"
       ],
       "stoppedBy": [
         {
@@ -1500,11 +1526,12 @@
     {
       "id": "T-MHD-013",
       "name": "Nobody notices that an item is gone",
-      "description": "A server from a closed branch, or the disk of someone who left, drops off the list without a record. Months later nobody can say what was on it.",
+      "description": "A server from a closed branch, or a tape at the storage firm, drops off the list without a record. Months later nobody can say what was on it.",
       "mitigatedBy": [
         "CM-08",
         "MP-03",
         "MP-04",
+        "CP-06",
         "PS-04",
         "IR-06"
       ],

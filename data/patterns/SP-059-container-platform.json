@@ -8,13 +8,13 @@
   "description": "Runs many teams' containers on shared clusters while keeping each team, and each break-in, in its own space. Every change goes through one API server at a private address, which refuses risky workloads before they start. Traffic between services is denied until a rule allows it, nodes are replaced on a schedule, and the whole cluster can be rebuilt from code. Maps 33 NIST 800-53 controls across access, configuration, isolation and monitoring. Use it when you run Kubernetes, in your own data centre or as a cloud provider's managed service.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-059",
   "metadata": {
-    "version": "1.0",
+    "version": "1.1",
     "release": "26.12",
     "classification": "Cloud & Platform Security",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-23",
-    "dateModified": "2026-12-26",
+    "dateModified": "2026-12-27",
     "authors": [
       "Vitruvius"
     ],
@@ -452,7 +452,7 @@
         "from": "security-operations",
         "to": "workloads",
         "does": "Isolate the compromised workload",
-        "note": "Deny-all policy, node cordoned; memory and disk captured first",
+        "note": "Evidence copied; labels removed, open connections cut, node cordoned",
         "icon": "osa_padlock",
         "controls": [
           "IR-04",
@@ -460,7 +460,7 @@
           "IA-02",
           "SC-08"
         ],
-        "test": "Isolate a test workload in an exercise. Expect no traffic in or out, and a copy of its memory and disk.",
+        "test": "Isolate a test workload with a session open. Expect new and open connections to fail, and a copy of its memory and disk.",
         "see": "SP-036"
       },
       {
@@ -496,7 +496,7 @@
       "Single entry point for outside traffic (SC-07, SC-05, SA-22): Send all outside traffic through a gateway that ends TLS, accepts known routes and limits the rate of requests. The Gateway API, which the Kubernetes project now recommends, splits the work well: the platform team owns the gateway, and each application team owns its routes. Treat the gateway as the most exposed thing you run, on nodes of its own and with few rights. In March 2025 [a flaw in Ingress NGINX](https://github.com/kubernetes/kubernetes/issues/131009) let anyone on the pod network run code in the controller, which by default could read every secret in the cluster.",
       "Limit each team's resources (SC-06, SC-02, AC-03): Set a quota for each namespace and a memory limit for each container, so that one team's mistake leaves room for the others. A namespace is a fair boundary between teams that trust each other. Customers, and teams with very different needs, should have their own nodes, and a cluster of their own where a break-in between them would do serious harm.",
       "Record and monitor activity (AU-02, AU-12, AU-09, SI-04): Turn on the API audit log, which is off until you give the API server a policy, and send it out of the cluster as it is written. Watch the nodes too, for a new process, a new outside connection or a change to a file that should stay the same. Raise an alert when someone opens a shell in a container, grants rights across the cluster or starts a privileged pod, and when a service account's token is used from a new place.",
-      "Prepare to isolate and rebuild (IR-04, CP-10, CP-09, IA-05): Copy the evidence first, since deleting a pod deletes its files. Then block the pod's traffic and take its node out of use. Assume the attacker read every secret and token on that node, and change them all. If they reached the control plane, build a new cluster from code and bring the data back from a copy they could not change, as SP-056 describes. Practise the rebuild twice a year, and time it."
+      "Prepare to isolate and rebuild (IR-04, CP-10, CP-09, IA-05): Copy the evidence first, since deleting a pod deletes its files. Then block the pod's traffic. Kubernetes adds network policies together, so a deny-all policy leaves every allowed path open. Remove the labels that the allow policies match, then end the connections already open. Take the node out of use. Assume the attacker read every secret and token on that node, and change them all. If they reached the control plane, build a new cluster from code and bring the data back from a copy they could not change, as SP-056 describes. Practise the rebuild twice a year, and time it."
     ],
     "tradeOffs": [
       {

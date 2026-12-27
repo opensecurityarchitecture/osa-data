@@ -13,6 +13,7 @@ Work on a branch. Commit or push only when asked. `check_patterns.py` and `valid
 
 ## 1. Number and scope
 
+- To choose a topic, run `python3 scripts/pattern_graph.py ask gaps`: the controls that frameworks ask for most and patterns use least. Leave out the ones about policy and governance, which describe no design.
 - Take the next number that neither `data/patterns/_manifest.json` nor `_reserved.json` has. A founder who starts a draft elsewhere holds the number in `_reserved.json`, and takes the line out in the pull request that brings the pattern.
 - The file is `SP-NNN-short-title.json`, and the slug is the same words without the number. The title names the subject: "Backup and Recovery Vault". `python3 scripts/pattern_tools.py new SP-NNN "Title"` writes the file with every field, empty.
 - Print the `description` and `relatedPatternBoundaries` of the patterns next to yours, and write down where each hand-over is. If a pattern already covers the topic, improve that one. Search the library for places that send a reader elsewhere for your topic, and point them to the new pattern in the same pull request.

@@ -222,6 +222,7 @@ Each pattern is a view onto one graph (Russell, 25 December 2026). `docs/pattern
 - `scripts/pattern_graph.py` builds the graph from the files each time and answers questions of it. The graph itself is not kept in the repository.
 - A new field starts with a question the graph can't answer without it. Write the question into `scripts/pattern_graph.py` and its test first.
 - `tests/test_pattern_graph.py` lists the questions that still wait for a fact. When you record the fact, answer the question and take it off that list.
+- `ask gaps` lists the controls that frameworks ask for and two patterns or fewer use (Russell, 27 December 2026: "this should be a regular check, usage versus coverage"). Run it on the first Monday of each month and after each new framework. It finds only what a control names: service monitoring didn't show up, because many patterns use SI-04 to look for attacks.
 
 ## Drawings
 

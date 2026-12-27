@@ -41,6 +41,7 @@ A proof is about the model. The real system has facts the model takes as given: 
 | What has to be in place before SP-026? | `ask needs SP-026` |
 | What do two patterns need together? | `ask shared SP-026 SP-029` |
 | Which attack techniques has no pattern covered? | `ask uncovered` |
+| Which controls do the frameworks ask for that few patterns use? | `ask gaps` |
 | Which threats lose most if a control is missing? | `ask weakest SC-12` |
 
 ## What the format adds for it

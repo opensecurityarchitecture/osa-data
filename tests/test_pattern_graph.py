@@ -64,6 +64,13 @@ class MadeUp(unittest.TestCase):
         self.assertEqual(self.g.loose_ends(), [])
         self.assertLessEqual({kind for _, kind, _ in self.g.links}, set(pg.LINKS))
 
+    def test_gaps_count_the_frameworks_and_the_patterns(self):
+        # IA-02 is in both patterns, and no framework asks for SC-28 or AU-06
+        self.assertEqual([(x["control"], x["frameworks"], x["clauses"], x["patterns"]) for x in pg.gaps(self.g, "1")],
+                         [("AC-02", 1, 2, ["SP-901"]), ("SC-07", 1, 1, ["SP-901"])])
+        self.assertEqual([x["control"] for x in pg.gaps(self.g)], ["IA-02", "AC-02", "SC-07"])
+        self.assertEqual(pg.gaps(self.g, "0"), [])
+
     def test_steps_keep_their_order_and_their_ends(self):
         self.assertEqual(self.g.out("SP-901/step/enter", "then"), ["SP-901/step/run"])
         self.assertEqual((self.g.out("SP-901/step/save", "from"), self.g.out("SP-901/step/save", "to")), (["SP-901/shop"], ["SP-901/store"]))
@@ -186,6 +193,13 @@ class Library(unittest.TestCase):
     def test_uncovered_names_techniques_no_threat_has(self):
         known = {n["id"].split(".")[0] for n in self.g.of("technique")}
         self.assertFalse(set(pg.uncovered(self.g)) & known)
+
+    def test_gaps_are_asked_for_and_seldom_used(self):
+        for gap in pg.gaps(self.g, "1"):
+            self.assertLessEqual(len(gap["patterns"]), 1)
+            self.assertEqual({self.g.nodes[p]["type"] for p in gap["patterns"]} - {"pattern"}, set())
+            self.assertTrue(gap["clauses"])
+            self.assertFalse(self.g.nodes[gap["control"]]["withdrawn"])
 
     def test_a_pattern_of_a_later_format_answers_every_question(self):
         later = sorted({self.g.nodes[t]["pattern"] for t in self.g.nodes if "ways" in self.g.nodes[t]})

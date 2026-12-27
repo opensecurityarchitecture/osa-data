@@ -313,6 +313,17 @@ def uncovered(g, root=ROOT):
     return {t: names[t] for t in sorted(acted_on - known)}
 
 
+def gaps(g, most="2"):
+    """The controls that frameworks ask for and few patterns use, the most asked for first."""
+    found = []
+    for c in g.of("control"):
+        clauses, patterns = g.out(c["id"], "meets"), [x for x in g.back(c["id"], "uses") if g.nodes[x]["type"] == "pattern"]
+        if clauses and not c["withdrawn"] and len(patterns) <= int(most):
+            found.append({"control": c["id"], "name": c["name"], "frameworks": len({g.nodes[x]["framework"] for x in clauses}),
+                          "clauses": len(clauses), "patterns": sorted(patterns)})
+    return sorted(found, key=lambda x: (-x["frameworks"], -x["clauses"], x["control"]))
+
+
 def weakest(g, control):
     """The threats that lose most when a control is missing: the ones that name the fewest others."""
     left = {t: len(g.out(t, "names")) - 1 for t in g.back(control, "names")}
@@ -380,7 +391,7 @@ def _ways(g, pattern):
     return {t: [frozenset(g.out(w, "takes")) for w in g.out(t, "stopped-by")] for t in threats}
 
 
-QUESTIONS = {f.__name__: f for f in (reach, duties, fewest, enough, without, weakest, only_through, fails, needs, shared, uncovered)}
+QUESTIONS = {f.__name__: f for f in (reach, duties, fewest, enough, without, weakest, only_through, fails, needs, shared, uncovered, gaps)}
 
 
 def written(g):

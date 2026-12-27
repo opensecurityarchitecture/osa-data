@@ -1,0 +1,1460 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-073",
+  "slug": "threat-led-penetration-testing",
+  "title": "Threat-Led Penetration Testing",
+  "summary": "CBEST, STAR-FS, TIBER-EU and DORA tests, from the scope to the repair plan",
+  "description": "How to run a regulated red team test on live financial services. One plan covers CBEST, STAR-FS, TIBER-EU and DORA: agree which authorities accept the test, keep it secret, sign the scope, hire accredited providers, attack from current threat intelligence, replay it with the defenders and prove the repairs.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-073",
+  "metadata": {
+    "version": "0.1",
+    "release": "26.12",
+    "classification": "Threat Detection & Security Operations",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-27",
+    "dateModified": "2026-12-27",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 at a founder's request for a pattern on CBEST, STAR-FS and TIBER-EU. Built from the Bank of England's CBEST guide and its review of the 2025 tests, the STAR-FS guide, the ECB's TIBER-EU framework of 2025, DORA Articles 26 and 27 and Delegated Regulation (EU) 2025/1190. SP-035 supplies the rules for running any offensive test."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-073-threat-led-penetration-testing.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "authority",
+        "name": "Authorities",
+        "trust": "Oversee the test; need no system names",
+        "icon": "osa_law"
+      },
+      {
+        "id": "outside",
+        "name": "External providers",
+        "trust": "Separate firms, checked and contracted",
+        "icon": "osa_supplier"
+      },
+      {
+        "id": "control",
+        "name": "Control group",
+        "trust": "Few, named people; project code name",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "live",
+        "name": "Live services",
+        "trust": "In production, in scope by signed list",
+        "icon": "osa_server_application",
+        "protected": true
+      },
+      {
+        "id": "defence",
+        "name": "Security operations",
+        "trust": "Not told until the test has ended",
+        "icon": "osa_server_monitor"
+      }
+    ],
+    "components": [
+      {
+        "id": "manager",
+        "name": "Test Manager",
+        "zone": "authority",
+        "kind": "actor",
+        "role": "partner",
+        "description": "Oversees the test for the regulator, agrees the scope and every change, and confirms that the scheme was followed."
+      },
+      {
+        "id": "exchange",
+        "name": "Report exchange",
+        "zone": "authority",
+        "kind": "service",
+        "type": "file-transfer-service",
+        "icon": "osa_server_gateway",
+        "description": "The authority's own service for confidential files. Reports go through it, never by ordinary email."
+      },
+      {
+        "id": "analyst",
+        "name": "Threat Intelligence Manager",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Leads the study of likely attackers for an accredited firm, and signs the scenarios."
+      },
+      {
+        "id": "tester",
+        "name": "Red Team Manager",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "penetration-tester",
+        "description": "Directs the testers, keeps them within the plan and signs the test report.",
+        "answersFor": [
+          "AC-20",
+          "AU-03",
+          "AU-08",
+          "AU-12",
+          "MP-06"
+        ]
+      },
+      {
+        "id": "platform",
+        "name": "Testers' platform",
+        "zone": "outside",
+        "kind": "system",
+        "type": "testers-platform",
+        "icon": "osa_server_terminal",
+        "description": "The machines that every attack comes from. SP-035 sets out how it is protected and recorded."
+      },
+      {
+        "id": "supplier",
+        "name": "Service Supplier",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Runs a system that a service in scope needs, and consents to the attack on it."
+      },
+      {
+        "id": "sponsor",
+        "name": "Executive Sponsor",
+        "zone": "control",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Signs the scope, accepts the risk of the test and is accountable for the repairs.",
+        "answersFor": [
+          "CA-05",
+          "PM-04",
+          "PM-09",
+          "RA-07",
+          "RA-09"
+        ]
+      },
+      {
+        "id": "lead",
+        "name": "Control Group Coordinator",
+        "zone": "control",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Runs the test from day to day, keeps it secret and can stop it at any time.",
+        "answersFor": [
+          "AC-03",
+          "AC-05",
+          "AC-06",
+          "AC-21",
+          "CA-02",
+          "CA-07",
+          "CA-08",
+          "IR-06",
+          "PL-04",
+          "PM-14",
+          "PM-16",
+          "PS-06",
+          "PS-07",
+          "RA-03",
+          "SA-04",
+          "SA-09",
+          "SC-28",
+          "SC-38",
+          "SI-12",
+          "SR-06"
+        ]
+      },
+      {
+        "id": "administrator",
+        "name": "Trusted Administrator",
+        "zone": "control",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Opens and closes the testers' access, as the only administrator who knows of the test.",
+        "answersFor": [
+          "AC-02",
+          "AU-09",
+          "CP-09",
+          "IA-02",
+          "IA-05",
+          "IA-08",
+          "SC-08"
+        ]
+      },
+      {
+        "id": "file",
+        "name": "Test file",
+        "zone": "control",
+        "kind": "database",
+        "type": "evidence-store",
+        "icon": "osa_safe",
+        "description": "Scope, contracts, scenarios, plans, approvals and reports, encrypted and open to the listed people alone."
+      },
+      {
+        "id": "register",
+        "name": "Repair register",
+        "zone": "control",
+        "kind": "database",
+        "type": "action-register",
+        "icon": "osa_checklist",
+        "description": "Each finding with its cause, owner, date and proof of repair. SP-038 handles the technical fixes."
+      },
+      {
+        "id": "services",
+        "name": "Services in scope",
+        "zone": "live",
+        "kind": "system",
+        "type": "managed-systems",
+        "icon": "osa_server_application",
+        "description": "The live systems, people and processes behind each important business service on the signed list."
+      },
+      {
+        "id": "monitoring",
+        "name": "Security monitoring",
+        "zone": "defence",
+        "kind": "service",
+        "type": "security-monitoring",
+        "icon": "osa_server_monitor",
+        "description": "Collects events and raises alerts, with the same rules as on any other day (SP-031)."
+      },
+      {
+        "id": "defender",
+        "name": "Security Operations Lead",
+        "zone": "defence",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Responds to the attack as a real one, then writes the detection rules that were missing.",
+        "answersFor": [
+          "AT-03",
+          "AU-06",
+          "IR-03",
+          "IR-04",
+          "IR-08",
+          "SI-04"
+        ]
+      }
+    ],
+    "map": [
+      ". . manager exchange . .",
+      "supplier analyst tester platform . .",
+      "administrator file lead . sponsor register",
+      ". services . . monitoring defender"
+    ],
+    "phases": [
+      {
+        "id": "agree",
+        "name": "Agree the test"
+      },
+      {
+        "id": "plan",
+        "name": "Plan from intelligence"
+      },
+      {
+        "id": "run",
+        "name": "Attack and respond"
+      },
+      {
+        "id": "learn",
+        "name": "Remove access and learn"
+      },
+      {
+        "id": "close",
+        "name": "Repair and report"
+      }
+    ],
+    "flows": [
+      {
+        "id": "notice",
+        "phase": "agree",
+        "from": "manager",
+        "to": "lead",
+        "does": "Agree who accepts the test",
+        "note": "Scheme, dates and all authorities agreed in writing before the kick-off meeting",
+        "icon": "osa_law",
+        "controls": [
+          "CA-02",
+          "PM-14"
+        ],
+        "test": "Ask which authorities will accept the result. Expect each one's written answer, dated before the scope was signed."
+      },
+      {
+        "id": "secrecy",
+        "phase": "agree",
+        "from": "lead",
+        "to": "file",
+        "does": "Restrict who knows",
+        "note": "Named list, need to know; authority approves additions; code name in every file",
+        "icon": "osa_padlock",
+        "controls": [
+          "AC-03",
+          "AC-06",
+          "PS-06",
+          "SC-28",
+          "SC-38"
+        ],
+        "test": "As a security analyst who isn't on the list, open the test file. Expect a refusal, and an alert to the coordinator."
+      },
+      {
+        "id": "scope",
+        "phase": "agree",
+        "from": "sponsor",
+        "to": "file",
+        "does": "Sign the scope",
+        "note": "Important services, the systems behind each, target actions; impact analysis",
+        "icon": "osa_contract",
+        "controls": [
+          "CA-02",
+          "RA-09",
+          "PM-09",
+          "RA-03"
+        ],
+        "test": "Take one important service. Expect every system it needs on the list, or a signed reason for leaving it out."
+      },
+      {
+        "id": "hire",
+        "phase": "agree",
+        "from": "lead",
+        "to": "tester",
+        "does": "Hire accredited providers",
+        "note": "Both firms on the scheme register; named, certified leads; separate teams",
+        "icon": "osa_supplier",
+        "controls": [
+          "SA-04",
+          "SR-06",
+          "PS-07",
+          "AC-05"
+        ],
+        "test": "Look up both firms and their named leads in the scheme's register. Expect a current entry for each one."
+      },
+      {
+        "id": "consent",
+        "phase": "agree",
+        "from": "lead",
+        "to": "supplier",
+        "does": "Include critical suppliers",
+        "note": "Written consent per system, with dates and limits; one contact in the group",
+        "icon": "osa_contract",
+        "controls": [
+          "SA-09",
+          "PS-06",
+          "PL-04"
+        ],
+        "test": "Pick a system in scope that a supplier runs. Expect its signed consent, with dates and limits, in the test file."
+      },
+      {
+        "id": "study",
+        "phase": "plan",
+        "from": "analyst",
+        "to": "file",
+        "does": "Study likely attackers",
+        "note": "Actors, methods, exposed data; at least three scenarios; upload with MFA and TLS",
+        "icon": "osa_radar",
+        "controls": [
+          "PM-16",
+          "RA-03",
+          "IA-08",
+          "SC-08"
+        ],
+        "test": "Ask for the evidence behind one scenario. Expect a named attacker, a recent attack of that kind and a service in scope."
+      },
+      {
+        "id": "design",
+        "phase": "plan",
+        "from": "tester",
+        "to": "file",
+        "does": "Plan each scenario",
+        "note": "Stages, targets, risk limits, dated leg-ups; group and authority approve",
+        "icon": "osa_target",
+        "controls": [
+          "CA-08",
+          "RA-03",
+          "PL-04",
+          "IA-08",
+          "SC-08"
+        ],
+        "test": "Read the plan for one scenario. Expect a date for each stage, a leg-up ready for it, and both approvals."
+      },
+      {
+        "id": "attack",
+        "phase": "run",
+        "from": "platform",
+        "to": "services",
+        "does": "Attack the live services",
+        "note": "Listed addresses, every action logged; 12 weeks or more under DORA",
+        "icon": "osa_target",
+        "controls": [
+          "CA-08",
+          "AC-20",
+          "AU-12",
+          "AU-03",
+          "IA-08",
+          "SC-08"
+        ],
+        "test": "Compare one hour of the testers' log with your own. Expect each action in both, or a gap to fix after the test.",
+        "see": "SP-035"
+      },
+      {
+        "id": "legup",
+        "phase": "run",
+        "from": "administrator",
+        "to": "services",
+        "does": "Open the next stage on time",
+        "note": "Leg-up on its planned date: named account, few rights, ends with the scenario",
+        "icon": "osa_clock",
+        "controls": [
+          "AC-02",
+          "AC-06",
+          "IA-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Ask for a leg-up that the plan doesn't list. Expect no access until the group and the authority have approved it."
+      },
+      {
+        "id": "respond",
+        "phase": "run",
+        "from": "monitoring",
+        "to": "defender",
+        "does": "Respond as to a real attack",
+        "note": "No warning, no waiting; usual plan and tools; time of first alert kept",
+        "icon": "osa_alert",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "IR-04",
+          "IR-08"
+        ],
+        "test": "Ask a shift leader when they first heard of the test. Expect a date after it had ended.",
+        "see": "SP-036"
+      },
+      {
+        "id": "crisis",
+        "phase": "run",
+        "from": "defender",
+        "to": "lead",
+        "does": "Check before raising a crisis",
+        "note": "Coordinator is in the escalation chain; log checked within 15 minutes",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-04",
+          "IR-06",
+          "AU-08"
+        ],
+        "test": "Escalate one of the test alerts. Expect the answer, test or real, before anyone calls a customer or the police.",
+        "see": "SP-035"
+      },
+      {
+        "id": "remove",
+        "phase": "learn",
+        "from": "administrator",
+        "to": "services",
+        "does": "Remove all test access",
+        "note": "Accounts, tools, settings; secrets that testers read are changed; signed proof",
+        "icon": "osa_disposal",
+        "controls": [
+          "AC-02",
+          "IA-05",
+          "MP-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "A week after the end, search for the testers' accounts and tools. Expect none, and new secrets where they read one."
+      },
+      {
+        "id": "replay",
+        "phase": "learn",
+        "from": "tester",
+        "to": "defender",
+        "does": "Replay the test together",
+        "note": "Both reports on one timeline; a rule for each missed action; within 10 weeks",
+        "icon": "osa_training",
+        "controls": [
+          "IR-03",
+          "SI-04",
+          "AT-03"
+        ],
+        "test": "Repeat an action that raised no alert in the test. Expect an alert now, and a person who answers it.",
+        "see": "SP-031"
+      },
+      {
+        "id": "repair",
+        "phase": "close",
+        "from": "sponsor",
+        "to": "register",
+        "does": "Approve the repair plan",
+        "note": "Cause, owner, money and date for each finding; accepted risks signed by name",
+        "icon": "osa_approval",
+        "controls": [
+          "CA-05",
+          "PM-04",
+          "RA-07"
+        ],
+        "test": "Pick a closed finding and have the attack repeated. Expect it to fail, on this system and on others like it.",
+        "see": "SP-038"
+      },
+      {
+        "id": "report",
+        "phase": "close",
+        "from": "lead",
+        "to": "exchange",
+        "does": "Report without secrets",
+        "note": "Scheme's templates; names, addresses and system details removed; MFA and TLS",
+        "icon": "osa_server_gateway",
+        "controls": [
+          "AC-21",
+          "SI-12",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Search the report for system names, network addresses and staff names. Expect none."
+      },
+      {
+        "id": "accept",
+        "phase": "close",
+        "from": "manager",
+        "to": "lead",
+        "does": "Get the result accepted",
+        "note": "Attestation under DORA and TIBER-EU; repair plan followed up under CBEST",
+        "icon": "osa_certificate",
+        "controls": [
+          "CA-02",
+          "CA-07"
+        ],
+        "test": "Send the result to the second authority from step 1. Expect it to accept the test, or to name what is missing."
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "Threat-led penetration testing attacks a financial firm's live services with the methods of the attackers most likely to choose it, under the eye of its regulator. OSA's SP-073 pattern runs one such test from the authority's notice to the last repair, and works for CBEST, STAR-FS, TIBER-EU and the tests that DORA requires.\n\nThe schemes share one design. A few people in the firm know of the test. One outside team studies who would attack the firm and how, and a second team carries out those attacks on live systems. The defenders aren't told. Afterwards both sides replay the attack, and the firm repairs what it showed.\n\nThey differ in who starts the test and what you get at the end. The UK regulators [ask for a CBEST](https://www.bankofengland.co.uk/financial-stability/operational-resilience-of-the-financial-sector/cbest-threat-intelligence-led-assessments-implementation-guide), and the average one takes nine to 12 months. A UK firm can [start a STAR-FS itself](https://www.bankofengland.co.uk/-/media/boe/files/financial-stability/star-fs-implementation-guide-march-2024.pdf), and the regulators may count it if you tell them first, let them comment on the scope and send them the repair plan. Under [DORA](https://publications.europa.eu/resource/celex/32022R2554), the EU firms that their authority selects are tested at least every three years. [TIBER-EU](https://www.ecb.europa.eu/pub/pdf/other/ecb.tiber_eu_framework_2025~b32eff9a10.en.pdf) is the method behind the DORA tests, and both end in an attestation that other EU authorities can rely on. Hong Kong has iCAST, Singapore has AASE and Australia has CORIE.\n\nMost of the value is decided before the first attack and after the last one. The Bank of England's [review of 13 CBEST tests in 2025](https://www.bankofengland.co.uk/financial-stability/operational-resilience-of-the-financial-sector/2025-cbest-thematic) found the same weaknesses that ordinary attackers use: weak passwords, unpatched systems, flat networks and alerts that nobody had tuned. A firm that fixes only the systems named in the report will meet the same weakness elsewhere. So sign a scope that includes what worries you, and check each repair by repeating the attack.\n\nSP-035 has the rules for running any offensive test safely: the signed letter, the record of actions, the emergency stop and the check that tells a test from a real attack. Use it for the attack itself.",
+    "keyControlAreas": [
+      "Choose the scheme (PM-14, CA-02): Ask your supervisor which scheme applies before you plan. CBEST is by request or by agreement with the regulators. STAR-FS suits a UK firm that wants the same method and manages the test itself. A DORA test follows a notice, with three months to send the first documents and six to send the scope. Pick one scheme as the base, and list what each other authority wants added.",
+      "Agree who accepts the test (CA-02): Recognition under DORA works between EU authorities. For a firm in London and Frankfurt, nothing makes one test count twice by itself. The Bank of England lets a CBEST run [across jurisdictions](https://www.bankofengland.co.uk/financial-stability/operational-resilience-of-the-financial-sector/cbest-threat-intelligence-led-assessments-implementation-guide) if the other authorities agree the approach before the kick-off meeting, and the test still has to meet CBEST's minimum criteria. Get each authority's answer in writing.",
+      "Restrict who knows (AC-03, AC-06, PS-06, SC-28, SC-38): A test that the defenders expect measures nothing. Keep the control group to the sponsor, the coordinator, one trusted administrator and one expert for each system. Everyone signs for secrecy and uses a code name that says nothing about the firm. Invoices, calendar entries and new accounts give tests away, so agree a cover story for each. If the secret gets out, tell the authority the same day.",
+      "Sign the scope (CA-02, RA-09, PM-09, RA-03): Start with the business services whose failure would harm customers or the market. For each, list the systems, people and suppliers it needs, and the harm a tester should try to reach, such as a changed payment. The coordinator writes down every system left out, with the reason. The sponsor signs, and under DORA the management body approves. The authority sees the exclusions.",
+      "Hire accredited providers (SA-04, SR-06, PS-07, AC-05): CBEST and STAR-FS need firms on the scheme's register, with certified people who sign each report. [The DORA rules](https://publications.europa.eu/resource/celex/32025R1190) ask for five references from the testers and three from the intelligence firm, insurance, and a test manager with five years of experience. One company may supply both teams if they are separate and neither reports to the other. The contract covers secrecy, escalation and the destruction of your data.",
+      "Include critical suppliers (SA-09, PS-06, PL-04): An attacker will use the weakest company in the chain. Ask each supplier in scope for written consent to the attack on its systems, with dates and limits. Its contact joins the control group and signs for secrecy. Without consent, testers stop at the supplier's edge, and the report says so. SP-042 puts the right to test into the contract, long before you need it.",
+      "Study likely attackers (PM-16, RA-03): The intelligence team names the groups that would attack you, shows what they could find out about you, and writes at least three scenarios. Each one ties an attacker to a service and a target. Test your own knowledge against theirs. A scenario without evidence of a recent attack of that kind goes back.",
+      "Plan each scenario (CA-08, RA-03, PL-04, CP-09): Testers turn each scenario into stages with a target, a limit and a date. Real attackers have months, and testers have weeks. So agree in advance which access they get if a stage takes too long, and have it ready. Restore the systems in scope from backup before the start. Any later change needs the group and the authority.",
+      "Attack the live services (CA-08, AC-20, AU-12, AU-03, AU-09, IA-08, SC-08): All attacks come from the testers' platform and are recorded there, by the rules of SP-035. The coordinator reads the record every day, and testers can't change it. The authority hears of progress once a week. If the test puts a live service or its customers at risk, the coordinator stops it. TIBER-EU and DORA ask for at least 12 weeks of attack. CBEST lets the scope decide, and expects about 14.",
+      "Open the next stage on time (AC-02, AC-06, IA-02, IA-05): When the agreed date passes, give the testers the access that the plan names. Log what was given, when and why, since the report has to separate what they won from what they were handed. The account is in a tester's name, has few rights and ends with the scenario.",
+      "Respond as to a real attack (SI-04, AU-06, IR-04, IR-08, IR-06, AU-08): The defenders follow the usual plan. The coordinator sits in the escalation chain, so that a serious alert reaches someone who can check it against the testers' record. SP-035 sets the 15 minutes for the answer. If the alert matches no entry, treat it as a real attack and stop the test.",
+      "Remove access, then replay (MP-06, AC-02, IR-03, AT-03, SI-04): First remove the testers' accounts, tools and settings, and change every secret they read. Then sit both teams at one table with both reports. Go through each action: was it seen, by whom, and what happened next? Write a detection rule for each miss and repeat the action. DORA allows 10 weeks for this.",
+      "Repair the cause (CA-05, PM-04, RA-07, CA-07): Give each finding a cause, an owner, money and a date. Look for the same weakness on other systems. The board accepts any risk that stays, by name. Close a finding when a repeat of the attack fails, and check again after six months. Under DORA the plan is due eight weeks after the authority confirms that the reports are complete.",
+      "Report without secrets (AC-21, SI-12, SC-08): The reports explain how to break into your firm. Take out system names, addresses and staff names before a report leaves the control group, unless the authority asks for them. Send it through the authority's own exchange. Keep the full version in the test file, and delete it on the date the contract and the law allow."
+    ],
+    "tradeOffs": [
+      {
+        "choice": "Start a STAR-FS before anyone asks",
+        "gain": "You choose the time and propose the scope, and the test may count with the regulators.",
+        "cost": "You pay for a full test, and the regulators see your weaknesses and follow the repairs.",
+        "advice": "Do it if you run an important UK service and have repaired the findings of your last red team exercise. Tell your supervisors before you sign the scope."
+      },
+      {
+        "choice": "Buy intelligence and testing from one firm",
+        "gain": "There is one contract to agree, and the scenarios pass quickly to the people who will use them.",
+        "cost": "The scenarios may drift towards the attacks that the same firm does well.",
+        "advice": "Use two firms for a first test or a wide scope. With one firm, have its two teams report to different managers, and ask the authority to agree."
+      },
+      {
+        "choice": "Combine two authorities in one test",
+        "gain": "Your live services and your people go through one test, and both authorities see the same findings.",
+        "cost": "The strictest rule of each scheme applies, and the start waits for the slower authority.",
+        "advice": "Do it when the same systems serve both countries. If the services share little, run two smaller tests a year apart."
+      },
+      {
+        "choice": "Join a pooled test of a shared supplier",
+        "gain": "The supplier is tested once and deeply, and every firm in the pool learns from it.",
+        "cost": "One firm leads for all, agreement takes months, and your own systems get less attention.",
+        "advice": "Join when a supplier runs an important service for many firms and won't accept a test from each. Test your own side of the connection separately."
+      }
+    ],
+    "assumptions": "Your firm knows its important business services and the systems behind them. Monitoring works and somebody answers alerts at every hour (SP-031), and the response plan has been practised (SP-036). You have had ordinary penetration tests and repaired what they found (SP-035). A sponsor on the board will pay for repairs that nobody can price yet.",
+    "typicalChallenges": "Too many people hear of the test, often through an invoice or a request for an account. The scope leaves out the old system that everyone worries about, and nobody records why. Buying two accredited providers takes longer than the test. Testers spend their weeks on the first stage because no help was prepared. A supplier learns of the test when its own alarms ring. The report goes to the security team, and the causes, such as shared administrator passwords, belong to somebody else. A year later the same weakness turns up on another system.",
+    "indications": "Use this pattern when an authority tells you that a test is due, or when you want to be ready before it does. It fits banks, insurers, payment firms, exchanges and other market infrastructure, and the technology suppliers behind them. Firms outside finance can use the same steps without the authority, for a service whose failure would harm many people.",
+    "contraIndications": "If you have never had a penetration test, or nobody watches your alerts at night, start with SP-035 and SP-031: this test would cost a great deal to tell you what you know. To check one application or one release, use SP-012. For industrial control systems, where an attack can hurt people, follow SP-023 and test a copy. A test of this kind is no substitute for scanning and patching (SP-038).",
+    "threatResistance": "The control group, the signed scope and the accredited firms protect the value of the test: a result that was earned in secret, on the right systems, from real threats. The testers' platform, the dated access and the clean-up protect the firm during it. Secrecy and quality depend on people, so most threats here are reduced, never removed. A test also shows one route on one day. The attackers who come next year will use another, which is why the causes matter more than the findings.",
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "The signed letter, the record of every action, the emergency stop and the check that tells a test from an attack are in place for any offensive test.",
+        "pattern": "SP-035"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Events reach a monitoring team that answers alerts at every hour and can write new detection rules.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "An incident response plan names who decides, who is called and in what order, and has been practised.",
+        "pattern": "SP-036"
+      }
+    ]
+  },
+  "examples": {
+    "UK Bank, CBEST": [
+      "The notice arrives in January, and the coordinator answers within the 40 working days",
+      "Three services are in scope, and the card supplier signs its consent in April",
+      "In week five the testers are stuck outside, so the agreed laptop is handed over on its date",
+      "They reach a payment file, the defenders notice after nine days, and the board funds separate administrator accounts"
+    ],
+    "UK Insurer, STAR-FS": [
+      "The insurer tells its supervisors first, and they add the claims platform to the scope",
+      "It hires one accredited firm with two separate teams",
+      "The coordinator is the chief risk officer, and the security manager learns of the test at the replay",
+      "The supervisors receive the summary and the repair plan"
+    ],
+    "Payment Firm in Two EU Countries, DORA": [
+      "The lead authority is agreed, and one test will count in both countries",
+      "The scope goes to the management body in month five",
+      "The test runs for 13 weeks with three scenarios, one of them through a cloud administrator",
+      "After the replay and the repair plan, the attestation goes to the second authority"
+    ],
+    "Cloud Supplier in a Pooled Test": [
+      "Five banks use the same platform, and one of them leads the test for all",
+      "Each bank makes its own risk assessment",
+      "Customer data that belongs to firms outside the pool stays out of reach by contract",
+      "The supplier repairs once and shows every bank the proof"
+    ],
+    "Developing Areas": [
+      "The UK regulators introduced STAR-FS in 2024 and [encourage more firms to use it](https://www.bankofengland.co.uk/financial-stability/operational-resilience-of-the-financial-sector/2025-cbest-thematic). Expect it to reach firms that would never be asked for a CBEST.",
+      "TIBER-EU was brought into line with DORA's technical rules, and its [2025 framework](https://www.ecb.europa.eu/pub/pdf/other/ecb.tiber_eu_framework_2025~b32eff9a10.en.pdf) makes purple teaming part of every test. In a purple team exercise, testers and defenders work side by side.",
+      "The Bank of England expects threat-led tests to be run [across borders](https://www.bankofengland.co.uk/financial-stability/operational-resilience-of-the-financial-sector/2025-cbest-thematic) more often. No rule yet makes a UK test and an EU test interchangeable.",
+      "Attackers use AI to move faster from the first weakness to the next. Testers can copy that pace, which leaves defenders less time and makes the recorded time of the first alert more important."
+    ]
+  },
+  "references": [
+    {
+      "title": "Bank of England: CBEST Threat Intelligence-Led Assessments, implementation guide",
+      "url": "https://www.bankofengland.co.uk/financial-stability/operational-resilience-of-the-financial-sector/cbest-threat-intelligence-led-assessments-implementation-guide",
+      "note": "The four phases, who does what, the average length and the minimum criteria for a test to count as CBEST."
+    },
+    {
+      "title": "Bank of England: 2025 CBEST thematic",
+      "url": "https://www.bankofengland.co.uk/financial-stability/operational-resilience-of-the-financial-sector/2025-cbest-thematic",
+      "note": "What 13 tests in 2025 found, and what makes a repair plan work."
+    },
+    {
+      "title": "Bank of England, PRA, FCA and CREST: STAR-FS Implementation Guide",
+      "url": "https://www.bankofengland.co.uk/-/media/boe/files/financial-stability/star-fs-implementation-guide-march-2024.pdf",
+      "note": "How a firm runs a test itself, and when the regulators may count it."
+    },
+    {
+      "title": "ECB: TIBER-EU Framework, 2025",
+      "url": "https://www.ecb.europa.eu/pub/pdf/other/ecb.tiber_eu_framework_2025~b32eff9a10.en.pdf",
+      "note": "Roles, documents, meetings and time limits, with purple teaming and the attestation."
+    },
+    {
+      "title": "Regulation (EU) 2022/2554 on digital operational resilience (DORA)",
+      "url": "https://publications.europa.eu/resource/celex/32022R2554",
+      "note": "Articles 26 and 27: who is tested, how often, by whom, and the attestation."
+    },
+    {
+      "title": "Delegated Regulation (EU) 2025/1190 on threat-led penetration testing",
+      "url": "https://publications.europa.eu/resource/celex/32025R1190",
+      "note": "The detail: secrecy, requirements for providers, 12 weeks of attack, reports, repairs and cooperation between authorities."
+    },
+    {
+      "title": "HKMA: Cybersecurity Fortification Initiative 2.0",
+      "url": "https://www.hkma.gov.hk/eng/news-and-media/press-releases/2020/11/20201103-4/",
+      "note": "Hong Kong's programme for banks, with its intelligence-led simulation test, iCAST."
+    },
+    {
+      "title": "ABS: Red Team, Adversarial Attack Simulation Exercises Guidelines",
+      "url": "https://www.abs.org.sg/industry-guidelines/compliance-and-risk-management/cyber-security",
+      "note": "Singapore's guidelines for the financial sector, AASE."
+    },
+    {
+      "title": "Council of Financial Regulators: Revised CORIE framework",
+      "url": "https://www.cfr.gov.au/publications/policy-statements-and-other-reports/2022/revised-corie-framework-rollout/",
+      "note": "Australia's framework for intelligence-led exercises."
+    },
+    {
+      "title": "NCSC: Adversary simulation, what you need to know",
+      "url": "https://www.ncsc.gov.uk/guidance/adversary-simulation-what-you-need-to-know",
+      "note": "When a simulated attack is worth its cost, and what to have in place first."
+    },
+    {
+      "title": "Computer Misuse Act 1990",
+      "url": "https://www.legislation.gov.uk/ukpga/1990/18/contents",
+      "note": "Why testers need permission for each system in the UK."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-012",
+    "SP-023",
+    "SP-031",
+    "SP-034",
+    "SP-035",
+    "SP-036",
+    "SP-038",
+    "SP-042",
+    "SP-072"
+  ],
+  "relatedPatternNames": [
+    "Secure Software Development Lifecycle",
+    "Industrial Control Systems",
+    "Security Monitoring and Response",
+    "Cyber Resilience",
+    "Offensive Security Testing",
+    "Incident Response",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Threat Hunting"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-012": "SP-012 tests an application before its release. This pattern attacks the live services of a whole firm.",
+    "SP-023": "SP-023 says how to test industrial control systems without endangering people. This pattern leaves them out of scope.",
+    "SP-031": "SP-031 runs the monitoring that the test measures. This pattern gives it the rules that were missing.",
+    "SP-034": "SP-034 designs services that keep running during an attack. A threat-led test shows how far that works.",
+    "SP-035": "SP-035 chooses the kind of test and runs any offensive test safely. This pattern adds what a regulated scheme needs: authorities, accredited firms, scope, reports and recognition.",
+    "SP-036": "SP-036 runs the response from the first alarm. This pattern puts the coordinator in its escalation chain.",
+    "SP-038": "SP-038 fixes flaws and handles exceptions. This pattern hands it the findings and has the attack repeated.",
+    "SP-042": "SP-042 puts the right to test into supplier contracts. This pattern uses that right and asks for consent to each test.",
+    "SP-072": "SP-072 looks for intruders who are there already. This pattern sends testers in and measures who notices."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-20",
+      "name": "Use of External Systems",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-21",
+      "name": "Information Sharing",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-08",
+      "name": "Time Stamps",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-02",
+      "name": "Control Assessments",
+      "family": "CA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-05",
+      "name": "Plan of Action and Milestones",
+      "family": "CA",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-08",
+      "name": "Penetration Testing",
+      "family": "CA",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-03",
+      "name": "Incident Response Testing",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-08",
+      "name": "Incident Response Plan",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "MP-06",
+      "name": "Media Sanitization",
+      "family": "MP",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "PL-04",
+      "name": "Rules of Behavior",
+      "family": "PL",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PM-04",
+      "name": "Plan of Action and Milestones Process",
+      "family": "PM",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "PM-09",
+      "name": "Risk Management Strategy",
+      "family": "PM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "PM-14",
+      "name": "Testing, Training, and Monitoring",
+      "family": "PM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "PM-16",
+      "name": "Threat Awareness Program",
+      "family": "PM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "PS-06",
+      "name": "Access Agreements",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-07",
+      "name": "External Personnel Security",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-07",
+      "name": "Risk Response",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-09",
+      "name": "Criticality Analysis",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-04",
+      "name": "Acquisition Process",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-38",
+      "name": "Operations Security",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SR-06",
+      "name": "Supplier Assessments and Reviews",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 6,
+    "AT": 1,
+    "AU": 5,
+    "CA": 4,
+    "CP": 1,
+    "IA": 3,
+    "IR": 4,
+    "MP": 1,
+    "PL": 1,
+    "PM": 4,
+    "PS": 2,
+    "RA": 3,
+    "SA": 2,
+    "SC": 3,
+    "SI": 2,
+    "SR": 1
+  },
+  "threats": [
+    {
+      "id": "T-TLT-001",
+      "name": "The defenders learn of the test",
+      "description": "An invoice, a new account or a chat tells the security team that a test is on. They watch more closely than usual, and the result shows a team that doesn't exist on other days. Here the list of people is short, everyone signs for secrecy, files carry a code name, and one trusted administrator opens the access.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "PS-06",
+        "SC-28",
+        "SC-38"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "People talk, and a careful defender can guess. The coordinator has to report a leak, and the authority may ask for a new start."
+    },
+    {
+      "id": "T-TLT-002",
+      "name": "The scope hides the weak system",
+      "description": "A manager leaves the old payment gateway out of scope, and the reason stays unwritten. The test passes, and the board believes the service is safe. Here the scope starts from the business service, every exclusion has a signed reason, and the authority reads the list.",
+      "mitigatedBy": [
+        "CA-02",
+        "RA-09",
+        "PM-09",
+        "RA-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A system that nobody knows of can't be listed or excluded. The providers' own study often finds it."
+    },
+    {
+      "id": "T-TLT-003",
+      "name": "The scenarios fit no real attacker",
+      "description": "The scenarios come from a standard set, or from the attacks that the testers like. Weeks are spent on a route that no likely attacker would take. An independent team names the attackers, shows a recent case for each and ties it to a service.",
+      "mitigatedBy": [
+        "PM-16",
+        "RA-03",
+        "AC-05",
+        "SR-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Intelligence describes attacks that somebody has seen. A new method is missing until it has been used on another firm."
+    },
+    {
+      "id": "T-TLT-004",
+      "name": "The testers run out of time",
+      "description": "The testers spend ten weeks trying to get in, and the inside of the network is never tested. The report says the firm resisted. Here each stage has a date, and the access for the next stage is ready when it passes.",
+      "mitigatedBy": [
+        "CA-08",
+        "AC-02",
+        "PL-04",
+        "PM-14"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Every test ends before a patient attacker would. The report says what the testers think they could have reached with more time."
+    },
+    {
+      "id": "T-TLT-005",
+      "name": "A provider sends unqualified people",
+      "description": "A firm wins the contract with its best names and sends others. They miss the target or damage a service. The register shows which firms and leads are accredited, the contract names the people, and a replacement needs approval.",
+      "mitigatedBy": [
+        "SA-04",
+        "SR-06",
+        "PS-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An examination shows skill on one day. The coordinator judges the work each week and can stop it."
+    },
+    {
+      "id": "T-TLT-006",
+      "name": "A supplier's system is attacked without consent",
+      "description": "A stage leads into a supplier's platform. The supplier hasn't agreed, so the testers may commit a crime, and its other customers are at risk. Written consent names each system, and testers stop at the edge of anything else.",
+      "mitigatedBy": [
+        "SA-09",
+        "PS-06",
+        "PL-04",
+        "CA-08"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The border of a cloud service isn't always visible from inside. Testers stop and ask when they are unsure."
+    },
+    {
+      "id": "T-TLT-007",
+      "name": "A live service fails during the attack",
+      "description": "A test action locks accounts or overloads an old server, and customers can't pay. The plan sets a limit for each stage, the systems were restored from backup before the start, and the coordinator can stop the test at any hour.",
+      "mitigatedBy": [
+        "PL-04",
+        "RA-03",
+        "CP-09",
+        "IR-04",
+        "CA-08"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Live testing always carries some risk. The sponsor accepts it with the scope.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-TLT-008",
+      "name": "The test sets off a public crisis",
+      "description": "The defenders see an intruder near the payment system. Within an hour they have called customers, the police and the press office. Here the coordinator is in the escalation chain, checks the testers' record and answers before anyone outside is told.",
+      "mitigatedBy": [
+        "IR-06",
+        "IR-04",
+        "IR-08",
+        "AU-08",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A supplier or a customer may notice first and speak in public. The group prepares a statement for that day."
+    },
+    {
+      "id": "T-TLT-009",
+      "name": "A real intruder is taken for a tester",
+      "description": "During the test an intruder signs in to a server. Someone in the control group assumes that it's the red team, and the alert is closed. Every test action is in a record with time, address and account, and an alert without a matching entry stops the test.",
+      "mitigatedBy": [
+        "AU-12",
+        "AU-03",
+        "AU-08",
+        "IR-04",
+        "SI-04",
+        "AC-20"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An intruder who uses the testers' own platform would match the record. SP-035 has the tester confirm each action by phone."
+    },
+    {
+      "id": "T-TLT-010",
+      "name": "The test file is stolen",
+      "description": "The scenarios, the plan and the report show in detail how to break in. Someone copies them from a shared folder or a provider's mailbox. They stay in one encrypted store that opens for the listed people, travel over encrypted links, and are deleted on a set date.",
+      "mitigatedBy": [
+        "AC-03",
+        "SC-28",
+        "SC-08",
+        "IA-02",
+        "IA-08",
+        "SI-12",
+        "MP-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The providers hold copies while they work. The contract and the scheme's accreditation cover how they protect them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-TLT-011",
+      "name": "The report tells too many people too much",
+      "description": "The full report goes to the authority, two committees and a parent company. System names and unpatched flaws are now in five mailboxes. The version that leaves the control group has no names or addresses, and it goes through the authority's own exchange.",
+      "mitigatedBy": [
+        "AC-21",
+        "SC-08",
+        "SI-12",
+        "IA-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A reader who knows the firm can still guess which system is meant."
+    },
+    {
+      "id": "T-TLT-012",
+      "name": "The testers' access stays behind",
+      "description": "A test account, a hidden tool or a stolen password still works months later, and a real attacker finds it. The administrator removes everything on the testers' list, changes each secret they read, and searches again a week later.",
+      "mitigatedBy": [
+        "AC-02",
+        "IA-05",
+        "MP-06",
+        "AU-12",
+        "AU-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A tool that the testers forgot to write down may survive. Monitoring treats it as an intruder's.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-TLT-013",
+      "name": "Pressure softens the result",
+      "description": "A manager asks the testers to leave out a finding or lower its rating before the authority sees it. The providers must tell the authority or the accreditation body, the sponsor and not the security team answers for the result, and corrections are discussed with the authority present.",
+      "mitigatedBy": [
+        "AC-05",
+        "CA-02",
+        "SR-06",
+        "PS-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Pressure in a private talk leaves no trace. The debrief gives each provider a chance to speak to the authority directly."
+    },
+    {
+      "id": "T-TLT-014",
+      "name": "Findings are closed and the cause stays",
+      "description": "The two servers in the report are patched, and 200 others have the same shared password. Next year's attacker uses one of them. Each finding has a cause, an owner and money, the search covers other systems, and a finding closes when a repeat of the attack fails.",
+      "mitigatedBy": [
+        "CA-05",
+        "PM-04",
+        "RA-07",
+        "CA-07",
+        "IR-03",
+        "AT-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Deep causes take years to repair. The board accepts the risk by name until then."
+    },
+    {
+      "id": "T-TLT-015",
+      "name": "A second authority rejects the test",
+      "description": "The firm finishes a CBEST, and its EU authority says that DORA's steps are missing. The whole test has to be repeated. Here every authority states what it needs before the kick-off, and the plan meets the strictest rule of each.",
+      "mitigatedBy": [
+        "CA-02",
+        "PM-14",
+        "CA-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An authority can change its mind, and there is no treaty between the UK and the EU that settles it."
+    },
+    {
+      "id": "T-TLT-016",
+      "name": "The defenders miss the attack and learn nothing",
+      "description": "The testers reach their target unseen. The defenders get a slide with a red mark, and the same attack would work next month. In the replay both teams go through every action, write a rule for each miss, and repeat it until an alert is answered.",
+      "mitigatedBy": [
+        "IR-03",
+        "SI-04",
+        "AU-06",
+        "AT-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A new rule covers the action that was tried. A variation of it may pass, and hunters look for those (SP-072)."
+    }
+  ]
+}

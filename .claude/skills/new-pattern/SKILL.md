@@ -101,6 +101,7 @@ In a checkout of osa-website whose `src/data` points at your branch:
 ```bash
 node scripts/place-parts.mjs SP-NNN                      # suggests the rows of the model's `map`, in its own order of zones
 node scripts/draw-patterns.mjs SP-NNN --png <folder>     # the map, the steps and the tile, to look at
+node --test tests/diagrams/map.test.mjs                  # what CI checks of every map, in about 20 seconds: a number on another step's line fails
 ```
 
 Open the pictures. The map should read at a glance, with short straight lines and related parts together. Move a part by editing the rows. Repeat an id in its row to give a box more columns when the parts inside need the room. When a step reads badly, shorten its words or take the step out. Without access to osa-website, say so in the pull request, and a founder draws it before the merge: a map with no route for a line stops the site's build.

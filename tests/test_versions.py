@@ -34,6 +34,19 @@ class WhichNumber(unittest.TestCase):
         self.assertEqual((version, says), ("3.2", "Changed: description."))
         self.assertEqual(facts, {"reworded": ["description"]})
 
+    def test_a_few_words_in_many_parts_are_not_most_of_the_text(self):
+        parts = ["description", "assumptions", "typicalChallenges", "indications", "contraIndications", "threatResistance", "keyControlAreas"]
+        long = copy.deepcopy(PATTERN)
+        long["content"].update({k: "The office directory. " + "Words that stay as they were. " * 20 for k in parts})
+
+        def few(p):
+            p["content"].update({k: p["content"][k].replace("office", "main") for k in parts})
+        self.assertEqual(self.after(long, few)[1], "Changed: a few words, in 7 parts.")
+
+        def rewrite(p):
+            p["content"].update({k: "Something else altogether, said at some length. " * 20 for k in parts})
+        self.assertEqual(self.after(long, rewrite)[1], "Changed: most of the text.")
+
     def test_a_control_raises_the_first_and_is_named(self):
         version, says, facts = self.after(PATTERN, lambda p: p["controls"].pop())
         self.assertEqual((version, says), ("4.0", "1 control removed (AU-06)."))

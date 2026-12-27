@@ -22,6 +22,7 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -196,6 +197,13 @@ def flat(pattern: dict) -> dict:
     return {**parts, **pattern.get("content", {}), **about}
 
 
+def throughout(before: dict, after: dict, parts: int) -> str:
+    """How to name a change of wording that touches more parts than a sentence can list."""
+    old, new = (Counter(re.findall(r"\w+", json.dumps(flat(p), ensure_ascii=False))) for p in (before, after))
+    moved = max(sum((new - old).values()), sum((old - new).values()))
+    return f"a few words, in {parts} parts" if moved < 0.05 * sum(old.values()) else "most of the text"
+
+
 def what_changed(before: dict, after: dict) -> tuple:
     """(facts, says): both empty when a reader would see no change."""
     facts, words, says = (mapping_changes if is_mapping(after) else pattern_changes)(before, after)
@@ -207,7 +215,7 @@ def what_changed(before: dict, after: dict) -> tuple:
         facts["status"] = after["metadata"]["status"]
     if words:
         facts["reworded"] = words
-        says.append(("Also changed: " if says else "Changed: ") + (listed(words) if len(words) <= 6 else "most of the text") + ".")
+        says.append(("Also changed: " if says else "Changed: ") + (listed(words) if len(words) <= 6 else throughout(before, after, len(words))) + ".")
     return facts, " ".join(says)
 
 

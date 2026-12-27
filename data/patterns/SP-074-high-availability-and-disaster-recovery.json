@@ -582,7 +582,7 @@
   "content": {
     "description": "Servers stop, data centres lose power, certificates expire and new releases have faults. A service keeps running when a second site can take over. In this pattern a site is any place that can fail without the other: a cloud zone, a data centre or a region. One site is live, and the other is the standby.\n\nThe standby needs the same security as the live site. Attackers can reach it on any day, and customers depend on it on the day of a move. So it has the same patches, rules, keys and sign-in. The command that moves a service can also stop it, so it's protected like any other privileged action. Each security check also needs a decision made in advance: when the check itself fails, does work stop or go on?\n\nThe data is copied to the standby all the time. The copy is encrypted, and both ends prove who they are. Keep backups as well, because a deletion reaches the standby within seconds. A lease decides which site may write. One site holds it at a time, and a site that loses it stops writing, so only one site takes orders at any moment. In October 2018 [GitHub's tools](https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/) moved its databases to the other coast during a break of 43 seconds between two sites. Each side then held writes that the other lacked, and service was degraded for 24 hours.\n\nThe design also looks for what both sites share: DNS, sign-in, keys, certificates and the release pipeline. A fault in one of these can stop both. After a move no spare is left, and callers who failed try again, so the service refuses the least important requests first. The team rehearses the move and the return in working hours, when everyone who can help is there.\n\nThis pattern covers everyday failure, when the systems can still be trusted. After a destructive attack the standby may be as damaged as the live site, and SP-034 covers that recovery. SP-056 keeps the backups, SP-061 stops hostile floods at the edge, and SP-057 looks after certificates and secrets.\n\nThe intervals and percentages here are OSA's recommendations, unless the text names a source.",
     "keyControlAreas": [
-      "Choose the redundancy each service needs (CP-02, RA-09, SI-13): SP-034 sets how soon a service has to be back (its RTO) and how much work it can lose (its RPO). Spare servers in one zone cover a broken server. A second zone covers the loss of a building, and a second region the loss of a city. A flood or a power cut can reach far, so [Germany's BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/RZ-Sicherheit/Standort-Kriterien_Rechenzentren.pdf?__blob=publicationFile&v=5) recommends about 200 km between such sites, and never under 100. Replace disks and batteries before they usually fail.",
+      "Choose the redundancy each service needs (CP-02, RA-09, SI-13): SP-078 sets how soon a service has to be back (its RTO) and how much work it can lose (its RPO). Spare servers in one zone cover a broken server. A second zone covers the loss of a building, and a second region the loss of a city. A flood or a power cut can reach far, so [Germany's BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/RZ-Sicherheit/Standort-Kriterien_Rechenzentren.pdf?__blob=publicationFile&v=5) recommends about 200 km between such sites, and never under 100. Replace disks and batteries before they usually fail.",
       "Report the shared dependencies (CM-08, SA-08, SA-09, CP-08, PE-11): List everything that both sites use. In November 2023 [one of Cloudflare's three main data centres lost power](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/). Some services built to survive that still failed, because they needed two systems that ran only there. In the cloud, [the part of AWS that changes roles and policies](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html) runs in one region. Move each shared part, add a second one, or have the owner accept the risk in writing. Give each site its own power and network route, and test its batteries and generators under load (SP-076).",
       "Decide how each control fails (SI-17, SC-24, AU-05): List each security check, and what happens when it can't answer. In 2021 [attackers at an NGO](https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-074a) made its MFA service unreachable, and the default setting then let accounts sign in without it. Sign-in, MFA, access rules and firewalls should refuse. A quota check can let requests through, as [Google decided](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW). Logging should hold its records on the server and raise an alert while work goes on. Where a refusal could hurt someone, safety decides (SP-023). Set each behaviour yourself, and test it after each update.",
       "Build the standby from code (CP-07, CM-02, CM-06, SI-02): Build both sites from the same code: images, firewall rules, roles and log settings. Attackers can reach a standby that has no customers, so a fix goes to both sites within the times of SP-038.",
@@ -635,7 +635,7 @@
       {
         "kind": "building-block",
         "statement": "Each critical service has an RTO and an RPO that senior management agreed.",
-        "pattern": "SP-034"
+        "pattern": "SP-078"
       },
       {
         "kind": "building-block",
@@ -684,7 +684,7 @@
       "Payments run at one site, and each one is confirmed when a second site 40 km away holds it",
       "A third copy, a few seconds behind, is 300 km away in case a flood or a power cut takes both",
       "The duty manager and the on-call engineer each use a hardware key to order a move",
-      "Each data centre has its own power supplier, network carriers and certificates",
+      "Each data centre has its own substation, network carriers and certificates",
       "Twice a year the bank works from the second site for a day, and keeps the record for its supervisor"
     ],
     "Hospital with a Patient Record System": [
@@ -823,7 +823,8 @@
     "SP-061",
     "SP-065",
     "SP-075",
-    "SP-076"
+    "SP-076",
+    "SP-078"
   ],
   "relatedPatternNames": [
     "Cloud Landing Zone",
@@ -839,14 +840,15 @@
     "Internet Edge",
     "Event Streaming Platform",
     "Service Monitoring and Observability",
-    "Data Centre and Site Security"
+    "Data Centre and Site Security",
+    "Business Continuity"
   ],
   "relatedPatternBoundaries": {
     "SP-011": "SP-011 sets up the cloud accounts, their rules and the choice of a second region. This pattern covers how a service moves there and back.",
     "SP-028": "SP-028 builds, tests and releases changes. This pattern asks it to build both sites from one code, and to change one site at a time.",
     "SP-031": "SP-031 watches for attacks and runs the monitoring platform. This pattern sends it the records of both sites, and asks it to look behind each outage.",
     "SP-032": "SP-032 runs the sign-in service and its restoration. This pattern keeps sign-in checks working at each site when that service can't be reached.",
-    "SP-034": "SP-034 sets the targets, and covers recovery after a destructive attack and work by hand. This pattern covers failures where the systems can still be trusted.",
+    "SP-034": "SP-034 covers recovery after a destructive attack, with a target of its own, and work by hand. This pattern covers failures where the systems can still be trusted.",
     "SP-036": "SP-036 runs the incident when an outage turns out to be an attack. This pattern looks for the signs, and hands over.",
     "SP-037": "SP-037 covers privileged roles, hardware keys and emergency accounts. This pattern applies them to the command that moves a service.",
     "SP-038": "SP-038 sets the times to fix flaws. This pattern has the standby fixed within the same times as the live site.",
@@ -855,7 +857,8 @@
     "SP-061": "SP-061 runs DNS and the edge, and stops hostile floods. This pattern covers the sites behind the edge, and load that your own customers bring.",
     "SP-065": "SP-065 copies event streams to another region, topic by topic. This pattern moves the service that uses them, and copies its database.",
     "SP-075": "SP-075 measures the service, checks it from outside and pages the person on call. This pattern decides on the move and carries it out.",
-    "SP-076": "SP-076 covers the doors, power, cooling and fire protection of each site. This pattern moves the service when they fail."
+    "SP-076": "SP-076 covers the doors, power, cooling and fire protection of each site. This pattern moves the service when they fail.",
+    "SP-078": "SP-078 analyses the harm to the business and sets the RTO and the RPO. This pattern chooses the redundancy that meets them."
   },
   "controls": [
     {
@@ -1758,7 +1761,7 @@
     {
       "id": "T-HAF-018",
       "name": "An overload follows the traffic to the standby",
-      "description": "The live site fills up, and its requests and retries are routed to the standby, which fills up too. Servers there can't start, because the sign-in service they need is full as well, and adding more only lengthens the queue. Here one site sends another only what it has room for, requests are refused early and in a set order, and traffic comes back in steps.",
+      "description": "The live site fills up, and its requests and retries are routed to the standby, which fills up too. The retries arrive faster than added servers can answer them. Here one site sends another only what it has room for, requests are refused early and in a set order, and traffic comes back in steps.",
       "mitigatedBy": [
         "SC-05",
         "SC-06",

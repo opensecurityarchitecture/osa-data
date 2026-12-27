@@ -13,6 +13,7 @@ Work on a branch. Commit or push only when asked. `check_patterns.py` and `valid
 
 ## 1. Number and scope
 
+- To choose a topic, run `python3 scripts/pattern_graph.py ask gaps`: the controls that frameworks ask for most and patterns use least. Leave out the ones about policy and governance, which describe no design.
 - Take the next number that neither `data/patterns/_manifest.json` nor `_reserved.json` has. A founder who starts a draft elsewhere holds the number in `_reserved.json`, and takes the line out in the pull request that brings the pattern.
 - The file is `SP-NNN-short-title.json`, and the slug is the same words without the number. The title names the subject: "Backup and Recovery Vault". `python3 scripts/pattern_tools.py new SP-NNN "Title"` writes the file with every field, empty.
 - Print the `description` and `relatedPatternBoundaries` of the patterns next to yours, and write down where each hand-over is. If a pattern already covers the topic, improve that one. Search the library for places that send a reader elsewhere for your topic, and point them to the new pattern in the same pull request.
@@ -100,6 +101,7 @@ In a checkout of osa-website whose `src/data` points at your branch:
 ```bash
 node scripts/place-parts.mjs SP-NNN                      # suggests the rows of the model's `map`, in its own order of zones
 node scripts/draw-patterns.mjs SP-NNN --png <folder>     # the map, the steps and the tile, to look at
+node --test tests/diagrams/map.test.mjs                  # what CI checks of every map, in about 20 seconds: a number on another step's line fails
 ```
 
 Open the pictures. The map should read at a glance, with short straight lines and related parts together. Move a part by editing the rows. Repeat an id in its row to give a box more columns when the parts inside need the room. When a step reads badly, shorten its words or take the step out. Without access to osa-website, say so in the pull request, and a founder draws it before the merge: a map with no route for a line stops the site's build.

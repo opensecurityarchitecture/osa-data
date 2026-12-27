@@ -1,0 +1,1700 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-075",
+  "slug": "service-monitoring-and-observability",
+  "title": "Service Monitoring and Observability",
+  "summary": "Observability with OpenTelemetry: secure metrics, logs, traces and alerts",
+  "description": "How an organisation knows that its services work, from the first measurement to the call that wakes an engineer. It uses OpenTelemetry as the worked standard, keeps secrets and personal data out of the records, and keeps the monitoring running when the service it watches has failed.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-075",
+  "metadata": {
+    "version": "0.1",
+    "release": "26.12",
+    "classification": "Incident Response & Resilience",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-27",
+    "dateModified": "2026-12-27",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026 at a founder's request for a pattern on service monitoring with OpenTelemetry. Built from the OpenTelemetry project's documentation and security advisories, the W3C's Trace Context recommendation, Google's published practice on service levels, and the reports that cloud providers wrote after their own outages."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-075-service-monitoring-and-observability.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "outside",
+        "name": "Outside your network",
+        "trust": "Any caller; headers aren't trusted",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "production",
+        "name": "Production services",
+        "trust": "Any one may be failing or compromised",
+        "icon": "osa_cluster"
+      },
+      {
+        "id": "platform",
+        "name": "Monitoring platform",
+        "trust": "Own account, region, DNS and sign-in",
+        "icon": "osa_server_monitor",
+        "protected": true
+      },
+      {
+        "id": "security",
+        "name": "Security operations",
+        "trust": "Separate platform and sign-in (SP-031)",
+        "icon": "osa_radar"
+      },
+      {
+        "id": "team",
+        "name": "Service teams",
+        "trust": "Named accounts, FIDO2 keys, on-call rota",
+        "icon": "osa_users_blue_green"
+      }
+    ],
+    "components": [
+      {
+        "id": "customer",
+        "name": "Customer",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "customer",
+        "description": "Uses the service. Their experience of it is what the service levels measure."
+      },
+      {
+        "id": "watch",
+        "name": "Independent watch",
+        "zone": "outside",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_clock",
+        "description": "Runs at a provider that hosts none of your services. It checks them from outside and pages people."
+      },
+      {
+        "id": "probes",
+        "name": "Outside checks",
+        "zone": "outside",
+        "kind": "service",
+        "type": "outside-check",
+        "icon": "osa_globe",
+        "partOf": "watch",
+        "description": "Sign in and place a test order from several places, as a customer would."
+      },
+      {
+        "id": "paging",
+        "name": "Paging",
+        "zone": "outside",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_phone",
+        "partOf": "watch",
+        "description": "Holds the on-call rota, pages a person, and raises an alarm when the test alerts stop."
+      },
+      {
+        "id": "edge",
+        "name": "Edge service",
+        "zone": "production",
+        "kind": "service",
+        "type": "edge-service",
+        "icon": "osa_server_gateway",
+        "description": "Takes each request from the internet, starts its trace, and measures whether the user got an answer in time."
+      },
+      {
+        "id": "services",
+        "name": "Instrumented services",
+        "zone": "production",
+        "kind": "system",
+        "type": "workload",
+        "icon": "osa_server_application",
+        "description": "The applications, with OpenTelemetry's library in each. It records metrics, logs and traces."
+      },
+      {
+        "id": "agent",
+        "name": "Telemetry agent",
+        "zone": "production",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_queue",
+        "description": "A small collector on each machine. It takes records from the services there, writes each one's name on them, and sends them on."
+      },
+      {
+        "id": "automation",
+        "name": "Recovery automation",
+        "zone": "production",
+        "kind": "service",
+        "type": "response-automation",
+        "icon": "osa_function",
+        "description": "Restarts a service, adds capacity or returns to the last approved release, within fixed limits."
+      },
+      {
+        "id": "gateway",
+        "name": "Collector gateway",
+        "zone": "platform",
+        "kind": "service",
+        "type": "telemetry-collector",
+        "icon": "osa_filter",
+        "description": "Checks each sender and the names it may use, removes what shouldn't be kept, and limits how much each may send."
+      },
+      {
+        "id": "store",
+        "name": "Telemetry store",
+        "zone": "platform",
+        "kind": "database",
+        "type": "log-store",
+        "icon": "osa_database",
+        "description": "Keeps metrics, logs and traces, encrypted, each with a date on which it is deleted."
+      },
+      {
+        "id": "alerting",
+        "name": "Alert engine",
+        "zone": "platform",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_alert",
+        "description": "Compares the records with the service levels and the inventory, sends each alert to its owner, and has a second route for the alert if the first fails."
+      },
+      {
+        "id": "console",
+        "name": "Monitoring console",
+        "zone": "platform",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_dashboard",
+        "description": "Shows dashboards and answers queries, within the rights of the person who asks."
+      },
+      {
+        "id": "login",
+        "name": "Separate sign-in",
+        "zone": "platform",
+        "kind": "service",
+        "type": "sign-in-service",
+        "icon": "osa_server_identity",
+        "partOf": "console",
+        "description": "An identity provider and an access gateway that keep working when production, the company sign-in and the VPN are down."
+      },
+      {
+        "id": "siem",
+        "name": "Security monitoring",
+        "zone": "security",
+        "kind": "service",
+        "type": "security-monitoring",
+        "icon": "osa_server_monitor",
+        "description": "Looks for attacks, on its own platform (SP-031). It takes in the health alerts that can mean one."
+      },
+      {
+        "id": "analyst",
+        "name": "Security Analyst",
+        "zone": "security",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Decides whether a health alert is part of an attack, and keeps the audit logs of the monitoring platform.",
+        "answersFor": [
+          "AU-02",
+          "AU-09",
+          "AU-11",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "owner",
+        "name": "Service Owner",
+        "zone": "team",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Sets the service levels, decides who sees the records, and approves what may be repaired without a person.",
+        "answersFor": [
+          "AC-03",
+          "AC-05",
+          "CA-07",
+          "CP-02",
+          "SA-09",
+          "SI-12",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Decides which fields each service records, and corrects the source when a secret gets through.",
+        "answersFor": [
+          "AU-03",
+          "AU-08",
+          "IA-05",
+          "IA-08",
+          "SI-10",
+          "SI-19"
+        ]
+      },
+      {
+        "id": "engineer",
+        "name": "Monitoring Engineer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the agents, the gateway, the store and the console, and releases every change to them.",
+        "answersFor": [
+          "AC-02",
+          "AC-04",
+          "AC-06",
+          "AU-05",
+          "AU-12",
+          "CM-03",
+          "CM-06",
+          "CM-07",
+          "CM-08",
+          "CP-08",
+          "IA-02",
+          "IA-09",
+          "RA-05",
+          "SC-05",
+          "SC-07",
+          "SC-08",
+          "SC-28",
+          "SC-32",
+          "SI-02",
+          "SI-06",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "oncall",
+        "name": "On-call Engineer",
+        "zone": "team",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Answers each page, restores the service, and removes alerts that nobody can act on.",
+        "answersFor": [
+          "AU-06",
+          "CP-04",
+          "CP-10",
+          "IR-04"
+        ]
+      }
+    ],
+    "map": [
+      ". edge automation services agent",
+      "customer watch watch siem analyst",
+      "owner engineer alerting alerting gateway",
+      "developer oncall console console store"
+    ],
+    "phases": [
+      {
+        "id": "setup",
+        "name": "Set levels and rules"
+      },
+      {
+        "id": "collect",
+        "name": "Collect and clean"
+      },
+      {
+        "id": "detect",
+        "name": "Detect the failure"
+      },
+      {
+        "id": "act",
+        "name": "Alert, look and act"
+      }
+    ],
+    "flows": [
+      {
+        "id": "levels",
+        "phase": "setup",
+        "from": "owner",
+        "to": "owner",
+        "does": "Set the service levels",
+        "note": "SLI per user journey, measured at the edge; SLO over 28 days; error budget",
+        "icon": "osa_target",
+        "controls": [
+          "CA-07",
+          "CP-02"
+        ],
+        "test": "Ask what share of orders failed in the past 28 days. Expect the figure, the target and the budget that is left."
+      },
+      {
+        "id": "release",
+        "phase": "setup",
+        "from": "engineer",
+        "to": "alerting",
+        "does": "Approve every monitoring change",
+        "note": "Rules, filters, dashboards as code; rule tests; second approver; signed release",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-03",
+          "AC-05",
+          "SI-07",
+          "SI-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Change an alert rule by hand in the console. Expect a refusal, and a record of the attempt.",
+        "see": "SP-028"
+      },
+      {
+        "id": "headers",
+        "phase": "collect",
+        "from": "customer",
+        "to": "edge",
+        "does": "Replace outside trace headers",
+        "note": "Session checked; traceparent, tracestate, baggage dropped; new random trace ID",
+        "icon": "osa_filter",
+        "controls": [
+          "SI-10",
+          "IA-08",
+          "SC-08",
+          "SC-05"
+        ],
+        "test": "Send a request with a trace ID of your own and the sampled flag set. Expect a different ID in the store."
+      },
+      {
+        "id": "minimise",
+        "phase": "collect",
+        "from": "services",
+        "to": "services",
+        "does": "Remove secrets at the source",
+        "note": "Listed attributes only; URL query values and SQL parameters masked in the SDK",
+        "icon": "osa_masked_data",
+        "controls": [
+          "AU-03",
+          "SI-19",
+          "IA-05"
+        ],
+        "test": "Sign in and pay with a marked test password and card number. Expect neither in any log, metric or trace."
+      },
+      {
+        "id": "local",
+        "phase": "collect",
+        "from": "services",
+        "to": "agent",
+        "does": "Run the agent with few rights",
+        "note": "OTLP from this machine only; agent sets service.name; no root; read-only mounts",
+        "icon": "osa_user_privileged",
+        "controls": [
+          "AC-06",
+          "IA-09",
+          "CM-07",
+          "CM-06"
+        ],
+        "test": "Send the agent a record in another service's name. Expect the real name in the store. Read a key file as the agent. Expect a refusal."
+      },
+      {
+        "id": "admit",
+        "phase": "collect",
+        "from": "agent",
+        "to": "gateway",
+        "does": "Accept known senders only",
+        "note": "mTLS with a machine certificate; names checked; size, rate and series limits",
+        "icon": "osa_certificate",
+        "controls": [
+          "IA-09",
+          "SC-08",
+          "SC-07",
+          "SC-05",
+          "SI-10"
+        ],
+        "test": "From one server, send a metric in the name of a service on another. Expect a refusal, and a record of the sending server.",
+        "see": "SP-057"
+      },
+      {
+        "id": "filter",
+        "phase": "collect",
+        "from": "gateway",
+        "to": "store",
+        "does": "Filter again before storage",
+        "note": "Listed keys pass; card, token and key patterns masked; AES-256; expiry set",
+        "icon": "osa_label",
+        "controls": [
+          "AC-04",
+          "SI-19",
+          "SC-28",
+          "SI-12",
+          "AU-11"
+        ],
+        "test": "Send a log line with a test card number straight to the agent. Expect it masked in the store, and counted."
+      },
+      {
+        "id": "silence",
+        "phase": "detect",
+        "from": "gateway",
+        "to": "alerting",
+        "does": "Report silent services",
+        "note": "Senders compared with the inventory each minute; alert after 5 minutes' silence",
+        "icon": "osa_warning",
+        "controls": [
+          "AU-05",
+          "CM-08",
+          "CA-07"
+        ],
+        "test": "Stop the agent on one server. Expect an alert that names the server within 6 minutes."
+      },
+      {
+        "id": "burn",
+        "phase": "detect",
+        "from": "store",
+        "to": "alerting",
+        "does": "Alert on lost service levels",
+        "note": "Page at 2% of the error budget in 1 hour or 5% in 6; ticket at 10% in 3 days",
+        "icon": "osa_alert",
+        "controls": [
+          "CA-07",
+          "AU-06"
+        ],
+        "test": "Make a test service with a 99.9% target fail 5% of its orders. Expect a page within the hour. Restart one server. Expect none."
+      },
+      {
+        "id": "probe",
+        "phase": "detect",
+        "from": "watch",
+        "to": "edge",
+        "does": "Check from outside",
+        "note": "Test customer signs in and orders each minute from 3 places; TLS, DNS checked",
+        "icon": "osa_globe",
+        "controls": [
+          "CA-07",
+          "SI-06",
+          "IA-08",
+          "SC-08"
+        ],
+        "test": "Break the DNS record of a test site. Expect a page, although every server reports itself healthy."
+      },
+      {
+        "id": "route",
+        "phase": "act",
+        "from": "alerting",
+        "to": "watch",
+        "does": "Send alerts by a separate route",
+        "note": "Second provider; TLS, own key; test alert each minute; page when 5 are missing",
+        "icon": "osa_link",
+        "controls": [
+          "CP-08",
+          "SC-32",
+          "AU-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Stop the alert engine. Expect a page within 6 minutes. Block the second provider. Expect a text message by the other route."
+      },
+      {
+        "id": "page",
+        "phase": "act",
+        "from": "watch",
+        "to": "oncall",
+        "does": "Page the person on call",
+        "note": "App, then phone call; next person after 5 minutes; no customer data in the text",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Leave a test page unanswered. Expect the next person's phone to ring after 5 minutes."
+      },
+      {
+        "id": "signin",
+        "phase": "act",
+        "from": "oncall",
+        "to": "console",
+        "does": "Use a separate sign-in",
+        "note": "Identity provider, access gateway outside production; FIDO2; emergency account",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "AC-02",
+          "SC-07",
+          "SC-32",
+          "SC-08"
+        ],
+        "test": "Switch off the company sign-in and VPN in an exercise. Expect the person on call to open the console.",
+        "see": "SP-037"
+      },
+      {
+        "id": "show",
+        "phase": "act",
+        "from": "store",
+        "to": "console",
+        "does": "Limit access by role and team",
+        "note": "Role per service; reason for others' logs; queries logged; plain text only",
+        "icon": "osa_id_card",
+        "controls": [
+          "AC-03",
+          "AC-06",
+          "AU-12",
+          "AU-09"
+        ],
+        "test": "Open another team's logs with your own account. Expect a refusal, and a record of the attempt."
+      },
+      {
+        "id": "repair",
+        "phase": "act",
+        "from": "alerting",
+        "to": "automation",
+        "does": "Limit the automatic actions",
+        "note": "Restart, scale or roll back; signed call; 3 an hour per service; stop switch",
+        "icon": "osa_policy",
+        "controls": [
+          "SI-17",
+          "AC-06",
+          "CP-10",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Raise the same alert four times in an hour. Expect three restarts, then a page to the person on call.",
+        "see": "SP-074"
+      },
+      {
+        "id": "share",
+        "phase": "act",
+        "from": "alerting",
+        "to": "siem",
+        "does": "Send health alerts to security",
+        "note": "Surge, error and silence alerts with service, UTC time and trace ID, over mTLS",
+        "icon": "osa_log",
+        "controls": [
+          "SI-04",
+          "AU-02",
+          "AU-08",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Flood a test service. Expect an alert in the security queue with the service's name and a trace ID.",
+        "see": "SP-031"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there.",
+  "content": {
+    "description": "Service monitoring tells an organisation whether its services work for the people who use them. Each service sends three kinds of record, together called telemetry. Metrics are numbers over time, logs are records of events, and a trace follows one request through every service that handles it. With all three, an engineer can answer a question that nobody planned for. That ability is called observability.\n\nThe pattern uses OpenTelemetry as its worked example. This open standard has libraries for the common programming languages, and a collector that receives, cleans and forwards the records. Each service sends to an agent on its own machine. The agent writes the service's name on each record and sends it to a gateway, which checks it again and fills a store. An alert engine compares the records with the service levels that the owner has set, and pages the person on call. A test customer also checks each service from outside, where the users are.\n\nTelemetry is a second copy of your data, and collecting it opens new paths into your systems. Passwords and personal data end up in logs. Agents run on every machine. Anyone who can send telemetry can forge a fault, hide one or flood the platform. So the gateway checks who sent each record, and a test customer outside shows whether the service really works. In 2020 an update of [SolarWinds Orion](https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-352a), a monitoring product with privileged accounts on many networks, carried an attacker's back door. So the agents and the platform here have few rights, and connect to listed addresses alone.\n\nThe monitoring also has to outlive the failure it reports. On 13 December 2026 a storage failure at Microsoft Azure affected parts of 57 regions. In four regions, [the data of some monitoring customers was delayed](https://azure.status.microsoft/en-us/status/history/?trackingId=YG6T-SK8), and Microsoft says that they may have missed alerts or had them late. It dates the end of that delay almost eight hours after the last storage was available again. A second region of the same cloud can fail with the first. The platform here has its own account, region, network access and sign-in, and a second provider raises the alarm when the platform goes quiet.\n\nSP-031 looks for attacks. This pattern looks for failures, and passes on the health alerts that can mean an attack. SP-036 runs the response when an attack is suspected, and SP-057 issues the certificates that senders use.",
+    "keyControlAreas": [
+      "Set the service levels (CA-07, CP-02): Choose the few journeys that matter most to users. At the edge, measure the share of attempts that succeed in time, called the service level indicator (SLI). Its target is the service level objective (SLO). A target of 99.9% leaves an error budget of 0.1% for changes and faults. Google recommends [a rolling window of four weeks](https://sre.google/workbook/implementing-slos/). When the budget is spent, the owner decides whether releases wait.",
+      "Approve every monitoring change (CM-03, AC-05, SI-07, SI-06): Keep alert rules, gateway filters and dashboards as code. A second person approves each change, a test shows that each rule still fires on a recorded failure, and the platform accepts signed releases alone (SP-028). A muted alert has a reason and an end time, and the console lists it.",
+      "Replace outside trace headers (SI-10, SC-05): Any caller can send a trace ID, and a flag that asks for a recording. The W3C warns that a public service which trusts them can be [overloaded or left with a large tracing bill](https://www.w3.org/TR/trace-context/). The edge drops those headers and starts a new trace. It also drops baggage, a header that carries facts between services and has [no integrity check](https://opentelemetry.io/docs/concepts/signals/baggage/). Remove baggage from calls to other firms too.",
+      "Remove secrets at the source (AU-03, IA-05, SI-19): OpenTelemetry [leaves you to decide](https://opentelemetry.io/docs/security/handling-sensitive-data/) which fields are sensitive. List the fields that a service may send, and drop the rest. Record a request's route without the values in its address, and a database query without its parameters. Leave out request bodies, sign-in headers and cookies. Record a customer number in place of a name or a hashed email address, which a list of addresses can match. When a secret gets through, replace it at once (SP-057), then delete the record. In 2024 Meta was fined [€91 million](https://www.dataprotection.ie/en/news-media/press-releases/DPC-announces-91-million-fine-of-Meta) after user passwords were stored in readable form on its internal systems.",
+      "Run the agent with few rights (AC-06, IA-09, CM-06, CM-07, RA-05, SI-02): One flaw in the agent reaches every machine. Give it an account without root rights, and read-only access to the logs it needs. It knows each service by its local socket or container address, and writes the name itself. Build it with [only the components you use](https://opentelemetry.io/docs/security/config-best-practices/). Its settings arrive with the normal release. Leave out remote management: in November 2026 a [critical flaw](https://github.com/open-telemetry/opentelemetry-collector-contrib/security/advisories/GHSA-c35f-chp7-9chr) could make the tool for it stop checking its server's certificate. Patch agents within SP-038's times. A service never waits for its agent: it drops its telemetry and carries on. In 2020 AWS's Lambda [held back metrics it couldn't deliver](https://aws.amazon.com/message/11201/) until its servers ran short of memory.",
+      "Accept known senders only (IA-09, IA-08, SC-07, SC-08, SC-05, SI-10): Each agent has a certificate for its machine (SP-057). The gateway knows which services run there, and refuses a record in any other name. The agent connects to the gateway alone, and the platform can't connect to the agent. Limit the size of a request after unpacking, and each sender's rate and number of data series. A sender above its limit loses records and raises an alert. Patch the gateway early: a flaw let a request of [about ten bytes](https://github.com/open-telemetry/opentelemetry-collector/security/advisories/GHSA-vf52-ppm4-c35w) reserve half a gigabyte of memory, whatever the size limit. Browsers and phones send through the edge, in the customer's session, with lower limits.",
+      "Filter again before storage (AC-04, SI-19, SC-28, SI-12, AU-11): The gateway passes the listed fields, and masks whatever looks like a card number, a token or a private key. The team that sent it gets a count, and corrects the source. Encrypt the store, and set an end date for each kind of record. Traces after 14 days, logs after 30 and metrics after 13 months is a starting point. Agree with your privacy officer what you record about people.",
+      "Report silent services (AU-05, CM-08): A dashboard without data looks calm. Compare the senders with the inventory each minute, and alert when one has been silent for five. A planned stop updates the inventory first. One silent machine opens a ticket, and a silent service pages. Treat missing data in an alert rule as a fault. Watch for refused records, dropped records and long queues.",
+      "Alert on lost service levels (CA-07, AU-06): Page a person when users are affected and somebody can act. Google suggests a page when [2% of the error budget goes in an hour, or 5% in six hours](https://sre.google/workbook/alerting-on-slos/), and a ticket at 10% in three days. Every alert has an owner and written steps. Each month, correct or remove the alerts that nobody acted on. A service with few requests relies on the outside checks.",
+      "Check from outside (CA-07, SI-06): A test customer signs in and places an order each minute, from three places. This finds a broken DNS record, an expired certificate or a failed route. The test orders are marked and never paid or shipped. The provider holds the test account's password, so the account can do nothing else. The checks run where none of your services do, and page the person on call directly.",
+      "Keep the monitoring independent (SC-32, CP-08, CP-04, CP-10): Give the platform its own account, region, DNS names and sign-in, and move it off anything it also watches. A second provider gets a test alert each minute, and pages someone when five in a row are missing. When that provider doesn't confirm an alert, the alert engine sends the rota a text message by another route. Twice a year, rehearse the loss of the platform. The team works from the outside checks and local logs, and rebuilds the platform from code kept outside production.",
+      "Page the person on call (IR-04): Every service has two people on its rota. The page goes to an app, becomes a phone call, and moves to the second person after five minutes. It names the service and the written steps, which have a copy outside production. It holds no customer data, because it shows on a locked screen. The paging service has a sign-in that needs neither the company sign-in nor the platform. When several services fail together, one person leads by the continuity plan (SP-078). When an attack may be the cause, SP-036 takes over.",
+      "Use a separate sign-in (IA-02, AC-02, SC-07): The console has an identity provider and an access gateway outside production, so it opens when the company sign-in or VPN is down. People use FIDO2 keys, and one sealed emergency account works without the provider (SP-037). Leavers lose their accounts here on the same day as the others. Keep the console off the public internet, and patch it first. On 16 December 2026 CISA added a flaw in Grafana, a widely used dashboard, to [its list of exploited flaws](https://www.cisa.gov/known-exploited-vulnerabilities-catalog).",
+      "Limit access by role and team (AC-03, AC-06, AU-09, AU-12): Every engineer may see metrics and service levels. Logs and traces can hold personal data, so they open by role and by service. Another team's raw records need a reason, and the access ends by itself. Show records as plain text, since an outsider can write a script into a log line. Log each query on raw records and each export straight to SP-031's archive, which the platform's administrators can't change.",
+      "Limit the automatic actions (SI-17, CP-10, AC-06, IA-09): Whoever can raise the alert can start the action. The automation may restart a service, add capacity or return to the last approved release. It acts at most three times an hour for each service, and leaves enough servers to carry the load. Beyond that, or when several services alert together, a person decides (SP-074). The person on call can switch it off. In October 2025 AWS's [health checks wavered between failing and healthy](https://aws.amazon.com/message/101925/), automatic failover took working capacity out of service, and engineers switched it off. Telemetry from browsers, phones and other firms never starts an action.",
+      "Send health alerts to security (SI-04, AU-02, AU-08): An attack can look like a fault: a surge of requests, a jump in errors, an agent that stops. Send those alerts to SP-031 with the service, the UTC time and the trace ID. Security events take SP-031's own route, because traces are sampled and this platform drops records under load. An engineer who suspects an attack calls the analyst before a restart, which destroys evidence. In return, SP-031 tells the person on call when it isolates a system.",
+      "Check a telemetry supplier (SA-09): Filter the records before they leave for a supplier that hosts them. Agree where they are kept, who can read them, when they are deleted and how soon you hear of a breach. In November 2025 an attacker copied data about some of [OpenAI's API customers](https://openai.com/index/mixpanel-incident/) from Mixpanel, an analytics supplier."
+    ],
+    "tradeOffs": [
+      {
+        "choice": "Send telemetry to a hosted service",
+        "gain": "The supplier runs the store, and it can stay up when your own systems are down.",
+        "cost": "The supplier holds a copy of everything you send, and the bill grows with the volume.",
+        "advice": "Choose this if you have no team to run a platform. Filter at your own gateway first, and check that the supplier doesn't run on the cloud region you use."
+      },
+      {
+        "choice": "Keep every trace instead of a sample",
+        "gain": "You can look up any request, including the one a customer calls about.",
+        "cost": "Storage and personal data grow with your traffic, and so does the harm if the store is breached.",
+        "advice": "Keep the traces that have an error or a long delay, up to a limit each minute, since a caller can cause errors on purpose. Add a small share of the rest. Keep them all for a service with few requests."
+      },
+      {
+        "choice": "Let an alert restart a service by itself",
+        "gain": "A known fault is repaired within seconds, at any hour.",
+        "cost": "A false or forged alert does harm as quickly, and a restart can hide the cause.",
+        "advice": "Allow it where users don't notice a restart. Let a person decide for a database, and for a move to another region."
+      },
+      {
+        "choice": "Instrument programs without changing their code",
+        "gain": "You get traces from old and bought programs that you can't change.",
+        "cost": "A probe in the kernel needs rights close to root on each machine, and can't tell which fields are secret.",
+        "advice": "Use it where you can't change the code. Elsewhere use the library for the language, so that the developer chooses the fields."
+      }
+    ],
+    "assumptions": "You have an inventory of your services, each with an owner. Changes go through a release pipeline. Workloads have identities of their own. Clocks are in step. Someone can answer a page at any hour for the services that need it. Security monitoring exists as a separate platform, or a provider runs it for you.",
+    "typicalChallenges": "Teams collect everything and define no service level, so the dashboards are full and nobody can say whether customers are served. Alerts fire on causes that harm no one, and people learn to ignore them. A debug setting left on writes whole requests to the log. The bill grows faster than the traffic, and a team cuts the records it needed. Agents fall behind on patches because nobody owns them. The monitoring shares a region, a DNS service or a sign-in with production, which people discover during the outage. Names of fields differ between teams, so a trace stops halfway.",
+    "indications": "Use this pattern when people outside your team depend on a service and would notice a failure before you do. It suits systems made of many services, where one request passes through several. DORA asks financial firms in the EU to [detect problems in network performance promptly](https://publications.europa.eu/resource/celex/32022R2554), with alert thresholds and automatic alerts to the staff in charge.",
+    "contraIndications": "A single website on a hosted platform needs the outside checks, the provider's own metrics and a phone number to call. Tracing would cost more than it tells you. This pattern doesn't replace security monitoring: health records are sampled and deleted early, and few of them would serve as evidence. Industrial plants follow SP-023, where an agent on a controller could disturb the process.",
+    "threatResistance": "Failures show within minutes, from inside and from outside, even when the platform itself is down. A stolen store holds few secrets, and a machine can't speak for a service that runs elsewhere. Some risk remains. A compromised machine can still lie about its own services. New fields can carry personal data that no filter recognises. An agent has to read what it collects, so whoever controls it reads the same. People can miss a page or misjudge it. A failure that both the outside checks and the service levels overlook stays hidden until a customer calls.",
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "The inventory names each service, its owner and what it depends on."
+      },
+      {
+        "kind": "environment",
+        "statement": "A provider that hosts none of your services runs the outside checks and the paging."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Machines and workloads have certificates of their own, renewed by machine.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Rules, filters and agent settings are released through a protected pipeline.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security events and audit logs go to a separate platform with an archive that nobody can change.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A response team takes over when an attack may be the cause.",
+        "pattern": "SP-036"
+      }
+    ]
+  },
+  "examples": {
+    "Online Shop in One Cloud": [
+      "Three service levels: sign in, search and pay, each measured at the edge",
+      "The platform runs in a second account and another region of the same cloud",
+      "Outside checks and paging come from a provider on a different cloud, which works when the whole first cloud fails",
+      "A page at 02:10 for lost payments leads to a rollback at 02:24"
+    ],
+    "Bank with a Hosted Telemetry Supplier": [
+      "The gateway stays in the bank's own network and masks account numbers before anything leaves",
+      "The supplier keeps the data in the EU, and the contract sets how soon it reports a breach",
+      "Raw logs with personal data stay in the bank's own store",
+      "The alert thresholds and their tests are part of the evidence for DORA"
+    ],
+    "Hospital with Bought Software": [
+      "Most programs can't be changed, so probes and outside checks do the work",
+      "Patient names are masked at the gateway, and only two people may open raw logs",
+      "The person on call is paged for the patient record and for sign-in, and other faults wait for the morning"
+    ],
+    "Software Firm of Ten People": [
+      "One hosted service holds metrics, logs and traces, and a second provider checks the site and pages",
+      "Two service levels, and one alert for each",
+      "The library's list of allowed fields is one shared file, checked in each release"
+    ],
+    "Developing Areas": [
+      "OpenTelemetry's three main kinds of record are settled, and [its libraries differ by language](https://opentelemetry.io/status/). In December 2026 logs are stable in Java, .NET and Go, and still in development in Python and JavaScript. Check your languages before you plan on one method for all of them.",
+      "Profiles, a fourth kind of record, show which lines of code use the processor and the memory. OpenTelemetry's status page lists them [for Java alone, in development](https://opentelemetry.io/status/), so keep them out of alert rules for now.",
+      "OpenTelemetry can trace a program from the kernel, without a change to its code. This saves work, and [the rights it needs](https://opentelemetry.io/docs/zero-code/obi/security/) make the probe one of the most powerful programs on the machine. Expect security teams to ask who may update it.",
+      "Conventions for tracing AI models and agents are [in development](https://github.com/open-telemetry/semantic-conventions-genai). They treat prompts and answers as sensitive, and leave them out unless you switch them on. A prompt can hold anything a person typed, so switch them on for a test system first.",
+      "Some products have an AI assistant that reads logs and suggests a cause. Log lines hold text that outsiders wrote, and it can carry an instruction. In 2025 [Tenable showed this](https://www.tenable.com/blog/the-trifecta-how-three-new-gemini-vulnerabilities-in-cloud-assist-search-model-and-browsing) on Google's Gemini Cloud Assist: text in a web request's header put a phishing link into the assistant's summary of the log. Google has fixed that flaw. Give an assistant read access alone, and let a person check its advice before a repair (SP-049)."
+    ]
+  },
+  "references": [
+    {
+      "title": "OpenTelemetry: Status",
+      "url": "https://opentelemetry.io/status/",
+      "note": "Which kinds of record are stable, in the specification and in each language's library. Read on 27 December 2026."
+    },
+    {
+      "title": "OpenTelemetry: Handling sensitive data",
+      "url": "https://opentelemetry.io/docs/security/handling-sensitive-data/",
+      "note": "Says that the implementer decides what is sensitive, and describes the collector's processors that delete, mask and filter fields."
+    },
+    {
+      "title": "OpenTelemetry: Collector configuration best practices",
+      "url": "https://opentelemetry.io/docs/security/config-best-practices/",
+      "note": "Encryption and authentication, few components, no root account, local addresses and limits on queues and memory."
+    },
+    {
+      "title": "OpenTelemetry: Baggage",
+      "url": "https://opentelemetry.io/docs/concepts/signals/baggage/",
+      "note": "What baggage is for, and why it holds no credentials and proves nothing about its sender."
+    },
+    {
+      "title": "OpenTelemetry: Security, permissions and capabilities of eBPF instrumentation",
+      "url": "https://opentelemetry.io/docs/zero-code/obi/security/",
+      "note": "The kernel rights that the probe needs for each of its features."
+    },
+    {
+      "title": "OpenTelemetry: Semantic conventions for generative AI",
+      "url": "https://github.com/open-telemetry/semantic-conventions-genai",
+      "note": "The conventions for tracing AI models and agents, in development. Prompts and answers aren't recorded by default."
+    },
+    {
+      "title": "W3C: Trace Context",
+      "url": "https://www.w3.org/TR/trace-context/",
+      "note": "The standard for the trace headers, in the edition of 23 November 2021. Its security section covers forged trace IDs and denial of service."
+    },
+    {
+      "title": "OpenTelemetry Collector: OpAMP Supervisor advisory GHSA-c35f-chp7-9chr",
+      "url": "https://github.com/open-telemetry/opentelemetry-collector-contrib/security/advisories/GHSA-c35f-chp7-9chr",
+      "note": "The critical flaw of November 2026. With one option on, which is off by default, the supervisor stopped checking its server's certificate."
+    },
+    {
+      "title": "OpenTelemetry Collector: memory advisory GHSA-vf52-ppm4-c35w",
+      "url": "https://github.com/open-telemetry/opentelemetry-collector/security/advisories/GHSA-vf52-ppm4-c35w",
+      "note": "The flaw of November 2026 through which a tiny request made the collector reserve about half a gigabyte. Over gRPC it needed no sign-in."
+    },
+    {
+      "title": "CISA: Advanced Persistent Threat Compromise of Government Agencies (AA20-352A)",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-352a",
+      "note": "The advisory on the SolarWinds Orion back door, and why a monitoring product with privileged accounts is a target."
+    },
+    {
+      "title": "CISA: Known Exploited Vulnerabilities Catalog",
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "note": "Flaws that attackers are known to use. It lists three in Grafana, the latest (CVE-2025-4123) added on 16 December 2026."
+    },
+    {
+      "title": "Microsoft: Azure post incident review YG6T-SK8",
+      "url": "https://azure.status.microsoft/en-us/status/history/?trackingId=YG6T-SK8",
+      "note": "The storage failure of 13 and 14 December 2026: 57 regions, with the times at which storage and the monitoring services recovered."
+    },
+    {
+      "title": "AWS: Summary of the Amazon Kinesis Event, November 2020",
+      "url": "https://aws.amazon.com/message/11201/",
+      "note": "How a failure in one service took metrics and alarms with it, and how undelivered metrics then disturbed Lambda."
+    },
+    {
+      "title": "AWS: Summary of the Amazon DynamoDB Service Disruption, October 2025",
+      "url": "https://aws.amazon.com/message/101925/",
+      "note": "How wavering health checks set off automatic failover, and when engineers switched it off."
+    },
+    {
+      "title": "Irish Data Protection Commission: fine of Meta, September 2024",
+      "url": "https://www.dataprotection.ie/en/news-media/press-releases/DPC-announces-91-million-fine-of-Meta",
+      "note": "The decision on user passwords that Meta had stored in readable form on internal systems."
+    },
+    {
+      "title": "OpenAI: What to know about a recent Mixpanel security incident",
+      "url": "https://openai.com/index/mixpanel-incident/",
+      "note": "A customer's account of a breach at its analytics supplier in November 2025."
+    },
+    {
+      "title": "European Union: Regulation (EU) 2022/2554 (DORA)",
+      "url": "https://publications.europa.eu/resource/celex/32022R2554",
+      "note": "Article 10 covers detection, including network performance, alert thresholds and automatic alerts to staff."
+    },
+    {
+      "title": "Google: Alerting on SLOs, The Site Reliability Workbook",
+      "url": "https://sre.google/workbook/alerting-on-slos/",
+      "note": "Works through ways to alert on an error budget, and gives the starting figures used here."
+    },
+    {
+      "title": "Google: Implementing SLOs, The Site Reliability Workbook",
+      "url": "https://sre.google/workbook/implementing-slos/",
+      "note": "How to choose indicators, targets and a window, and what an error budget is for."
+    },
+    {
+      "title": "Tenable: The Trifecta, three vulnerabilities in Google Gemini",
+      "url": "https://www.tenable.com/blog/the-trifecta-how-three-new-gemini-vulnerabilities-in-cloud-assist-search-model-and-browsing",
+      "note": "The researchers' own account, of 30 September 2025. An instruction in a request's User-Agent header reached the AI assistant through the log. Google has fixed all three."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-005",
+    "SP-013",
+    "SP-028",
+    "SP-031",
+    "SP-034",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-049",
+    "SP-057",
+    "SP-061",
+    "SP-072",
+    "SP-074",
+    "SP-078"
+  ],
+  "relatedPatternNames": [
+    "Microservices and Service Mesh",
+    "Data Security Pattern",
+    "Secure DevOps Pipeline",
+    "Security Monitoring and Response",
+    "Cyber Resilience",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "AI in Security Operations",
+    "Workload Identity, Secrets and Certificates",
+    "Internet Edge",
+    "Threat Hunting",
+    "High Availability and Disaster Recovery",
+    "Business Continuity"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-005": "SP-005 secures the calls between small services. This pattern follows one request through them, and says what the trace may record.",
+    "SP-013": "SP-013 decides how each kind of data is protected. This pattern keeps such data out of the telemetry, and limits what gets through.",
+    "SP-028": "SP-028 protects the pipeline that releases software. This pattern uses it for alert rules, filters and agent settings.",
+    "SP-031": "SP-031 looks for attacks, on its own platform and archive. This pattern looks for failures, and sends it the health alerts that can mean an attack.",
+    "SP-034": "SP-034 rebuilds systems after a destructive attack. This pattern shows whether a rebuilt service works again.",
+    "SP-036": "SP-036 runs the response to an incident. This pattern pages the person on call, and hands over when an attack may be the cause.",
+    "SP-037": "SP-037 controls administrators and emergency accounts everywhere. This pattern gives the console a sign-in that outlives production.",
+    "SP-038": "SP-038 sets the fix times and finds the flaws. This pattern treats agents and dashboards as software to patch early.",
+    "SP-049": "SP-049 covers AI that sorts security alerts. This pattern limits any machine that acts on a health alert.",
+    "SP-057": "SP-057 issues the certificates that senders use, and replaces a leaked secret. This pattern checks each machine's certificate at the gateway.",
+    "SP-061": "SP-061 runs the names, certificates and filtering in front of your sites. This pattern measures the service there, and checks it from outside.",
+    "SP-072": "SP-072 searches old records for attackers. This pattern gives such a search trace IDs, and keeps its own records for a short time.",
+    "SP-074": "SP-074 decides when a service moves to its standby, and how. This pattern supplies the signal, and leaves a move to another region to a person.",
+    "SP-078": "SP-078 leads the business through a crisis. This pattern shows which services have failed, and when each one works again."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-05",
+      "name": "Response to Audit Logging Process Failures",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-08",
+      "name": "Time Stamps",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-11",
+      "name": "Audit Record Retention",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-08",
+      "name": "Telecommunications Services",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-32",
+      "name": "System Partitioning",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SI-06",
+      "name": "Security and Privacy Function Verification",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SI-12",
+      "name": "Information Management and Retention",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-19",
+      "name": "De-identification",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 5,
+    "AU": 8,
+    "CA": 1,
+    "CM": 4,
+    "CP": 4,
+    "IA": 4,
+    "IR": 1,
+    "RA": 1,
+    "SA": 1,
+    "SC": 5,
+    "SI": 8
+  },
+  "threats": [
+    {
+      "id": "T-SMO-001",
+      "name": "Passwords and tokens are stored in telemetry",
+      "description": "A developer logs a whole request to find a fault, and session tokens go to the store with it. Someone who can read the logs, or who copies the store's disks, uses a token to sign in as a customer. The service sends listed fields alone, the gateway masks what looks like a secret, and records end after days.",
+      "mitigatedBy": [
+        "AU-03",
+        "IA-05",
+        "SI-19",
+        "AC-04",
+        "AC-03",
+        "SI-12",
+        "SC-28"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A secret in an unusual form passes both filters. It works until someone finds and replaces it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-002",
+      "name": "Personal data is collected without a need",
+      "description": "Names, addresses and searches gather in traces because the library records them by itself. They are kept for years, and many people can read them. Fields are listed one by one, names are left out, and each kind of record has an end date.",
+      "mitigatedBy": [
+        "AU-03",
+        "SI-19",
+        "AC-04",
+        "SI-12",
+        "AC-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Free text, such as an error message, can still hold a name. The filter recognises patterns, and a name has none."
+    },
+    {
+      "id": "T-SMO-003",
+      "name": "An agent on every machine is taken over",
+      "description": "An attacker with a foothold on one server uses a flaw in the agent to gain its rights, and reaches the agents on other machines over the network. The agent has no root rights, reads a few files, listens on the local machine alone and holds few components.",
+      "mitigatedBy": [
+        "AC-06",
+        "CM-06",
+        "CM-07",
+        "SI-02",
+        "RA-05",
+        "SC-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The attacker reads whatever passes through the agent on that machine, and can write records for its services. A flaw that nobody knows yet works until the fix is out.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1068"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-004",
+      "name": "Every agent is commanded from the platform",
+      "description": "An attacker takes over the monitoring platform and uses its remote management to send new settings or commands to all agents at once. Here the agents are built without remote management, and their settings come with the normal release.",
+      "mitigatedBy": [
+        "CM-07",
+        "CM-03",
+        "SI-07",
+        "SC-07"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "CM-07"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-005",
+      "name": "A monitoring update carries a back door",
+      "description": "The supplier's build is compromised, and a signed update brings the attacker into the platform, as with SolarWinds Orion in 2020. Agents and platform have few rights, connect to listed addresses alone and send their audit logs to SP-031.",
+      "mitigatedBy": [
+        "AC-06",
+        "SC-07",
+        "CM-07",
+        "SC-32",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The update is signed by the real supplier, so the check of the signature passes. The attacker holds the platform's own rights until someone notices.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-006",
+      "name": "Forged telemetry hides or invents a fault",
+      "description": "An attacker on one server sends records in the name of a service on another, to hide a failure there or to have a healthy service restarted. Each agent has a certificate for its machine, and the gateway refuses a record for a service that doesn't run on it.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-08",
+        "SI-10",
+        "SI-06",
+        "AC-06"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-09",
+            "SI-10"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "Whoever controls a machine can send false records about every service on it. The outside checks show whether customers are served.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-007",
+      "name": "A flood of telemetry blinds the platform",
+      "description": "A faulty release or an attacker sends millions of records or new data series. The collector runs out of memory, or the bill becomes so high that someone switches the records off. Each sender has limits, and reaching one raises an alert.",
+      "mitigatedBy": [
+        "SC-05",
+        "IA-08",
+        "IA-09",
+        "SI-10",
+        "SC-07",
+        "AU-05",
+        "SI-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The sender's own records are lost while it is above its limit. Many senders within their limits can fill the platform together, and a new flaw in the gateway can stop it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499.003"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-008",
+      "name": "Outside callers control the tracing",
+      "description": "Callers add trace headers to each request, so that every one is recorded or many share one trace ID. Costs rise and the traces become useless. The edge drops the headers and starts a trace of its own.",
+      "mitigatedBy": [
+        "SI-10",
+        "SC-05"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SI-10"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-009",
+      "name": "Monitoring fails together with the service",
+      "description": "Both use the same region, DNS, network or sign-in. When that fails, the alerts stop, the console won't open, and the team learns of the outage from customers. The platform runs apart, and a second provider pages when the test alerts stop. If that provider fails, the alert engine sends a text message.",
+      "mitigatedBy": [
+        "SC-32",
+        "CP-08",
+        "SI-06",
+        "AU-05",
+        "CP-10",
+        "CP-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A dependency that nobody knows of may be shared. The rehearsal finds some of these, and a real outage finds others."
+    },
+    {
+      "id": "T-SMO-010",
+      "name": "A service goes silent and nobody notices",
+      "description": "An attacker stops the agent before going further, or a release breaks the sending of records. The graphs are empty and no rule fires. Senders are compared with the inventory each minute, and silence raises an alert.",
+      "mitigatedBy": [
+        "AU-05",
+        "CM-08",
+        "CA-07",
+        "SI-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker who keeps the agent running and changes what it sends isn't silent. A service missing from the inventory isn't missed, and neither is one whose stop was recorded as planned.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-011",
+      "name": "A page is missed or ignored",
+      "description": "After weeks of false alarms, the person on call silences the phone. A real failure then runs for hours. Pages come only when users are affected or a service falls silent, move to a second person after five minutes, and are reviewed each month.",
+      "mitigatedBy": [
+        "AU-06",
+        "IR-04",
+        "CP-08",
+        "CA-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Both people can miss a page or misjudge it. Practice and fewer false alarms make this rarer."
+    },
+    {
+      "id": "T-SMO-012",
+      "name": "Customers fail while the dashboards are green",
+      "description": "Every server reports itself healthy, and customers can't sign in because a certificate has expired or a route is down. A test customer signs in from outside each minute, and the service level is measured at the edge.",
+      "mitigatedBy": [
+        "CA-07",
+        "SI-06",
+        "CP-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The test customer follows a few journeys. A fault that affects one country or one kind of customer can stay hidden."
+    },
+    {
+      "id": "T-SMO-013",
+      "name": "An exposed dashboard is attacked",
+      "description": "An attacker finds the console on the internet and uses a flaw in it to read files, or the passwords it holds for its data sources. The console is reached through an access gateway alone, needs a FIDO2 key and is patched first.",
+      "mitigatedBy": [
+        "SC-07",
+        "IA-02",
+        "AC-02",
+        "SI-02",
+        "RA-05",
+        "CM-06"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some flaws work through the browser of a signed-in engineer, who opens a link or a log line with a script in it. The Grafana flaw that CISA listed in December 2026 works through such a link.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-014",
+      "name": "An insider reads customers' records",
+      "description": "An engineer searches the logs for a person they know, or exports a week of traces before leaving. Raw records open by role and service, names are left out, and each query and export is kept where the engineer can't change it.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "AC-02",
+        "AU-12",
+        "AU-09",
+        "AU-11",
+        "SI-19"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An engineer can misuse the records of their own service. The log shows it afterwards.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-015",
+      "name": "An alert rule is changed or muted",
+      "description": "An attacker or a hurried engineer raises a threshold so that a failure or an attack stays quiet. Rules change through a signed release with a second approver, a test shows that each rule still fires on a recorded failure, and every muted alert is listed.",
+      "mitigatedBy": [
+        "CM-03",
+        "AC-05",
+        "SI-07",
+        "IA-02",
+        "AU-12",
+        "SI-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Two people can agree on a bad change. An administrator of the platform's own servers can go round the release.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-016",
+      "name": "An automatic action worsens an outage",
+      "description": "Health checks waver under load, or an attacker who can raise the alert sets it off on purpose. The automation restarts healthy servers or takes them out, and the rest are overloaded. It has a limit per hour, stops when several services alert together, and leaves enough servers running.",
+      "mitigatedBy": [
+        "SI-17",
+        "CP-10",
+        "AC-06",
+        "IA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The actions within the limit can still be wrong, and the first one may fall at a bad moment.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-017",
+      "name": "The telemetry supplier is breached",
+      "description": "An attacker copies customers' data from the supplier that hosts the telemetry. The records were filtered before they left, the supplier deletes them on their end dates, and the contract says how soon it reports a breach.",
+      "mitigatedBy": [
+        "SA-09",
+        "AC-04",
+        "AU-03",
+        "SI-19",
+        "SI-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "What was sent is lost: names of systems, addresses and the pattern of your traffic help an attacker plan.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1530"
+        }
+      ]
+    },
+    {
+      "id": "T-SMO-018",
+      "name": "An attack is treated as a fault",
+      "description": "The on-call engineer restarts a slow server and clears the errors, while an attacker continues elsewhere and the traces of the first step are gone. Surge, error and silence alerts also reach the security analyst, with the same trace ID and time, and the engineer calls the analyst before a restart when an attack is suspected.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-02",
+        "AU-08",
+        "AU-06",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A slow and quiet attack causes no fault. SP-031's own rules have to find it."
+    }
+  ]
+}

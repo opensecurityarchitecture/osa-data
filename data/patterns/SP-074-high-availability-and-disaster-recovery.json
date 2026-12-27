@@ -1,0 +1,1777 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-074",
+  "slug": "high-availability-and-disaster-recovery",
+  "title": "High Availability and Disaster Recovery",
+  "summary": "High availability and disaster recovery across zones and data centres",
+  "description": "Keeps a service running when a server, a data centre, a cloud region or a shared service fails, when a release goes wrong, or when demand rises. A standby site has the same patches, rules, keys and sign-in as the live one. A lease lets one site write at a time, two people order a move between regions, and each security check has a decided behaviour for the day it fails. It also covers the copy of the data, the shared parts that can stop both sites, load that is refused in a set order, and rehearsals in working hours. Maps 46 NIST 800-53 controls to the steps where they act. Use it to design a standby, or to check the one you have.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-074",
+  "metadata": {
+    "version": "0.1",
+    "release": "26.12",
+    "classification": "Incident Response & Resilience",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-27",
+    "dateModified": "2026-12-27",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in December 2026, when a founder asked for patterns on high availability and on service monitoring: SP-034 covered recovery after an attack, and no pattern covered everyday failure. Built from NIST SP 800-53 and SP 800-34, the NCSC's design and cloud principles, a CISA and FBI advisory, DORA and the NIS2 rules for digital providers, AWS's guidance on fault isolation, failover and keys, and the published reports on outages at AWS, Google Cloud, Azure, Cloudflare, GitHub and GitLab."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-074-high-availability-and-disaster-recovery.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Operations team",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "traffic",
+        "name": "Traffic control",
+        "trust": "Survives the loss of a site; own sign-in",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "live",
+        "name": "Live site",
+        "trust": "Holds the lease, so it takes writes",
+        "icon": "osa_server_application",
+        "protected": true
+      },
+      {
+        "id": "standby",
+        "name": "Standby site",
+        "trust": "Same controls; read-only until the move",
+        "icon": "osa_site-data-centre"
+      },
+      {
+        "id": "shared",
+        "name": "Shared services",
+        "trust": "Stay up when either site fails",
+        "icon": "osa_server_distribution"
+      }
+    ],
+    "components": [
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Sets how soon each service has to be back, pays for the redundancy, and signs the order in which load is refused.",
+        "answersFor": [
+          "CP-02",
+          "RA-09",
+          "SA-09",
+          "SC-06"
+        ]
+      },
+      {
+        "id": "security-architect",
+        "name": "Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Decides for each security check whether work stops or goes on when the check fails.",
+        "answersFor": [
+          "SA-08",
+          "SC-13",
+          "SC-24",
+          "SC-29",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Builds both sites from the same code, copies the data between them and keeps the shared parts from being single points of failure.",
+        "answersFor": [
+          "CM-02",
+          "CM-03",
+          "CM-04",
+          "CM-06",
+          "CM-08",
+          "CP-06",
+          "CP-07",
+          "CP-08",
+          "CP-09",
+          "PE-11",
+          "SC-05",
+          "SC-08",
+          "SC-22",
+          "SC-36",
+          "SC-45",
+          "SI-02",
+          "SI-13"
+        ]
+      },
+      {
+        "id": "identity-administrator",
+        "name": "Identity Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Keeps sign-in, keys and certificates working at both sites, and grants the right to order a move.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "IA-05",
+          "IA-09",
+          "SC-12",
+          "SC-17"
+        ]
+      },
+      {
+        "id": "on-call-engineer",
+        "name": "On-call Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Orders a move with a second person, and leads the move, the return and the rehearsals.",
+        "answersFor": [
+          "CP-03",
+          "CP-04",
+          "CP-10"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Watches both sites with the same rules, and looks for an attack behind each outage.",
+        "answersFor": [
+          "AU-02",
+          "AU-05",
+          "AU-06",
+          "AU-09",
+          "CA-07",
+          "IR-04",
+          "SI-04",
+          "SI-06"
+        ]
+      },
+      {
+        "id": "director",
+        "name": "Traffic director",
+        "zone": "traffic",
+        "kind": "network",
+        "type": "own",
+        "icon": "osa_load_balancer",
+        "description": "Sends customers to the site that the failover control names, by DNS or a global load balancer, and refuses the least important load when there is too much."
+      },
+      {
+        "id": "failover",
+        "name": "Failover control",
+        "zone": "traffic",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_switch",
+        "description": "Holds the command that moves the service, its safety rules, and the lease that lets one site write. Runs in three places, so that two remain when one fails."
+      },
+      {
+        "id": "live-app",
+        "name": "Live service",
+        "zone": "live",
+        "kind": "system",
+        "type": "business-application",
+        "icon": "osa_server_application",
+        "description": "The application that customers use, on servers in this site."
+      },
+      {
+        "id": "live-data",
+        "name": "Live database",
+        "zone": "live",
+        "kind": "database",
+        "type": "data-service",
+        "icon": "osa_server_database",
+        "description": "Takes every write while this site holds the lease, and stops when it can't renew it."
+      },
+      {
+        "id": "standby-app",
+        "name": "Standby service",
+        "zone": "standby",
+        "kind": "system",
+        "type": "standby-environment",
+        "icon": "osa_server_application",
+        "description": "The same application from the same code, with its servers already running."
+      },
+      {
+        "id": "standby-data",
+        "name": "Standby database",
+        "zone": "standby",
+        "kind": "database",
+        "type": "data-service",
+        "icon": "osa_server_database",
+        "description": "A copy that follows the live database, and takes writes only after the move."
+      },
+      {
+        "id": "health",
+        "name": "Outside health checks",
+        "zone": "shared",
+        "kind": "service",
+        "type": "outside-check",
+        "icon": "osa_health",
+        "description": "Use the service as a customer would, from several networks outside both sites, and report what fails."
+      },
+      {
+        "id": "pipeline",
+        "name": "Release pipeline",
+        "zone": "shared",
+        "kind": "service",
+        "type": "build-pipeline",
+        "icon": "osa_pipeline",
+        "description": "Builds both sites and releases each change to one of them at a time."
+      },
+      {
+        "id": "keys",
+        "name": "Sign-in and keys",
+        "zone": "shared",
+        "kind": "service",
+        "type": "key-management-service",
+        "icon": "osa_key",
+        "description": "Holds the keys, the certificates and the sign-in settings, with a working copy at each site."
+      },
+      {
+        "id": "vault",
+        "name": "Backup vault",
+        "zone": "shared",
+        "kind": "data-asset",
+        "type": "backup-store",
+        "icon": "osa_safe",
+        "description": "Copies from several points in time, in another account with other administrators."
+      },
+      {
+        "id": "logs",
+        "name": "Log archive",
+        "zone": "shared",
+        "kind": "data-asset",
+        "type": "log-store",
+        "icon": "osa_log",
+        "description": "Records from both sites, kept outside both."
+      }
+    ],
+    "routes": [
+      {
+        "from": "people",
+        "to": "live",
+        "through": "failover"
+      }
+    ],
+    "map": [
+      "vault . pipeline keys health logs",
+      ". live-app director standby-app . .",
+      ". live-data . standby-data . .",
+      ". . failover . . .",
+      "service-owner platform-engineer on-call-engineer identity-administrator security-operations security-architect"
+    ],
+    "phases": [
+      {
+        "id": "prepare",
+        "name": "Prepare both sites"
+      },
+      {
+        "id": "run",
+        "name": "Copy, release and check"
+      },
+      {
+        "id": "move",
+        "name": "Move the service"
+      },
+      {
+        "id": "return",
+        "name": "Return and rehearse"
+      }
+    ],
+    "flows": [
+      {
+        "id": "dependencies",
+        "phase": "prepare",
+        "from": "platform-engineer",
+        "to": "service-owner",
+        "does": "Report the shared dependencies",
+        "note": "DNS, sign-in, keys, CA, power, network: each one moved, doubled or accepted",
+        "icon": "osa_search",
+        "controls": [
+          "CM-08",
+          "SA-08",
+          "SA-09",
+          "CP-08",
+          "PE-11",
+          "RA-09"
+        ],
+        "test": "Block a test copy of the service from everything at one site. Expect it to run, or each part it misses to be on the list."
+      },
+      {
+        "id": "fail-behaviour",
+        "phase": "prepare",
+        "from": "security-architect",
+        "to": "security-architect",
+        "does": "Decide how each control fails",
+        "note": "Sign-in, MFA, access, firewall: refuse. Quota: allow. Logging: hold and alert",
+        "icon": "osa_policy",
+        "controls": [
+          "SI-17",
+          "SC-24",
+          "AU-05"
+        ],
+        "test": "Make the MFA service unreachable from a test server. Expect the sign-in refused, and an alert."
+      },
+      {
+        "id": "build",
+        "phase": "prepare",
+        "from": "pipeline",
+        "to": "standby-app",
+        "does": "Build the standby from code",
+        "note": "Same images, rules, roles and patches as the live site; no change by hand",
+        "icon": "osa_code",
+        "controls": [
+          "CP-07",
+          "CM-02",
+          "CM-06",
+          "SI-02",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Change a firewall rule at the standby by hand. Expect an alert, and the rule put back as the code has it.",
+        "see": "SP-028"
+      },
+      {
+        "id": "site-keys",
+        "phase": "prepare",
+        "from": "keys",
+        "to": "standby-app",
+        "does": "Give each site sign-in and keys",
+        "note": "Key replica with its own policy; token-signing keys cached; own certificates",
+        "icon": "osa_key",
+        "controls": [
+          "SC-12",
+          "SC-13",
+          "SC-17",
+          "IA-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Cut the standby off from the live site. Expect a test user to sign in there and open a stored record.",
+        "see": "SP-057"
+      },
+      {
+        "id": "copy",
+        "phase": "run",
+        "from": "live-data",
+        "to": "standby-data",
+        "does": "Copy data to the standby",
+        "note": "mTLS; synchronous between zones, asynchronous between regions; lag against RPO",
+        "icon": "osa_database",
+        "controls": [
+          "SC-36",
+          "SC-08",
+          "SC-13",
+          "IA-09"
+        ],
+        "test": "Give the standby a certificate from another issuer. Expect the copy refused, and an alert before the lag reaches the RPO."
+      },
+      {
+        "id": "earlier-copies",
+        "phase": "run",
+        "from": "live-data",
+        "to": "vault",
+        "does": "Keep earlier copies in a vault",
+        "note": "Point-in-time copies, locked, in another account with other administrators",
+        "icon": "osa_backup",
+        "controls": [
+          "CP-09",
+          "CP-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Delete a test table at the live site. Expect it gone from the standby too, and restored from the vault.",
+        "see": "SP-056"
+      },
+      {
+        "id": "release",
+        "phase": "run",
+        "from": "pipeline",
+        "to": "live-app",
+        "does": "Release to one site at a time",
+        "note": "One zone, then one region; code, settings, certificates, DNS and scans alike",
+        "icon": "osa_pipeline",
+        "controls": [
+          "CM-03",
+          "CM-04",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Release a version that fails its checks. Expect one zone to change, and the old version to come back by itself.",
+        "see": "SP-028"
+      },
+      {
+        "id": "daily-check",
+        "phase": "run",
+        "from": "health",
+        "to": "standby-app",
+        "does": "Check the standby every day",
+        "note": "Sign-in and read work, write refused; patches, rules, certificates, clock match",
+        "icon": "osa_scan",
+        "controls": [
+          "CA-07",
+          "SI-06",
+          "SC-45",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Leave one server at the standby without this week's patch. Expect an alert the next day."
+      },
+      {
+        "id": "shed-load",
+        "phase": "run",
+        "from": "director",
+        "to": "live-app",
+        "does": "Refuse load in a set order",
+        "note": "HTTP 503 early, by priority and quota; retries with backoff and jitter",
+        "icon": "osa_filter",
+        "controls": [
+          "SC-05",
+          "SC-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Send twice the load that one site can carry. Expect bulk jobs refused, while sign-in and payment still work."
+      },
+      {
+        "id": "report",
+        "phase": "move",
+        "from": "health",
+        "to": "on-call-engineer",
+        "does": "Report a failed site",
+        "note": "Failed several times from several networks; page by a second route too",
+        "icon": "osa_alert",
+        "controls": [
+          "CA-07",
+          "SI-17",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Block one checking network from a healthy site. Expect a note of the difference, and no move.",
+        "see": "SP-075"
+      },
+      {
+        "id": "order",
+        "phase": "move",
+        "from": "on-call-engineer",
+        "to": "failover",
+        "does": "Order the move with two people",
+        "note": "Hardware key, separate role; approver calls back; works without company sign-in",
+        "icon": "osa_approval",
+        "controls": [
+          "IA-02",
+          "AC-02",
+          "AC-03",
+          "AC-05",
+          "AC-06",
+          "AU-02",
+          "SC-08"
+        ],
+        "test": "Order a move with one person, then with an ordinary administrator's account. Expect both refused and recorded.",
+        "see": "SP-037"
+      },
+      {
+        "id": "fence",
+        "phase": "move",
+        "from": "failover",
+        "to": "live-data",
+        "does": "Stop writes at the old site",
+        "note": "Old lease ends before a new one starts; a lower lease number is refused",
+        "icon": "osa_padlock",
+        "controls": [
+          "SC-24",
+          "SI-13",
+          "AU-02",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Cut the live site off from the lease, then order a move. Expect its last write to come before the standby's first."
+      },
+      {
+        "id": "move",
+        "phase": "move",
+        "from": "director",
+        "to": "standby-app",
+        "does": "Move traffic to the standby",
+        "note": "Lease, then sign-in and keys, then traffic in steps; capacity already running",
+        "icon": "osa_load_balancer",
+        "controls": [
+          "CP-10",
+          "CP-07",
+          "SI-13",
+          "SC-22",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Move the service while the cloud console is blocked. Expect customers served from the standby within the RTO."
+      },
+      {
+        "id": "attack-check",
+        "phase": "move",
+        "from": "security-operations",
+        "to": "logs",
+        "does": "Look for signs of an attack",
+        "note": "Sign-ins, changes and deletions before the fault; alerts from the standby",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "AU-09",
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Try ten wrong passwords at the standby. Expect the same alert as at the live site.",
+        "see": "SP-036"
+      },
+      {
+        "id": "go-back",
+        "phase": "return",
+        "from": "standby-data",
+        "to": "live-data",
+        "does": "Return in stages",
+        "note": "Old data saved, site rebuilt from code, totals match; 5%, 25%, all the traffic",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "CP-10",
+          "CM-02",
+          "SC-36",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Place a test order at the standby before the return. Expect to find it at the old site afterwards, once."
+      },
+      {
+        "id": "rehearse",
+        "phase": "return",
+        "from": "on-call-engineer",
+        "to": "failover",
+        "does": "Rehearse the move and the return",
+        "note": "A zone each month, a region twice a year; working hours, real traffic",
+        "icon": "osa_training",
+        "controls": [
+          "CP-04",
+          "CP-03",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Ask for the last two records. Expect a date, the time each move took, the faults found and their fixes."
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps find what both sites share, decide how each control fails, and build the standby. Then the data is copied, releases go to one site at a time, and the standby is checked. The move comes next: a report from outside, an order by two people, a stop to writes at the old site, and the traffic. The return and the rehearsal come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Servers stop, data centres lose power, certificates expire and new releases have faults. A service keeps running when a second site can take over. In this pattern a site is any place that can fail without the other: a cloud zone, a data centre or a region. One site is live, and the other is the standby.\n\nThe standby needs the same security as the live site. Attackers can reach it on any day, and customers depend on it on the day of a move. So it has the same patches, rules, keys and sign-in. The command that moves a service can also stop it, so it's protected like any other privileged action. Each security check also needs a decision made in advance: when the check itself fails, does work stop or go on?\n\nThe data is copied to the standby all the time. The copy is encrypted, and both ends prove who they are. Keep backups as well, because a deletion reaches the standby within seconds. A lease decides which site may write. One site holds it at a time, and a site that loses it stops writing, so only one site takes orders at any moment. In October 2018 [GitHub's tools](https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/) moved its databases to the other coast during a break of 43 seconds between two sites. Each side then held writes that the other lacked, and service was degraded for 24 hours.\n\nThe design also looks for what both sites share: DNS, sign-in, keys, certificates and the release pipeline. A fault in one of these can stop both. After a move no spare is left, and callers who failed try again, so the service refuses the least important requests first. The team rehearses the move and the return in working hours, when everyone who can help is there.\n\nThis pattern covers everyday failure, when the systems can still be trusted. After a destructive attack the standby may be as damaged as the live site, and SP-034 covers that recovery. SP-056 keeps the backups, SP-061 stops hostile floods at the edge, and SP-057 looks after certificates and secrets.\n\nThe intervals and percentages here are OSA's recommendations, unless the text names a source.",
+    "keyControlAreas": [
+      "Choose the redundancy each service needs (CP-02, RA-09, SI-13): SP-078 sets how soon a service has to be back (its RTO) and how much work it can lose (its RPO). Spare servers in one zone cover a broken server. A second zone covers the loss of a building, and a second region the loss of a city. A flood or a power cut can reach far, so [Germany's BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/RZ-Sicherheit/Standort-Kriterien_Rechenzentren.pdf?__blob=publicationFile&v=5) recommends about 200 km between such sites, and never under 100. Replace disks and batteries before they usually fail.",
+      "Report the shared dependencies (CM-08, SA-08, SA-09, CP-08, PE-11): List everything that both sites use. In November 2023 [one of Cloudflare's three main data centres lost power](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/). Some services built to survive that still failed, because they needed two systems that ran only there. In the cloud, [the part of AWS that changes roles and policies](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html) runs in one region. Move each shared part, add a second one, or have the owner accept the risk in writing. Give each site its own power and network route, and test its batteries and generators under load (SP-076).",
+      "Decide how each control fails (SI-17, SC-24, AU-05): List each security check, and what happens when it can't answer. In 2021 [attackers at an NGO](https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-074a) made its MFA service unreachable, and the default setting then let accounts sign in without it. Sign-in, MFA, access rules and firewalls should refuse. A quota check can let requests through, as [Google decided](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW). Logging should hold its records on the server and raise an alert while work goes on. Where a refusal could hurt someone, safety decides (SP-023). Set each behaviour yourself, and test it after each update.",
+      "Build the standby from code (CP-07, CM-02, CM-06, SI-02): Build both sites from the same code: images, firewall rules, roles and log settings. Attackers can reach a standby that has no customers, so a fix goes to both sites within the times of SP-038.",
+      "Give each site sign-in and keys (SC-12, SC-13, SC-17, IA-05, IA-09): The standby has to check a sign-in and open its data without help from the live site. Copy the keys that the data needs. [AWS copies a key to a second region only when you ask](https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html), and you set its rules there separately. Keep the public keys that check sign-in tokens at each site (SP-032). Give the sites separate certificates, renewed on different days, so a missed renewal stops one site.",
+      "Copy data to the standby (SC-36, SC-08): Between zones, the database can wait until both sites hold a write. Beyond about 100 km of cable that gets slow, so the copy runs a little behind. That lag is the work you can lose. Raise an alert when it passes half the RPO. Both ends show a certificate and the link is encrypted, on a private line too. The account that copies can read changes and do nothing else. Queues and event streams need a copy too (SP-065).",
+      "Keep earlier copies in a vault (CP-09, CP-06): A mistake reaches the standby with everything else. In January 2017 [a GitLab engineer deleted the live database's files](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/) while repairing the copy to the standby. The daily backups had been failing unnoticed. Keep copies from several points in time, in another account (SP-056). After a move, the standby sends them.",
+      "Release to one site at a time (CM-03, CM-04, SC-29): Sites with the same code have the same faults. Release to one zone, watch it, then go on. Treat settings, policies, certificates and DNS records the same way, and urgent fixes too, with shorter waits. In June 2025 [a policy with blank fields](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW) reached every Google Cloud region within seconds and stopped many API requests. A change to the database's structure reaches the standby with the data, so it has to suit both the old release and the new one. For the few services that can't stop, use a second make of the most critical part.",
+      "Check the standby every day (CA-07, SI-06, SC-45): Sign in at the standby from outside, read a test record and try to save one, which the standby must refuse. Compare its patches, rules, accounts, certificates, licences and provider limits with the live site, and raise an alert on a difference. Try something the rules forbid, and look for the record in the log archive. Compare the clocks too, because tokens and certificates depend on them.",
+      "Refuse load in a set order (SC-05, SC-06): Refused requests come back as retries and add to the load. In February 2026 [an Azure identity service](https://azure.status.microsoft/en-us/status/history/?trackingId=FNJ8-VQZ) filled up in one region. Its retries went to a second region and filled that too, and more servers didn't help until traffic was cut. So cap what one site may send to another. Agree with the owners what stays, such as sign-in and payment, and what goes first, such as reports. Security checks and logging stay on. [Amazon's engineers](https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload) advise refusing early, while it costs little work. Give each customer and internal team a quota. Callers wait longer after each failure, for a partly random time.",
+      "Report a failed site (CA-07, SI-17): Judge a site by what a customer would see, from several networks outside both sites (SP-075). In October 2025 [AWS's load balancers](https://aws.amazon.com/message/101925/) took healthy capacity out of service on false results. OSA recommends that automation takes out one zone at a time, and stops when the checks fail everywhere at once.",
+      "Order the move with two people (IA-02, AC-02, AC-03, AC-05, AC-06, AU-02): Zones in one region change over by themselves while their copies are in step. A move to another region can lose work, so the on-call engineer orders it, and a second person calls back before approving. The failover control is the only way for a person to stop or move a site, and it refuses an order that would leave none live. The order has to work with the live site and the company sign-in down. [AWS advises](https://docs.aws.amazon.com/r53recovery/latest/dg/route53-arc-best-practices.regional.html) keeping credentials for this in a safe or a vault (SP-037).",
+      "Stop writes at the old site (SC-24, SI-13, AU-02): Use a lease: a right to write that lasts for seconds and has to be renewed. Keep it in three places, such as both sites and a third. A site that can't renew stops writing, so if two places fail, no site writes. It times the lease on its own timer, from the moment it asked, and [checks the time left](https://builder.aws.com/content/3Ev0vH0hfkcUizISUWYTvHibtcp/leader-election-in-distributed-systems) before each write and again before it confirms one. The standby waits until the old lease has ended, then gets one with a higher number. It refuses writes with the lower number, as does any storage both sites share. When the old site still answers, it stops first, and the standby waits for its last writes.",
+      "Move traffic to the standby (CP-10, CP-07, SC-22, SI-13): Have the capacity running before you need it, which [AWS calls static stability](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/static-stability.html). With two sites, each can carry the whole load. With three, each stays below two thirds. The standby database takes the lease first. Make sure that sign-in and keys can take the load, because nothing else starts without them. Customers follow in steps, as the load settles. Run DNS at two providers (SP-061), and let its records live for [60 or 120 seconds](https://docs.aws.amazon.com/r53recovery/latest/dg/route53-arc-best-practices.regional.html). Close connections that stay open to the old site.",
+      "Look for signs of an attack (SI-04, AU-06, AU-09, IR-04): An outage can be an attack, and the attacker's accounts and changes arrive at the standby with the data. If you already suspect one, ask the incident team before you move. Otherwise move, then look at sign-ins, changes and deletions in the hours before the fault. If you find signs, open an incident (SP-036). If data was destroyed, use SP-034.",
+      "Return in stages (CP-10, CM-02, SC-36): When the old site comes back, it stays out until two people order the return. Do that in working hours, once the cause is known. First save the old database, because it can hold writes that never reached the standby, and let the service owner decide each. Then build the old site again from code, copy the data back and compare totals. OSA recommends 5% of the traffic, then 25%, then all, with a check after each. Until the lease goes back, both sites write to the standby's database.",
+      "Rehearse the move and the return (CP-04, CP-03): [The NCSC warns](https://www.ncsc.gov.uk/collection/cloud/the-cloud-security-principles/principle-2-asset-protection-and-resilience) that a failover that doesn't work can make a service less available. OSA recommends a zone monthly and a region twice a year, with real traffic. Run on the standby for a full working day, then return. Rehearse once a year with the company sign-in switched off. A different engineer leads each time."
+    ],
+    "assumptions": "You have two places that can fail separately, the data may be kept in both, and a third place can hold the lease. Service owners have set an RTO and an RPO for each service. Both sites are built from code by a pipeline. Checks from outside page the person on call at any hour, and a second person can be reached. You still trust the systems and the data, because the fault wasn't an attack.",
+    "typicalChallenges": "Old applications often keep files or sessions on one server, or work with one database only. Dependencies hide in settings, licences and suppliers' services, and nobody finds them until a site is cut off. A standby falls behind when an urgent change goes to the live site alone. Owners don't want a rehearsal in working hours. Someone has to pay for capacity that stands idle. The team that fails over well may never have practised the return. An engineer who is woken at night by a false alarm trusts the next alarm less.",
+    "indications": "Use this pattern for a service whose customers can't wait while you rebuild it, such as payments, sign-in, patient records or an online shop. It also helps when you already have a second site and have never run on it, or when a regulator or a customer asks for proof that a failover works. Read it before you sign a contract with an availability target in it.",
+    "contraIndications": "A service that can be down for a day needs tested backups (SP-056) and code to rebuild it from. A second site would add cost and more places to attack. Fix your releases first if most of your outages come from them. If you use software as a service, its supplier runs the failover: ask for the results of its last test (SP-042). For recovery after ransomware or another destructive attack, use SP-034.",
+    "threatResistance": "The pattern stops an attacker with a stolen password from ordering a move, a stranger from reading or posing as the copy link, and two sites from writing at the same time. It limits the harm of a bad release, a surge in demand and a fault in a shared service, and daily checks find a standby that has fallen behind. Some seconds of work can still be lost between regions. A flaw in software that both sites run can stop both. An attacker who controls the on-call engineer's computer still has to deceive the second person. One who holds your administrator accounts can reach both sites, and SP-034 and SP-056 cover what you need then.",
+    "tradeOffs": [
+      {
+        "choice": "Move to another region automatically",
+        "gain": "Service returns within minutes at any hour, without waiting for two people to wake up and agree.",
+        "cost": "A short network fault can start a move that nobody needed, and the last seconds of confirmed work may be missing at the new site.",
+        "advice": "Let two people order it, unless your RTO is shorter than the time they need to answer. Then rehearse it monthly, and allow one automatic move a day, only while the lag is within your RPO."
+      },
+      {
+        "choice": "Run both sites live at the same time",
+        "gain": "Customers prove every day that both sites work, and the second one earns its cost.",
+        "cost": "Each site still needs room for the whole load, and two sites that both take writes need rules for the same record changed twice.",
+        "advice": "Do it for services that mostly read, or where each customer belongs to one site. Where every write must be in order, such as a ledger, keep one site live."
+      },
+      {
+        "choice": "Confirm a write only when both sites hold it",
+        "gain": "A move loses no confirmed work, so nobody has to compare two sets of records afterwards.",
+        "cost": "Each write waits for the distance between the sites, and when the link fails you stop writing or go on with one copy.",
+        "advice": "Do it between zones in one region, where the wait is short. Between regions, keep it for the few records that you can't lose, such as payments."
+      },
+      {
+        "choice": "Start standby servers only when needed",
+        "gain": "You pay for the copy of the data and little else until the day you move.",
+        "cost": "Many customers may ask the provider for servers in the same hour, and you may have to wait for yours.",
+        "advice": "Choose it for services that can wait a day. Keep the data, the keys and the network ready there all the time, and reserve capacity if the provider sells it."
+      }
+    ],
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "Each critical service has an RTO and an RPO that senior management agreed.",
+        "pattern": "SP-078"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A vault keeps earlier copies of the data where production can't change them.",
+        "pattern": "SP-056"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Certificates and secrets are issued and renewed by machine.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Privileged roles need a phishing-resistant sign-in, and emergency accounts are ready.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A pipeline releases reviewed changes and can return to the last good version.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts at every hour.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "environment",
+        "statement": "Two places are available that can fail separately, the data may be kept in both, and a third can hold the lease."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Checks from outside both sites page a person when a service fails.",
+        "pattern": "SP-075"
+      }
+    ]
+  },
+  "examples": {
+    "Online Shop in One Cloud Region": [
+      "The shop runs in three zones, each below two thirds of its limit",
+      "The database confirms a sale when two zones hold it, and a zone that fails drops out by itself",
+      "Before the holiday sales, the team sends twice the usual load and sees reports refused first",
+      "One zone is taken out during a working morning each month"
+    ],
+    "Bank with Three Data Centres": [
+      "Payments run at one site, and each one is confirmed when a second site 40 km away holds it",
+      "A third copy, a few seconds behind, is 300 km away in case a flood or a power cut takes both",
+      "The duty manager and the on-call engineer each use a hardware key to order a move",
+      "Each data centre has its own substation, network carriers and certificates",
+      "Twice a year the bank works from the second site for a day, and keeps the record for its supervisor"
+    ],
+    "Hospital with a Patient Record System": [
+      "If the access check fails, staff use a read-only copy on the wards under an emergency role, and each look is recorded",
+      "The second site has its own copy of the staff sign-in, so nurses can work there on the first day",
+      "Appointment letters and statistics stop first when the system is overloaded",
+      "Paper forms cover the minutes of the move, as SP-034 describes"
+    ],
+    "Small Software Company": [
+      "A managed database with a copy in a second zone, and two servers behind a load balancer",
+      "Settings, DNS records and certificates are in code, and go out to one zone first",
+      "The two founders order a move to another region together, each with a hardware key of their own",
+      "They rebuild in a second region every six months, to see how long it takes"
+    ],
+    "Developing Areas": [
+      "Cloud providers now rehearse for you. [AWS can move traffic away from a zone and back every week](https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.considerations.html), and asks you to have the capacity in place first and an alarm that ends the exercise if customers notice.",
+      "Changes that reach every region at once are getting more attention. After [the outage of June 2025](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW), Google said it would spread such data in steps, with time to find a fault. On 13 December 2026 [an approved security scan](https://azure.status.microsoft/en-us/status/history/?trackingId=YG6T-SK8) set off a hidden fault in Azure's storage servers, with some effect in 57 regions, and Microsoft now rolls out scans in stages too. After [the outage of October 2025](https://aws.amazon.com/message/101925/), AWS said it would limit how much capacity a load balancer can take out when health checks fail.",
+      "European law asks for tests. [DORA](https://op.europa.eu/en/publication-detail/-/publication/0caf473a-85bd-11ed-9887-01aa75ed71a1/language-en) has most financial entities put a switch to their redundant systems in their test plans, and [the NIS2 rules for digital providers](https://op.europa.eu/en/publication-detail/-/publication/28f15de8-8ce9-11ef-a130-01aa75ed71a1/language-en) ask for at least partial redundancy of systems, sites, staff and communications, with regular tests.",
+      "Public certificates are getting shorter lives, in steps, so both sites renew more often. SP-057 has the dates. A renewal that fails unnoticed stops a site sooner than it did when a certificate lasted a year.",
+      "One region may not have room for everybody. When [a Google Cloud zone in London lost power](https://status.cloud.google.com/incidents/Xs2XTHzAVC9YnafnPyzj) in October 2026, its load moved to the other two zones, and some failovers failed, partly for lack of capacity. Ask your provider what it reserves for you, and what that costs."
+    ]
+  },
+  "references": [
+    {
+      "title": "BSI: Site criteria for data centres, version 2.1 (in German)",
+      "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/RZ-Sicherheit/Standort-Kriterien_Rechenzentren.pdf?__blob=publicationFile&v=5",
+      "note": "The distance between data centres that back each other up, and the hazards to keep away from."
+    },
+    {
+      "title": "NCSC: Cloud security principle 2, asset protection and resilience",
+      "url": "https://www.ncsc.gov.uk/collection/cloud/the-cloud-security-principles/principle-2-asset-protection-and-resilience",
+      "note": "Recommends high availability across data centres or regions, and warns about a failover that doesn't work."
+    },
+    {
+      "title": "CISA and FBI advisory AA22-074A",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-074a",
+      "note": "How attackers made an MFA service unreachable, so that its default let them in."
+    },
+    {
+      "title": "Regulation (EU) 2022/2554 (DORA), Articles 11 and 12",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/0caf473a-85bd-11ed-9887-01aa75ed71a1/language-en",
+      "note": "Yearly tests that include the switch to redundant systems, and backup systems that keep data secure when they start."
+    },
+    {
+      "title": "Implementing Regulation (EU) 2024/2690, Annex, point 4.2",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/28f15de8-8ce9-11ef-a130-01aa75ed71a1/language-en",
+      "note": "Partial redundancy and regular tests of it, for digital providers under NIS2."
+    },
+    {
+      "title": "AWS: Static stability",
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/static-stability.html",
+      "note": "Why the capacity for a failure should already be running."
+    },
+    {
+      "title": "AWS: Global services",
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html",
+      "note": "Which AWS services have a control plane in one region, and how to keep them out of a recovery."
+    },
+    {
+      "title": "AWS: Best practices for Application Recovery Controller",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/route53-arc-best-practices.regional.html",
+      "note": "Credentials kept for a failover, short DNS lifetimes, and the interface that stays up."
+    },
+    {
+      "title": "AWS: Practice runs for zonal autoshift",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.considerations.html",
+      "note": "Weekly moves away from a zone and back, and the capacity to have first."
+    },
+    {
+      "title": "AWS: Multi-Region keys",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+      "note": "What is copied with a key, and what you manage in each region."
+    },
+    {
+      "title": "Amazon Builders' Library: Leader election in distributed systems",
+      "url": "https://builder.aws.com/content/3Ev0vH0hfkcUizISUWYTvHibtcp/leader-election-in-distributed-systems",
+      "note": "Leases, why each server measures the time left on its own timer, and why to check it before an action."
+    },
+    {
+      "title": "Amazon Builders' Library: Using load shedding to avoid overload",
+      "url": "https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload",
+      "note": "Refusing work early, in an order, and testing beyond the breaking point."
+    },
+    {
+      "title": "AWS: Service disruption in Northern Virginia, October 2025",
+      "url": "https://aws.amazon.com/message/101925/",
+      "note": "An empty DNS record, servers that couldn't start, and health checks that removed healthy capacity."
+    },
+    {
+      "title": "Google Cloud: London zone outage, 20 October 2026",
+      "url": "https://status.cloud.google.com/incidents/Xs2XTHzAVC9YnafnPyzj",
+      "note": "Power lost in one zone, generators that didn't start, and too little capacity in the two others."
+    },
+    {
+      "title": "Google Cloud: API outage, 12 June 2025",
+      "url": "https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW",
+      "note": "A policy with blank fields that was copied to every region within seconds, and a check that will let requests through when it fails."
+    },
+    {
+      "title": "Microsoft Azure: Post incident review FNJ8-VQZ, February 2026",
+      "url": "https://azure.status.microsoft/en-us/status/history/?trackingId=FNJ8-VQZ",
+      "note": "An overloaded identity service, retries that filled a second region, and traffic that was cut and then let back slowly."
+    },
+    {
+      "title": "Microsoft Azure: Post incident review YG6T-SK8, December 2026",
+      "url": "https://azure.status.microsoft/en-us/status/history/?trackingId=YG6T-SK8",
+      "note": "A security scan that stopped storage servers across regions."
+    },
+    {
+      "title": "Cloudflare: Control plane and analytics outage, November 2023",
+      "url": "https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/",
+      "note": "Three data centres, and two hidden dependencies on one of them."
+    },
+    {
+      "title": "GitHub: October 21 post-incident analysis (2018)",
+      "url": "https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/",
+      "note": "Two sites that each held writes the other lacked, after 43 seconds without a link."
+    },
+    {
+      "title": "GitLab: Database outage of 31 January 2017",
+      "url": "https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/",
+      "note": "A deletion on the live database, and backups that had been failing."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-011",
+    "SP-028",
+    "SP-031",
+    "SP-032",
+    "SP-034",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-056",
+    "SP-057",
+    "SP-061",
+    "SP-065",
+    "SP-075",
+    "SP-076",
+    "SP-078"
+  ],
+  "relatedPatternNames": [
+    "Cloud Landing Zone",
+    "Secure DevOps Pipeline",
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Cyber Resilience",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Internet Edge",
+    "Event Streaming Platform",
+    "Service Monitoring and Observability",
+    "Data Centre and Site Security",
+    "Business Continuity"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-011": "SP-011 sets up the cloud accounts, their rules and the choice of a second region. This pattern covers how a service moves there and back.",
+    "SP-028": "SP-028 builds, tests and releases changes. This pattern asks it to build both sites from one code, and to change one site at a time.",
+    "SP-031": "SP-031 watches for attacks and runs the monitoring platform. This pattern sends it the records of both sites, and asks it to look behind each outage.",
+    "SP-032": "SP-032 runs the sign-in service and its restoration. This pattern keeps sign-in checks working at each site when that service can't be reached.",
+    "SP-034": "SP-034 covers recovery after a destructive attack, with a target of its own, and work by hand. This pattern covers failures where the systems can still be trusted.",
+    "SP-036": "SP-036 runs the incident when an outage turns out to be an attack. This pattern looks for the signs, and hands over.",
+    "SP-037": "SP-037 covers privileged roles, hardware keys and emergency accounts. This pattern applies them to the command that moves a service.",
+    "SP-038": "SP-038 sets the times to fix flaws. This pattern has the standby fixed within the same times as the live site.",
+    "SP-056": "SP-056 keeps and restores earlier copies of the data. This pattern keeps a current copy at the standby, which carries every mistake along.",
+    "SP-057": "SP-057 issues and renews certificates and keeps the secrets. This pattern gives each site its own, renewed on different days.",
+    "SP-061": "SP-061 runs DNS and the edge, and stops hostile floods. This pattern covers the sites behind the edge, and load that your own customers bring.",
+    "SP-065": "SP-065 copies event streams to another region, topic by topic. This pattern moves the service that uses them, and copies its database.",
+    "SP-075": "SP-075 measures the service, checks it from outside and pages the person on call. This pattern decides on the move and carries it out.",
+    "SP-076": "SP-076 covers the doors, power, cooling and fire protection of each site. This pattern moves the service when they fail.",
+    "SP-078": "SP-078 analyses the harm to the business and sets the RTO and the RPO. This pattern chooses the redundancy that meets them."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-05",
+      "name": "Response to Audit Logging Process Failures",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-04",
+      "name": "Impact Analyses",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-03",
+      "name": "Contingency Training",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-06",
+      "name": "Alternate Storage Site",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-07",
+      "name": "Alternate Processing Site",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "CP-08",
+      "name": "Telecommunications Services",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "PE-11",
+      "name": "Emergency Power",
+      "family": "PE",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "RA-09",
+      "name": "Criticality Analysis",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-08",
+      "name": "Security and Privacy Engineering Principles",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-06",
+      "name": "Resource Availability",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-22",
+      "name": "Architecture and Provisioning for Name/Address Resolution Service",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-24",
+      "name": "Fail in Known State",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-29",
+      "name": "Heterogeneity",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "high"
+    },
+    {
+      "id": "SC-36",
+      "name": "Distributed Processing and Storage",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SC-45",
+      "name": "System Time Synchronization",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-06",
+      "name": "Security and Privacy Function Verification",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-13",
+      "name": "Predictable Failure Prevention",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 4,
+    "AU": 4,
+    "CA": 1,
+    "CM": 5,
+    "CP": 8,
+    "IA": 3,
+    "IR": 1,
+    "PE": 1,
+    "RA": 1,
+    "SA": 2,
+    "SC": 11,
+    "SI": 5
+  },
+  "threats": [
+    {
+      "id": "T-HAF-001",
+      "name": "The standby has weaker security than the live site",
+      "description": "Urgent fixes and rule changes go to the live site alone. An attacker finds the standby from the internet and uses a flaw that was fixed at the live site weeks ago. Later, a move puts every customer on it. Here both sites come from the same code, fixes go to both, and a daily check reports a difference.",
+      "mitigatedBy": [
+        "CP-07",
+        "CM-02",
+        "CM-06",
+        "SI-02",
+        "CA-07",
+        "SI-06",
+        "CP-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A difference can last until the next daily check, and a flaw with no fix yet is open at both sites.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-HAF-002",
+      "name": "An attacker orders a move with a stolen password",
+      "description": "An attacker has an engineer's password, and orders a move to stop the service in the middle of the day. Here the failover control asks for a hardware key and accepts one role alone. A second person calls the engineer back before approving. Each order is recorded.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-02",
+        "AC-03",
+        "AC-05",
+        "AC-06",
+        "AU-02",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-02"
+          ]
+        },
+        {
+          "controls": [
+            "AC-05"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1489"
+        }
+      ]
+    },
+    {
+      "id": "T-HAF-003",
+      "name": "Both sites accept writes at the same time",
+      "description": "The link between the sites fails, and each side takes the other for dead. Both go on confirming orders, and the two sets of records grow apart. Here a site that can't renew its lease stops, and checks its lease again before it confirms a write. The standby starts after the old lease has ended, and refuses a write with an old lease number.",
+      "mitigatedBy": [
+        "SC-24",
+        "SI-13",
+        "AU-02",
+        "CP-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-24",
+            "SI-13"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-HAF-004",
+      "name": "A deletion or a corrupt record reaches both sites",
+      "description": "An engineer, a faulty release or an attacker deletes or changes data at the live site, and the copy repeats it at the standby within seconds. Here a vault holds copies from several earlier points in time, under other administrators, and the restore is tested.",
+      "mitigatedBy": [
+        "CP-09",
+        "CP-06",
+        "AC-06",
+        "CP-04",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The change still happens, the service stops during the restore, and work since the last good copy is lost.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-HAF-005",
+      "name": "The data is read or changed between the sites",
+      "description": "An attacker on the network between the sites reads the copy as it passes, changes it, or poses as the standby to receive all of it. Here both ends prove who they are with a certificate from your own issuer, and the link is encrypted, on a private line too.",
+      "mitigatedBy": [
+        "SC-08",
+        "SC-13",
+        "IA-09",
+        "SC-17",
+        "SC-12"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-08",
+            "IA-09"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1040"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-HAF-006",
+      "name": "A fault in a shared service stops both sites",
+      "description": "Both sites need the same DNS, sign-in, key, licence or lease service, and it fails. The standby is healthy and can't work. Here each shared part is on a list, and has been moved, doubled or accepted by the owner. Each site has its own keys, certificates, power and network route, the lease is kept in three places, and a rehearsal cuts one site off.",
+      "mitigatedBy": [
+        "CM-08",
+        "SA-08",
+        "SA-09",
+        "CP-08",
+        "SC-22",
+        "SC-12",
+        "PE-11",
+        "CP-04",
+        "RA-09",
+        "SC-36"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Suppliers share parts that they don't tell you about, and some accepted risks will happen."
+    },
+    {
+      "id": "T-HAF-007",
+      "name": "A security check lets people in when it fails",
+      "description": "An attacker blocks a server's connection to the MFA service or the access rules. The product's default is to go on without the answer, and the attacker signs in with a password alone, as CISA and the FBI described in advisory AA22-074A. Here each check that can't answer refuses, and raises an alert.",
+      "mitigatedBy": [
+        "SI-17",
+        "CM-06",
+        "SI-06",
+        "AU-05",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SI-17"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "An update or an administrator can bring the old default back, and the next test finds it only afterwards. SP-037 limits who has administrator rights.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1556.006"
+        }
+      ]
+    },
+    {
+      "id": "T-HAF-008",
+      "name": "A failed check locks out the people who could fix it",
+      "description": "The sign-in service fails and everything refuses, as decided. The engineers are locked out too, so nobody can order the move. Here each site keeps what it needs to check a sign-in, the failover control has a sign-in of its own, and sealed credentials for it are ready and tested.",
+      "mitigatedBy": [
+        "SI-17",
+        "IA-05",
+        "IA-02",
+        "AC-02",
+        "SC-12",
+        "CP-02",
+        "CP-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone has to reach the sealed credentials, and that takes time at night."
+    },
+    {
+      "id": "T-HAF-009",
+      "name": "A surge of requests overloads the site that's left",
+      "description": "The standby takes the whole load with no spare behind it, or a sale brings many customers at once. Requests time out, callers try again, and the retries keep the site down after the first cause has gone. Here the capacity is running in advance, the least important requests are refused early, and callers wait longer after each failure.",
+      "mitigatedBy": [
+        "SC-05",
+        "SC-06",
+        "CP-07",
+        "CP-02",
+        "CP-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Customers whose requests are refused still notice, and callers you don't control may retry at once."
+    },
+    {
+      "id": "T-HAF-010",
+      "name": "One bad change stops every site",
+      "description": "A release, a setting, a policy or a scan goes to all sites together, and all of them fail for the same reason. A move helps nobody. Here each kind of change goes to one zone first, waits for its checks, and returns to the last good version when they fail.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-04",
+        "CM-02",
+        "SC-29",
+        "CP-10"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some faults show only days later, after the change has reached every site."
+    },
+    {
+      "id": "T-HAF-011",
+      "name": "A false alarm moves a healthy service",
+      "description": "The checks themselves fail, or somebody interferes with them, and automation takes healthy servers out or starts a move nobody needed. Here the checks run from several networks and identify themselves, automation takes out one zone at most, and two people decide on a region.",
+      "mitigatedBy": [
+        "CA-07",
+        "SI-17",
+        "IA-09",
+        "AC-05",
+        "SI-13",
+        "CP-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "People can be wrong at night as well, and a move that wasn't needed still costs some work."
+    },
+    {
+      "id": "T-HAF-012",
+      "name": "The standby fails on the day it's needed",
+      "description": "Nobody has run on it for a year. Servers don't start, a licence has ended, a clock is wrong, or the people who knew the steps have left. Here the capacity is already running, a check signs in every day, and real customers use the standby in rehearsals led by different engineers.",
+      "mitigatedBy": [
+        "CP-04",
+        "CP-03",
+        "CP-07",
+        "SI-13",
+        "CP-10",
+        "CA-07",
+        "SC-17",
+        "SC-45"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A rehearsal covers the faults someone thought of, and a real one can combine several."
+    },
+    {
+      "id": "T-HAF-013",
+      "name": "An attacker follows the service to the standby",
+      "description": "What looks like a fault is an attack. The move takes the data, the accounts and the secrets along, so the attacker is at the standby too, while the team is busy. Here security operations look for an attack behind each outage, with records that are kept outside both sites.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-06",
+        "AU-09",
+        "IR-04",
+        "AC-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker who was quiet for weeks may leave no sign in the hours before the fault. SP-034 covers a recovery that trusts nothing.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-HAF-014",
+      "name": "Confirmed work is missing after a move",
+      "description": "The copy between regions runs some seconds behind. The live site fails, and orders that customers saw confirmed never reached the standby, as happened to a few seconds of GitHub's writes in October 2018. Here the lag is measured against the RPO, and an alert comes at half of it. Before the return, the old database is saved, and the owner decides on each missing write.",
+      "mitigatedBy": [
+        "SC-36",
+        "CP-02",
+        "CP-10",
+        "CA-07",
+        "AU-02"
+      ],
+      "stoppedBy": [],
+      "status": "residual",
+      "reason": "A copy that runs behind can lose its last seconds in a sudden failure. Waiting for both sites costs speed: see the trade-offs."
+    },
+    {
+      "id": "T-HAF-015",
+      "name": "Power or the network fails at one site",
+      "description": "Mains power fails and the generators don't start, or a digger cuts the one cable. In November 2023 the batteries at a data centre that Cloudflare used ran out before the generators were back. Here each site has power and network routes of its own, the change to batteries and generators is tested under load, and a second site is ready.",
+      "mitigatedBy": [
+        "PE-11",
+        "CP-08",
+        "CP-07",
+        "SI-13",
+        "SC-36",
+        "CP-10"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A storm or a fault in the grid can reach two zones that are close together. A second region covers that."
+    },
+    {
+      "id": "T-HAF-016",
+      "name": "An expired certificate stops both sites",
+      "description": "Both sites use one certificate, its renewal fails unnoticed, and every connection is refused at both from the same minute. Here each site has its own certificate, the two are renewed on different days, and the daily check reports one that is close to its end.",
+      "mitigatedBy": [
+        "SC-17",
+        "CA-07",
+        "SI-06",
+        "SC-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Both can still end together when their issuer fails for longer than the time left on them. SP-057 covers the issuer."
+    },
+    {
+      "id": "T-HAF-017",
+      "name": "An attacker hides at the standby",
+      "description": "Few people look at the standby. An attacker signs in there with a stolen account, stays, and reads the copy of the data. Here the standby sends the same records to the same rules, an account there needs the same sign-in, and an alert comes when its records stop.",
+      "mitigatedBy": [
+        "SI-04",
+        "AU-02",
+        "AU-05",
+        "AU-06",
+        "IA-02",
+        "AC-02",
+        "CA-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Someone still has to answer the alert, and a careful attacker does little that raises one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213"
+        }
+      ]
+    },
+    {
+      "id": "T-HAF-018",
+      "name": "An overload follows the traffic to the standby",
+      "description": "The live site fills up, and its requests and retries are routed to the standby, which fills up too. The retries arrive faster than added servers can answer them. Here one site sends another only what it has room for, requests are refused early and in a set order, and traffic comes back in steps.",
+      "mitigatedBy": [
+        "SC-05",
+        "SC-06",
+        "CP-07",
+        "CP-10",
+        "CP-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Customers who are refused still notice, and a service that you share with others can fill up beyond your control."
+    }
+  ]
+}

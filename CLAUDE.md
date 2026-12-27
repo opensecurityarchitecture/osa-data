@@ -185,10 +185,11 @@ Every pattern and framework mapping has a version, such as SP-026 3.0 or FM-028 
 
 ## Fix Times
 
-OSA's position on how fast to fix a flaw, for every pattern (Russell, 23 December 2026). State it the same way wherever a pattern gives a time.
+OSA's position on how fast to fix a flaw, for every pattern (Russell, 23 December 2026, and 27 December for internal systems). State it the same way wherever a pattern gives a time.
 
-- On anything the internet can reach, or for a flaw under attack: block the attack within minutes and fix it within hours. The NCSC asked for hours rather than days on 1 December 2026.
-- For routine updates, the NCSC's limits: 5 days for internet-facing services, 7 for operating systems and applications, 14 for internal systems.
+- For a flaw under attack on any system, or a serious one on anything the internet can reach: block the attack within minutes and fix it within hours. A flaw is serious when a working exploit is known, the attack can be automated or it gives full control. The NCSC asked for hours rather than days on 1 December 2026.
+- On an internal system, a flaw with a known working exploit: block within 24 hours and fix within 48. Any other critical flaw: fix within 7 days. Both are the limits of Australia's ISM (ISM-2186 and ISM-2188). Russell: "the threat level has changed and 14 days is no longer a sensible level".
+- For routine updates, which are flaws that are neither critical nor have a known exploit, the NCSC's limits: 5 days for internet-facing services, 7 for operating systems and applications, 14 for internal systems.
 - Days for a serious flaw is where many organisations start. Weeks is behind. A standard's own limit, such as the month in PCI DSS 6.3.3, is the outer limit.
 - Say what makes it possible: parts lists that show where the flaw is, a rule at the edge, a build that tests and releases by machine, a few servers first, and a quick way back.
 - Industrial control systems (SP-023) are the exception: isolate the system first, and patch when it is safe.

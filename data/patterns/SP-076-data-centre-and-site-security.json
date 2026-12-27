@@ -35,7 +35,7 @@
       {
         "id": "site",
         "name": "Site building",
-        "trust": "Badge at each door; cameras; staffed",
+        "trust": "Badge at doors; cameras; guard or host",
         "icon": "osa_site-head-office"
       },
       {
@@ -142,7 +142,7 @@
         "kind": "system",
         "type": "own",
         "icon": "osa_lightning",
-        "description": "The mains supply, batteries, generators, cooling, and fire and leak detectors."
+        "description": "The mains supply, batteries, generators and cooling, with fire and leak detectors and the extinguishing system."
       },
       {
         "id": "cabinets",
@@ -151,7 +151,7 @@
         "kind": "system",
         "type": "managed-systems",
         "icon": "osa_server",
-        "description": "Servers, storage and network equipment, in cabinets that lock at the front and the back."
+        "description": "Servers, storage and network equipment, in cabinets that lock at the front and the back and are closed at the sides."
       },
       {
         "id": "room-network",
@@ -163,13 +163,22 @@
         "description": "The switches and ports that join the equipment to your network and to outside lines."
       },
       {
+        "id": "admin-gateway",
+        "name": "Administration gateway",
+        "zone": "systems",
+        "kind": "system",
+        "type": "administration-gateway",
+        "icon": "osa_server_gateway",
+        "description": "The one way in for anyone who administers the door, camera, power and cooling systems, with MFA and a record of each session."
+      },
+      {
         "id": "badge-system",
         "name": "Access control system",
         "zone": "systems",
         "kind": "system",
         "type": "own",
         "icon": "osa_id_card",
-        "description": "Holds each badge and the doors it opens, and records each entry."
+        "description": "A server and its door controllers. Holds each badge and the doors it opens, and records each entry."
       },
       {
         "id": "alarms",
@@ -187,7 +196,7 @@
         "kind": "system",
         "type": "own",
         "icon": "osa_ics_thermometer",
-        "description": "Reads and controls the power, the cooling and the detectors."
+        "description": "Reads and controls the power and the cooling, and shows the alarms for heat, leaks and smoke."
       },
       {
         "id": "directory",
@@ -251,7 +260,7 @@
         "zone": "teams",
         "kind": "actor",
         "role": "identity-administrator",
-        "description": "Issues badges and accounts from the same record, and cancels both together.",
+        "description": "Makes sure that badges and accounts follow the same record and end together, also where Facilities issues the badges.",
         "answersFor": [
           "AC-02",
           "IA-02",
@@ -309,7 +318,8 @@
       }
     ],
     "map": [
-      "work-record alarms directory badge-system monitoring plant-control",
+      "work-record . . admin-gateway . .",
+      ". alarms directory badge-system monitoring plant-control",
       "delivery-room guard entrance meet-me facilities-manager plant",
       "operator maintenance-engineer cabinets room-network . .",
       "security-manager platform-engineer system-owner identity-administrator security-operations ."
@@ -383,16 +393,16 @@
           "AC-02",
           "PE-02"
         ],
-        "test": "Mark a test employee as left in the HR record. Expect the badge refused and the account closed within the hour.",
+        "test": "Mark a test employee as left in the HR record. Expect the account closed, and the room door to refuse the badge, within the hour.",
         "see": "SP-010"
       },
       {
         "id": "site-systems",
         "phase": "prepare",
-        "from": "platform-engineer",
+        "from": "admin-gateway",
         "to": "badge-system",
         "does": "Protect the site's own systems",
-        "note": "Doors, cameras, UPS, cooling: own VLAN, no internet, MFA, default passwords gone",
+        "note": "Doors, cameras, UPS, cooling: own VLAN, no internet; MFA; no default passwords",
         "icon": "osa_chip",
         "controls": [
           "SC-07",
@@ -441,7 +451,7 @@
         "from": "platform-engineer",
         "to": "entrance",
         "does": "Open each door with a badge",
-        "note": "Badge proves a secret key; PIN at the room; one person at a time; OSDP readers",
+        "note": "Badge proves a secret key; room adds a PIN, one at a time; OSDP Secure Channel",
         "icon": "osa_shield_check",
         "controls": [
           "PE-03",
@@ -538,7 +548,7 @@
         "from": "alarms",
         "to": "guard",
         "does": "Answer each door alarm",
-        "note": "Forced, or held open 30 seconds; motion without a job; TLS video; own sign-in",
+        "note": "Forced, held open 30 seconds, or motion without a job; video over TLS; sign-in",
         "icon": "osa_alert",
         "controls": [
           "PE-06",
@@ -554,7 +564,7 @@
         "from": "security-operations",
         "to": "monitoring",
         "does": "Compare entries with booked work",
-        "note": "Door, visitor, job, console sign-in and travel records, by person, one clock",
+        "note": "Door, visitor, job and console sign-in records, by person, on one clock",
         "icon": "osa_ledger",
         "controls": [
           "PE-06",
@@ -574,7 +584,7 @@
         "from": "plant",
         "to": "plant-control",
         "does": "Report heat, water and smoke",
-        "note": "Sensors at cabinets and batteries; BACnet Secure Connect; limits set in advance",
+        "note": "Cabinets and batteries; BACnet Secure Connect; fire alarm also works alone",
         "icon": "osa_health",
         "controls": [
           "PE-14",
@@ -583,7 +593,7 @@
           "IA-03",
           "SC-08"
         ],
-        "test": "Warm one sensor and wet another. Expect two alarms that name the place, and a call to the person on duty."
+        "test": "Warm one sensor, wet another, and test a smoke detector. Expect each alarm to name the place and reach the person on duty."
       },
       {
         "id": "rehearse",
@@ -591,7 +601,7 @@
         "from": "facilities-manager",
         "to": "plant",
         "does": "Rehearse a power cut and a fire",
-        "note": "Batteries, generator, cut-off switch, emergency lights, sealed key, paper log",
+        "note": "Batteries, generator, cut-off by section, lit exits, extinguishing, sealed key",
         "icon": "osa_training",
         "controls": [
           "PE-11",
@@ -600,62 +610,62 @@
           "PE-12",
           "PE-09"
         ],
-        "test": "On an agreed day, turn off the mains and the door system. Expect the equipment to run, and staff to enter with the sealed key."
+        "test": "On an agreed day, cut the door system, then the mains. Expect exits to open by hand, the load to hold and the sealed key to work."
       }
     ]
   },
   "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. Solid badges are critical controls. Click a badge to read the control.",
   "content": {
-    "description": "Someone with their hands on a server can get past most of its passwords and firewalls. They can take a disk, plug in a device, pull a cable or switch the power off. This pattern protects the places where your systems run: a data centre of your own, a cage or a few cabinets that you rent in a shared one, and the small equipment room in an office or a branch.\n\nIt works in layers, from the edge of the site to the door of one cabinet. The system owner approves who may enter each layer. Visitors show who they are and have a booked job. An engineer from outside works beside someone from your team. Equipment is checked when it comes in and before it leaves.\n\n**Run doors and logins as one process.** The same record of who joins, moves and leaves gives and takes away the badge and the account. The records come together too. Someone compares the entries to the room with the approved work and the sign-ins at the consoles, and asks about any that don't match. [The UK's NCSC and CPNI](https://www.ncsc.gov.uk/news/joint-security-guidance-offered-to-data-centre-operators-and-users) ask data centres for a single strategy that covers physical, personnel and cyber security.\n\n**Protect the systems that protect the building.** Door controllers, cameras, battery units and cooling are computers on a network. They need updates, passwords of their own and a network apart from the office. In March 2021 an intruder reached [over 150,000 customers' cameras](https://www.ftc.gov/news-events/news/press-releases/2024/08/ftc-takes-action-against-security-camera-firm-verkada-over-charges-it-failed-secure-videos-other) through one camera supplier, according to the US Federal Trade Commission.\n\nThe building also has to keep the equipment running. Sensors report heat, water and smoke early, and the team rehearses a power cut and a fire.\n\nIn a rented space the operator does much of this work, and you check that it's done. In a public cloud the provider owns the building, and SP-011 covers your part. SP-023 covers factories and other industrial sites. SP-062 covers a colleague who misuses rightful access.\n\nThe intervals and limits here are OSA's suggestions, unless the text names a source.",
+    "description": "Someone with their hands on a server can get past most of its passwords and firewalls. They can take a disk, plug in a device, pull a cable or switch the power off. This pattern protects the places where your systems run: a data centre of your own, a cage or a few cabinets that you rent in a shared one, and the small equipment room in an office or a branch.\n\nIt works in layers, from the edge of the site to the door of one cabinet. The system owner approves who may enter each layer. Visitors show who they are and have a booked job. An engineer from outside works beside someone from your team. Equipment is checked when it comes in and before it leaves.\n\n**People come before locks.** Anyone inside can always walk out, without a badge or power, while the way in stays locked. [The US National Institutes of Health](https://orf.od.nih.gov/TechnicalResources/Documents/Technical%20Bulletins/20TB/Fail%20Safe%20vs.%20Fail%20Secure%20Electronic%20Locksets%20June%202020%20-%20Technical%20Bulletin%20UPDATED_508.pdf) asks for both at its own rooms of high value.\n\n**Run doors and logins as one process.** The same record of who joins, moves and leaves gives and takes away the badge and the account. The records come together too. Someone compares the entries to the room with the approved work and the sign-ins at the consoles, and asks about any that don't match. [The UK's NCSC and CPNI](https://www.ncsc.gov.uk/news/joint-security-guidance-offered-to-data-centre-operators-and-users) ask data centres for a single strategy that covers physical, personnel and cyber security.\n\n**Protect the systems that protect the building.** Door controllers, cameras, battery units and cooling are computers on a network. They need updates, passwords of their own and a network apart from the office. In March 2021 an intruder reached [over 150,000 cameras](https://www.ftc.gov/news-events/news/press-releases/2024/08/ftc-takes-action-against-security-camera-firm-verkada-over-charges-it-failed-secure-videos-other) that belonged to one supplier's customers, according to the US Federal Trade Commission.\n\nThe building also has to keep the equipment running. Sensors report heat, water and smoke early, and the team rehearses a power cut and a fire. The rehearsal includes the day when the network, the sign-in and the door system are all down.\n\nIn a rented space the operator does much of this work, and you check that it's done. In a public cloud the provider owns the building, and SP-011 covers your part. SP-023 covers factories and other industrial sites. SP-062 covers a colleague who misuses rightful access.\n\nThe intervals and limits here are OSA's suggestions, unless the text names a source.",
     "keyControlAreas": [
-      "Assess the site and operator (SA-09, PS-07, PE-23, PE-18): Where you rent space, the operator answers for the building, the guards, the power, the cooling and the fire protection. You answer for your access list, your cabinets and what's in them. Write that split into the contract. [ENISA](https://www.enisa.europa.eu/sites/default/files/2025-06/ENISA_Technical_implementation_guidance_on_cybersecurity_risk_management_measures_version_1.0.pdf) advises customers to agree physical access controls in the contract and to verify them with audit reports. Read the report for your address, and visit once a year. Have the operator tell you the same day when one of its people with access leaves. For a site of your own, [Germany's BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/RZ-Sicherheit/Standort-Kriterien_Rechenzentren.pdf?__blob=publicationFile&v=5) asks for two metres above the highest flood since 1960, and one kilometre from railways and roads that carry dangerous goods. Keep the equipment room away from public areas.",
-      "Approve access to each area (PE-02, PS-03, AC-06): Divide the site into areas, from the gate to the cabinet. The system owner approves each person for each area, with a reason and an end date. Screen people before they get the equipment room. Review the list each quarter, and take off anyone who hasn't used the access since the last review. Count the mechanical keys too. [EU rules under DORA](https://publications.europa.eu/resource/celex/32024R1774) ask financial firms to review physical access rights and to remove unneeded ones promptly.",
-      "Cancel badges when people leave (PS-04, PS-05, AC-02): Connect the door system to the same HR record as the accounts (SP-010). When someone leaves, the badge, the PIN and the accounts end within the hour, and the keys come back. A change of job is reviewed in the same way. Suppliers' staff are missing from your HR record, so give each of their badges an end date and a sponsor in your team. Compare the badge list with the directory every week.",
-      "Protect the site's own systems (SC-07, IA-05, SI-02): List the door controllers, cameras, UPS units and cooling controllers, and give each an owner in IT. Put them on networks of their own, closed to the office and the internet, and reach them through the gateway of SP-037. In 2022 [CISA warned](https://www.cisa.gov/news-events/alerts/2022/03/29/mitigating-attacks-against-uninterruptable-power-supply-devices) that attackers were getting into internet-connected UPS units, often with an unchanged default password. The same year it reported [flaws in door controllers](https://www.cisa.gov/news-events/ics-advisories/icsa-22-153-01) that an attacker could use over the network without signing in. Fix flaws within the times of SP-038. Ask how long the maker will supply updates before you buy.",
-      "Book the work before the visit (MA-02, CM-03): Every job in the equipment room has a record: who comes, which cabinet, which serial number, what hours and which parts. The system owner approves it as a change. The guard sees the day's jobs. In an emergency the engineer on call opens the job by phone, and the owner reviews it the next working day.",
-      "Check each visitor's identity (IA-08, PE-08, PE-05): A stranger can wear a carrier's jacket and carry a printed work order. Compare a photo ID with the day's jobs, then call the visitor's company on a number you already hold. Someone without a job waits outside. A visitor's badge opens no door by itself and ends that evening. Record the name, company, host and times, and review the list each month. Turn console and camera screens away from the visitors' route.",
-      "Open each door with a secure badge (PE-03, IA-02, SC-13, CA-08): Put a reader at the gate, the entrance and the equipment room. Many badges send only a number, and NIST notes that the number on its own government card [can be read or cloned easily](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-116r1.pdf). Choose badges that prove a secret key. Between reader and controller, use OSDP with its Secure Channel in place of Wiegand, which has no encryption. Ask for a PIN at the equipment room. A door that admits one person at a time stops someone who follows a colleague in. Every door opens from the inside without a badge. Have a tester try to get in each year (SP-035).",
-      "Open only the booked cabinet (PE-03, AC-06): In a shared room, only the locks on your cage and cabinets are yours. Fit locks at the front and the back, and check whether the maker's standard key opens other cabinets too. An electronic lock opens for the person and the hours of the job. With mechanical keys, the guard issues each one against the day's jobs and counts them in the evening.",
-      "Supervise the outside engineer (MA-05, MA-03, MA-06): The escort stays for the whole visit, and knows the equipment well enough to see a wrong move. The engineer uses tools and a laptop that you've checked. Both read the serial number aloud before anything is unplugged. Ask who will really come: in September 2025 a battery move at a South Korean government data centre [started a fire that stopped 709 systems](https://view.asiae.co.kr/en/article/2026090710145353550). Auditors found that the work had passed to unregistered subcontractors, who had switched off only one battery rack of eight. Keep contracts that bring parts and engineers in the time you need.",
-      "Check equipment in and out (PE-16, SR-10, CM-08, PE-20, SC-28): Check each delivery in the delivery room: the order, the serial number, the seals and any sign of opening. Then add it to the inventory. Nothing leaves without the owner's approval. Tag portable equipment, and check each cabinet against the inventory twice a year. In 2015 [a storage device with the details of nearly 60,000 customers](https://www.pinsentmasons.com/out-law/news/insurance-firm-fined-over-data-breach) was taken from an insurer's server room, some time in a period of ten weeks. The data wasn't encrypted, and the UK regulator fined the insurer £150,000. Encrypt every disk (SP-013), so that a thief gets only the hardware.",
-      "Encrypt links leaving the room (PE-04, SC-08): Cables leave your control in the meet-me room, where carriers and other companies work. Encrypt every link that goes there, and close the cable routes that you own. Label cables with codes. Bring two lines in by different routes.",
-      "Detect added devices (IA-03, SI-04): In 2025 investigators described [attackers who joined a small computer with a mobile modem](https://www.group-ib.com/blog/unc2891-bank-heist/) to the same switch as a bank's cash machine. It put them inside the network, past the firewalls. Turn off spare ports, and let a used port carry traffic only after the device proves itself. A device placed between a server and its port can still get through, so walk the rooms each quarter and compare what you see with the inventory.",
-      "Answer each door alarm (PE-06, IR-04, SI-12): Raise an alarm for a forced door, a door held open, movement in a room with no job, and a camera that goes dark. A person looks and answers. OSA suggests five minutes at a staffed site. A small site can use a monitoring company. Treat an intrusion as a security incident (SP-036), and check the equipment before you trust it again. Keep ordinary recordings for 30 days, and tell people where cameras record.",
-      "Compare entries with booked work (PE-06, AU-06, AU-08, AU-09): Send door events, visits, jobs and console sign-ins to one place (SP-031), with one clock and one identity for each person. Ask each day: who entered without a job? Who signed in at a console with no badge in the room? Whose badge was used here while their account was in use elsewhere? Keep a copy of the door records that the administrators of the door system can't change.",
-      "Report heat, water and smoke (PE-14, PE-15, PE-13): Take the limits from the equipment makers, and measure at the cabinets. Decide in advance what to switch off first when a room gets too hot. In July 2022 [an NHS trust's two data centres failed in a heatwave](https://www.gov.uk/government/publications/cyber-security-and-resilience-network-and-information-systems-bill-factsheets/data-centres), and most clinical systems at three hospitals went down. In April 2023 a cooling pipe [leaked into a battery room in Paris](https://status.cloud.google.com/incidents/dS9ps52MUnxQfyDGPfkY) and led to a fire in a building that Google used. Route water pipes away from electrical rooms, and show several people where the valves are.",
-      "Rehearse a power cut and a fire (PE-11, PE-10, PE-13, PE-12, PE-09): [BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/IT-GS-Kompendium_Einzel_PDFs_2023/10_INF_Infrastruktur/INF_2_Rechenzentrum_sowie_Serverraum_Edition_2023.pdf?__blob=publicationFile&v=3) asks for tests of the whole chain once or twice a year: batteries, generator, cooling, alarms. Lock the electrical rooms. Protect the cut-off switch from accidents, and show it to the fire service. In [the fire at OVH in Strasbourg in 2021](https://www.igedd.developpement-durable.gouv.fr/IMG/pdf/rapport_ovh_67_vdif_cle01cf13.pdf), the site had no main switch within easy reach, and its generators were set to start by themselves. Investigators judged the power safe to work near only after about two hours. Plan entry for the day when the network, the company sign-in and the door system are down. In 2021 [Meta needed extra time](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/) to get engineers in and working. Keep a sealed key, two people who may use it, and a paper log."
+      "Assess the site and operator (SA-09, PS-07, PE-23, PE-18): Where you rent space, the operator answers for the building, its guards, power, cooling and fire protection. You answer for your access list and your cabinets. [ENISA](https://www.enisa.europa.eu/sites/default/files/2025-06/ENISA_Technical_implementation_guidance_on_cybersecurity_risk_management_measures_version_1.0.pdf) advises customers to agree physical access controls in the contract and verify them with audit reports. Read the report for your address, see the last generator test, and visit once a year. Ask to hear the same day when an operator's employee with access leaves. For a data centre that has to stay up, [Germany's BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/RZ-Sicherheit/Standort-Kriterien_Rechenzentren.pdf?__blob=publicationFile&v=5) asks for two metres above the highest flood since 1960. Keep equipment rooms away from public areas and outside walls.",
+      "Approve access to each area (PE-02, PS-03, AC-06): Divide the site into areas, from the gate to the cabinet. The system owner approves each person for each area, with a reason and an end date. Where systems share a room, one owner decides for it. Screen people first. Review the list each quarter, and take off anyone who hasn't used the access since. Count the keys, and change a lock when one is lost. [EU rules under DORA](https://publications.europa.eu/resource/celex/32024R1774) ask financial firms for this review.",
+      "Cancel badges when people leave (PS-04, PS-05, AC-02): Connect the door system to the same HR record as the accounts (SP-010). When someone leaves, the badge, the PIN and the accounts end within the hour, and the keys come back. Review job changes too. Door controllers may hold their own copy of the list, so check that the change reached them. HR may not know suppliers' staff: give each of their badges an end date and a sponsor. Compare badges with the directory weekly, whichever team issues them.",
+      "Protect the site's own systems (SC-07, IA-05, SI-02): Give the door controllers, their server, the cameras, UPS units and cooling controllers an owner in IT. Put them on networks of their own, closed to the office and the internet, and reach them through one gateway (SP-037). A passer-by can reach the cable of a camera outside, so its port admits that camera alone. In 2022 [CISA warned](https://www.cisa.gov/news-events/alerts/2022/03/29/mitigating-attacks-against-uninterruptable-power-supply-devices) that attackers were getting into internet-connected UPS units, often with an unchanged default password. It also reported [flaws in door controllers](https://www.cisa.gov/news-events/ics-advisories/icsa-22-153-01) that needed no sign-in. Fix flaws within the times of SP-038, and ask how long the maker will supply updates.",
+      "Book the work before the visit (MA-02, CM-03): Every job in the equipment room has a record: who comes, when, and for which cabinet, serial number and parts. The operator's own technicians need one too. The system owner approves it as a change, and the guard sees the day's jobs. In an emergency the engineer on call opens the job by phone, on paper if need be, and the owner reviews it the next working day.",
+      "Check each visitor's identity (IA-08, PE-08, PE-05): Compare a photo ID with the day's jobs, then call the visitor's company on a number you already hold. Without a job, the visitor waits outside. A visitor's badge opens no door by itself and ends that evening. Record name, company, host and times, and review the list monthly. Turn screens away from the visitors' route.",
+      "Open each door with a secure badge (PE-03, IA-02, SC-13, CA-08): NIST notes that the number on the US government's own card [can be read or cloned easily](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-116r1.pdf). Choose badges that prove a secret key, and set the readers to refuse older ones that send only a number. From reader to controller, use OSDP's Secure Channel with keys of your own: the older Wiegand link has no encryption. Mount the controller inside the locked area. The equipment room also asks for a PIN and admits one person at a time. Every door and cage opens from the inside by hand, without a badge or power. Have a tester try to get in each year (SP-035).",
+      "Open only the booked cabinet (PE-03, AC-06): In a shared room, only the locks on your cage and cabinets are yours. Fit them front and back. Some makers ship every cabinet with the same key, so change those locks. Close the sides, and in a cage the top and the space under the floor, where a neighbour could reach in. An electronic lock opens for the person and the hours of the job. With mechanical keys, the guard issues each against a job and counts them in the evening.",
+      "Supervise the outside engineer (MA-05, MA-03, MA-06): The escort stays throughout, and knows the equipment well enough to see a wrong move. The engineer uses tools and a laptop that you've checked. Both read the serial number aloud before anything is unplugged. Ask who will come. In September 2025 a fire during a battery move at a South Korean government data centre stopped 709 systems. [A press report of the audit](https://view.asiae.co.kr/en/article/2026090710145353550) says that the work had passed to unregistered subcontractors, with one battery rack of eight switched off. Keep contracts for urgent parts and repairs.",
+      "Check equipment in and out (PE-16, SR-10, CM-08, PE-20, SC-28): Check each delivery against its order, serial number and seals in the delivery room, then add it to the inventory. Nothing leaves without the owner's approval, and disks are wiped or destroyed first (SP-013). Tag portable equipment, and check each cabinet against the inventory twice a year. In 2015 someone stole a storage device with the details of nearly 60,000 customers from an insurer's server room. [The UK regulator's notice](https://webarchive.nationalarchives.gov.uk/ukgwa/20170210142632/https://ico.org.uk/media/action-weve-taken/mpns/1625635/mpn-royal-sun-alliance-20170110.pdf) says that the thief was a member of staff or a contractor with access, and that the data wasn't encrypted. Encrypt every disk.",
+      "Encrypt links leaving the room (PE-04, SC-08): Cables leave your control in the meet-me room, where carriers and other companies work. Encrypt every link that goes there, and close the cable routes that you own. Bring two lines in by different routes.",
+      "Detect added devices (IA-03, SI-04): In 2025 investigators described [attackers who joined a small computer with a mobile modem](https://www.group-ib.com/blog/unc2891-bank-heist/) to the same switch as a bank's cash machine. Turn off spare ports, and let a used port carry traffic only after the device proves itself. A device placed between a server and its port can still get through, so walk the rooms each quarter with the inventory.",
+      "Answer each door alarm (PE-06, IR-04, SI-12): Raise an alarm for a forced door, a door held open, movement in a room with no job, and a camera that goes dark. A person answers within five minutes at a staffed site. A small site can use a monitoring company. Treat an intrusion as a security incident (SP-036), and check the equipment before you trust it. Tell people where cameras record. Keep recordings for days, unless a rule asks for longer, and those of an incident until its case closes.",
+      "Compare entries with booked work (PE-06, AU-06, AU-08, AU-09): Send door events, visits, jobs and console sign-ins to one place (SP-031), with one clock and one identity for each person. Ask each day: who entered without a job? Who signed in at a console with no badge in the room? Keep a copy of the door records that its administrators can't change. These records are personal data, so use them for security alone. [The UK's ICO](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/data-protection-and-monitoring-workers/) tells employers to inform staff of monitoring, and advises an impact assessment first.",
+      "Report heat, water and smoke (PE-14, PE-15, PE-13): Take the limits for temperature and humidity from the equipment makers, and measure at the cabinets. The fire alarm also sounds, and calls for help, when this network is down. Decide in advance what to switch off when a room gets too hot. In July 2022 [an NHS trust's two data centres failed in a heatwave](https://www.gov.uk/government/publications/cyber-security-and-resilience-network-and-information-systems-bill-factsheets/data-centres). In April 2023 a cooling pipe [leaked into a battery room in Paris](https://status.cloud.google.com/incidents/dS9ps52MUnxQfyDGPfkY) and led to a fire. Route water pipes away from electrical rooms, and have several people try the valves.",
+      "Rehearse a power cut and a fire (PE-11, PE-10, PE-13, PE-12, PE-09): People leave first: exits are lit and open, and an alarm clears the room before any gas is released. [BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/IT-GS-Kompendium_Einzel_PDFs_2023/10_INF_Infrastruktur/INF_2_Rechenzentrum_sowie_Serverraum_Edition_2023.pdf?__blob=publicationFile&v=3) asks for tests of the whole chain once or twice a year, and for an extinguishing system or people who act within three minutes. Lock the electrical rooms, and give the door system batteries of its own. Give each section a guarded cut-off switch, try it when that section is down, and show it to the fire service. In [the OVH fire of 2021](https://www.igedd.developpement-durable.gouv.fr/IMG/pdf/rapport_ovh_67_vdif_cle01cf13.pdf), the site had no automatic extinguishing and no main switch within easy reach. Keep sealed keys for doors, cage and cabinets outside the room, with a paper log, where someone allowed to use them can always get them."
     ],
     "tradeOffs": [
       {
         "choice": "Open the equipment room only for a booked job",
         "gain": "Each entry has an approved reason first, and a stolen badge opens nothing unless its owner has a job at that hour.",
         "cost": "An engineer called at three in the morning needs a job opened first, and a fault in the work record can keep everyone out.",
-        "advice": "Do it where the room is shared or has no guard. Elsewhere let the badge open the door, raise an alert for an entry without a job, and ask about it the same day."
+        "advice": "Do it where the room is shared or has no guard, with a sealed key for a fault in the record. Elsewhere let the badge open the door, and ask about an entry without a job the same day."
       },
       {
         "choice": "Check a fingerprint or a face at the room door",
         "gain": "A lent, stolen or copied badge is useless to anyone else.",
         "cost": "You hold data that a person can't change after a leak, and data protection law asks you to show that you need it.",
-        "advice": "Start with a badge and a PIN. If you add it, use it for the equipment room alone, keep the template on the person's own badge, and offer another way in."
+        "advice": "Start with a badge and a PIN. If you add it, use it for the equipment room alone, keep the template on the person's own badge, and offer everyone another way in."
       },
       {
         "choice": "Rent cameras and doors as a cloud service",
         "gain": "The supplier updates the system, and you see every branch on one screen without servers of your own.",
         "cost": "The supplier's staff, or an intruder there, may watch your rooms or change who gets in.",
-        "advice": "It suits many small sites. Ask for doors that work offline, supplier access that you approve, and an export of the records. Run a main data centre's system yourself."
+        "advice": "It suits many small sites. Ask for doors that work offline, records you can export and supplier access that you approve. Run a main data centre's system yourself."
       },
       {
         "choice": "Keep doors locked when the door system fails",
         "gain": "A power cut, or an attack on the door system, lets nobody in from outside.",
-        "cost": "Your own engineers can't get in either, perhaps in the hour when they're needed most.",
-        "advice": "Lock the way in and always leave the way out free. Give two people the right to use a sealed key, and try it at each rehearsal."
+        "cost": "Your own engineers can't get in either, just when they're needed. In 2021 [Meta needed extra time](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/) for this.",
+        "advice": "Lock the way in, and leave the way out free. Ask the fire service which doors have to open for it, and try the sealed keys at each rehearsal."
       }
     ],
-    "assumptions": "You know which systems run at each site and who owns them. HR records people who join, move and leave, and the directory follows it. Changes to systems are approved and recorded. Where you rent space, the contract lets you see the operator's evidence and visit. Local law and the fire service set the rules for exits, cameras and staff data, and they come first. The UK's ICO, for example, says that [recognising people by face or fingerprint](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/biometric-data-guidance-biometric-recognition/how-do-we-process-biometric-data-lawfully/) may be justified for a sensitive area, and not for the whole building.",
-    "typicalChallenges": "The doors belong to facilities and the logins to IT, so nobody sees both. The door system was installed by a contractor years ago, and no one updates it. Small equipment rooms also serve as store cupboards, which [BSI rules out](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/IT-GS-Kompendium_Einzel_PDFs_2023/10_INF_Infrastruktur/INF_5_Raum_sowie_Schrank_fuer_technische_Infrastruktur_Edition_2023.pdf?__blob=publicationFile&v=3), and too many people have a key. Colleagues hold the door open to be polite. An operator shows a certificate for the company, but it may not cover your address. Guards change often, so instructions have to be short. Camera pictures are kept for longer than anyone needs. Tests of the generators are put off, because everyone fears that they'll fail.",
+    "assumptions": "You know which systems run at each site and who owns them. HR records people who join, move and leave, and the directory follows it. Changes to systems are approved and recorded. Where you rent space, the contract lets you see the operator's evidence and visit. Local law and the fire service set the rules for exits, cameras and staff data, and they come first. Under the GDPR, for example, [guidance from Europe's data protection board](https://www.edpb.europa.eu/sites/default/files/files/file1/edpb_guidelines_201903_video_devices_en_0.pdf) asks for another way in beside face recognition, such as a badge or a key.",
+    "typicalChallenges": "The doors belong to facilities and the logins to IT, so nobody sees both. The door system was installed by a contractor years ago, and no one updates it. Small equipment rooms also serve as store cupboards, and too many people have a key. Old readers stay in use beside new ones, so an old badge still works. Colleagues hold the door open to be polite. An operator shows a certificate for the company, but it may not cover your address. Guards change often, so instructions have to be short. Camera pictures stay for months, though [Europe's data protection board](https://www.edpb.europa.eu/sites/default/files/files/file1/edpb_guidelines_201903_video_devices_en_0.pdf) expects most to go after a few days, and stronger reasons beyond 72 hours. Tests of the generators are put off, because everyone fears that they'll fail.",
     "indications": "Use this pattern if you run a data centre, rent a cage or cabinets in one, or keep servers and network equipment in offices, shops, clinics or branches. It also helps when an auditor asks who can enter your equipment room, or before you sign a contract for rented space. Start with the small rooms if you have many.",
     "contraIndications": "If all your systems run in a public cloud or as software from suppliers, they protect the buildings: read their audit reports (SP-042), and use the parts on network cupboards for your offices. Factories, power stations and other places where computers move machines need SP-023 as well. Buildings that hold classified information follow their government's own rules. For people who work at home or while travelling, use SP-015.",
-    "threatResistance": "The pattern stops a stranger with a false work order, a copied badge, a former employee's badge once it's cancelled, and an attacker who looks for the door system from the internet. It limits what a thief, an unescorted engineer or an added device can do, and it shortens the time before someone notices. Walls and locks delay a determined break-in: the alarm and the response have to come before they give way. An approved person who does harm during a booked job may be seen only afterwards. A large fire or flood can still destroy the room, so keep backups in another building (SP-056).",
+    "threatResistance": "The pattern stops a badge copied from its number, a former employee's badge once it's cancelled, and an attacker who looks for the door system from the internet or the office. A stranger with a false work order has to get past the guard, the call and the escort. It limits what a thief, an unescorted engineer or an added device can do, and it shortens the time before someone notices. Walls and locks delay a determined break-in: the alarm and the response have to come before they give way. An approved person who does harm during a booked job may be seen only afterwards. A large fire or flood can still destroy the room, so keep backups in another building (SP-056).",
     "preconditions": [
       {
         "kind": "building-block",
@@ -687,13 +697,13 @@
     ],
     "Software Company in a Rented Cage": [
       "The contract lists what the operator does: guards, power, cooling, fire protection and entry records",
-      "The company locks the cage and each cabinet, and has its own camera inside",
+      "The company changes the locks of the cage and each cabinet, closes the gaps to its neighbours, and has its own camera inside",
       "Once a month it compares the operator's entry list with its own booked jobs",
       "Links to its offices are encrypted before they reach the meet-me room"
     ],
     "Retail Chain with 200 Shops": [
       "Each shop keeps its network equipment in a locked cabinet, in a room that isn't used as a store",
-      "The shop manager checks a visiting engineer against the booking on a tablet, and calls head office if there is none",
+      "The shop manager checks a visiting engineer against the booking on a tablet, and calls head office if there is none or the tablet is down",
       "An unknown device on a shop's switch gets no network, and head office gets the alert",
       "Disks are encrypted, and the shop's records are copied to head office every hour"
     ],
@@ -704,10 +714,10 @@
       "Each summer the hospital agrees which systems to switch off first in a heatwave"
     ],
     "Developing Areas": [
-      "Data centres are coming under cybersecurity law. In the UK, [the Cyber Security and Resilience Bill](https://www.gov.uk/government/publications/cyber-security-and-resilience-network-and-information-systems-bill-factsheets/data-centres) would make larger ones essential services, with Ofcom as their regulator. The threshold is one megawatt of IT load, or ten for a data centre that serves only its owner.",
-      "In the EU, data centre providers under NIS2 already have to treat [compromised physical access to a data centre](https://publications.europa.eu/resource/celex/32024R2690) as a significant incident. Customers can ask to hear of one at the same time.",
-      "Lithium batteries are taking the place of lead ones at more sites. After the Strasbourg fire, [the French investigators](https://www.igedd.developpement-durable.gouv.fr/IMG/pdf/rapport_ovh_67_vdif_cle01cf13.pdf) said that building rules for battery rooms should cover the other battery types that can overheat and burn. Ask what type is behind your equipment, and where it stands.",
-      "Cooling water is coming closer to the servers. [Direct liquid cooling](https://www.energy.gov/cmei/femp/cooling-water-efficiency-opportunities-federal-data-centers) carries heat from the equipment to a water loop, and it uses less energy than fans. Put leak detection at each cabinet, and agree who may work on the pipes."
+      "Data centres are coming under cybersecurity law. In the UK, [the Cyber Security and Resilience Bill](https://www.gov.uk/government/publications/cyber-security-and-resilience-network-and-information-systems-bill-factsheets/data-centres) makes larger ones essential services, with Ofcom as their regulator, once further regulations bring it into force. The threshold is one megawatt of IT load, or ten for a data centre that serves only its owner.",
+      "In the EU, data centre providers under NIS2 already have to treat [compromised physical access to a data centre](https://publications.europa.eu/resource/celex/32024R2690) as a significant incident. Ask in your contract to hear of one at the same time.",
+      "Lithium batteries are taking the place of lead ones at more sites. After the Strasbourg fire, [the French investigators](https://www.igedd.developpement-durable.gouv.fr/IMG/pdf/rapport_ovh_67_vdif_cle01cf13.pdf) said that building rules for battery rooms should cover the other battery types that can overheat and burn. They also noted that plenty of water both puts out and cools a lithium battery that overheats. Ask what type is behind your equipment, and where it stands.",
+      "Cooling water is coming closer to the servers. Direct liquid cooling carries heat from the equipment to a water loop. Put leak detection at each cabinet, and agree who may work on the pipes."
     ]
   },
   "references": [
@@ -724,12 +734,12 @@
     {
       "title": "BSI IT-Grundschutz INF.2: Data centre and server room, 2023 (in German)",
       "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/IT-GS-Kompendium_Einzel_PDFs_2023/10_INF_Infrastruktur/INF_2_Rechenzentrum_sowie_Serverraum_Edition_2023.pdf?__blob=publicationFile&v=3",
-      "note": "Requirements for entry, power cut-off, climate, fire, leaks, monitoring and tests."
+      "note": "Requirements for entry, power cut-off, climate, fire, extinguishing, leaks, monitoring and tests."
     },
     {
-      "title": "BSI IT-Grundschutz INF.5: Room and cabinet for technical infrastructure, 2023 (in German)",
-      "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/IT-GS-Kompendium_Einzel_PDFs_2023/10_INF_Infrastruktur/INF_5_Raum_sowie_Schrank_fuer_technische_Infrastruktur_Edition_2023.pdf?__blob=publicationFile&v=3",
-      "note": "The same questions for the small equipment room in an office or branch."
+      "title": "EDPB: Guidelines 3/2019 on processing of personal data through video devices",
+      "url": "https://www.edpb.europa.eu/sites/default/files/files/file1/edpb_guidelines_201903_video_devices_en_0.pdf",
+      "note": "How long to keep camera recordings under the GDPR, and why face recognition at a door needs another way in beside it."
     },
     {
       "title": "BSI: Site criteria for data centres, version 2.1 (in German)",
@@ -764,7 +774,7 @@
     {
       "title": "The Asia Business Daily: Audit of the fire at South Korea's National Information Resources Service",
       "url": "https://view.asiae.co.kr/en/article/2026090710145353550",
-      "note": "A report on the findings that the Board of Audit and Inspection published on 7 September 2026."
+      "note": "A press report on the findings that the Board of Audit and Inspection announced on 7 September 2026."
     },
     {
       "title": "Google Cloud: Incident report, europe-west9, April 2023",
@@ -777,9 +787,9 @@
       "note": "An intruder's small computer, joined by hand to a bank's network switch."
     },
     {
-      "title": "Pinsent Masons: Insurance firm fined over data breach",
-      "url": "https://www.pinsentmasons.com/out-law/news/insurance-firm-fined-over-data-breach",
-      "note": "The ICO's penalty for a storage device taken from a server room in 2015."
+      "title": "ICO: Monetary penalty notice, Royal & Sun Alliance Insurance, January 2017",
+      "url": "https://webarchive.nationalarchives.gov.uk/ukgwa/20170210142632/https://ico.org.uk/media/action-weve-taken/mpns/1625635/mpn-royal-sun-alliance-20170110.pdf",
+      "note": "The UK regulator's findings on a storage device taken from a server room in 2015, kept by the National Archives."
     },
     {
       "title": "CISA: Mitigating attacks against uninterruptable power supply devices",
@@ -797,9 +807,9 @@
       "note": "The complaint about a camera supplier whose customers' cameras an intruder reached in March 2021."
     },
     {
-      "title": "ICO: How do we process biometric data lawfully?",
-      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/biometric-data-guidance-biometric-recognition/how-do-we-process-biometric-data-lawfully/",
-      "note": "When recognition by face or fingerprint is necessary and proportionate, with door access as an example."
+      "title": "ICO: Data protection and monitoring workers",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/data-protection-and-monitoring-workers/",
+      "note": "What a UK employer owes staff before it compares records of doors, cameras and sign-ins."
     },
     {
       "title": "Meta: More details about the October 4 outage",
@@ -807,9 +817,9 @@
       "note": "Why it took engineers extra time to get into the data centres and work on the equipment."
     },
     {
-      "title": "US Department of Energy: Cooling water efficiency opportunities for federal data centers",
-      "url": "https://www.energy.gov/cmei/femp/cooling-water-efficiency-opportunities-federal-data-centers",
-      "note": "How direct liquid cooling carries heat from the equipment to a water loop."
+      "title": "NIH: Fail safe and fail secure electronic locksets",
+      "url": "https://orf.od.nih.gov/TechnicalResources/Documents/Technical%20Bulletins/20TB/Fail%20Safe%20vs.%20Fail%20Secure%20Electronic%20Locksets%20June%202020%20-%20Technical%20Bulletin%20UPDATED_508.pdf",
+      "note": "What an electronic lock does when its power or controller fails, and which kind of door suits each."
     }
   ],
   "relatedPatterns": [
@@ -854,7 +864,7 @@
     "SP-002": "SP-002 hardens a server and checks its firmware as it starts. This pattern protects the room and the cabinet it stands in.",
     "SP-010": "SP-010 gives and removes accounts as people join, move and leave. This pattern puts badges, PINs and keys into the same process.",
     "SP-011": "SP-011 covers systems in a public cloud, where the provider owns the building. This pattern covers buildings and rooms that you run or rent.",
-    "SP-013": "SP-013 classifies and encrypts data. This pattern relies on that encryption when a disk is stolen.",
+    "SP-013": "SP-013 classifies and encrypts data, and says how to wipe a disk. This pattern relies on both when a disk leaves the site.",
     "SP-018": "SP-018 runs the management system that chooses the controls. This pattern carries out its physical ones for the places where systems run.",
     "SP-023": "SP-023 covers factories, utilities and their control rooms. This pattern covers data centres and equipment rooms, with their own power and cooling controls.",
     "SP-031": "SP-031 runs the monitoring platform. This pattern sends it door events, visits and booked jobs to compare with sign-ins.",
@@ -1440,26 +1450,20 @@
         "MA-05",
         "MA-02"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "IA-08",
-            "PE-08"
-          ]
-        }
-      ],
-      "status": "mitigated",
+      "stoppedBy": [],
+      "status": "partially-mitigated",
       "catalogueRefs": [
         {
           "catalogue": "mitre-attack",
           "id": "T1684.001"
         }
-      ]
+      ],
+      "reason": "The check depends on people. A guard under pressure may skip the call, and a stranger who gets a real job booked through the carrier passes it."
     },
     {
       "id": "T-DCS-003",
       "name": "An attacker copies an employee's badge",
-      "description": "An attacker stands near an employee on a train, reads the number from the badge and writes it to a blank card. Here the badge proves a secret key that never leaves it, so the number alone opens nothing. The room also asks for a PIN.",
+      "description": "An attacker stands near an employee on a train, reads the number from the badge and writes it to a blank card. Here the badge proves a secret key that never leaves it, and the readers refuse a card that offers only a number. The room also asks for a PIN.",
       "mitigatedBy": [
         "SC-13",
         "IA-02",
@@ -1470,11 +1474,6 @@
         {
           "controls": [
             "SC-13"
-          ]
-        },
-        {
-          "controls": [
-            "IA-02"
           ]
         }
       ],
@@ -1497,7 +1496,7 @@
     {
       "id": "T-DCS-005",
       "name": "An intruder joins a small computer to the network",
-      "description": "An intruder connects a small computer with a mobile modem to a switch, and works from outside through it. Group-IB described this at a bank in 2025. Here a port carries traffic only for a device that proves itself, and an unknown one raises an alert.",
+      "description": "An intruder connects a small computer with a mobile modem to a switch, or to the cable of a camera outside, and works from outside through it. Group-IB described this at a bank in 2025. Here a port carries traffic only for a device that proves itself, and an unknown one raises an alert.",
       "mitigatedBy": [
         "IA-03",
         "SI-04",
@@ -1518,7 +1517,7 @@
     {
       "id": "T-DCS-006",
       "name": "An insider takes a storage device",
-      "description": "A member of staff or a contractor with a badge carries a disk or a storage device out of the server room, as happened at a UK insurer in 2015. Here nothing leaves without an approval, tagged equipment raises an alarm at the exit, and every disk is encrypted.",
+      "description": "A member of staff or a contractor with a badge carries a disk or a storage device out of the server room, as the UK's data protection regulator found at an insurer in 2015. Here nothing leaves without an approval, tagged equipment raises an alarm at the exit, and every disk is encrypted.",
       "mitigatedBy": [
         "PE-16",
         "PE-20",
@@ -1569,8 +1568,8 @@
     },
     {
       "id": "T-DCS-009",
-      "name": "An attacker takes over the door system",
-      "description": "An attacker finds a door controller from the internet or from an office computer, and uses a known flaw to unlock doors or add a badge. CISA reported such flaws in 2022. Here the controllers are on a network of their own, reached through one gateway with MFA, and get their updates.",
+      "name": "An attacker takes over the doors or the power remotely",
+      "description": "An attacker finds a door controller or a UPS from the internet or from an office computer. With a known flaw or the maker's default password, the attacker unlocks doors, adds a badge or turns the power off. CISA reported such flaws and such sign-ins in 2022. Here these systems are on networks of their own, reached through one gateway with MFA, and get updates and new passwords.",
       "mitigatedBy": [
         "SC-07",
         "IA-02",
@@ -1591,13 +1590,17 @@
         {
           "catalogue": "mitre-attack",
           "id": "T1190"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.001"
         }
       ]
     },
     {
       "id": "T-DCS-010",
       "name": "An outsider watches your cameras or screens",
-      "description": "An intruder at the camera supplier sees the live pictures of its customers. In 2021 this happened at the supplier Verkada, says the US Federal Trade Commission. A visitor can also read a console or a guard's screen in passing. Here the cameras have no route to the internet, recordings are short-lived, and screens face away.",
+      "description": "An intruder at the camera supplier sees the live pictures of its customers. In 2021 this happened at the supplier Verkada, says the US Federal Trade Commission. A visitor can also read a console or a guard's screen in passing. Here the cameras have no route to the internet, recordings are kept for days, and screens face away.",
       "mitigatedBy": [
         "SC-07",
         "SC-08",
@@ -1611,34 +1614,17 @@
     },
     {
       "id": "T-DCS-011",
-      "name": "An attacker turns off the power over the network",
-      "description": "An attacker signs in to a UPS or a cooling controller with the maker's default password, and turns the equipment off or raises the temperature. CISA warned of such sign-ins in 2022. Here these systems have no route from the internet or the office, and every default password is changed.",
+      "name": "A power cut opens the doors or traps people",
+      "description": "The mains fails, or someone cuts it or sets off the fire alarm on purpose. Some locks open without power, so an intruder walks in. Others stay shut, and could hold people inside. Here the way in stays locked and the way out opens by hand. The door system has its own batteries, the guard watches the doors, and each rehearsal tries them.",
       "mitigatedBy": [
-        "SC-07",
-        "IA-05",
-        "SI-02",
+        "PE-03",
         "PE-11",
-        "PE-14"
+        "PE-12",
+        "PE-06"
       ],
-      "stoppedBy": [
-        {
-          "controls": [
-            "SC-07"
-          ]
-        },
-        {
-          "controls": [
-            "IA-05"
-          ]
-        }
-      ],
-      "status": "mitigated",
-      "catalogueRefs": [
-        {
-          "catalogue": "mitre-attack",
-          "id": "T1078.001"
-        }
-      ]
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Fire rules can make a door release in both directions. That door stands open to an intruder until the guard gets there or the power returns."
     },
     {
       "id": "T-DCS-012",
@@ -1683,7 +1669,7 @@
     {
       "id": "T-DCS-014",
       "name": "Work on batteries starts a fire",
-      "description": "Contractors move batteries while some are still live, and a spark sets off a fire. This happened at a South Korean government data centre in September 2025. Here you know who comes and what they may do, power is cut in sections, and the fire service knows the site.",
+      "description": "Contractors move batteries while some are still live, and a spark sets off a fire. A press report of an audit describes this at a South Korean government data centre in September 2025. Here you know who comes and what they may do, power is cut in sections, and the fire service knows the site before it's needed.",
       "mitigatedBy": [
         "MA-02",
         "MA-05",

@@ -26,7 +26,7 @@ class Labs(unittest.TestCase):
         lab = json.loads(FILES[0].read_text(encoding="utf-8"))
         pattern, versions = labs.pattern_of(lab["pattern"]), VERSIONS[lab["pattern"]]
         for change, words in ((lambda x: x["steps"].pop(), "not the pattern's"), (lambda x: x.update(passed=1), "checks fail"),
-                              (lambda x: x.update(version="0.0"), "no version"), (lambda x: x["steps"][0].update(tested="in part"), "left to test")):
+                              (lambda x: x.update(version="0.0"), "no version"), (lambda x: next(s for s in x["steps"] if s["tested"] == "in full").update(tested="in part"), "left to test")):
             wrong = copy.deepcopy(lab)
             change(wrong)
             self.assertTrue(any(words in f for f in labs.faults(wrong, pattern, versions)), words)

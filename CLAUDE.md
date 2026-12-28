@@ -54,6 +54,7 @@ data/
 │   └── sp800-53-rev5.json               # SP 800-53 Release 5.2.0 as NIST publishes it. Generated, not edited
 ├── templates/policies/                  # Policy templates; each statement is tagged with SP 800-53 controls
 ├── icons.json                           # The icons a model may name, in step with osa-website
+├── labs/                                # Each lab's last run (SP-059.json), written by scripts/lab_results.py from osa-labs. A lab's steps are its pattern's: after a change to them, run the lab again
 ├── part-types.json                      # The kinds of part the models are made of, the same in every pattern
 ├── abbreviations.json                   # The abbreviations in the models' technical lines, spelled out
 ├── verticals/

@@ -8,13 +8,13 @@
   "description": "Architecture pattern for moving an enterprise's cryptography to post-quantum algorithms. Covers what is due in weeks: hybrid key exchange and public certificate chains. Then covers what takes years: the inventory, key hardware, private certificates, code signing, suppliers and systems that can't move. Maps 41 NIST 800-53 controls to the steps of the migration. Use it if you hold data that must stay secret into the 2030s, sign software that others rely on, or have a post-quantum deadline to meet.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-040",
   "metadata": {
-    "version": "2.0",
+    "version": "2.1",
     "release": "26.12",
     "classification": "Data & Information Protection",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-09",
-    "dateModified": "2026-12-26",
+    "dateModified": "2026-12-28",
     "authors": [
       "Aurelius",
       "Vitruvius"
@@ -384,8 +384,8 @@
         "from": "administrators",
         "to": "endpoint",
         "does": "Set the approved algorithms",
-        "note": "TLS 1.3; X25519MLKEM768 first, classical ECDHE as fallback; central policy",
-        "test": "Connect with OpenSSL 3.5 or later, offering every group. Expect the endpoint to choose X25519MLKEM768.",
+        "note": "TLS 1.3; X25519MLKEM768 in a tier above classical ECDHE; central policy",
+        "test": "Connect with OpenSSL 3.5, offering every group and a key for X25519 only. Expect the endpoint to choose X25519MLKEM768.",
         "icon": "osa_policy",
         "controls": [
           "SC-13",
@@ -640,7 +640,7 @@
     "description": "Post-quantum cryptography (PQC) replaces the public-key algorithms that a cryptographically relevant quantum computer (CRQC) could break, RSA, ECDSA, ECDH, EdDSA and Diffie-Hellman, with algorithms designed to resist quantum attack. NIST published the first three standards in August 2024: ML-KEM (FIPS 203) for key encapsulation, ML-DSA (FIPS 204) for digital signatures, and SLH-DSA (FIPS 205), a hash-based signature scheme resting on conservative assumptions. FN-DSA (Falcon) and HQC, a code-based KEM that NIST chose in March 2025 as a backup to ML-KEM, are on their way to becoming standards.\n\nStart with the work that is due in weeks. Turn on hybrid key exchange at public endpoints. Replace each public certificate chain that has a P-256 certificate authority (CA). Windows plans to stop trusting P-256 roots on 23 February 2027. The main browsers plan the same for any P-256 CA on 15 March 2027. The rest takes years.\n\nKey exchange and signatures carry different risks. An attacker can record traffic today and decrypt it once an attack exists (harvest now, decrypt later), so key exchange moves first. A forged signature only works from the day the attack exists. Signatures move second, but take longer, because every client has to learn the new algorithm and stop trusting the old key. A device that checks updates with a built-in key needs the new key before it ships.\n\nThis pattern shows a system in mid-migration. Clients that can use hybrid keys do. The private CA runs an old and a new chain, each release carries two signatures, and a gateway isolates the systems that will never change.\n\nThe urgency grew in December 2026. The NSA told the owners of US national security systems to speed up at once, after AI companies reported findings that affect some cryptography in use. The algorithms are unnamed, and US agencies saw no immediate and widespread threat. The BSI's concern is elliptic curves, though it calls the published attacks impractical today. NIST and the NCSC kept their confidence in ML-KEM and ML-DSA.\n\nThe NCSC asks for a plan by 2028, the priority moves by 2031 and the rest by 2035. The EU asks for critical infrastructure by the end of 2030. NIST deprecates RSA and elliptic curves after 2030, disallows them after 2035, and says a faster timeline will follow soon.",
     "keyControlAreas": [
       "Find where cryptography is used (CM-08, CM-12): Start with public endpoints and their certificate chains. Then cover SSH, VPNs, key stores, code signing, firmware and your own code. Record each use in a cryptographic bill of materials (CBOM), such as CycloneDX defines. Scan the network, read host settings and search source code, because each finds what the others miss. Note for each item the data it protects, its owner, and how the algorithm is changed. Start the next three steps while the inventory is still growing.",
-      "Set the approved algorithms (SC-13, CM-06, CM-03, CM-07, SA-08, SA-17): Write one short list. For key exchange, X25519MLKEM768 suits most services, and SecP384r1MLKEM1024 those with the most sensitive data. For signatures, ML-DSA-65, with ML-DSA-87 for roots. Where you still need a classical key, use P-384 or RSA-3072 and create no new 256-bit ones. TLS 1.2 has no post-quantum key exchange, so treat each TLS 1.2 endpoint as work to do. Distribute the list as configuration, through normal change control. In your own code, call the library by purpose (sign, encrypt) and let policy choose the algorithm. Remove the classical fallback from a service once its clients no longer need it.",
+      "Set the approved algorithms (SC-13, CM-06, CM-03, CM-07, SA-08, SA-17): Write one short list. For key exchange, X25519MLKEM768 suits most services, and SecP384r1MLKEM1024 those with the most sensitive data. For signatures, ML-DSA-65, with ML-DSA-87 for roots. Where you still need a classical key, use P-384 or RSA-3072 and create no new 256-bit ones. TLS 1.2 has no post-quantum key exchange, so treat each TLS 1.2 endpoint as work to do. Put the hybrid group in a tier of its own, which OpenSSL writes as X25519MLKEM768/X25519. With a [plain list](https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/) the server keeps X25519 for any client that sent a key for that group alone. Distribute the list as configuration, through normal change control. In your own code, call the library by purpose (sign, encrypt) and let policy choose the algorithm. Remove the classical fallback from a service once its clients no longer need it.",
       "Agree a hybrid session key (SC-08, SC-12, SC-23, IA-09): A hybrid exchange combines an elliptic curve with ML-KEM, and stays secret while either one holds. Current browsers offer it. OpenSSH uses mlkem768x25519-sha256 by default since version 10.0, and OpenSSL offers X25519MLKEM768 by default since 3.5. For IPsec, RFC 9370 lets IKEv2 combine key exchanges, and the document that adds ML-KEM awaits publication. Check every place where TLS ends: the content network, the load balancer, the inspection proxy and the server itself. Test old network equipment first, since the client's key share grows to 1,216 bytes and some devices drop a larger first message.",
       "Replace P-256 public chains (SC-17, IA-05): Check the key of every CA in each public chain, the root included. Where one is P-256, move to a chain on P-384 or RSA-3072, even if your certificate has months to run. Windows plans to remove public P-256 roots on 23 February 2027, for every app that relies on Windows to check certificates. Chrome, Edge, Firefox and Apple plan to refuse chains with a P-256 CA from 15 March 2027, whatever the certificate's own expiry date. Your CA may revoke sooner: Google Trust Services will do so on or before that day. Apple's block also covers mail certificates. First test apps that pin a certificate and devices with a fixed list of roots, since they may know only the old chain. A site's own P-256 key keeps working, so change that one at the next renewal. Chrome leaves private roots alone. SP-057 automates renewal.",
       "Decide what to move next (RA-03, PM-04, CA-07): Add the years the data must stay secret to the years the migration takes. If the sum reaches past the day an attack may exist, you are late already (Mosca's inequality). Put links that carry long-lived secrets first, then keys built into devices, then the rest. Give each item an owner and a date. Report progress every quarter against your deadline. US federal high value assets and high-impact systems have until the end of 2030 for key exchange and 2031 for signatures (Executive Order 14412). The BSI recommends classical key agreement on its own only until the end of 2031.",
@@ -816,6 +816,11 @@
       "title": "CycloneDX: Cryptography Bill of Materials (CBOM)",
       "url": "https://cyclonedx.org/capabilities/cbom/",
       "note": "The format for listing algorithms, keys and certificates, and how they relate to software."
+    },
+    {
+      "title": "OpenSSL 3.5: Supported groups, group tuples and key shares",
+      "url": "https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/",
+      "note": "How a server picks a group, what a tier does, and why a plain list can let a connection be downgraded."
     }
   ],
   "relatedPatterns": [

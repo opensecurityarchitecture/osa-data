@@ -1,0 +1,54 @@
+name: Welcome
+
+# Greets a person who opens their first issue or their first pull request here.
+# pull_request_target lets it comment on a pull request from a fork. The job
+# checks out no code, so nothing from the pull request runs.
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  welcome:
+    name: Welcome a new contributor
+    if: >-
+      github.event.sender.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+      github.event.issue.author_association || github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      WHO: ${{ github.event.sender.login }}
+      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      IS_PULL: ${{ github.event_name == 'pull_request_target' }}
+      FOR_AN_ISSUE: |
+        and welcome to Open Security Architecture. Thank you for opening your first issue here.
+
+        One of the team will reply in this thread. These details help us:
+
+        - For a pattern, its number, such as SP-059, and the step, control or threat you mean.
+        - For a framework mapping, its number, such as FM-028, and the clause.
+        - For a correction, a link to the source if you have one.
+      FOR_A_PULL_REQUEST: |
+        and welcome to Open Security Architecture. Thank you for your first pull request.
+
+        One of the team will start the checks and review your change here. The [Pattern Style Guide](https://www.opensecurityarchitecture.org/patterns/sp-000/) shows how a pattern is written, and [Contributing](https://github.com/opensecurityarchitecture/osa-data#contributing) covers framework mappings.
+
+        We credit contributors on the pattern's page. Tell us the name you'd like us to use.
+    steps:
+      - name: Greet, if this is the person's first
+        shell: bash
+        run: |
+          earlier=$(gh api --paginate "repos/$REPO/issues?creator=$WHO&state=all&per_page=100" \
+            --jq ".[] | select(.number < $NUMBER and (.pull_request != null) == $IS_PULL) | .number" | wc -l)
+          if [ "$earlier" -gt 0 ]; then echo "$WHO has been here before"; exit 0; fi
+          if [ "$IS_PULL" = true ]; then text=$FOR_A_PULL_REQUEST; else text=$FOR_AN_ISSUE; fi
+          gh api "repos/$REPO/issues/$NUMBER/comments" -f body="Hello @$WHO, $text" --silent

@@ -1,0 +1,1620 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-055",
+  "slug": "secure-ot-access",
+  "title": "Secure OT Access",
+  "summary": "Secure remote and on-site access to OT and ICS, approved and recorded",
+  "description": "Gives suppliers' engineers and a plant's own staff one controlled way to reach industrial control systems, from outside and on site. Each session needs a personal passkey and the shift's approval for named equipment and hours. The session ends on a session host in the plant's DMZ, is recorded, and can be cut from the control room. Covers unmanaged modems and suppliers' service boxes, plant passwords, file transfer and visiting engineers. Maps 42 NIST 800-53 controls to the steps where they act. Use it if suppliers or remote staff connect to systems that control a physical process.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-055",
+  "metadata": {
+    "version": "0.1",
+    "release": "26.12",
+    "classification": "Network & Infrastructure Security",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2026-12-29",
+    "dateModified": "2026-12-29",
+    "authors": [
+      "Aurelius",
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Written in December 2026 from a first draft of 10 December: SP-023 admits remote support in one step, and no pattern built the access path itself. Built from the NCSC's secure connectivity principles for OT, NIST SP 800-82 Rev. 3, CERT Polska's report on the attacks of 29 December 2025, advisories and fact sheets by CISA and the FBI, NERC CIP-005-7 and MITRE ATT&CK. The yearly drill of the disconnect, the month after which an unused account is disabled, the working day for a supplier's report of a leaver, the 15 minutes before an idle session closes and the review of out-of-hours sessions on the next working day are OSA's own figures. No practitioner from a plant has reviewed it yet."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-055-secure-ot-access.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "outside",
+        "name": "Remote engineers",
+        "trust": "Any network; device may be compromised",
+        "icon": "osa_home"
+      },
+      {
+        "id": "office",
+        "name": "Office teams",
+        "trust": "Levels 4 and 5; treated as hostile",
+        "icon": "osa_site-head-office"
+      },
+      {
+        "id": "dmz",
+        "name": "Plant DMZ",
+        "trust": "Level 3.5; refuses by default",
+        "icon": "osa_firewall"
+      },
+      {
+        "id": "control",
+        "name": "Control network",
+        "trust": "Levels 0 to 3; no internet route",
+        "icon": "osa_site-factory",
+        "protected": true
+      }
+    ],
+    "components": [
+      {
+        "id": "supplier-engineer",
+        "name": "Supplier Engineer",
+        "zone": "outside",
+        "kind": "actor",
+        "role": "supplier",
+        "description": "Maintains the equipment under the supplier's contract, for one work order at a time."
+      },
+      {
+        "id": "identity-administrator",
+        "name": "Identity Administrator",
+        "zone": "office",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Creates each engineer's personal account, binds the passkey after a call back and closes the account on its end date.",
+        "answersFor": [
+          "AC-02",
+          "IA-02",
+          "IA-04",
+          "IA-05",
+          "IA-08"
+        ]
+      },
+      {
+        "id": "network-administrator",
+        "name": "Network Administrator",
+        "zone": "office",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Operates the gateway, the session hosts and the firewalls from a separate workstation, and fixes their flaws first.",
+        "answersFor": [
+          "AC-03",
+          "AC-04",
+          "AC-12",
+          "AC-17",
+          "AU-12",
+          "CM-06",
+          "CM-07",
+          "IA-03",
+          "IA-09",
+          "SC-07",
+          "SC-08",
+          "SC-10",
+          "SC-23",
+          "SI-02",
+          "SI-03"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "office",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Monitors every session, keeps the recordings and investigates alerts together with the shift.",
+        "answersFor": [
+          "AU-02",
+          "AU-06",
+          "AU-09",
+          "AU-14",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "security-manager",
+        "name": "Security Manager",
+        "zone": "office",
+        "kind": "actor",
+        "role": "security-manager",
+        "description": "Sets the terms for suppliers' access and devices, and has the shift trained to use the disconnect.",
+        "answersFor": [
+          "AC-05",
+          "AC-20",
+          "AT-03",
+          "PS-07",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "plant-manager",
+        "name": "Plant Manager",
+        "zone": "office",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Accountable for the plant's safe running without remote access, and for each remote path that stays for now.",
+        "answersFor": [
+          "CP-02",
+          "RA-03"
+        ]
+      },
+      {
+        "id": "boundary",
+        "name": "Boundary firewalls",
+        "zone": "dmz",
+        "kind": "service",
+        "type": "network-firewall",
+        "icon": "osa_firewall",
+        "description": "One firewall towards the office and the internet, and one towards the plant. Each refuses every connection that no rule allows."
+      },
+      {
+        "id": "gateway",
+        "name": "Access gateway",
+        "zone": "dmz",
+        "kind": "service",
+        "type": "remote-access-gateway",
+        "icon": "osa_server_gateway",
+        "description": "Where every engineer signs in, from outside or at a plant terminal. It checks the person and the approval, opens the session and can end it."
+      },
+      {
+        "id": "session-host",
+        "name": "Session host",
+        "zone": "dmz",
+        "kind": "system",
+        "type": "administration-gateway",
+        "icon": "osa_server_terminal",
+        "description": "Where the engineer's session ends. A second connection goes on to the plant, and carries screen and keys alone."
+      },
+      {
+        "id": "vault",
+        "name": "Password vault",
+        "zone": "dmz",
+        "kind": "service",
+        "type": "secrets-store",
+        "icon": "osa_safe",
+        "description": "Holds a different password for each plant device. It signs each session in to the workstation, and changes that password afterwards."
+      },
+      {
+        "id": "recordings",
+        "name": "Recording store",
+        "zone": "dmz",
+        "kind": "database",
+        "type": "log-store",
+        "icon": "osa_video",
+        "description": "Keeps each session's recording where the engineer and the gateway's administrators can't change it."
+      },
+      {
+        "id": "intake",
+        "name": "Intake station",
+        "zone": "dmz",
+        "kind": "system",
+        "type": "file-inspection",
+        "icon": "osa_device-scanner",
+        "description": "Where each file for the plant is scanned and checked, before a plant engineer releases it."
+      },
+      {
+        "id": "shift-supervisor",
+        "name": "Shift Supervisor",
+        "zone": "control",
+        "kind": "actor",
+        "role": "employee",
+        "description": "Approves each session for named equipment and hours, supervises the work and ends the session.",
+        "answersFor": [
+          "MA-02",
+          "MA-04",
+          "MA-05"
+        ]
+      },
+      {
+        "id": "control-engineer",
+        "name": "Control Engineer",
+        "zone": "control",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Owns the engineering workstation and its tools, turns the key for an approved change and checks the result.",
+        "answersFor": [
+          "AC-06",
+          "CM-03",
+          "CM-05",
+          "CM-08",
+          "MA-03",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "engineering-station",
+        "name": "Engineering workstation",
+        "zone": "control",
+        "kind": "system",
+        "type": "user-device",
+        "icon": "osa_laptop",
+        "description": "The plant's own computer with the suppliers' engineering tools. Each session works here, and reaches what this computer reaches."
+      },
+      {
+        "id": "controllers",
+        "name": "Controllers",
+        "zone": "control",
+        "kind": "system",
+        "type": "controller",
+        "icon": "osa_ics_plc",
+        "description": "Computers that read sensors and move valves, motors and breakers. Many have a mode switch or a key."
+      }
+    ],
+    "routes": [
+      {
+        "from": "outside",
+        "to": "control",
+        "through": "gateway"
+      },
+      {
+        "from": "office",
+        "to": "control",
+        "through": "gateway"
+      }
+    ],
+    "map": [
+      ". shift-supervisor . engineering-station controllers control-engineer",
+      ". . vault session-host recordings .",
+      "supplier-engineer gateway gateway gateway intake boundary",
+      "security-manager identity-administrator security-operations network-administrator plant-manager ."
+    ],
+    "phases": [
+      {
+        "id": "prepare",
+        "name": "Prepare the access route"
+      },
+      {
+        "id": "session",
+        "name": "Run a session"
+      },
+      {
+        "id": "operate",
+        "name": "Monitor and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "remove-paths",
+        "phase": "prepare",
+        "from": "boundary",
+        "to": "boundary",
+        "does": "Remove unmanaged remote access",
+        "note": "Default deny both ways; no modem, supplier VPN or remote desktop tool",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "AC-17",
+          "CM-07",
+          "CM-08"
+        ],
+        "test": "Scan your public addresses and open the cabinets. Expect the gateway alone, and no modem or tunnel of a supplier's.",
+        "see": "SP-023"
+      },
+      {
+        "id": "harden",
+        "phase": "prepare",
+        "from": "network-administrator",
+        "to": "gateway",
+        "does": "Harden and patch the gateway",
+        "note": "Admin from a separate workstation; unused services off; urgent fixes in hours",
+        "icon": "osa_server",
+        "controls": [
+          "SI-02",
+          "CM-06",
+          "CM-07",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Scan the gateway from the internet, then read its version. Expect no administration page and the latest fix.",
+        "see": "SP-038"
+      },
+      {
+        "id": "enrol",
+        "phase": "prepare",
+        "from": "identity-administrator",
+        "to": "gateway",
+        "does": "Issue a personal account",
+        "note": "Named person; FIDO2 passkey after a call back; end date; no shared account",
+        "icon": "osa_user",
+        "controls": [
+          "AC-02",
+          "IA-04",
+          "IA-05",
+          "PS-07",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Have a colleague sign in to your account from their device, then sign in after its end date. Expect a refusal both times.",
+        "see": "SP-010"
+      },
+      {
+        "id": "sign-in",
+        "phase": "session",
+        "from": "supplier-engineer",
+        "to": "gateway",
+        "does": "Sign in with a personal passkey",
+        "note": "FIDO2 passkey over TLS 1.2+ in a browser; no VPN client, no password",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-08",
+          "IA-02",
+          "AC-17",
+          "AC-20",
+          "SC-08"
+        ],
+        "test": "Sign in with a password alone, then through a copied sign-in page. Expect no session either way.",
+        "see": "SP-032"
+      },
+      {
+        "id": "approve",
+        "phase": "session",
+        "from": "shift-supervisor",
+        "to": "gateway",
+        "does": "Approve each session",
+        "note": "Control room only; plant's work order, named equipment, hours; never own request",
+        "icon": "osa_approval",
+        "controls": [
+          "MA-04",
+          "MA-02",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Request a session with a made-up work order number, then approve your own request. Expect no session either time."
+      },
+      {
+        "id": "isolate",
+        "phase": "session",
+        "from": "gateway",
+        "to": "session-host",
+        "does": "Start an isolated session",
+        "note": "Protocol break: screen and keys only; no clipboard, drive or port forwarding",
+        "icon": "osa_container",
+        "controls": [
+          "AC-04",
+          "CM-07",
+          "SC-23"
+        ],
+        "test": "In a session, paste text from your own computer and map a local drive. Expect both to fail."
+      },
+      {
+        "id": "password",
+        "phase": "session",
+        "from": "vault",
+        "to": "session-host",
+        "does": "Keep plant passwords in a vault",
+        "note": "Unique per device; vault signs in to the workstation and changes that after use",
+        "icon": "osa_safe",
+        "controls": [
+          "IA-05",
+          "AC-06"
+        ],
+        "test": "Ask the engineer for the workstation's password after a session. Expect that they never saw one, and a new one in the vault.",
+        "see": "SP-037"
+      },
+      {
+        "id": "reach",
+        "phase": "session",
+        "from": "session-host",
+        "to": "engineering-station",
+        "does": "Reach approved equipment only",
+        "note": "Session hosts to listed workstations only; RDP over TLS; one target per session",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-03",
+          "SC-07",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "From a session, connect to equipment outside the approval. Expect a refusal, and an alert."
+      },
+      {
+        "id": "unlock",
+        "phase": "session",
+        "from": "control-engineer",
+        "to": "controllers",
+        "does": "Enable program changes on site",
+        "note": "Mode switch in run position; a person on site turns the key for the change",
+        "icon": "osa_key",
+        "controls": [
+          "CM-05",
+          "CM-03",
+          "SI-07"
+        ],
+        "test": "With the switch in run position, load a program in a test session. Expect the controller to refuse.",
+        "see": "SP-023"
+      },
+      {
+        "id": "files",
+        "phase": "session",
+        "from": "gateway",
+        "to": "intake",
+        "does": "Send files through the intake",
+        "note": "Separate HTTPS upload; malware scan and hash check; a plant engineer releases",
+        "icon": "osa_scan",
+        "controls": [
+          "SI-03",
+          "SI-07",
+          "MA-03"
+        ],
+        "test": "Upload a harmless malware test file as firmware. Expect a block at the intake, and nothing on the workstation.",
+        "see": "SP-023"
+      },
+      {
+        "id": "record",
+        "phase": "session",
+        "from": "session-host",
+        "to": "recordings",
+        "does": "Record the whole session",
+        "note": "Screen and commands, by person and work order; sent live to a write-once store",
+        "icon": "osa_log",
+        "controls": [
+          "AU-14",
+          "AU-12",
+          "AU-09"
+        ],
+        "test": "Block the link to the recording store during a test session. Expect the session to close, and an alert.",
+        "see": "SP-037"
+      },
+      {
+        "id": "supervise",
+        "phase": "session",
+        "from": "shift-supervisor",
+        "to": "gateway",
+        "does": "Supervise and end the session",
+        "note": "Live view in the control room; ends at the approved time, when idle or on demand",
+        "icon": "osa_door",
+        "controls": [
+          "MA-04",
+          "AC-12",
+          "SC-10",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "End a test session from the control room, and leave another idle. Expect both to close, the first at once."
+      },
+      {
+        "id": "visit",
+        "phase": "session",
+        "from": "shift-supervisor",
+        "to": "engineering-station",
+        "does": "Escort each visiting engineer",
+        "note": "Through the gateway on a plant terminal; same work order; own laptop kept off",
+        "icon": "osa_user_supplier",
+        "controls": [
+          "MA-05",
+          "MA-03",
+          "MA-02"
+        ],
+        "test": "Have a visitor sign in at the plant terminal with no approved work order. Expect a refusal, and an alert.",
+        "see": "SP-023"
+      },
+      {
+        "id": "alert",
+        "phase": "operate",
+        "from": "gateway",
+        "to": "security-operations",
+        "does": "Alert on unusual sessions",
+        "note": "Events to the SIEM over TLS; no work order, outside hours, new device",
+        "icon": "osa_alert",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "AU-02",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Try to open a test session outside its approved hours. Expect a refusal, an alert and a call to the shift supervisor.",
+        "see": "SP-031"
+      },
+      {
+        "id": "disconnect",
+        "phase": "operate",
+        "from": "shift-supervisor",
+        "to": "shift-supervisor",
+        "does": "Disconnect all remote access",
+        "note": "Labelled switch in the control room; plant runs without; drilled every year",
+        "icon": "osa_padlock",
+        "controls": [
+          "AC-17",
+          "CP-02",
+          "IR-04",
+          "AT-03"
+        ],
+        "test": "In a drill, have the shift cut remote access. Expect every session to close, and production to continue.",
+        "see": "SP-036"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps prepare the route, the next follow one session, and the last two run all the time.",
+  "content": {
+    "description": "Secure remote access to operational technology (OT) gives suppliers' engineers and a plant's own staff one controlled way to reach industrial control systems. Machine builders, integrators and the plant's engineers need that access to keep the equipment running. In many plants it grew one supplier at a time: a VPN here, a modem there, a remote desktop tool on an operator station, and accounts that a whole company shares.\n\nAttackers use these paths. On 29 December 2025, attackers damaged controllers at 30 or more wind and solar sites in Poland. [CERT Polska found](https://cert.pl/en/posts/2026/01/incident-report-energy-sector-2025/) that at each site a VPN was open to the internet and accepted accounts without multi-factor authentication. At a heat and power plant, the VPN portal held stored sign-ins for the jump hosts behind it. In 2026, United States agencies [reported attackers who changed controller programs](https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-097a) on controllers connected to the internet. A supplier can be the way in as well. The FBI and CISA [describe an integrator whose network was breached](https://www.cisa.gov/resources-tools/resources/considerations-critical-infrastructure-operators-working-third-party-ics-integrators) in 2025. The intruders gathered about 800 files, among them customers' SCADA information.\n\nThis pattern replaces all those paths with one. An engineer signs in at a gateway in the plant's DMZ with a personal passkey, and asks for access for a work order. The shift supervisor approves the session for named equipment and a set time. The session ends on a session host in the DMZ, and only screen, keyboard and mouse go on into the control network. Files take a separate, inspected path. Every session is recorded, and the control room can end it at any moment. An engineer who visits the site works under the same rules, at a terminal that the plant provides.\n\nTwo rules come first. The plant has to run safely without remote access, and no session reaches the safety system.\n\nThe design follows the NCSC's [secure connectivity principles for OT](https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity), written with agencies of six other countries, and section 6.2.10 of [NIST SP 800-82](https://csrc.nist.gov/pubs/sp/800/82/r3/final). NIST's Cybersecurity Framework 1.1 [maps managed remote access](https://csrc.nist.gov/pubs/cswp/6/cybersecurity-framework-v11/final) to SR 1.13 and SR 2.6 of IEC 62443-3-3:2013. SP-023 builds the plant's zones, the DMZ and the intake station that this pattern uses. SP-037 covers privileged access to every other system, and SP-042 the supplier's contract. Start with steps 1, 3, 4 and 5.",
+    "keyControlAreas": [
+      "Remove unmanaged remote access (AC-17, SC-07, CM-07, CM-08, RA-03, SA-09): List every way into the plant from outside: VPNs, modems, mobile routers in cabinets, suppliers' cloud boxes and remote desktop tools on operator stations. Walk the site, and check each new machine at acceptance. Then close every path except the gateway. The NCSC [advises one hardened access path in the DMZ](https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity) in place of a VPN endpoint for each third party. Write the gateway into each contract. A path that can't go yet gets a risk assessment, an owner and an end date. Until then it stands on a network segment of its own, behind a key switch that the shift turns for each call.",
+      "Harden and patch the gateway (SI-02, CM-06, SC-08): The gateway is the one plant system that the internet can reach, so a flaw in it is urgent. SP-038 sets the fix times for such a system. Keep the administration page off the internet, turn off every service the gateway doesn't need, and encrypt every link with TLS 1.2 or later. Administer the gateway and the plant's accounts from the separate workstation of SP-037. CERT Polska found that some of the VPN devices [had been vulnerable for long periods](https://cert.pl/en/posts/2026/01/incident-report-energy-sector-2025/).",
+      "Issue a personal account (AC-02, IA-04, IA-05, PS-07): Each engineer has an account of their own, staff and suppliers alike, and nobody shares one. The identity administrator creates the account for a named person, and sets an end date from the contract. Bind or replace a passkey only after a call back to the contact that the contract names, as in SP-010. The supplier reports within one working day when an engineer leaves or changes role. Disable an account that nobody has used for a month. Plant accounts are separate from office accounts, so a breach of the office directory opens nothing here.",
+      "Sign in with a personal passkey (IA-02, IA-08, IA-03, AC-20): Remote sign-in needs a passkey. A passkey answers to the real gateway alone, so a copied sign-in page gets nothing. CISA and three other United States agencies [ask for phishing-resistant MFA](https://www.cisa.gov/resources-tools/resources/primary-mitigations-reduce-cyber-threats-operational-technology) on remote access to OT. The session runs in a browser. Nobody installs a VPN client, and the engineer's computer never joins a plant network. Treat a supplier's computer as compromised. Your own engineers connect from company laptops, which show a certificate. SP-032 covers passkeys, and SP-010 the replacement of a lost one.",
+      "Approve each session (MA-04, MA-02, AC-05): Nobody has standing access. A request names a work order that the plant raised, the equipment and the hours. The shift supervisor approves it, because the shift knows the state of the process. The approval page answers in the control room alone. The approver is never the requester, and the gateway's administrators can't approve. NIST asks that operations staff [know of planned remote activity](https://csrc.nist.gov/pubs/sp/800/82/r3/final), and that remote access never gets round a safety control. The FBI and CISA advise [access on demand](https://www.cisa.gov/resources-tools/resources/considerations-critical-infrastructure-operators-working-third-party-ics-integrators), which the operator has to allow each time.",
+      "Start an isolated session (AC-04, CM-07, SC-23): The session ends on a session host in the DMZ. A second connection goes on from there, so no packet from the engineer's computer reaches the control network. Only the screen, the keyboard and the mouse pass. Clipboard, drive mapping, printing and port forwarding are off. Reset the session host after each session. Tie the session to the sign-in, so that a copied session token is refused. The suppliers' engineering tools run on the plant's workstation.",
+      "Keep plant passwords in a vault (IA-05, AC-06): Give each workstation, operator station and controller a different password, and keep them all in a vault. The vault signs the session in to the workstation, so the engineer never sees that password, and changes it afterwards. A controller's password stays in the vault until the control engineer takes it out for an approved change, and is replaced at the next planned change. Remove every default password. At the Polish sites, [controllers still had the maker's default account](https://cert.pl/en/posts/2026/01/incident-report-energy-sector-2025/), and CERT Polska calls shared passwords across sites common in the industry. SP-037 covers the vault in depth.",
+      "Reach approved equipment only (AC-03, AC-06, SC-07): The firewall between the DMZ and the control network lets the session hosts reach a list of engineering workstations, on one port, and nothing else. The network administrator keeps that list on the firewall, where the gateway can't widen it. The gateway connects each session to the one workstation in its approval. The scope of an approval is that workstation and whatever it can reach, so give each cell a workstation that SP-023's zones limit to that cell. Viewing, operating and changing are separate rights, and viewing is the default. The NCSC describes the opposite: [a contractor on a flat network](https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity) with VPN access can reach every other device.",
+      "Enable program changes on site (CM-05, CM-03, SI-07): Many controllers have a mode switch or a key. Keep it in the run position, so that no session can load a program. For an approved change, a person at the machine turns the key, and turns it back afterwards. After the attacks on controllers in 2026, United States agencies [advised the run position](https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-097a) to prevent remote changes. Where a controller has no switch, protect program downloads with a password that the control engineer releases for the change. Compare the running program with the approved copy after each session that could change it. SP-023 covers change control in a plant, and the safety system.",
+      "Send files through the intake (SI-03, SI-07, MA-03): A session carries no files. Firmware, programs and tools go by a separate upload to the intake station in the DMZ. The station scans each file and checks the maker's signature or hash, and a plant engineer releases it to the workstation. The plant keeps the suppliers' tools on its own workstation, under its own control. SP-023 owns the intake station and the rules for sticks and disks.",
+      "Record the whole session (AU-14, AU-12, AU-09): Record the screen and the commands of every session, and tie the recording to the person and the work order. Send it as it happens to a store that neither the engineer nor the gateway's administrators can change. If the store can't be reached, the session closes. Tell engineers that sessions are recorded, and agree with staff representatives how recordings of employees are used. NIST added the review of remote maintenance logs to its moderate and high OT baselines, because plants [depend heavily on outside maintenance](https://csrc.nist.gov/pubs/sp/800/82/r3/final).",
+      "Supervise and end the session (AC-12, SC-10): The control room sees every open session: who, on what, and until when. A plant engineer follows any work on a running process, at the machine or by phone. A session closes by itself at the end of its approved time, and after 15 minutes without activity. The shift supervisor can end one session, or all of them, with one action. NERC CIP-005-7 requires operators of the North American grid to have [methods to find and to disable active vendor sessions](https://www.nerc.com/globalassets/standards/reliability-standards/cip/cip-005-7.pdf).",
+      "Escort each visiting engineer (MA-05, MA-03, MA-02): On site, the same rules apply. The visit has a work order and an approval. The engineer signs in through the gateway, at a terminal that the plant provides, so the session is approved and recorded like a remote one. Someone from the plant who understands the work stays with them. The engineer's own laptop and sticks stay off the plant's network. SP-023 covers the check of a laptop that the work can't do without.",
+      "Alert on unusual sessions (SI-04, AU-02, AU-06, IA-09): Send every event to security monitoring: sign-ins, approvals, targets, uploads, and changes to the gateway's own rules. The gateway and the session hosts prove who they are to the stores that take their records. Alert on a session with no work order or outside its hours, on a new device, on a program download with no approved change, and on a tunnel that leaves the plant by another path. Security operations call the shift before they act. Review every session outside working hours on the next working day. SP-031 runs the monitoring.",
+      "Disconnect all remote access (CP-02, IR-04, AT-03): The shift can cut every remote connection with one labelled switch, and asks nobody first. NIST added this ability to every OT baseline, and asks that [staff are trained to use the disconnect](https://csrc.nist.gov/pubs/sp/800/82/r3/final). The plant has to run safely without remote access. The plan says what the plant does alone, who may reconnect, and how a supplier comes on site at short notice. The NCSC adds [a way to isolate one third party](https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity) while the others keep working. Practise the cut every year. SP-036 runs the incident."
+    ],
+    "assumptions": "The plant's network has zones and a DMZ between the office and the control network, as in SP-023. The safety system has a network of its own. Someone on each shift can approve a session and knows the state of the process. You have a list of the equipment, with an owner for each machine. Supplier contracts can be changed, at the latest when they are renewed.",
+    "typicalChallenges": "A support contract may rest on the supplier's own modem or service box. NIST notes that [removing one can mean renegotiating the contract](https://csrc.nist.gov/pubs/sp/800/82/r3/final), so agree the gateway before you buy. A supplier's tool may need a direct connection to the controller. Run that tool on the plant's workstation. Approval slows the shift when a line is down at night, and tired people approve too easily. Keep the request short and the scope narrow. IT often runs the gateway while the plant owns the risk, so supplier accounts end up with no owner. Name one. Old operator stations offer an unencrypted remote screen and nothing else. Reach them from the plant's workstation, never from the DMZ.",
+    "indications": "Use this pattern where people connect from outside the control room to systems that monitor or control a physical process: suppliers, integrators, central engineering, on-call staff and the operators of unstaffed sites. Use it when you have to show access control, multi-factor authentication and supply chain security under [Article 21 of NIS2](https://op.europa.eu/en/publication-detail/-/publication/9b84d482-85bd-11ed-9887-01aa75ed71a1/language-en), or the remote access requirements of NERC CIP-005 and IEC 62443. Use it also when a new machine arrives with its maker's remote service.",
+    "contraIndications": "For readings that leave the plant one way, use the data relay or the data diode of SP-023, and no session at all. SP-015 covers remote working on office systems, and SP-037 privileged access to IT. A site that can wait for a person to arrive should leave remote access off. Safety systems take no remote changes. A workshop with one machine and one supplier can use a connection that the owner switches on by hand for each service call, with a passkey and a recording.",
+    "threatResistance": "A stolen supplier password opens nothing, because sign-in needs a passkey and each session needs the shift's approval. A scan of the internet finds the gateway and no controller. An intruder in the office has one route to the plant, and it asks for a passkey of its own. Malware on an engineer's computer has no network path and no file path. The pattern is weaker against people it has admitted. An attacker on the engineer's computer can act inside an approved session, and an approved engineer can make a wrong change. The scope, the key on site, the live view and the recording limit the damage and explain it afterwards. The pattern finds no hidden modem by itself, and gives no protection against an attacker already inside the plant.",
+    "tradeOffs": [
+      {
+        "choice": "Allow sessions at unstaffed sites",
+        "gain": "A fault at a distant site is diagnosed in minutes, with no journey.",
+        "cost": "Nobody stands at the machine to turn the key, watch the equipment or stop a wrong action.",
+        "advice": "Allow viewing, and operating from the control centre. Keep program changes and protection settings for a visit."
+      },
+      {
+        "choice": "Let the plant open every link to the gateway",
+        "gain": "The firewall of the control network needs no inbound rule, which is what the NCSC asks for.",
+        "cost": "A connector of the access product runs inside the control network, and someone has to patch it there.",
+        "advice": "Choose it for new plants and for unstaffed sites. An existing plant can keep one inbound rule, from the session hosts to listed workstations."
+      },
+      {
+        "choice": "Record keystrokes as well as the screen",
+        "gain": "Every command can be searched and quoted exactly, which shortens an investigation.",
+        "cost": "Keystrokes hold passwords and private words, and the law on monitoring staff may ask for an agreement first.",
+        "advice": "Record the screen of every session. Add keystrokes for sessions that can change equipment, once staff representatives have agreed."
+      },
+      {
+        "choice": "Share the office's access gateway with the plant",
+        "gain": "One product, one team to run it, and the passkeys that people already have.",
+        "cost": "An intruder who takes the office gateway or its directory reaches the plant's sessions, and an office outage stops plant support.",
+        "advice": "A small plant with few suppliers can share it, with accounts and rules of its own. Where a stoppage harms people or supply, give the plant its own installation."
+      }
+    ],
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "Someone on each shift can approve a session and knows the state of the process."
+      },
+      {
+        "kind": "environment",
+        "statement": "The plant has a list of its equipment, with an owner for each machine."
+      },
+      {
+        "kind": "environment",
+        "statement": "Supplier contracts can be changed, at the latest when they are renewed."
+      },
+      {
+        "kind": "building-block",
+        "statement": "The plant's network has zones, a DMZ between the office and the control network, and an intake station for files.",
+        "pattern": "SP-023"
+      },
+      {
+        "kind": "building-block",
+        "statement": "The safety system has a network and a workstation of its own, and its logic changes on site.",
+        "pattern": "SP-023"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Administrators of the gateway, the vault and the firewalls use separate accounts and workstations, and a second person approves their changes.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Accounts follow one joiner, mover and leaver process, which the suppliers' reports feed.",
+        "pattern": "SP-010"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Each supplier's contract carries your security terms, among them the use of your gateway.",
+        "pattern": "SP-042"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security monitoring takes the gateway's events, and someone answers an alert at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
+  },
+  "examples": {
+    "Food Factory": [
+      "Each engineer of the packaging machine builder has a named account and a passkey",
+      "The shift supervisor approves one machine for two hours, and follows the session on a control room screen",
+      "The acceptance test of a new line finds a mobile router in the cabinet, and the builder moves to the gateway before the line starts",
+      "New firmware from the builder reaches the line through the intake station, never through the session"
+    ],
+    "Water Utility": [
+      "The on-call engineer views a pumping station at night, after the duty operator approves the session",
+      "Pumping stations open the link to the gateway themselves, over a private mobile network",
+      "Someone reviews every session outside working hours on the next working day",
+      "A labelled switch in the control room cuts all remote access, and the operators practise using it every year"
+    ],
+    "Wind and Solar Operator": [
+      "Unstaffed sites share one gateway, and no site's firewall has an inbound rule",
+      "Each site's router and controllers have passwords of their own, held in the vault",
+      "The service company's technicians sign in with personal accounts, and the operator sees every open session",
+      "Protection settings change on site alone"
+    ],
+    "Chemical Plant": [
+      "Sessions can view by default, and operating needs a second approval from the control room",
+      "The control system's maker tunes a loop while a plant engineer stands at the equipment",
+      "No session host has a route to the safety system",
+      "A turbine supplier receives readings one way through the data relay, and asks for a session to change a setting"
+    ],
+    "Developing Areas": [
+      "NIST published [the first draft of SP 800-82 Revision 4](https://csrc.nist.gov/pubs/sp/800/82/r4/ipd) in September 2026. It adds architecture guidance on protecting system management functions and on zero trust principles in OT. Compare your access route with the final version when it appears.",
+      "Mobile modems are a way in as well. In 2026, United States agencies reported a case in which [attackers put remote access software on a victim's modems](https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-097a). They advised a private mobile network or a site-to-site VPN for such links.",
+      "From 20 January 2027, the EU's [Machinery Regulation](https://single-market-economy.ec.europa.eu/sectors/mechanical-engineering/machinery_en) applies to new machines. Its Annex III asks that a remote device connected to a machine can't lead to a hazardous situation. Ask each machine builder how its remote service will meet this, before you buy.",
+      "Access gateways are also sold as a rented service. The NCSC [calls the security of a brokered connection critical](https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity): it has to be kept up to date and use modern sign-in. That holds for a rented broker too. Decide how the plant gets support on a day when the service is down."
+    ]
+  },
+  "references": [
+    {
+      "title": "NIST SP 800-82 Rev. 3: Guide to Operational Technology (OT) Security",
+      "url": "https://csrc.nist.gov/pubs/sp/800/82/r3/final",
+      "note": "Section 6.2.10 on remote access, and the OT overlay that adds the remote access disconnect to every baseline. September 2023."
+    },
+    {
+      "title": "NCSC: Secure connectivity principles for operational technology",
+      "url": "https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity",
+      "note": "Eight principles, written with agencies of six other countries: one brokered path through the DMZ, access only when needed, and a plan for isolation."
+    },
+    {
+      "title": "CERT Polska: Energy Sector Incident Report, 29 December 2025",
+      "url": "https://cert.pl/en/posts/2026/01/incident-report-energy-sector-2025/",
+      "note": "How attackers reached at least 30 wind and solar sites and a heat and power plant, through VPN devices without multi-factor authentication. Published 30 January 2026."
+    },
+    {
+      "title": "CISA AA26-097A: Iranian-Affiliated Cyber Actors Exploit Programmable Logic Controllers",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-097a",
+      "note": "Attacks on controllers connected to the internet, with the advice to put a gateway in front and keep the mode switch in the run position. April 2026, updated July 2026."
+    },
+    {
+      "title": "CISA: Primary Mitigations to Reduce Cyber Threats to Operational Technology",
+      "url": "https://www.cisa.gov/resources-tools/resources/primary-mitigations-reduce-cyber-threats-operational-technology",
+      "note": "Advice from CISA, the FBI, the EPA and the Department of Energy, with phishing-resistant MFA for remote access to OT. May 2025."
+    },
+    {
+      "title": "CISA and FBI: Considerations for Critical Infrastructure Operators Working With Third-Party ICS Integrators",
+      "url": "https://www.cisa.gov/resources-tools/resources/considerations-critical-infrastructure-operators-working-third-party-ics-integrators",
+      "note": "What to ask of an integrator with remote access, and an account of one whose network was breached in 2025. September 2026."
+    },
+    {
+      "title": "CISA: Guide to Securing Remote Access Software",
+      "url": "https://www.cisa.gov/resources-tools/resources/guide-securing-remote-access-software",
+      "note": "How attackers use ordinary remote access tools, and how to find one that nobody approved. June 2023."
+    },
+    {
+      "title": "NERC CIP-005-7: Electronic Security Perimeter(s)",
+      "url": "https://www.nerc.com/globalassets/standards/reliability-standards/cip/cip-005-7.pdf",
+      "note": "Requirement R2: an intermediate system, encryption and multi-factor authentication for interactive remote access, and methods to find and disable vendor sessions. In force since October 2022; CIP-005-8 replaces it on 1 July 2028."
+    },
+    {
+      "title": "IEC 62443-3-3:2013: System security requirements and security levels",
+      "url": "https://webstore.iec.ch/en/publication/7033",
+      "note": "The system requirements that the SR numbers in this pattern refer to."
+    },
+    {
+      "title": "NIST: Framework for Improving Critical Infrastructure Cybersecurity, Version 1.1",
+      "url": "https://csrc.nist.gov/pubs/cswp/6/cybersecurity-framework-v11/final",
+      "note": "Its table of references maps managed remote access (PR.AC-3) to SR 1.13 and SR 2.6 of IEC 62443-3-3. April 2018; NIST released version 2.0 in February 2024."
+    },
+    {
+      "title": "Directive (EU) 2022/2555 (NIS2), Article 21",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/9b84d482-85bd-11ed-9887-01aa75ed71a1/language-en",
+      "note": "Access control, multi-factor authentication and supply chain security among the measures required of essential and important entities."
+    },
+    {
+      "title": "European Commission: Machinery",
+      "url": "https://single-market-economy.ec.europa.eu/sectors/mechanical-engineering/machinery_en",
+      "note": "Regulation (EU) 2023/1230 applies from 20 January 2027. Its Annex III, point 1.1.9, covers remote devices connected to a machine."
+    },
+    {
+      "title": "NIST SP 800-82 Rev. 4 (draft): Guide to Operational Technology (OT) Security",
+      "url": "https://csrc.nist.gov/pubs/sp/800/82/r4/ipd",
+      "note": "Initial public draft of 21 September 2026, with guidance on system management functions and zero trust principles."
+    },
+    {
+      "title": "MITRE ATT&CK for ICS",
+      "url": "https://attack.mitre.org/matrices/ics/",
+      "note": "Techniques against control systems, among them External Remote Services and Default Credentials."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-010",
+    "SP-015",
+    "SP-023",
+    "SP-031",
+    "SP-032",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-068"
+  ],
+  "relatedPatternNames": [
+    "Identity Management Pattern",
+    "Secure Remote Working",
+    "Industrial Control Systems",
+    "Security Monitoring and Response",
+    "Modern Authentication",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Connected Products"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-010": "SP-010 runs the joiner, mover and leaver process, and replaces a lost passkey after a call back. This pattern adds the plant's own accounts for engineers, each with an end date.",
+    "SP-015": "SP-015 connects staff laptops to office systems through an always-on VPN. This pattern admits no VPN into the plant, and passes screen and keys alone.",
+    "SP-023": "SP-023 builds the plant's zones, the DMZ, the intake station and the safety isolation, and admits remote support on request. This pattern builds that access path, from the sign-in to the recording.",
+    "SP-031": "SP-031 runs the monitoring. This pattern says which session events to send and which to alert on.",
+    "SP-032": "SP-032 designs sign-in with passkeys. This pattern asks for a passkey at the plant's gateway.",
+    "SP-036": "SP-036 runs the incident. This pattern gives the shift the switch that cuts remote access, and the plan for working without.",
+    "SP-037": "SP-037 governs privileged access to IT systems, with its vault, broker and reviews. This pattern applies the same ideas to a plant, where the shift approves and safety comes first.",
+    "SP-038": "SP-038 sets the fix times. This pattern puts the access gateway among the systems that the internet can reach.",
+    "SP-042": "SP-042 assesses a supplier and writes the contract. This pattern says what the contract asks of the supplier's engineers and their remote service.",
+    "SP-068": "SP-068 is for the company that makes connected equipment and supports it from afar. This pattern is for the plant that lets that support in."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-12",
+      "name": "Session Termination",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-17",
+      "name": "Remote Access",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-20",
+      "name": "Use of External Systems",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-14",
+      "name": "Session Audit",
+      "family": "AU",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-04",
+      "name": "Identifier Management",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "MA-02",
+      "name": "Controlled Maintenance",
+      "family": "MA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "MA-03",
+      "name": "Maintenance Tools",
+      "family": "MA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "MA-04",
+      "name": "Nonlocal Maintenance",
+      "family": "MA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "MA-05",
+      "name": "Maintenance Personnel",
+      "family": "MA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PS-07",
+      "name": "External Personnel Security",
+      "family": "PS",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-10",
+      "name": "Network Disconnect",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-03",
+      "name": "Malicious Code Protection",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 8,
+    "AT": 1,
+    "AU": 5,
+    "CM": 5,
+    "CP": 1,
+    "IA": 6,
+    "IR": 1,
+    "MA": 4,
+    "PS": 1,
+    "RA": 1,
+    "SA": 1,
+    "SC": 4,
+    "SI": 4
+  },
+  "threats": [
+    {
+      "id": "T-OTA-001",
+      "name": "A supplier's stolen password opens a session",
+      "description": "An attacker steals or buys the password of a supplier's account. Suppliers often share one account among their engineers, and use the same password at every plant they support. The attacker signs in as the supplier. Here each engineer has a personal account with a passkey, which a stolen password or a copied sign-in page can't replace, and no session opens without the shift's approval.",
+      "mitigatedBy": [
+        "IA-08",
+        "IA-05",
+        "IA-04",
+        "AC-02",
+        "MA-04",
+        "PS-07"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-08"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1199"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-002",
+      "name": "A remote service is reachable from the internet",
+      "description": "A remote desktop service, an old VPN or a controller's own port answers on one of the plant's own public addresses. Attackers find it with a search engine for open ports, and try the maker's default password. Here the boundary refuses every connection that doesn't go to the gateway, and the list of remote paths shows what is left to close.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-17",
+        "CM-07",
+        "CM-08",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1133"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.001"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-003",
+      "name": "A flaw in the access gateway is exploited",
+      "description": "The gateway faces the internet, so a flaw in its software is open to anyone. An attacker who takes the gateway reads its settings and opens sessions of their own. Here the gateway is among the first systems to fix, its administration page is internal, and the firewall behind it lets a session host reach listed workstations alone.",
+      "mitigatedBy": [
+        "SI-02",
+        "CM-06",
+        "CM-07",
+        "SC-07",
+        "CM-05",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A flaw that nobody knows yet gives the attacker the gateway until the fix arrives. The firewall behind the gateway and the mode switch on site limit what they reach.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-004",
+      "name": "A supplier's modem or tool bypasses the gateway",
+      "description": "A machine arrives with a mobile router in its cabinet, or an engineer leaves a remote desktop tool on an operator station. Either one gives a way in that needs no approval and leaves no recording. The site walk, the acceptance test and the contract look for such paths, and the boundary blocks a tunnel that leaves through the plant's own network.",
+      "mitigatedBy": [
+        "CM-08",
+        "SA-09",
+        "RA-03",
+        "SC-07",
+        "CM-07",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A mobile router inside a cabinet passes no firewall. Only the site walk, the acceptance test and the supplier's own answer find it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1200"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1219"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-005",
+      "name": "An intruder in the office reaches the plant",
+      "description": "An attacker, often a ransomware group, controls office computers and the office directory. They look for a shared jump host, a VPN into the plant or an account that works on both sides. Here the office has one route to the plant, the gateway, and plant accounts are separate from office accounts, each with a passkey of its own.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-17",
+        "IA-02",
+        "AC-02",
+        "AC-04",
+        "MA-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An intruder on the computer of an administrator, or of a plant engineer who works from the office, acts through that person's session.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1021"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-006",
+      "name": "Malware crosses from the engineer's computer",
+      "description": "The engineer's computer is infected, at the supplier's office or at home. Over a VPN its malware would scan the plant, and a mapped drive or the clipboard would carry files across. Here screen and keys alone pass, files go through the intake station, and your own engineers connect from company laptops alone, which show a certificate.",
+      "mitigatedBy": [
+        "AC-04",
+        "CM-07",
+        "AC-20",
+        "IA-03",
+        "SI-03",
+        "SI-07",
+        "MA-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A scan finds malware that somebody has seen before. A new one inside a file the plant asked for can pass, unless the maker's signature fails.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1105"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1091"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-007",
+      "name": "An attacker takes over an approved session",
+      "description": "Malware on the engineer's computer waits until the session is open and approved. Then the attacker types and clicks as the engineer, inside the approved scope. Here the session reaches one workstation and what that workstation reaches, a program change needs the key turned on site, and the shift watches and can end the session.",
+      "mitigatedBy": [
+        "SC-23",
+        "SC-08",
+        "AC-12",
+        "SC-10",
+        "AC-06",
+        "CM-05",
+        "MA-04",
+        "AU-14"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Until someone notices, the attacker can do what the engineer was approved to do. The scope, the key on site and the live view limit how much that is.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1563"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-008",
+      "name": "A remote engineer makes a harmful change",
+      "description": "A remote engineer loads a program into the wrong controller, or changes a limit while the process runs. They can't see or hear the plant, so nobody notices at once. Here the work order names the equipment, a program change needs the key on site and the plant's change approval, and the recording shows afterwards what was done.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-05",
+        "MA-02",
+        "MA-04",
+        "AC-06",
+        "AU-14"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An approved engineer can still make a wrong change to the right equipment. The person on site and the plant's change control are the last check."
+    },
+    {
+      "id": "T-OTA-009",
+      "name": "Access stays open after the work ends",
+      "description": "An account, a firewall rule or a standing approval from commissioning stays active for years. Nobody remembers it until an attacker finds it, or an engineer who has left the supplier uses it. Here an account ends with its contract, an approval lasts for its hours alone, and the supplier has to report a leaver.",
+      "mitigatedBy": [
+        "AC-02",
+        "AC-03",
+        "AC-12",
+        "SC-10",
+        "PS-07",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A leaver's account works until the supplier reports it or the contract ends. Without a new approval it still opens no session.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-010",
+      "name": "A remote session changes the safety system",
+      "description": "An attacker inside a session, or an engineer by mistake, reaches the safety controllers from the engineering workstation. They change the logic that stops the process when it becomes dangerous. Here no session host and no engineering workstation has a route to the safety network, and safety logic changes on site with two people and a key, as SP-023 sets out.",
+      "mitigatedBy": [
+        "SC-07",
+        "AC-03",
+        "CM-05",
+        "AC-06"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-OTA-011",
+      "name": "Nobody can show who did what",
+      "description": "After a process upset, the plant can't say who was connected or what they changed, because suppliers shared an account and nothing was recorded. Every controller program then has to be checked before the restart. Here each session belongs to one person and one work order, and its recording is kept where neither the engineer nor the gateway's administrators can change it.",
+      "mitigatedBy": [
+        "AU-14",
+        "IA-04",
+        "AU-12",
+        "AU-09",
+        "AU-06",
+        "AU-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A path that still runs outside the gateway, such as a supplier's own service box, records nothing."
+    },
+    {
+      "id": "T-OTA-012",
+      "name": "Remote help is unavailable when needed",
+      "description": "The gateway fails, or the shift cuts all remote access during an attack, at the moment the plant needs a specialist who is far away. A plant that can't run without that person then stops. Here the contingency plan says what the plant does alone, who may reconnect, and how a supplier comes on site at short notice.",
+      "mitigatedBy": [
+        "CP-02",
+        "IR-04",
+        "AT-03",
+        "MA-05"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A plan and a drill show how far the plant depends on distant specialists. Only trained staff and spare parts on site remove that dependence."
+    },
+    {
+      "id": "T-OTA-013",
+      "name": "A gateway administrator opens their own way in",
+      "description": "Someone who administers the gateway, or an attacker with that account, adds an account, approves a session for themselves or deletes a recording. Here administrators can't approve sessions. The recordings and events go to stores that they can't change, each sender proves who it is, and a change to the gateway's rules raises an alert.",
+      "mitigatedBy": [
+        "AC-05",
+        "AU-09",
+        "IA-09",
+        "SI-04",
+        "AC-06",
+        "IA-02",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An administrator can still change the gateway's settings before anyone reads the alert. SP-037 adds a second person for such changes.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-014",
+      "name": "A visiting engineer connects their own laptop",
+      "description": "An engineer on site plugs a laptop into a switch in the control network to save time. The laptop was last used at another customer, and nothing checks or records what it sends. Here the visitor signs in through the gateway at a plant terminal, an escort stays with them, and spare switch ports are off.",
+      "mitigatedBy": [
+        "MA-05",
+        "MA-03",
+        "AC-20",
+        "CM-07",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An escort can miss a cable, and some repairs need the maker's own tool. SP-023 says how to check such a laptop first.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1200"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-015",
+      "name": "One plant password opens every device",
+      "description": "Controllers and operator stations keep the maker's default password, or one password serves a whole site. An engineer who learns it, or an attacker who reads it in a stolen file, can sign in to every device within reach. Here each device has a different password in the vault. The vault signs a session in to the workstation without showing the password, and a controller's password leaves the vault for an approved change alone.",
+      "mitigatedBy": [
+        "IA-05",
+        "AC-06",
+        "AC-03",
+        "SC-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some old devices accept one fixed password, or none. The firewall and the workstation's own reach then decide who can get to them.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        }
+      ]
+    },
+    {
+      "id": "T-OTA-016",
+      "name": "The shift approves a false request",
+      "description": "An attacker with a stolen account, or a caller who claims to be the supplier, asks for access at night for an urgent fault. A tired supervisor approves. Here a request has to match a work order that the plant raised, the approver can't be the requester, and security operations review every session opened outside working hours.",
+      "mitigatedBy": [
+        "MA-04",
+        "MA-02",
+        "AC-05",
+        "AT-03",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A person can still be persuaded. The work order, the narrow scope and the review on the next working day limit what one wrong approval gives away."
+    }
+  ]
+}

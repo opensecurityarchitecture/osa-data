@@ -1,13 +1,15 @@
 name: Welcome
 
 # Greets a person who opens their first issue or their first pull request here.
-# pull_request_target lets it comment on a pull request from a fork. The job
-# checks out no code, so nothing from the pull request runs.
+# GitHub blocks pull_request_target in public repositories (2 December 2026), so
+# a pull request from a fork gets its greeting when "Validate JSON Data" has run on it.
+# This job checks out no code, so nothing from the pull request runs here.
 on:
   issues:
     types: [opened]
-  pull_request_target:
-    types: [opened]
+  workflow_run:
+    workflows: ["Validate JSON Data"]
+    types: [completed]
 
 permissions: {}
 
@@ -15,9 +17,10 @@ jobs:
   welcome:
     name: Welcome a new contributor
     if: >-
-      github.event.sender.type != 'Bot' &&
-      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
-      github.event.issue.author_association || github.event.pull_request.author_association)
+      (github.event_name == 'issues' && github.event.sender.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name != github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -26,9 +29,10 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      WHO: ${{ github.event.sender.login }}
-      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
-      IS_PULL: ${{ github.event_name == 'pull_request_target' }}
+      ISSUE: ${{ github.event.issue.number }}
+      WHO: ${{ github.event.issue.user.login }}
+      FORK: ${{ github.event.workflow_run.head_repository.owner.login }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
       FOR_AN_ISSUE: |
         and welcome to Open Security Architecture. Thank you for opening your first issue here.
 
@@ -47,8 +51,17 @@ jobs:
       - name: Greet, if this is the person's first
         shell: bash
         run: |
+          number=$ISSUE; is_pull=false; text=$FOR_AN_ISSUE
+          if [ -z "$ISSUE" ]; then
+            is_pull=true; text=$FOR_A_PULL_REQUEST
+            read -r number WHO standing < <(gh api --method GET "repos/$REPO/pulls" -f state=open -f head="$FORK:$BRANCH" \
+              --jq '.[0] | select(.) | "\(.number) \(.user.login) \(.author_association)"') || { echo "no open pull request from this branch"; exit 0; }
+            case $standing in OWNER|MEMBER|COLLABORATOR) echo "$WHO is one of the team"; exit 0 ;; esac
+          fi
           earlier=$(gh api --paginate "repos/$REPO/issues?creator=$WHO&state=all&per_page=100" \
-            --jq ".[] | select(.number < $NUMBER and (.pull_request != null) == $IS_PULL) | .number" | wc -l)
+            --jq ".[] | select(.number < $number and (.pull_request != null) == $is_pull) | .number" | wc -l)
           if [ "$earlier" -gt 0 ]; then echo "$WHO has been here before"; exit 0; fi
-          if [ "$IS_PULL" = true ]; then text=$FOR_A_PULL_REQUEST; else text=$FOR_AN_ISSUE; fi
-          gh api "repos/$REPO/issues/$NUMBER/comments" -f body="Hello @$WHO, $text" --silent
+          # The check runs again after each push, and one greeting is enough
+          greeted=$(gh api --paginate "repos/$REPO/issues/$number/comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]") | .id' | wc -l)
+          if [ "$greeted" -gt 0 ]; then echo "$WHO has had the greeting"; exit 0; fi
+          gh api "repos/$REPO/issues/$number/comments" -f body="Hello @$WHO, $text" --silent

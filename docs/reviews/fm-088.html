@@ -2,9 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- Recalculate the SHA-256 hashes from the exact script and style text after editing either block. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'sha256-EqL7NVMW/AhJLwhOgnNrhToUZdGR8v2ibIXRj7h74i8='; style-src 'sha256-iN7d/o0qphzt9GRbITJtrugHZUk887txLSkDa/Y+jh0='; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>FM-088 · DPDPA control review after PR #218</title>
@@ -478,7 +479,7 @@
           </div>
           <select aria-label="Compare against" id="baseline">
             <option value="pr">Compare with PR #218</option>
-            <option value="main">Compare with main v2.0</option>
+            <option value="main">Compare with earlier v2.0</option>
           </select>
         </div>
         <div class="facts" id="facts"></div>
@@ -875,7 +876,7 @@
       function stats() {
         let b = base === "pr",
           from = b ? "55.3" : "55.0",
-          source = b ? "PR #218" : "main v2.0";
+          source = b ? "PR #218" : "earlier v2.0";
         const breach = rows.filter((r) => ["Act.8(6)", "Rules.7(1)", "Rules.7(2)"].includes(r.key));
         const incidentDelta = breach.reduce((sum, r) => sum + diff(r), 0);
         const beforePoints = rows.reduce((sum, r) => sum + before(r).coverage_pct, 0);
@@ -908,7 +909,7 @@
           .join("");
         el("explain").textContent = b
           ? "Nine scores rise and twelve fall. Six disputed values remain at the PR score. Three provisions lose all direct matches."
-          : "Against the main snapshot, 51 provisions have edits including wording. The totals include the previous legal corrections in PR #218. The candidate and dispute decisions below were made against the PR.";
+          : "Against the v2.0 snapshot, 51 provisions have edits including wording. The totals include the previous legal corrections in PR #218. The candidate and dispute decisions below were made against the PR.";
         document.querySelector('[data-mode="removed"]').textContent = gone + " removals";
       }
       function pill(c, cl = "") {
@@ -940,30 +941,34 @@
           "</div>"
         );
       }
-      function deep(r) {
-        let o = before(r);
-        let vote = r.check
-          ? '<div class="votes"><b>Direct-match votes out of 3</b><div class="votelist">' +
-            Object.keys(r.v)
-              .map(
-                (c) =>
-                  '<span class="code ' + (r.v[c] < 2 ? "no" : "") + '">' + c + " · " + r.v[c] + "</span>",
-              )
-              .join(" ") +
-            "</div>Validation scores &nbsp; " +
-            r.scores.join(" / ") +
-            "% &nbsp; · &nbsp; Median " +
-            [...r.scores].sort((a, b) => a - b)[1] +
-            "%" +
-            (r.flag
-              ? "<br>Earlier independent median " +
-                r.fresh +
-                "% &nbsp; · &nbsp; PR " +
-                r.pr.coverage_pct +
-                "%"
-              : "") +
-            "</div>"
+      function validationVotes(r) {
+        if (!r.check) return "";
+        const votes = Object.entries(r.v)
+          .map(([control, count]) => {
+            const style = count < 2 ? "no" : "";
+            return '<span class="code ' + style + '">' + safe(control) + " · " + count + "</span>";
+          })
+          .join(" ");
+        const earlier = r.flag
+          ? "<br>Earlier independent median " + r.fresh + "% &nbsp; · &nbsp; PR " + r.pr.coverage_pct + "%"
           : "";
+        return (
+          '<div class="votes"><b>Direct-match votes out of 3</b><div class="votelist">' +
+          votes +
+          "</div>Validation scores &nbsp; " +
+          r.scores.join(" / ") +
+          "% &nbsp; · &nbsp; Median " +
+          median(r) +
+          "%" +
+          earlier +
+          "</div>"
+        );
+      }
+      function median(r) {
+        return [...r.scores].sort((a, b) => a - b)[1];
+      }
+      function deep(r) {
+        const o = before(r);
         let note = r.reason || "Outside the 28-row decision set. This proposal keeps the version in PR #218.";
         return (
           '<div class="box">' +
@@ -971,9 +976,9 @@
           (r.held
             ? "<p><b>Score held.</b> The earlier review and this validation moved in opposite directions. The links were evaluated separately.</p>"
             : "") +
-          vote +
+          validationVotes(r) +
           '</div><div class="side">' +
-          side(r, o, base === "pr" ? "PR #218" : "Main v2.0", false) +
+          side(r, o, base === "pr" ? "PR #218" : "Earlier v2.0", false) +
           side(r, o, "Proposed", true) +
           '</div><div class="law"><a href="' +
           r.link +
@@ -984,48 +989,33 @@
           '<a href="https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final" target="_blank" rel="noopener noreferrer">NIST controls ↗</a></div>'
         );
       }
+      function decisionLabel(r, c) {
+        if (mode === "test") return r.ids.includes(c) ? "Add" : "Reject";
+        if (mode === "removed") return "Remove";
+        if (r.held) return "Held at PR";
+        const change = diff(r);
+        if (change > 0) return "Higher";
+        if (change < 0) return "Lower";
+        return r.changed ? "Links only" : "Unchanged";
+      }
+      function decisionStyle(label) {
+        if (["Reject", "Remove", "Lower"].includes(label)) return "no";
+        if (["Add", "Higher"].includes(label)) return "yes";
+        return label === "Held at PR" ? "stay" : "";
+      }
+      function decisionDetail(r, c, why) {
+        if (c) return why;
+        if (mode !== "disputes") return "";
+        return "Earlier " + r.fresh + "% · Validation " + median(r) + "% · PR " + r.pr.coverage_pct + "%";
+      }
       function details(r, c, why) {
-        let o = before(r),
-          d = diff(r),
-          label =
-            mode === "test"
-              ? r.ids.includes(c)
-                ? "Add"
-                : "Reject"
-              : mode === "removed"
-                ? "Remove"
-                : r.held
-                  ? "Held at PR"
-                  : d > 0
-                    ? "Higher"
-                    : d < 0
-                      ? "Lower"
-                      : r.changed
-                        ? "Links only"
-                        : "Unchanged";
-        let cl = ["Reject", "Remove", "Lower"].includes(label)
-          ? "no"
-          : ["Add", "Higher"].includes(label)
-            ? "yes"
-            : label === "Held at PR"
-              ? "stay"
-              : "";
-        let title = c ? c + " · " + r.key : r.key;
-        let score = o.coverage_pct + "% → " + r.score + "%";
-        let short = c
-          ? safe(names[c]) + (r.v[c] !== undefined ? " · " + r.v[c] + "/3 votes" : "")
-          : safe(r.title);
-        let detail = c
-          ? why
-          : mode === "disputes"
-            ? "Earlier " +
-              r.fresh +
-              "% · Validation " +
-              [...r.scores].sort((a, b) => a - b)[1] +
-              "% · PR " +
-              r.pr.coverage_pct +
-              "%"
-            : "";
+        const label = decisionLabel(r, c);
+        const cl = decisionStyle(label);
+        const title = c ? c + " · " + r.key : r.key;
+        const score = before(r).coverage_pct + "% → " + r.score + "%";
+        const votes = r.v[c] === undefined ? "" : " · " + r.v[c] + "/3 votes";
+        const short = c ? safe(names[c]) + votes : safe(r.title);
+        const detail = decisionDetail(r, c, why);
         return (
           '<details class="result"><summary><div><div class="head"><strong>' +
           safe(title) +
@@ -1054,15 +1044,15 @@
           "Open each removal to see the controls that still cover part of the duty. Three provisions now have no direct match.",
         all: "Search across both versions. Open a clause for the exact proposed rationale, outstanding duties and official text.",
       };
+      function currentRows() {
+        if (mode === "test") return candidates;
+        if (mode === "removed") return removals();
+        return mode === "all" ? rows : rows.filter((r) => r.flag);
+      }
       function paint() {
         const text = el("query").value.trim().toLowerCase(),
           filter = el("pick").value;
-        let arr =
-          mode === "test"
-            ? candidates
-            : mode === "removed"
-              ? removals()
-              : rows.filter((r) => mode === "all" || r.flag);
+        const arr = currentRows();
         let show = [];
         for (let item of arr) {
           let r = rows[item.n - 1],
@@ -1072,7 +1062,7 @@
           let hay = [
             r.key,
             r.title,
-            c ? c : r.ids.join(" "),
+            c || r.ids.join(" "),
             c ? names[c] : old.controls.join(" "),
             item.why || "",
           ]
@@ -1153,6 +1143,19 @@
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
+      function clauseDecision(r) {
+        if (r.held) return "Hold conflicting score";
+        if (r.n === 40) return "Hold score, no accepted addition";
+        return r.check ? "Use targeted median" : "Unchanged from PR";
+      }
+      function linkDecision(r, c) {
+        if (r.ids.includes(c)) return "Add";
+        return r.pr.controls.includes(c) ? "Remove" : "Reject";
+      }
+      function earlierDecision(r, id) {
+        if (!r.ids.includes(id)) return "Remove";
+        return r.v[id] >= 2 ? "Retain" : "Separate review, unchanged";
+      }
       el("clauses").onclick = () =>
         saveCsv("clauses", [
           [
@@ -1184,13 +1187,7 @@
             r.flag ? "Yes" : "No",
             r.fresh,
             r.check ? r.scores.join(" / ") : "",
-            r.held
-              ? "Hold conflicting score"
-              : r.n === 40
-                ? "Hold score, no accepted addition"
-                : r.check
-                  ? "Use targeted median"
-                  : "Unchanged from PR",
+            clauseDecision(r),
             r.pr.controls.join(" "),
             r.ids.join(" "),
             r.reason,
@@ -1214,7 +1211,7 @@
               c,
               names[c],
               test,
-              r.ids.includes(c) ? "Add" : r.pr.controls.includes(c) ? "Remove" : "Reject",
+              linkDecision(r, c),
               r.v[c],
               why,
               r.link,
@@ -1241,7 +1238,7 @@
               votes,
               r.v[id],
               r.check ? "Yes" : "No",
-              !r.ids.includes(id) ? "Remove" : r.v[id] >= 2 ? "Retain" : "Separate review, unchanged",
+              earlierDecision(r, id),
               r.link,
             ]),
           ),

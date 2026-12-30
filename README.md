@@ -150,6 +150,8 @@ Every pattern and mapping has a version. Run `python3 scripts/versions.py` befor
 
 In the pull request, say what the mapping is based on: a published crosswalk, which you should name, or your own analysis.
 
+Please sign off each commit with `git commit -s`. [CONTRIBUTING.md](CONTRIBUTING.md) says what you agree to with that line. You keep your copyright.
+
 What NIST says about a control (its name, statement, discussion, related controls, baselines and enhancements) comes from `data/nist/sp800-53-rev5.json`. `scripts/sync_nist.py` writes it into the control files and the patterns, and the validator checks that every copy agrees. To correct NIST's text, rebuild the source with `scripts/build_nist_extract.py`.
 
 ## Licence

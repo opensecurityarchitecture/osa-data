@@ -1,0 +1,47 @@
+name: Sign-off
+
+# Looks for a Signed-off-by line in each commit of a pull request from a fork.
+# CONTRIBUTING.md says what the line means. This job checks out no code, so
+# nothing from the pull request runs here.
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  sign-off:
+    name: Every commit is signed off
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Look for the line in each commit
+        shell: bash
+        run: |
+          # Prints commit ids only: a commit's message is somebody else's text
+          missing=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/commits?per_page=100" --jq '
+            .[] | select(.parents | length < 2)
+            | select(.commit.message | test("(^|\n)Signed-off-by: [^<>\n]*[^<>\\s] <[^<>@\\s]+@[^<>\\s]+>") | not)
+            | .sha[0:7]')
+          if [ -z "$missing" ]; then echo "Every commit is signed off. Thank you."; exit 0; fi
+          {
+            echo "These commits have no Signed-off-by line yet: ${missing//$'\n'/ }"
+            echo
+            echo "The line says that you agree to our terms for contributions. They are short, and you keep your copyright:"
+            echo "https://github.com/$REPO/blob/main/CONTRIBUTING.md"
+            echo
+            echo "To add it, run these on your branch, where upstream is this repository:"
+            echo "  git fetch upstream"
+            echo "  git rebase --signoff upstream/main"
+            echo "  git push --force-with-lease"
+            echo
+            echo "If you only correct a typo or a link, you can leave this. One of the team will merge your change as it is."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1

@@ -69,6 +69,12 @@ class WhichNumber(unittest.TestCase):
         version, says, _ = self.after(PATTERN, change)
         self.assertEqual((version, says), ("4.0", "1 threat added (A lost laptop). Also changed: trade-offs."))
 
+    def test_a_place_on_the_map_is_not_a_change_of_wording(self):
+        version, says, _ = self.after(PATTERN, lambda p: p["threats"][0].update(at="ask", steps=["check"]))
+        self.assertEqual((version, says), ("3.2", "Changed: where the threats strike on the map."))
+        version, says, _ = self.after(PATTERN, lambda p: p["threats"][0].update(at="ask", steps=["check"], name="A password that somebody stole"))
+        self.assertEqual((version, says), ("3.2", "Changed: wording of the threats."))
+
     def test_what_nobody_sees_changes_nothing(self):
         def change(p):
             p["metadata"].update(dateModified="2026-12-26", version="9.9", release="26.12")

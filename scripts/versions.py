@@ -41,6 +41,7 @@ ABOUT = (
     "for each edition, and a mapping has one for each time it changed. scripts/versions.py writes this file."
 )
 MAP, THREATS, NOTES = "map and steps", "wording of the threats", "notes on the controls"
+PLACES = "where the threats strike on the map"
 # The parts of a pattern, as its page names them
 PARTS = {
     "title": "title", "description": "description", "references": "references", "examples": "examples",
@@ -179,6 +180,10 @@ def status_changes(before: dict, after: dict) -> tuple:
 def pattern_changes(before: dict, after: dict) -> tuple:
     a, b = (flat(what_a_reader_sees(p)) for p in (before, after))
     words = [PARTS.get(k, "other details") for k in list(PARTS) + sorted((set(a) | set(b)) - set(PARTS)) if a.get(k) != b.get(k)]
+    # Where a threat strikes, and the steps against it, are drawn on the map. The threat's own words can stay as they were
+    old, new = ([{k: v for k, v in threat.items() if k not in ("at", "steps")} for threat in p.get("threats", [])] for p in (a, b))
+    if THREATS in words and old == new:
+        words[words.index(THREATS)] = PLACES
     facts, says = {}, []
     # A part whose facts have changed is named by them, so it isn't named again as reworded
     for changes, part in ((control_changes, NOTES), (step_changes, MAP), (threat_changes, THREATS), (status_changes, "")):

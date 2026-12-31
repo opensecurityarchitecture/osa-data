@@ -8,13 +8,13 @@
   "description": "Security pattern for APIs across their lifecycle. The callers belong to other people: mobile apps, partners, SaaS products and software agents. Covers the inventory, sign-in of the caller, the check on each operation and record, and safe input and output. Also covers limits on requests and cost, abuse of business functions, tokens, old versions and the response to a stolen token. Maps 45 NIST 800-53 controls to all ten risks in the OWASP API Security Top 10. Use it when you build, run or review an API that people outside your organisation can reach.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-030",
   "metadata": {
-    "version": "3.0",
+    "version": "3.1",
     "release": "26.12",
     "classification": "Application & API Security",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-06",
-    "dateModified": "2026-12-26",
+    "dateModified": "2026-12-31",
     "authors": [
       "Aurelius",
       "Vitruvius"
@@ -1417,6 +1417,13 @@
       "id": "T-API-002",
       "name": "A caller opens another customer's record (OWASP API1)",
       "description": "The caller signs in as themselves, changes the ID in the request and gets a stranger's data. The token is genuine, so the gateway lets the call through. The service checks the caller's right to each record, a test in every build tries to read a stranger's record, and a run of IDs raises an alert. OWASP calls this broken object level authorisation (BOLA).",
+      "at": "data",
+      "steps": [
+        "rules",
+        "authorise",
+        "query",
+        "report"
+      ],
       "mitigatedBy": [
         "AC-03",
         "AC-06",
@@ -1457,6 +1464,12 @@
       "id": "T-API-001",
       "name": "Stolen passwords or keys open an account (OWASP API2)",
       "description": "An attacker tries passwords from other breaches, or finds a key in a public repository or inside an app. A passkey or a second factor makes the password useless alone, servers sign in with a private key, and failed attempts are counted across all accounts as well as for each one. OWASP calls this broken authentication.",
+      "at": "identity-provider",
+      "steps": [
+        "approve",
+        "token",
+        "report"
+      ],
       "mitigatedBy": [
         "IA-08",
         "IA-02",
@@ -1507,6 +1520,13 @@
       "id": "T-API-011",
       "name": "A stolen token is replayed (OWASP API2)",
       "description": "The attacker takes a token from a log, a browser or a compromised partner, or copies the signing key and makes tokens of their own. A bound token fails without the client's key. Others expire within 15 minutes, work at one API and can be denied at the gateway. Signing keys stay in hardware. OWASP calls this broken authentication.",
+      "at": "client",
+      "steps": [
+        "token",
+        "gate",
+        "report",
+        "revoke"
+      ],
       "mitigatedBy": [
         "SC-23",
         "IA-05",
@@ -1549,6 +1569,13 @@
       "id": "T-API-004",
       "name": "A reply holds more than the caller may see (OWASP API3)",
       "description": "The service returns the whole record and leaves the app to show a few fields. Anyone who reads the raw reply sees the rest. The service builds each reply from the contract's fields, checks the caller's right to each one, and tests compare the replies with the contract. OWASP calls this broken object property level authorisation.",
+      "at": "answer",
+      "steps": [
+        "rules",
+        "authorise",
+        "query",
+        "answer"
+      ],
       "mitigatedBy": [
         "SI-15",
         "AC-03",
@@ -1577,6 +1604,12 @@
       "id": "T-API-006",
       "name": "A caller changes a field they may not write (OWASP API3)",
       "description": "The caller adds a field such as isAdmin or price, and the service copies the whole body into its own object. The gateway refuses fields that the contract leaves out. The service copies named fields one by one and checks who may write each. OWASP calls this broken object property level authorisation.",
+      "at": "service",
+      "steps": [
+        "rules",
+        "gate",
+        "authorise"
+      ],
       "mitigatedBy": [
         "SI-10",
         "AC-03",
@@ -1615,6 +1648,12 @@
       "id": "T-API-012",
       "name": "Costly requests exhaust the service or the budget (OWASP API4)",
       "description": "One caller asks for a million rows, sends a deeply nested query, or triggers thousands of paid text messages. The gateway counts requests per client. The service limits size, depth and running time, spending has a ceiling, and the edge service in front absorbs a flood. OWASP calls this unrestricted resource consumption.",
+      "at": "service",
+      "steps": [
+        "gate",
+        "cap",
+        "query"
+      ],
       "mitigatedBy": [
         "SC-05",
         "SC-06",
@@ -1658,6 +1697,12 @@
       "id": "T-API-014",
       "name": "An ordinary user calls an administrator's operation (OWASP API5)",
       "description": "The app hides the button, and the operation behind it answers anyone. The attacker guesses the path, or changes GET to DELETE. The service checks the role for every operation and refuses by default, administrators' operations have a route of their own, and each role is tested against each operation. OWASP calls this broken function level authorisation (BFLA).",
+      "at": "service",
+      "steps": [
+        "rules",
+        "authorise",
+        "report"
+      ],
       "mitigatedBy": [
         "AC-03",
         "AC-06",
@@ -1687,6 +1732,11 @@
       "id": "T-API-005",
       "name": "A business function is abused at scale (OWASP API6)",
       "description": "Programs buy up scarce tickets, try voucher codes or copy the price list. Every request is valid, and the harm is in the number. Each sensitive function has a cap per customer, needs a second factor above that, and is watched for a pace that no person could keep. OWASP calls this unrestricted access to sensitive business flows.",
+      "at": "service",
+      "steps": [
+        "cap",
+        "report"
+      ],
       "mitigatedBy": [
         "SC-06",
         "SC-05",
@@ -1711,6 +1761,10 @@
       "id": "T-API-007",
       "name": "The service is made to call an internal address (OWASP API7)",
       "description": "The caller supplies a web address for an image or a webhook, and it points to an administration page or the cloud's metadata service. The request comes from inside, so it is trusted. Outbound calls go through a proxy that reaches listed hosts alone and checks the address after resolving the name. A redirect has to pass the same check. OWASP calls this server side request forgery (SSRF).",
+      "at": "outbound",
+      "steps": [
+        "outbound"
+      ],
       "mitigatedBy": [
         "SC-07",
         "AC-04",
@@ -1749,6 +1803,11 @@
       "id": "T-API-015",
       "name": "A loose setting exposes the API (OWASP API8)",
       "description": "A debug page is left on, any website may call with the user's session, or an error prints the database version. Settings are code, start from a hardened baseline and are compared with it every day. Unused functions are off, and errors say little. OWASP calls this security misconfiguration.",
+      "at": "gateway",
+      "steps": [
+        "harden",
+        "answer"
+      ],
       "mitigatedBy": [
         "CM-02",
         "CM-06",
@@ -1780,6 +1839,12 @@
       "id": "T-API-010",
       "name": "An attacker finds an old or unlisted API (OWASP API9)",
       "description": "A team published it for one project, or version 1 still answers after version 3. Nobody tests or patches it, and it may ask for no sign-in. The gateway serves listed routes alone, each version has a retirement date, and the list is compared with what is running. OWASP calls this improper inventory management.",
+      "at": "services",
+      "steps": [
+        "register",
+        "harden",
+        "retire"
+      ],
       "mitigatedBy": [
         "CM-08",
         "CM-07",
@@ -1819,6 +1884,11 @@
       "id": "T-API-008",
       "name": "An external API returns harmful data (OWASP API10)",
       "description": "A supplier is breached, and its replies carry an attack, a redirect or a file without end. Teams check what callers send and trust what suppliers return. The service checks each reply against a schema, limits its size and time, and refuses redirects. The agreement says how soon you must be told. OWASP calls this unsafe consumption of APIs.",
+      "at": "external-api",
+      "steps": [
+        "outbound",
+        "external"
+      ],
       "mitigatedBy": [
         "SI-10",
         "SC-07",
@@ -1857,6 +1927,12 @@
       "id": "T-API-003",
       "name": "Input is run as a query or a command",
       "description": "A well-formed text field carries SQL or a shell command, and the service passes it to a program that runs it. The schema check lets it through. Parameterised queries and safe library calls keep input as data, tests try the known attacks, and the database account can do little.",
+      "at": "data",
+      "steps": [
+        "rules",
+        "gate",
+        "query"
+      ],
       "mitigatedBy": [
         "SI-10",
         "SA-11",
@@ -1891,6 +1967,12 @@
       "id": "T-API-009",
       "name": "Traffic is read or changed on its way",
       "description": "Someone on a public network, or on your own, reads tokens and data or poses as the service. Every hop uses current TLS and checks the certificate, and the gateway and the service prove themselves to each other.",
+      "at": "gate",
+      "steps": [
+        "harden",
+        "gate",
+        "forward"
+      ],
       "mitigatedBy": [
         "SC-08",
         "SC-13",
@@ -1932,6 +2014,10 @@
       "id": "T-API-013",
       "name": "A known flaw in the gateway or platform is used",
       "description": "The gateway stands on the internet, and a flaw in the product gives access to every API behind it. This threat comes from the Cyber Security Coalition's model. You know which version runs where. A rule at the edge blocks the attack within minutes, and the fix is in place within hours.",
+      "at": "gateway",
+      "steps": [
+        "harden"
+      ],
       "mitigatedBy": [
         "SI-02",
         "RA-05",
@@ -1964,6 +2050,13 @@
       "id": "T-API-016",
       "name": "A client or an agent misuses its own access",
       "description": "A partner's server is compromised, or text that an agent reads tells it to delete records. The calls come from an approved client with a valid token. Scopes are narrow, serious operations need a person's approval, and the client's ID shows in every record, so you can disable that client alone.",
+      "at": "software-agent",
+      "steps": [
+        "approve",
+        "authorise",
+        "report",
+        "revoke"
+      ],
       "mitigatedBy": [
         "AC-02",
         "AC-06",

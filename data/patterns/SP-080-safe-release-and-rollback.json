@@ -1,0 +1,1687 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-080",
+  "slug": "safe-release-and-rollback",
+  "title": "Safe Release and Rollback",
+  "summary": "Blue/green deployment, canary releases, feature flags and a safe way back",
+  "description": "Puts a new version in front of users in steps, by blue/green deployment, canary release or feature flag, and gets back safely when it fails. This is also called progressive delivery. Both versions meet the same policy, the old one has an end date, and some versions may never return. The traffic switch, the flag console and the list of versions that may run are guarded like production. The pattern also covers access decisions on the server, database changes that suit both versions, and the limits that let a machine stop a release. Maps 40 NIST 800-53 controls to the steps where they act. Use it to design your releases, or to check the way back you have.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-080",
+  "metadata": {
+    "version": "0.1",
+    "release": "27.01",
+    "classification": "Application & API Security",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2027-01-01",
+    "dateModified": "2027-01-01",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in January 2027, when a founder asked for patterns on DevOps practice: SP-028 delivers a release and SP-038 patches in rings, and no pattern covered the steps to all users or the way back. Built from NIST SP 800-53, the guide of CISA, the FBI and the ACSC on safe software deployment, Google's and Amazon's published practice, the SEC's order on Knight Capital, and the public reports on incidents at CrowdStrike, Google Cloud, Cloudflare, ClickUp, Inngest and LaunchDarkly."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-080-safe-release-and-rollback.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "users",
+        "name": "Users' devices",
+        "trust": "The user can read and change all of it",
+        "icon": "osa_home"
+      },
+      {
+        "id": "edge",
+        "name": "Routing",
+        "trust": "The only way to either version",
+        "icon": "osa_globe"
+      },
+      {
+        "id": "production",
+        "name": "Production",
+        "trust": "One policy for old and new version",
+        "icon": "osa_cluster",
+        "protected": true
+      },
+      {
+        "id": "control",
+        "name": "Release control",
+        "trust": "Can change production; guarded like it",
+        "icon": "osa_pipeline"
+      },
+      {
+        "id": "people",
+        "name": "Release team",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      }
+    ],
+    "components": [
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Sets the limits that stop a release, and approves a return to a version with a serious flaw.",
+        "answersFor": [
+          "CA-07",
+          "CM-03",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Writes each change so that both versions can work on the same data, and removes each flag by its end date.",
+        "answersFor": [
+          "AC-03",
+          "AC-22",
+          "CM-04",
+          "SA-08",
+          "SA-11",
+          "SC-23",
+          "SC-24",
+          "SI-10",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Runs the release controller, keeps the admission policy as reviewed code, and orders a return when on call.",
+        "answersFor": [
+          "AU-12",
+          "CM-02",
+          "CM-06",
+          "CM-08",
+          "CM-14",
+          "CP-04",
+          "CP-10",
+          "IA-09",
+          "SC-05",
+          "SC-07",
+          "SC-08",
+          "SC-13",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "identity-administrator",
+        "name": "Identity Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Decides who may move traffic or change a flag, and revokes the accounts and keys of the old version.",
+        "answersFor": [
+          "AC-02",
+          "AC-05",
+          "AC-06",
+          "CM-05",
+          "IA-02",
+          "IA-05",
+          "IA-08"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Keeps the release list, blocks attacks on the old version and investigates unexplained changes.",
+        "answersFor": [
+          "AU-02",
+          "AU-03",
+          "AU-06",
+          "AU-09",
+          "CM-07",
+          "IR-04",
+          "RA-05",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "app",
+        "name": "Browser or phone app",
+        "zone": "users",
+        "kind": "system",
+        "type": "browser",
+        "icon": "osa_window",
+        "description": "Shows the pages and buttons. Its user can read and change any flag inside it."
+      },
+      {
+        "id": "router",
+        "name": "Traffic router",
+        "zone": "edge",
+        "kind": "network",
+        "type": "edge-service",
+        "icon": "osa_load_balancer",
+        "description": "Ends the encrypted connection, applies the blocking rules and sends each user to one version, in the shares that the release controller sets."
+      },
+      {
+        "id": "old",
+        "name": "Old version",
+        "zone": "production",
+        "kind": "system",
+        "type": "business-application",
+        "icon": "osa_server_application",
+        "description": "The last good release. It serves most users during a release, and stays ready for three days afterwards."
+      },
+      {
+        "id": "new",
+        "name": "New version",
+        "zone": "production",
+        "kind": "system",
+        "type": "business-application",
+        "icon": "osa_server_application",
+        "description": "The release on its way in, with an identity and a database account of its own."
+      },
+      {
+        "id": "database",
+        "name": "Shared database",
+        "zone": "production",
+        "kind": "database",
+        "type": "data-service",
+        "icon": "osa_server_database",
+        "description": "Serves both versions at the same time, so its structure has to suit both."
+      },
+      {
+        "id": "admission",
+        "name": "Admission policy",
+        "zone": "production",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_shield_check",
+        "description": "Checks each version before it starts, whoever sends it, and refuses any that the release list doesn't allow."
+      },
+      {
+        "id": "controller",
+        "name": "Release controller",
+        "zone": "control",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_switch",
+        "description": "Compares the two versions, and moves traffic between them within the limits and the release list."
+      },
+      {
+        "id": "flags",
+        "name": "Flag service",
+        "zone": "control",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_power",
+        "description": "Holds each feature flag with its owner, default and end date, and sends the values to the servers."
+      },
+      {
+        "id": "pipeline",
+        "name": "Release pipeline",
+        "zone": "control",
+        "kind": "service",
+        "type": "build-pipeline",
+        "icon": "osa_pipeline",
+        "description": "Delivers signed, approved releases and the scripts that change the database. SP-028 describes it."
+      },
+      {
+        "id": "logs",
+        "name": "Log store",
+        "zone": "people",
+        "kind": "service",
+        "type": "log-store",
+        "icon": "osa_log",
+        "description": "Holds the record of each switch and flag change, where the release team can't alter it."
+      }
+    ],
+    "routes": [
+      {
+        "from": "users",
+        "to": "production",
+        "through": "router"
+      }
+    ],
+    "map": [
+      "app router new old database admission",
+      "flags controller controller controller pipeline .",
+      "developer service-owner platform-engineer identity-administrator logs security-operations"
+    ],
+    "phases": [
+      {
+        "id": "prepare",
+        "name": "Prepare the way back"
+      },
+      {
+        "id": "release",
+        "name": "Release in steps"
+      },
+      {
+        "id": "return",
+        "name": "Go back"
+      },
+      {
+        "id": "finish",
+        "name": "Finish"
+      }
+    ],
+    "flows": [
+      {
+        "id": "roles",
+        "phase": "prepare",
+        "from": "identity-administrator",
+        "to": "controller",
+        "does": "Limit who can move traffic",
+        "note": "Passkey, separate role for 1 hour; two people to change a flag, limit or list",
+        "icon": "osa_id_card",
+        "controls": [
+          "CM-05",
+          "AC-02",
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "As a developer, send all traffic to another version from the cloud console. Expect a refusal, and a record of it.",
+        "see": "SP-037"
+      },
+      {
+        "id": "blocked",
+        "phase": "prepare",
+        "from": "security-operations",
+        "to": "admission",
+        "does": "Block unsafe old versions",
+        "note": "Release list by digest, read at start and at each switch; SBOMs checked daily",
+        "icon": "osa_padlock",
+        "controls": [
+          "CM-07",
+          "SI-02",
+          "RA-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "In a test environment, block the old version while it runs, then order a return to it. Expect the controller to refuse.",
+        "see": "SP-058"
+      },
+      {
+        "id": "shield",
+        "phase": "prepare",
+        "from": "security-operations",
+        "to": "router",
+        "does": "Block attacks on the old version",
+        "note": "Edge rule for each serious flaw the release fixes; on until that version is gone",
+        "icon": "osa_firewall",
+        "controls": [
+          "SC-07",
+          "SI-02",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Send a harmless copy of the attack through the router to the old version. Expect a block before the release starts.",
+        "see": "SP-038"
+      },
+      {
+        "id": "flag",
+        "phase": "prepare",
+        "from": "developer",
+        "to": "flags",
+        "does": "Give each flag an end date",
+        "note": "Owner, default, 30 days at most; change reviewed; no names or keys in rules",
+        "icon": "osa_clock",
+        "controls": [
+          "CM-03",
+          "CM-08",
+          "AC-22",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Save a flag without an end date, then one with an email address in its rule. Expect both to be refused."
+      },
+      {
+        "id": "limits",
+        "phase": "prepare",
+        "from": "service-owner",
+        "to": "controller",
+        "does": "Set the limits for the release",
+        "note": "Errors, p95 time, refusals, sample size, as reviewed code; no data means pause",
+        "icon": "osa_target",
+        "controls": [
+          "CA-07",
+          "CM-03",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Start a release and send the new version no traffic. Expect a pause at the first step, and no promotion.",
+        "see": "SP-075"
+      },
+      {
+        "id": "extend",
+        "phase": "prepare",
+        "from": "pipeline",
+        "to": "database",
+        "does": "Extend the database first",
+        "note": "New columns added, old ones kept; old version tested on the new structure",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "CM-04",
+          "SA-08",
+          "SA-11",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Change a copy of the database, then run the old version's tests against it. Expect every test to pass."
+      },
+      {
+        "id": "admit",
+        "phase": "release",
+        "from": "pipeline",
+        "to": "admission",
+        "does": "Use one policy for both versions",
+        "note": "Signature, non-root user, network rules, logs; no answer means no start",
+        "icon": "osa_artifact",
+        "controls": [
+          "CM-06",
+          "CM-02",
+          "CM-14",
+          "SI-07",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "In a test cluster, submit a canary that runs as root, then a good one with the policy service stopped. Expect two refusals.",
+        "see": "SP-059"
+      },
+      {
+        "id": "pin",
+        "phase": "release",
+        "from": "app",
+        "to": "router",
+        "does": "Keep each user on one version",
+        "note": "Hash of user ID or signed cookie; outside headers that name a version dropped",
+        "icon": "osa_label",
+        "controls": [
+          "SI-10",
+          "SC-23",
+          "IA-08",
+          "SC-08"
+        ],
+        "test": "Send a request with the header that selects the new version. Expect the version you had before."
+      },
+      {
+        "id": "decide",
+        "phase": "release",
+        "from": "router",
+        "to": "new",
+        "does": "Decide access on the server",
+        "note": "Flag in the app hides a button; server checks user, role and flag per call",
+        "icon": "osa_shield_check",
+        "controls": [
+          "AC-03",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Turn on a hidden button with the browser's tools and press it. Expect the server to refuse the call."
+      },
+      {
+        "id": "compare",
+        "phase": "release",
+        "from": "new",
+        "to": "controller",
+        "does": "Compare both versions",
+        "note": "By version, and at the router; 500 requests each; probes that must be refused",
+        "icon": "osa_scan",
+        "controls": [
+          "CA-07",
+          "SI-04",
+          "AU-03",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "In a test environment, release a version that skips one access check. Expect a stop when a probe gets an answer.",
+        "see": "SP-075"
+      },
+      {
+        "id": "widen",
+        "phase": "release",
+        "from": "controller",
+        "to": "router",
+        "does": "Widen in steps, or stop",
+        "note": "Staff, 1%, 10%, 50%, 100%; 3 failed checks in 5 min set the share to zero",
+        "icon": "osa_user_large_group",
+        "controls": [
+          "CM-03",
+          "CP-10",
+          "CM-07",
+          "SC-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "In a test environment, release a version that fails one request in five. Expect its share to be zero within 5 minutes."
+      },
+      {
+        "id": "default",
+        "phase": "release",
+        "from": "flags",
+        "to": "new",
+        "does": "Keep the last safe flag values",
+        "note": "Last values on each server's disk, then a safe default in code; alert in 5 min",
+        "icon": "osa_policy",
+        "controls": [
+          "SI-17",
+          "SC-24",
+          "SI-10",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Block the flag service and restart a server. Expect the last values, every access check on, and an alert."
+      },
+      {
+        "id": "record",
+        "phase": "release",
+        "from": "controller",
+        "to": "logs",
+        "does": "Record traffic and flag changes",
+        "note": "Who, when, old and new value, release number; write-once; alert if none matches",
+        "icon": "osa_log",
+        "controls": [
+          "AU-02",
+          "AU-12",
+          "AU-09",
+          "AU-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Change a flag without a release number, then a share in the cloud console as an emergency user. Expect two alerts.",
+        "see": "SP-031"
+      },
+      {
+        "id": "return",
+        "phase": "return",
+        "from": "platform-engineer",
+        "to": "controller",
+        "does": "Return to the old version",
+        "note": "Last release: one person; older or flawed: two; own key if sign-in is down",
+        "icon": "osa_approval",
+        "controls": [
+          "CP-10",
+          "CM-07",
+          "AC-05",
+          "CP-04",
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "With the company sign-in blocked, return alone to the last release, then to last month's. Expect 5 minutes, then a refusal."
+      },
+      {
+        "id": "keep",
+        "phase": "return",
+        "from": "old",
+        "to": "database",
+        "does": "Keep the new version's data",
+        "note": "Unknown fields left as they are; totals compared after the return",
+        "icon": "osa_database",
+        "controls": [
+          "CM-04",
+          "SI-10",
+          "SA-11"
+        ],
+        "test": "Place an order with the new version, go back, and change it with the old one. Expect the new field unchanged."
+      },
+      {
+        "id": "remove",
+        "phase": "finish",
+        "from": "controller",
+        "to": "old",
+        "does": "Remove the old version",
+        "note": "After 3 days: stopped, address closed, keys and database account revoked",
+        "icon": "osa_disposal",
+        "controls": [
+          "SI-02",
+          "IA-05",
+          "AC-02",
+          "CM-08",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "On the fourth day, call the old version's own address and use its database password. Expect both to fail."
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps limit who can move traffic, list the versions that may run, block attacks on the old one, set the limits and extend the database. Then the new version is admitted, gets a small share of the users, is compared with the old one, and serves more users in steps. If it fails, the team goes back with the new data intact. At the end the old version is removed. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A new version can pass every test and still fail in production. Progressive delivery shows it to a few users first, measures it, then goes on or goes back. A canary release gives the new version a small share of the traffic. A blue/green deployment runs two complete environments and moves all traffic from one to the other. A feature flag is a setting that turns one feature on or off while the program runs. Many teams use all three, so this pattern covers them together.\n\nEach of them leaves something behind for an attacker. The old version still runs beside the new one, with its known flaws, its keys and often an address of its own. In December 2025, when exploits for a flaw in React were public, [Vercel warned its customers](https://vercel.com/kb/bulletin/react2shell) that older versions of an app could still be vulnerable after production had been patched. So the old version gets the same protection as the new one, and an end date.\n\nGoing back is a change too, and it reopens every flaw that the new version fixed. In August 2012 [Knight Capital](https://www.sec.gov/files/litigation/admin/2013/34-70694.pdf) tried to end an incident by removing new code from seven servers. That started a defective old function on them and made the incident worse. It cost the firm more than $460 million. This pattern settles beforehand which versions may return, who may order it, and what protects the service meanwhile.\n\nWhoever controls the traffic switch or the flag console can change production without a release, a review or a signature. Both get the protection of production itself: a separate role, a strong sign-in, a second person and a record. A setting that reaches every server within seconds goes out in steps as well. On 5 December 2025 [such a setting at Cloudflare](https://blog.cloudflare.com/5-december-2025-outage/) caused errors for customers with about 28% of its web traffic, for about 25 minutes.\n\nThis pattern begins when a signed, approved release reaches production. It ends when one version serves everybody and the other is gone. SP-028 builds and approves the release, SP-038 sets the times to fix a flaw, and SP-074 moves a service between sites.\n\nThe percentages and times here are OSA's recommendations, unless the text names a source.",
+    "keyControlAreas": [
+      "Limit who can move traffic (CM-05, AC-02, AC-05, AC-06, IA-02): People move traffic in the release controller. Close the other ways: the cloud console, the cluster's command line and the load balancer's own page. That role can't write code, needs a passkey and lasts an hour (SP-037). One person may stop a release, block a version or set a flag back to its default. A second person approves a skipped step and any other change to a flag, a limit, the release list or the admission policy. The controller's own account can change traffic shares and stop a version that serves nobody.",
+      "Block unsafe old versions (CM-07, SI-02, RA-05): Keep a release list with the digests of the new version and the last three good ones. Nothing else may run. Match their parts lists against new flaws each day, and mark each version free, guarded or blocked. Guarded means a serious flaw, with a tested rule that stops the attack. Block a version if it's suspect, can't read today's data, or has a serious flaw that no rule stops. The admission policy reads the list when a version starts, and the release controller before each move of traffic, because the old one may still be running. A blocked version can't restart, so move its users off first. Old code that's built again has a new digest, so the pipeline tests for each flaw you fixed.",
+      "Block attacks on the old version (SC-07, SI-02): Before a release starts, ask which flaws it fixes. If one is serious, put a rule at the edge, test it against the old version, and leave it on until that version is gone. A failed check can order the return at any minute, with nobody there to add a rule. The time to fix runs on (SP-038). Where no rule works, turn off the faulty feature and keep the new version.",
+      "Give each flag an end date (CM-03, CM-08, AC-22): Record each flag's owner, default and end date, at most 30 days ahead. After that date the team's next release waits until the flag and its unused code are gone, unless it's an urgent fix. Never use a flag twice. Knight Capital did, and a server that had missed the update ran old code. A stop switch may stay, if you test it monthly on every kind of rule it can stop. Keep personal data and keys out of flag rules. In April 2026 [ClickUp](https://clickup.com/blog/april-27th-update/) reported 893 customer email addresses and a customer's API token in rules that anyone could fetch. No flag may turn off sign-in, access checks or logging.",
+      "Set the limits for the release (CA-07, CM-03): The Service Owner sets limits for errors, response time and refused requests, with the steps, waits and smallest sample, as reviewed code. Missing data means a pause and a call to the person on call. In 100 requests, a fault that hits one in 100 stays hidden about one time in three, and in 500 less than one time in 100. So wait for 500 requests and an hour at each step. With too few users, send scripted requests or use blue/green. Check that someone used the new part. In 2025 a fault at [Google Cloud](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW) went out region by region unseen, because nothing used the faulty code.",
+      "Extend the database first (CM-04, SA-08, SA-11): Spread a change of structure over three releases, known as [expand, migrate and contract](https://martinfowler.com/bliki/ParallelChange.html). The first adds the new column. The second writes both columns and copies the older records across. The third uses the new column alone. Remove the old column last, when each version that needs it is gone and blocked. [Amazon's engineers](https://builder.aws.com/content/3F04j2yRAAMBuPSPs50xwXZqg01/ensuring-rollback-safety-during-deployments) test with both versions running together, then complete the release, then go back.",
+      "Use one policy for both versions (CM-02, CM-06, CM-14, SI-07): Both versions pass the same admission policy for signature, rights, network rules, secrets and logs. When the policy can't answer, nothing starts. The versions that already run go on, so a return still works. Then compare what runs on every server with the release.",
+      "Keep each user on one version (SC-23, SI-10, IA-08): The router chooses by a hash of the user's ID or by a signed cookie. If it can choose by a header too, drop that header from outside requests, and ignore a cookie for a version without a share. A stranger can still open new sessions until one lands on the weaker version, and only the edge rule helps there.",
+      "Decide access on the server (AC-03, SC-07): Anyone can change a flag in a browser or a phone app, so there it only hides a button. The server checks the user, the role and the flag on each call, and sends the app this user's results alone. Only the router can reach either version, so close test addresses and each version's own address.",
+      "Compare both versions (CA-07, SI-04, AU-03): Label each metric and log record with its version. In the total, [a small share hides its errors](https://sre.google/workbook/canarying-releases/). Count errors at the router too. A version that gets requests and sends no figures has failed the check. Watch refused sign-ins, new outbound connections and the number of log records, where a fall matters as much as a rise. Send probes that must be refused, such as one user asking for another's record or a debug page, and stop if one gets an answer. Count each user once, so that one stranger can't force a return.",
+      "Widen in steps, or stop (CM-03, CP-10, SC-05): Start with staff, then 1%, 10%, 50% and 100% of users. Three failed checks in five minutes set the share back to zero. The controller does this once per release, if the old version is free or guarded. Otherwise it pauses and calls a person. Release settings, flags and detection rules in steps too, as [CrowdStrike](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf) does since its faulty update of July 2024. Keep the old version at full size, ready for all the traffic. After a return, take the faulty change out of the code, or the next deployment brings it back. Leave security fixes in.",
+      "Release an urgent fix (SI-02, CM-03): Keep every step and cut the waits to minutes. [Amazon](https://builder.aws.com/content/3ErTKQOTKc5NIw031UePBPxTQ6I/automating-safe-hands-off-deployments) does the same, and has very experienced engineers check the change. Release a fix by itself and without a flag, so that neither a faulty feature nor a switch takes it away.",
+      "Keep the last safe flag values (SI-17, SC-24): Under [the OpenFeature standard](https://openfeature.dev/specification/sections/flag-evaluation/), a flag check returns the default in the code when the service can't answer. Choose the old behaviour for a new feature, and the stricter side for anything near security. Keep the last values on each server's disk, and load them at start. In July 2026 new containers at [Inngest](https://www.inngest.com/blog/2026-07-23-incident-rca-july-2026) fell back to defaults, one of which overloaded its network.",
+      "Record traffic and flag changes (AU-02, AU-06, AU-09, AU-12): Record who changed a share, flag, limit or list entry, when, both values and the release number. Collect the records of the cloud platform, the cluster and the flag service too, because a change made there never passes the controller. Keep them where the release team can't change them. A change without a release number raises an alert (SP-031).",
+      "Return to the old version (CP-10, CP-04, AC-05, IR-04): The person on call may return to the last release alone if it's free. A guarded or older version takes two people. When the company sign-in is down, they use a security key registered with the controller itself. That account can only order a return that the list allows, and each use raises an alert. Know whether your tool [skips its checks on a quick return](https://argo-rollouts.readthedocs.io/en/stable/features/rollback/). Practise a return each month, with real traffic. If the new version looks hostile, block it, keep the evidence and open an incident (SP-036).",
+      "Keep the new version's data (SI-10, CM-04): The old version leaves unknown fields as they are, and refuses values it can't use. Compare totals after a return. Some changes have no way back, such as a new encryption format. Name that point in the release plan, and have the Service Owner approve it. From then on the old version is blocked.",
+      "Remove the old version (SI-02, IA-05, AC-02, CM-08): Keep it ready for three days, one of them busy, and fix it too if a serious flaw comes to light. Then stop it, close its address, and revoke its keys and database account.",
+      "Protect every link (SC-08, SC-13, IA-09): The controller, the flag service, the router and both versions prove who they are with certificates, over TLS 1.2 or later. Each version has its own identity (SP-057), so you can revoke one alone."
+    ],
+    "assumptions": "Releases arrive signed and approved from a pipeline that nobody can bypass. Two versions can run side by side behind a router, and you have room for both. Metrics and logs carry a version number and arrive within a minute. Changes to the database are scripts, kept with the code. While a release runs, someone who can order a return is on call, and a second person can be reached.",
+    "typicalChallenges": "Old applications keep sessions or files on one server, so users can't be split between two versions. Several services share one database and have to change in step. A small service has too few users for a canary to show much. Flags are easy to add, and nobody feels responsible for taking them out. Teams test the way forward and first try the way back in the middle of an outage. One release fixes a flaw and adds a feature, so a return loses both. People go round the release controller when a change by hand is quicker.",
+    "indications": "Use this pattern for any service whose users would notice a bad release, and for anything the internet can reach. It helps when you release often, when you have been caught by a change that went everywhere at once, or when a team buys a flag service. It also helps to answer an auditor who asks how you would undo a change. [EU rules for financial firms](https://op.europa.eu/en/publication-detail/-/publication/dc25b21e-328d-11ef-a61b-01aa75ed71a1/language-en) ask for procedures to abort a change, and for approval by someone independent of it.",
+    "contraIndications": "A tool that a few colleagues use can be updated in the evening, with a backup (SP-056) and a word to the users. You can't call back software on other people's devices: use SP-050 for phone apps and SP-068 for products. Use SP-074 to move between sites, and SP-036 when an intruder is in production. Start with SP-075 if you can't yet tell one version's errors from the other's.",
+    "threatResistance": "The pattern stops a thief with a stolen password from moving traffic, and a user from gaining rights by changing a flag in the app. It limits a faulty release or setting to a small share of users, and a blocked version gets no users back. Some harm remains. The first users meet a fault before it's measured. While two versions serve users, a stranger can keep trying until a session lands on the weaker one, and then only the edge rule stands in the way. A hostile release that stays quiet until it serves everyone will pass the comparison, so SP-028 and SP-058 have to stop it earlier. Two people who work together can still change production, and leave a record of it.",
+    "tradeOffs": [
+      {
+        "choice": "Switch everyone at once with blue/green",
+        "gain": "You test the complete new version before anyone uses it, and both the switch and the return take seconds.",
+        "cost": "A fault that your tests missed reaches every user at the same moment, and you run two full environments.",
+        "advice": "Choose it when a service has too few users for a sample, or when two versions can't share the work. With more traffic, use a canary, or let the new environment start with a small share."
+      },
+      {
+        "choice": "Put each new feature behind a flag",
+        "gain": "You can turn off one faulty feature in seconds, and keep the rest of the release with its security fixes.",
+        "cost": "Each flag adds another way through the code to test, and the flag service becomes a part of production that can fail or be misused.",
+        "advice": "Do it for changes that users will notice and for risky parts. Release small fixes without a flag, and limit how many flags a team may have open at once."
+      },
+      {
+        "choice": "Let a failed check order the return",
+        "gain": "A bad release ends within minutes at any hour, before someone has woken up and read the graphs.",
+        "cost": "A noisy measure can send you back for nothing, and an attacker who can cause errors may try to bring the old version back.",
+        "advice": "Do it while the release is under way and the old version still serves users anyway. Once it has reached everyone, leave a return to a version with a serious flaw to two people."
+      },
+      {
+        "choice": "Keep the old version ready for a week",
+        "gain": "A fault that shows only in the weekly payroll or the Friday close still has a quick way back.",
+        "cost": "You patch and watch two versions for longer, and the next change to the database has to wait.",
+        "advice": "Do it for services with a weekly cycle, and give the old version every security fix meanwhile. For most services three days show enough."
+      }
+    ],
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "A pipeline delivers signed releases that someone other than the author has approved.",
+        "pattern": "SP-028"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Production runs only software whose signature and origin it can verify.",
+        "pattern": "SP-058"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Measurements of errors and response time arrive within a minute, and can be split by version.",
+        "pattern": "SP-075"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Privileged roles need a phishing-resistant sign-in and last a limited time.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Each workload has an identity of its own, and its keys can be revoked.",
+        "pattern": "SP-057"
+      },
+      {
+        "kind": "building-block",
+        "statement": "New flaws are matched to the versions you run, with a time limit for each fix.",
+        "pattern": "SP-038"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Blocking rules at the edge can be added within minutes.",
+        "pattern": "SP-061"
+      },
+      {
+        "kind": "environment",
+        "statement": "Two versions of the service can run at the same time, behind a router that can share the traffic between them."
+      }
+    ]
+  },
+  "examples": {
+    "Online Shop on Kubernetes": [
+      "Staff shop on the new version first, then 1%, 10%, 50% and all customers, with an hour at each step",
+      "A test customer asks for another customer's order every minute, and an answer stops the release",
+      "A new checkout runs behind a flag that ends after 30 days",
+      "In December only urgent fixes go out, through the same steps with shorter waits"
+    ],
+    "Bank with a Weekly Close": [
+      "The complete new version is tested with staff accounts on Saturday, and customers move to it on Sunday morning",
+      "Two people approve the move, and neither of them wrote the change",
+      "The old version stays ready for a week, with every security fix, because interest is booked on Friday",
+      "The release plan names the hour after which the team can only repair forward"
+    ],
+    "Phone App and Its Web Service": [
+      "The app waits until the server version it needs is past its three days, then goes to a small share of phones, because nobody can call an app back",
+      "New features have flags on the server, so a fault is turned off without a new app",
+      "The web service checks each right itself, whatever the app shows",
+      "It serves the last three versions of the app, and refuses one with a serious flaw (SP-050)"
+    ],
+    "Small Software Company": [
+      "Two copies of the application stand behind one load balancer, and a reviewed script moves the share",
+      "Flags are a file in the code repository, so there is no flag service to run or protect",
+      "Both founders hold a security key, and either may return to the last release alone",
+      "They practise the return on the first Monday of each month"
+    ],
+    "Developing Areas": [
+      "Settings now go out in steps like software. After two outages in late 2025, Cloudflare [built a system](https://blog.cloudflare.com/code-orange-fail-small-complete/) that releases its internal settings gradually, measures the effect and takes a bad one back by itself.",
+      "AI agents have begun to judge releases. [A plugin for Argo Rollouts](https://github.com/argoproj-labs/rollouts-plugin-metric-ai) asks an agent to read the canary's metrics and logs, and the answer decides whether the release goes on. Treat that answer as one more check. Your own limits still stop the release, because a line in a log can mislead a model (SP-047).",
+      "Security fixes are getting releases of their own. From 11 December 2027 [the EU's Cyber Resilience Act](https://publications.europa.eu/resource/celex/32024R2847) has makers of products with digital elements provide security updates separately from new functions, where that's technically feasible. It makes a return safer, because a faulty feature no longer takes the fix away.",
+      "Flag services have become a part of production that can fail. On 20 October 2025 [LaunchDarkly](https://launchdarkly.com/blog/what-happened-what-we-learned-and-how-were-improving/) was hit by an outage at AWS. A change meant to relieve it then sent traffic by an older route with empty caches, and its streaming service was overloaded for hours. Ask how long your servers can work without a rented service (SP-042).",
+      "Supervisors have measured what works. The UK's [FCA](https://www.fca.org.uk/publications/multi-firm-reviews/implementing-technology-change) studied more than a million changes that financial firms made in 2019. Firms with smaller, more frequent releases had more success, and major changes caused an incident more than twice as often as changes overall."
+    ]
+  },
+  "references": [
+    {
+      "title": "SEC: Order against Knight Capital Americas LLC, Release No. 34-70694",
+      "url": "https://www.sec.gov/files/litigation/admin/2013/34-70694.pdf",
+      "note": "A release that missed one server of eight, a flag with a new meaning, and a return that made the incident worse."
+    },
+    {
+      "title": "CISA, FBI and ACSC: Safe Software Deployment",
+      "url": "https://www.ic3.gov/CSA/2024/241024.pdf",
+      "note": "Canary and blue/green releases, a stop button, and a written way back with safeguards against lost data."
+    },
+    {
+      "title": "Google SRE Workbook: Canarying Releases",
+      "url": "https://sre.google/workbook/canarying-releases/",
+      "note": "How to choose the size, the length and the measures of a canary, and why to measure each version apart."
+    },
+    {
+      "title": "Google Cloud: API outage, 12 June 2025",
+      "url": "https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW",
+      "note": "Code that went out region by region without being used, and a policy change that triggered it everywhere."
+    },
+    {
+      "title": "Cloudflare: Outage on 5 December 2025",
+      "url": "https://blog.cloudflare.com/5-december-2025-outage/",
+      "note": "A setting that reached every server within seconds, and a stop switch used on a new kind of rule."
+    },
+    {
+      "title": "Cloudflare: Code Orange, Fail Small is complete (2026)",
+      "url": "https://blog.cloudflare.com/code-orange-fail-small-complete/",
+      "note": "Settings released in steps, the last good settings kept, and a second way in for emergencies."
+    },
+    {
+      "title": "CrowdStrike: Root cause analysis of Channel File 291",
+      "url": "https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf",
+      "note": "Why each content update should go out in rings, with a wait between them."
+    },
+    {
+      "title": "Amazon Builders' Library: Ensuring rollback safety during deployments",
+      "url": "https://builder.aws.com/content/3F04j2yRAAMBuPSPs50xwXZqg01/ensuring-rollback-safety-during-deployments",
+      "note": "Changes of format in two phases, and a test that upgrades and downgrades with both versions running."
+    },
+    {
+      "title": "Amazon Builders' Library: Automating safe, hands-off deployments",
+      "url": "https://builder.aws.com/content/3ErTKQOTKc5NIw031UePBPxTQ6I/automating-safe-hands-off-deployments",
+      "note": "Waits, sample sizes and alarms that undo a release, and the same pipeline for flags and settings."
+    },
+    {
+      "title": "Martin Fowler's site: Parallel Change",
+      "url": "https://martinfowler.com/bliki/ParallelChange.html",
+      "note": "Expand, migrate and contract, by Danilo Sato, with its use in databases and releases."
+    },
+    {
+      "title": "OpenFeature: Flag evaluation specification",
+      "url": "https://openfeature.dev/specification/sections/flag-evaluation/",
+      "note": "A flag check always returns the default when something goes wrong."
+    },
+    {
+      "title": "Argo Rollouts: Rollback windows",
+      "url": "https://argo-rollouts.readthedocs.io/en/stable/features/rollback/",
+      "note": "When a return skips the steps and the analysis."
+    },
+    {
+      "title": "Argo Rollouts: AI metric plugin",
+      "url": "https://github.com/argoproj-labs/rollouts-plugin-metric-ai",
+      "note": "An agent that reads the canary's data and answers whether to go on."
+    },
+    {
+      "title": "ClickUp: What happened with our feature flag configuration",
+      "url": "https://clickup.com/blog/april-27th-update/",
+      "note": "Email addresses and an API token in flag rules that browsers could fetch."
+    },
+    {
+      "title": "Vercel: React2Shell security bulletin",
+      "url": "https://vercel.com/kb/bulletin/react2shell",
+      "note": "Older versions that stay reachable after production is patched, and how to close them."
+    },
+    {
+      "title": "Inngest: Incident report, July 2026",
+      "url": "https://www.inngest.com/blog/2026-07-23-incident-rca-july-2026",
+      "note": "A flag provider out of reach, and new containers that fell back to defaults."
+    },
+    {
+      "title": "LaunchDarkly: Service disruption of 20 October 2025",
+      "url": "https://launchdarkly.com/blog/what-happened-what-we-learned-and-how-were-improving/",
+      "note": "A flag service that failed with its cloud provider, and a fallback that added to the load."
+    },
+    {
+      "title": "FCA: Implementing technology change",
+      "url": "https://www.fca.org.uk/publications/multi-firm-reviews/implementing-technology-change",
+      "note": "A review of more than a million changes in financial firms, and which kinds caused incidents."
+    },
+    {
+      "title": "Delegated Regulation (EU) 2024/1774, Article 17",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/dc25b21e-328d-11ef-a61b-01aa75ed71a1/language-en",
+      "note": "Change management under DORA: independent approval, a way to abort, and rules for emergency changes."
+    },
+    {
+      "title": "Cyber Resilience Act, Regulation (EU) 2024/2847",
+      "url": "https://publications.europa.eu/resource/celex/32024R2847",
+      "note": "Annex I, Part II, point 2: security updates apart from functionality updates. Article 71 has the dates."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-012",
+    "SP-028",
+    "SP-030",
+    "SP-031",
+    "SP-034",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-042",
+    "SP-047",
+    "SP-050",
+    "SP-057",
+    "SP-058",
+    "SP-059",
+    "SP-061",
+    "SP-068",
+    "SP-074",
+    "SP-075",
+    "SP-081"
+  ],
+  "relatedPatternNames": [
+    "Secure Software Development Lifecycle",
+    "Secure DevOps Pipeline",
+    "API Security",
+    "Security Monitoring and Response",
+    "Cyber Resilience",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Third Party Risk Management",
+    "Secure Agentic AI Frameworks",
+    "Mobile Security Architecture",
+    "Workload Identity, Secrets and Certificates",
+    "Software Supply Chain",
+    "Container Platform",
+    "Internet Edge",
+    "Connected Products",
+    "High Availability and Disaster Recovery",
+    "Service Monitoring and Observability",
+    "Resilience Testing"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-012": "SP-012 writes and tests the change, and decides what a release approval rests on. This pattern takes the approved release to the users and back.",
+    "SP-028": "SP-028 builds, signs, approves and delivers the release. This pattern begins when it reaches production, and decides how many users get it and when.",
+    "SP-030": "SP-030 keeps and retires the versions of an API that callers chose. This pattern replaces a version behind the same contract, without the callers noticing.",
+    "SP-031": "SP-031 watches for attacks. This pattern sends it every switch and flag change, and asks it to look at any without a release number.",
+    "SP-034": "SP-034 rebuilds after a destructive attack and lets customers return in stages. This pattern goes back to a version that you still trust.",
+    "SP-036": "SP-036 handles the incident when a release turns out to be hostile. This pattern stops the release and keeps the evidence.",
+    "SP-037": "SP-037 covers privileged roles, passkeys and emergency accounts. This pattern applies them to the traffic switch and the flag console.",
+    "SP-038": "SP-038 sets the times to fix a flaw, and patches servers in rings. This pattern releases your own software, and keeps the block in place until the version with the flaw is gone.",
+    "SP-042": "SP-042 assesses suppliers. This pattern says what your servers do when a rented flag service can't answer.",
+    "SP-047": "SP-047 limits what an AI agent may do. This pattern lets an agent's view of a release count as one check among others.",
+    "SP-050": "SP-050 signs and publishes a phone app, and blocks its old versions. This pattern covers releases of the service behind the app, and the flags it sends.",
+    "SP-057": "SP-057 issues identities and secrets to workloads. This pattern gives each version its own, and revokes the old version's on its last day.",
+    "SP-058": "SP-058 decides which software may run at all. This pattern adds the versions that were once good and must not return.",
+    "SP-059": "SP-059 runs the containers and refuses unsafe ones. This pattern holds the new version to those checks from its first user.",
+    "SP-061": "SP-061 runs the edge and its blocking rules. This pattern uses such a rule to protect the old version for as long as it can take users.",
+    "SP-068": "SP-068 updates products in customers' hands, and stops them from going back. This pattern covers services that you run yourself.",
+    "SP-074": "SP-074 moves a service between sites and returns it. This pattern moves it between versions, at one site or at each in turn.",
+    "SP-075": "SP-075 measures the service and pages the person on call. This pattern compares two versions with those measures, and stops a release.",
+    "SP-081": "SP-081 causes failures on purpose, to learn what a service does before a real one. This pattern puts a new version in front of users in steps."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-22",
+      "name": "Publicly Accessible Content",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-03",
+      "name": "Content of Audit Records",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-12",
+      "name": "Audit Record Generation",
+      "family": "AU",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-04",
+      "name": "Impact Analyses",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-06",
+      "name": "Configuration Settings",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-14",
+      "name": "Signed Components",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-08",
+      "name": "Identification and Authentication (Non-organizational Users)",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-08",
+      "name": "Security and Privacy Engineering Principles",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-11",
+      "name": "Developer Testing and Evaluation",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-05",
+      "name": "Denial-of-service Protection",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-13",
+      "name": "Cryptographic Protection",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-23",
+      "name": "Session Authenticity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SC-24",
+      "name": "Fail in Known State",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 5,
+    "AU": 5,
+    "CA": 1,
+    "CM": 8,
+    "CP": 2,
+    "IA": 4,
+    "IR": 1,
+    "RA": 1,
+    "SA": 2,
+    "SC": 6,
+    "SI": 5
+  },
+  "threats": [
+    {
+      "id": "T-SRR-001",
+      "name": "A faulty release or setting reaches every user at once",
+      "description": "A release passes its tests and fails on real traffic, or a flag holds a value that the program can't read. Every server has it within minutes. Here releases, settings and flags all go to staff first, then to 1% of the users. Both versions are compared at each step, and three failed checks send the traffic back.",
+      "mitigatedBy": [
+        "CM-03",
+        "CA-07",
+        "CP-10",
+        "SA-11",
+        "CP-04",
+        "AU-03",
+        "SI-10",
+        "AC-05"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The first users still meet the fault, and one that shows only under full load gets through the steps. A stop switch acts everywhere at once, so a mistake in one still reaches every server."
+    },
+    {
+      "id": "T-SRR-002",
+      "name": "False flag values are sent to the servers",
+      "description": "An attacker on the internal network poses as the flag service, or changes its answers on the way. The servers turn off a limit or open an unfinished feature. Here both ends prove who they are with a certificate, and the link is encrypted. Each server refuses a value of the wrong kind and keeps its last good one.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-08",
+        "SC-13",
+        "SI-10",
+        "SC-24"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-09",
+            "SC-08"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.002"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-003",
+      "name": "A thief with a password moves traffic or changes a flag",
+      "description": "An attacker has an engineer's password. In the flag console or the release controller, the attacker sends traffic to another version or opens an unfinished feature, and no release shows it. Here both ask for a passkey, and a second person approves each flag change and each skipped step.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-05",
+        "CM-05",
+        "AC-02",
+        "AC-06",
+        "AU-02",
+        "AU-06",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-02"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-004",
+      "name": "An engineer changes production without a review",
+      "description": "An engineer with real rights opens the cloud console or the cluster's command line and moves traffic, or changes the admission policy to let an old version in. The release controller never hears of it. Here the role that writes code can do neither, and the other ways are closed. The platform's own records raise an alert on a change without a release number.",
+      "mitigatedBy": [
+        "CM-05",
+        "AC-05",
+        "AC-06",
+        "AC-02",
+        "AU-02",
+        "AU-06",
+        "AU-09",
+        "AU-12"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An emergency account has to stay able to do this, and two people who work together can approve each other.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-005",
+      "name": "A return brings back a flaw that attackers are using",
+      "description": "A release fixes a serious flaw and fails for another reason, so a machine or a tired engineer goes back. The flaw is open again, and attackers who read the advisory scan for it. Here the kept versions are matched to new flaws each day, and the rule at the edge is on before the release starts. The release controller sends no traffic to a version that the list blocks.",
+      "mitigatedBy": [
+        "SI-02",
+        "CM-07",
+        "RA-05",
+        "SC-07",
+        "AC-05",
+        "CM-04",
+        "SA-11"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A blocking rule can miss a variant of the attack, and a flaw that nobody has announced yet is on no list.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-006",
+      "name": "The old version is attacked at its own address",
+      "description": "All users have moved on. The old version still answers at an address of its own, with last month's flaw and a valid password for the database, and a scan finds it. Here only the router can reach either version, and after three days the old one is stopped and its keys are revoked.",
+      "mitigatedBy": [
+        "SC-07",
+        "SI-02",
+        "IA-05",
+        "AC-02",
+        "CM-08",
+        "RA-05"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-007",
+      "name": "An attacker chooses the version with the flaw",
+      "description": "The router sends a request to one version when a header or a cookie names it. An attacker sets that header and reaches the old version, whose flaw the new one has fixed, or the new one, which has a fresh mistake. Here the router drops such a header from outside, the cookie is signed, and a version without a share gets nobody. A rule at the edge blocks the known attack on either.",
+      "mitigatedBy": [
+        "SI-10",
+        "SC-23",
+        "SC-07",
+        "IA-08",
+        "SI-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ],
+      "reason": "While both versions serve users, an attacker can open new sessions until one lands on the version they want. A fresh mistake has no rule yet."
+    },
+    {
+      "id": "T-SRR-008",
+      "name": "A user turns on a hidden feature in the app",
+      "description": "A flag in the browser or phone app hides an unfinished or paid feature. The user changes it with the browser's own tools, or calls the service directly. Here the server checks the user, the role and the flag on each call, and refuses.",
+      "mitigatedBy": [
+        "AC-03",
+        "SA-11",
+        "CA-07"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "AC-03"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "id": "T-SRR-009",
+      "name": "Flag rules reveal customers, keys or plans",
+      "description": "The app fetches the flag rules to work out its flags. Anyone can fetch them too, with the customers' addresses, a key or the name of an unannounced product inside. Here a check refuses personal data and keys in a rule, and the server works out the flags and sends each user the results alone.",
+      "mitigatedBy": [
+        "AC-22",
+        "AC-03",
+        "SI-10",
+        "CM-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The name of a flag can give a plan away, and a check for patterns misses some personal data.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-010",
+      "name": "The flag service fails and a check turns off",
+      "description": "The flag service can't be reached. A restarted server finds no values, and uses a default that someone chose years ago. A limit on sign-in attempts is off, or all traffic takes an old route. Here each server keeps the last values on its disk, each default is the safe one, and no flag controls sign-in, access checks or logging.",
+      "mitigatedBy": [
+        "SI-17",
+        "SC-24",
+        "SA-11",
+        "CM-03",
+        "CA-07",
+        "SC-05"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A server that is new on that day has no last values, and a default that was safe a year ago may be wrong today."
+    },
+    {
+      "id": "T-SRR-011",
+      "name": "The sample says too little and a fault passes",
+      "description": "The new version gets 40 requests in the quiet of the night, none of them uses the new code, and no alarm goes off. The release goes on to everyone. Here a step needs 500 requests and an hour, missing data means a pause, and someone checks that the new part was used.",
+      "mitigatedBy": [
+        "CA-07",
+        "CM-03",
+        "SA-11",
+        "AU-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A fault that hits one request in 10,000, or one kind of customer, can still pass."
+    },
+    {
+      "id": "T-SRR-012",
+      "name": "An attacker forces a return with false errors",
+      "description": "An attacker sends thousands of broken requests, hoping that the new version looks worse and the traffic goes back to the version with the flaw. Here each user counts once, both versions get the same share of hostile traffic, and the comparison looks at the difference. The machine orders one return at most, never to a blocked version, and the edge rule is already on.",
+      "mitigatedBy": [
+        "CA-07",
+        "SC-05",
+        "SI-04",
+        "CM-07",
+        "SC-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attacker with many accounts, or one who finds a request that only the new version fails on, can still force a return.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1499"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-013",
+      "name": "A hostile release stays quiet while it's watched",
+      "description": "An attacker has hidden code in a release that is signed and approved. It behaves well at 1%, and begins its work when it serves everyone. Here probes, outbound connections and the number of log records are compared, and a suspect version is blocked.",
+      "mitigatedBy": [
+        "SI-04",
+        "CA-07",
+        "CM-14",
+        "SI-07",
+        "CM-07",
+        "IR-04"
+      ],
+      "stoppedBy": [],
+      "status": "residual",
+      "reason": "A comparison finds faults, and code that waits shows none. SP-028 and SP-058 have to stop it before production, and SP-031 has to find it afterwards.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-014",
+      "name": "The new version runs with weaker rules",
+      "description": "To save time, a team starts its canary with administrator rights or without network rules, because it has only 1% of the traffic. An attacker among the 1% takes it over. Here the same admission policy checks every version, refuses one that lacks a setting, and lets nothing start when it can't answer.",
+      "mitigatedBy": [
+        "CM-06",
+        "CM-02",
+        "CM-14",
+        "SI-07",
+        "SC-07",
+        "AU-12",
+        "IA-09"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "CM-06"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1190"
+        }
+      ]
+    },
+    {
+      "id": "T-SRR-015",
+      "name": "The database change leaves no way back",
+      "description": "The release renames a column or changes a format. The old version can't read the result, so when the release fails the team has to repair it while the service is down. Here a structure grows first and shrinks in a later release, and the old version is tested on the new structure. Past the point of no return the old version is blocked, so no machine sends users to it.",
+      "mitigatedBy": [
+        "CM-04",
+        "SA-08",
+        "SA-11",
+        "CP-10",
+        "CP-04",
+        "CM-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some changes can't be undone, such as a deletion that the law requires, so the plan names the point of no return."
+    },
+    {
+      "id": "T-SRR-016",
+      "name": "A return damages the newest data",
+      "description": "The old version serves users again and saves records that the new one wrote. It drops the fields it doesn't know, and orders lose their new delivery details. Nobody notices for days. Here the old version leaves unknown fields alone, a test proves it before the release, and totals are compared after a return.",
+      "mitigatedBy": [
+        "SI-10",
+        "CM-04",
+        "SA-11",
+        "CP-10",
+        "SA-08"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A field can be kept and still be wrong, when the old version changes one value and leaves its partner as it was."
+    },
+    {
+      "id": "T-SRR-017",
+      "name": "Forgotten code starts to run again",
+      "description": "A flag from years ago still has code behind it. Someone uses its name again, or one server has missed the release, and the old code starts to trade, send or delete. Here each flag has an end date, its code goes with it, a name is used once, and the versions on all servers are compared with the release.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-08",
+        "CM-02",
+        "SI-02",
+        "CA-07",
+        "AU-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Code that no flag names, such as an old scheduled job, stays until somebody looks for it."
+    },
+    {
+      "id": "T-SRR-018",
+      "name": "The return overloads the old version",
+      "description": "The old version was cut to two servers to save money. All users come back within a minute, with empty caches and repeated requests, and it stops as well. Here it keeps its full size to the end, the return is practised with real traffic, and the router limits repeated requests.",
+      "mitigatedBy": [
+        "SC-05",
+        "CP-10",
+        "CP-04",
+        "CM-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Real demand can be higher than in any practice, above all when users have waited."
+    }
+  ]
+}

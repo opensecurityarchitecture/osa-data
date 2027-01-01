@@ -8,7 +8,7 @@
   "description": "Puts a new version in front of users in steps, by blue/green deployment, canary release or feature flag, and gets back safely when it fails. This is also called progressive delivery. Both versions meet the same policy, the old one has an end date, and some versions may never return. The traffic switch, the flag console and the list of versions that may run are guarded like production. The pattern also covers access decisions on the server, database changes that suit both versions, and the limits that let a machine stop a release. Maps 40 NIST 800-53 controls to the steps where they act. Use it to design your releases, or to check the way back you have.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-080",
   "metadata": {
-    "version": "0.1",
+    "version": "0.2",
     "release": "27.01",
     "classification": "Application & API Security",
     "status": "draft",
@@ -365,8 +365,8 @@
         "phase": "prepare",
         "from": "pipeline",
         "to": "database",
-        "does": "Extend the database first",
-        "note": "New columns added, old ones kept; old version tested on the new structure",
+        "does": "Release the apps last",
+        "note": "New columns added, old ones kept; old service and old app tested on the new ones",
         "icon": "osa_lifecycle",
         "controls": [
           "CM-04",
@@ -375,7 +375,7 @@
           "IA-09",
           "SC-08"
         ],
-        "test": "Change a copy of the database, then run the old version's tests against it. Expect every test to pass."
+        "test": "In a test environment, run the old service on the new database and the old app on the new service. Expect every test to pass."
       },
       {
         "id": "admit",
@@ -558,27 +558,28 @@
   "content": {
     "description": "A new version can pass every test and still fail in production. Progressive delivery shows it to a few users first, measures it, then goes on or goes back. A canary release gives the new version a small share of the traffic. A blue/green deployment runs two complete environments and moves all traffic from one to the other. A feature flag is a setting that turns one feature on or off while the program runs. Many teams use all three, so this pattern covers them together.\n\nEach of them leaves something behind for an attacker. The old version still runs beside the new one, with its known flaws, its keys and often an address of its own. In December 2025, when exploits for a flaw in React were public, [Vercel warned its customers](https://vercel.com/kb/bulletin/react2shell) that older versions of an app could still be vulnerable after production had been patched. So the old version gets the same protection as the new one, and an end date.\n\nGoing back is a change too, and it reopens every flaw that the new version fixed. In August 2012 [Knight Capital](https://www.sec.gov/files/litigation/admin/2013/34-70694.pdf) tried to end an incident by removing new code from seven servers. That started a defective old function on them and made the incident worse. It cost the firm more than $460 million. This pattern settles beforehand which versions may return, who may order it, and what protects the service meanwhile.\n\nWhoever controls the traffic switch or the flag console can change production without a release, a review or a signature. Both get the protection of production itself: a separate role, a strong sign-in, a second person and a record. A setting that reaches every server within seconds goes out in steps as well. On 5 December 2025 [such a setting at Cloudflare](https://blog.cloudflare.com/5-december-2025-outage/) caused errors for customers with about 28% of its web traffic, for about 25 minutes.\n\nThis pattern begins when a signed, approved release reaches production. It ends when one version serves everybody and the other is gone. SP-028 builds and approves the release, SP-038 sets the times to fix a flaw, and SP-074 moves a service between sites.\n\nThe percentages and times here are OSA's recommendations, unless the text names a source.",
     "keyControlAreas": [
-      "Limit who can move traffic (CM-05, AC-02, AC-05, AC-06, IA-02): People move traffic in the release controller. Close the other ways: the cloud console, the cluster's command line and the load balancer's own page. That role can't write code, needs a passkey and lasts an hour (SP-037). One person may stop a release, block a version or set a flag back to its default. A second person approves a skipped step and any other change to a flag, a limit, the release list or the admission policy. The controller's own account can change traffic shares and stop a version that serves nobody.",
-      "Block unsafe old versions (CM-07, SI-02, RA-05): Keep a release list with the digests of the new version and the last three good ones. Nothing else may run. Match their parts lists against new flaws each day, and mark each version free, guarded or blocked. Guarded means a serious flaw, with a tested rule that stops the attack. Block a version if it's suspect, can't read today's data, or has a serious flaw that no rule stops. The admission policy reads the list when a version starts, and the release controller before each move of traffic, because the old one may still be running. A blocked version can't restart, so move its users off first. Old code that's built again has a new digest, so the pipeline tests for each flaw you fixed.",
-      "Block attacks on the old version (SC-07, SI-02): Before a release starts, ask which flaws it fixes. If one is serious, put a rule at the edge, test it against the old version, and leave it on until that version is gone. A failed check can order the return at any minute, with nobody there to add a rule. The time to fix runs on (SP-038). Where no rule works, turn off the faulty feature and keep the new version.",
-      "Give each flag an end date (CM-03, CM-08, AC-22): Record each flag's owner, default and end date, at most 30 days ahead. After that date the team's next release waits until the flag and its unused code are gone, unless it's an urgent fix. Never use a flag twice. Knight Capital did, and a server that had missed the update ran old code. A stop switch may stay, if you test it monthly on every kind of rule it can stop. Keep personal data and keys out of flag rules. In April 2026 [ClickUp](https://clickup.com/blog/april-27th-update/) reported 893 customer email addresses and a customer's API token in rules that anyone could fetch. No flag may turn off sign-in, access checks or logging.",
-      "Set the limits for the release (CA-07, CM-03): The Service Owner sets limits for errors, response time and refused requests, with the steps, waits and smallest sample, as reviewed code. Missing data means a pause and a call to the person on call. In 100 requests, a fault that hits one in 100 stays hidden about one time in three, and in 500 less than one time in 100. So wait for 500 requests and an hour at each step. With too few users, send scripted requests or use blue/green. Check that someone used the new part. In 2025 a fault at [Google Cloud](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW) went out region by region unseen, because nothing used the faulty code.",
-      "Extend the database first (CM-04, SA-08, SA-11): Spread a change of structure over three releases, known as [expand, migrate and contract](https://martinfowler.com/bliki/ParallelChange.html). The first adds the new column. The second writes both columns and copies the older records across. The third uses the new column alone. Remove the old column last, when each version that needs it is gone and blocked. [Amazon's engineers](https://builder.aws.com/content/3F04j2yRAAMBuPSPs50xwXZqg01/ensuring-rollback-safety-during-deployments) test with both versions running together, then complete the release, then go back.",
-      "Use one policy for both versions (CM-02, CM-06, CM-14, SI-07): Both versions pass the same admission policy for signature, rights, network rules, secrets and logs. When the policy can't answer, nothing starts. The versions that already run go on, so a return still works. Then compare what runs on every server with the release.",
-      "Keep each user on one version (SC-23, SI-10, IA-08): The router chooses by a hash of the user's ID or by a signed cookie. If it can choose by a header too, drop that header from outside requests, and ignore a cookie for a version without a share. A stranger can still open new sessions until one lands on the weaker version, and only the edge rule helps there.",
+      "Limit who can move traffic (CM-05, AC-02, AC-05, AC-06, IA-02): People move traffic in the release controller. Close the other ways: the cloud console, the cluster's command line and the load balancer's page. That role can't write code, needs a passkey and lasts an hour (SP-037). One person may stop a release, block a version or set a flag back to its default. A second person approves a skipped step and any other change to a flag, a limit, the release list or the admission policy. The controller's own account can change traffic shares and stop a version that serves nobody.",
+      "Block unsafe old versions (CM-07, SI-02, RA-05): Keep a release list with the digests of the new version and the last three good ones. Nothing else may run. Match their parts lists against new flaws each day, and mark each version free, guarded or blocked. Guarded means a serious flaw, with a tested rule that stops the attack. Block a version if it's suspect, can't read today's data, or has a serious flaw that no rule stops. The admission policy reads the list when a version starts, and the release controller before each move of traffic. A blocked version can't restart, so move its users off first. Old code built again has a new digest, so the pipeline tests for each fixed flaw.",
+      "Block attacks on the old version (SC-07, SI-02): Before a release starts, ask which flaws it fixes. If one is serious, put a rule at the edge, test it against the old version, and leave it on until that version is gone. The time to fix runs on (SP-038). Where no rule works, turn off the faulty feature and keep the new version.",
+      "Give each flag an end date (CM-03, CM-08, AC-22): Record each flag's owner, default and end date, at most 30 days ahead. After that date the team's next release waits until the flag and its unused code are gone, unless it's an urgent fix. Never use a flag twice, as Knight Capital did. A stop switch may stay, if you test it monthly on every kind of rule. Keep personal data and keys out of flag rules. No flag may turn off sign-in, access checks or logging.",
+      "Set the limits for the release (CA-07, CM-03): The Service Owner sets limits for errors, response time and refused requests, with the steps, waits and smallest sample, as reviewed code. Missing data means a pause and a call. Wait for 500 requests and an hour at each step. A fault that hits one in 100 then stays hidden less than one time in 100. With too few users, send scripted requests or use blue/green. Check that someone used the new part. In 2025 a fault at [Google Cloud](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW) went out region by region, unseen because nothing used it.",
+      "Release the apps last (CM-04, SA-08, SA-11): Release the database change first, then the services, then the apps that call them. Each works with the version before it, because a phone can run an old app for weeks. Go back in the opposite order. Change a structure in three releases ([expand, migrate, contract](https://martinfowler.com/bliki/ParallelChange.html)). The first adds the new column. The second writes both and copies older records across. The third uses the new one alone. The old column goes when each version that needs it is blocked. Test [both versions running together, and the way back](https://builder.aws.com/content/3F04j2yRAAMBuPSPs50xwXZqg01/ensuring-rollback-safety-during-deployments).",
+      "Use one policy for both versions (CM-02, CM-06, CM-14, SI-07): Both versions pass the same admission policy for signature, rights, network rules, secrets and logs. When the policy can't answer, nothing starts. Versions that already run go on, so a return still works. Then compare what runs on every server with the release.",
+      "Keep each user on one version (SC-23, SI-10, IA-08): The router chooses by a hash of the user's ID or by a signed cookie. If it can choose by a header too, drop that header from outside requests, and ignore a cookie for a version without a share.",
       "Decide access on the server (AC-03, SC-07): Anyone can change a flag in a browser or a phone app, so there it only hides a button. The server checks the user, the role and the flag on each call, and sends the app this user's results alone. Only the router can reach either version, so close test addresses and each version's own address.",
-      "Compare both versions (CA-07, SI-04, AU-03): Label each metric and log record with its version. In the total, [a small share hides its errors](https://sre.google/workbook/canarying-releases/). Count errors at the router too. A version that gets requests and sends no figures has failed the check. Watch refused sign-ins, new outbound connections and the number of log records, where a fall matters as much as a rise. Send probes that must be refused, such as one user asking for another's record or a debug page, and stop if one gets an answer. Count each user once, so that one stranger can't force a return.",
-      "Widen in steps, or stop (CM-03, CP-10, SC-05): Start with staff, then 1%, 10%, 50% and 100% of users. Three failed checks in five minutes set the share back to zero. The controller does this once per release, if the old version is free or guarded. Otherwise it pauses and calls a person. Release settings, flags and detection rules in steps too, as [CrowdStrike](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf) does since its faulty update of July 2024. Keep the old version at full size, ready for all the traffic. After a return, take the faulty change out of the code, or the next deployment brings it back. Leave security fixes in.",
-      "Release an urgent fix (SI-02, CM-03): Keep every step and cut the waits to minutes. [Amazon](https://builder.aws.com/content/3ErTKQOTKc5NIw031UePBPxTQ6I/automating-safe-hands-off-deployments) does the same, and has very experienced engineers check the change. Release a fix by itself and without a flag, so that neither a faulty feature nor a switch takes it away.",
-      "Keep the last safe flag values (SI-17, SC-24): Under [the OpenFeature standard](https://openfeature.dev/specification/sections/flag-evaluation/), a flag check returns the default in the code when the service can't answer. Choose the old behaviour for a new feature, and the stricter side for anything near security. Keep the last values on each server's disk, and load them at start. In July 2026 new containers at [Inngest](https://www.inngest.com/blog/2026-07-23-incident-rca-july-2026) fell back to defaults, one of which overloaded its network.",
-      "Record traffic and flag changes (AU-02, AU-06, AU-09, AU-12): Record who changed a share, flag, limit or list entry, when, both values and the release number. Collect the records of the cloud platform, the cluster and the flag service too, because a change made there never passes the controller. Keep them where the release team can't change them. A change without a release number raises an alert (SP-031).",
-      "Return to the old version (CP-10, CP-04, AC-05, IR-04): The person on call may return to the last release alone if it's free. A guarded or older version takes two people. When the company sign-in is down, they use a security key registered with the controller itself. That account can only order a return that the list allows, and each use raises an alert. Know whether your tool [skips its checks on a quick return](https://argo-rollouts.readthedocs.io/en/stable/features/rollback/). Practise a return each month, with real traffic. If the new version looks hostile, block it, keep the evidence and open an incident (SP-036).",
-      "Keep the new version's data (SI-10, CM-04): The old version leaves unknown fields as they are, and refuses values it can't use. Compare totals after a return. Some changes have no way back, such as a new encryption format. Name that point in the release plan, and have the Service Owner approve it. From then on the old version is blocked.",
-      "Remove the old version (SI-02, IA-05, AC-02, CM-08): Keep it ready for three days, one of them busy, and fix it too if a serious flaw comes to light. Then stop it, close its address, and revoke its keys and database account.",
+      "Compare both versions (CA-07, SI-04, AU-03): Label each metric and log record with its version. In the total, [a small share hides its errors](https://sre.google/workbook/canarying-releases/). Count errors at the router too. A version that gets requests and sends no figures has failed the check. Watch refused sign-ins, new outbound connections and a rise or fall in log records. Send probes that must be refused, such as one user asking for another's record or a debug page, and stop if one gets an answer. Count each user once, so that one stranger can't force a return.",
+      "Widen in steps, or stop (CM-03, CP-10, SC-05): Start with staff, then 1%, 10%, 50% and 100% of users. Three failed checks in five minutes set the share back to zero. The controller does this once per release, if the old version is free or guarded. Otherwise it pauses and calls a person. Release settings, flags and detection rules in steps too, as [CrowdStrike](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf) does since July 2024. Keep the old version at full size, ready for all traffic. After a return, take the faulty change out of the code, or the next deployment brings it back. Leave security fixes in.",
+      "Test at full load (SC-05, CA-07, CP-04): A small share can't show what happens when everyone arrives. In November 2026 [Microsoft's mail gateways](https://www.theregister.com/saas/2026/11/16/microsoft-blames-monster-email-outage-on-software-defect-introduced-in-july-fix/5310026) failed on an update from July, which had passed load tests on machines with fewer cores than the newest in production. High load and 14% less capacity came together. Each server that stopped pushed its users onto the next, until over 80% had stopped. So load each large release as on your busiest day, on production's newest hardware, with some servers missing. Limit how much traffic a failing group may pass on, and turn the rest away.",
+      "Release an urgent fix (SI-02, CM-03): Keep every step and cut the waits to minutes. Release the fix alone and without a flag, so that neither a faulty feature nor a switch takes it away.",
+      "Keep the last safe flag values (SI-17, SC-24): Under [the OpenFeature standard](https://openfeature.dev/specification/sections/flag-evaluation/), a flag check returns the default in the code when the service can't answer. Choose the old behaviour for a new feature, and the stricter side for anything near security. Keep the last values on each server's disk, and load them at start.",
+      "Record traffic and flag changes (AU-02, AU-06, AU-09, AU-12): Record who changed a share, flag, limit or list entry, when, both values and the release number. Collect the cloud platform's, the cluster's and the flag service's records too: a change made there bypasses the controller. Keep them where the release team can't change them. A change without a release number raises an alert (SP-031).",
+      "Return to the old version (CP-10, CP-04, AC-05, IR-04): The person on call may return to the last release alone if it's free. A guarded or older version takes two people. When the company sign-in is down, they use a security key registered with the controller itself. It can only order a return that the list allows, and it raises an alert. Know whether your tool [skips its checks on a quick return](https://argo-rollouts.readthedocs.io/en/stable/features/rollback/). Practise a return each month, with real traffic. If the new version looks hostile, block it, keep the evidence and open an incident (SP-036).",
+      "Keep the new version's data (SI-10, CM-04): The old version leaves unknown fields as they are, and refuses values it can't use. Compare totals after a return. Some releases have no way back: a new encryption format, an app already on phones, or a change that later releases build on. Name that point in the release plan, for the Service Owner to approve. From then on the old version is blocked, and you repair forward: switch the feature off, then send an urgent fix.",
+      "Remove the old version (SI-02, IA-05, AC-02, CM-08): Keep it ready for three days, one of them busy, or a week where the work is weekly, and fix any serious flaw that comes to light. Then stop it, close its address, and revoke its keys and database account.",
       "Protect every link (SC-08, SC-13, IA-09): The controller, the flag service, the router and both versions prove who they are with certificates, over TLS 1.2 or later. Each version has its own identity (SP-057), so you can revoke one alone."
     ],
     "assumptions": "Releases arrive signed and approved from a pipeline that nobody can bypass. Two versions can run side by side behind a router, and you have room for both. Metrics and logs carry a version number and arrive within a minute. Changes to the database are scripts, kept with the code. While a release runs, someone who can order a return is on call, and a second person can be reached.",
-    "typicalChallenges": "Old applications keep sessions or files on one server, so users can't be split between two versions. Several services share one database and have to change in step. A small service has too few users for a canary to show much. Flags are easy to add, and nobody feels responsible for taking them out. Teams test the way forward and first try the way back in the middle of an outage. One release fixes a flaw and adds a feature, so a return loses both. People go round the release controller when a change by hand is quicker.",
+    "typicalChallenges": "Old applications keep sessions or files on one server, so users can't be split between two versions. Several services share one database, and different teams release the services and the apps, so one goes out before the other is ready. A small service has too few users for a canary to show much. Flags are easy to add, and nobody feels responsible for taking them out. Teams test the way forward and first try the way back in the middle of an outage. One release fixes a flaw and adds a feature, so a return loses both. People go round the release controller when a change by hand is quicker.",
     "indications": "Use this pattern for any service whose users would notice a bad release, and for anything the internet can reach. It helps when you release often, when you have been caught by a change that went everywhere at once, or when a team buys a flag service. It also helps to answer an auditor who asks how you would undo a change. [EU rules for financial firms](https://op.europa.eu/en/publication-detail/-/publication/dc25b21e-328d-11ef-a61b-01aa75ed71a1/language-en) ask for procedures to abort a change, and for approval by someone independent of it.",
     "contraIndications": "A tool that a few colleagues use can be updated in the evening, with a backup (SP-056) and a word to the users. You can't call back software on other people's devices: use SP-050 for phone apps and SP-068 for products. Use SP-074 to move between sites, and SP-036 when an intruder is in production. Start with SP-075 if you can't yet tell one version's errors from the other's.",
     "threatResistance": "The pattern stops a thief with a stolen password from moving traffic, and a user from gaining rights by changing a flag in the app. It limits a faulty release or setting to a small share of users, and a blocked version gets no users back. Some harm remains. The first users meet a fault before it's measured. While two versions serve users, a stranger can keep trying until a session lands on the weaker one, and then only the edge rule stands in the way. A hostile release that stays quiet until it serves everyone will pass the comparison, so SP-028 and SP-058 have to stop it earlier. Two people who work together can still change production, and leave a record of it.",
@@ -602,10 +603,10 @@
         "advice": "Do it while the release is under way and the old version still serves users anyway. Once it has reached everyone, leave a return to a version with a serious flaw to two people."
       },
       {
-        "choice": "Keep the old version ready for a week",
-        "gain": "A fault that shows only in the weekly payroll or the Friday close still has a quick way back.",
-        "cost": "You patch and watch two versions for longer, and the next change to the database has to wait.",
-        "advice": "Do it for services with a weekly cycle, and give the old version every security fix meanwhile. For most services three days show enough."
+        "choice": "Repair forward instead of going back",
+        "gain": "The security fixes and the newest data stay, and the apps that people already have go on working.",
+        "cost": "Users live with the fault until the repair is written, tested and released, and a hurried repair can bring a fault of its own.",
+        "advice": "Go back while the release is under way and the old version can still do the work. Repair forward once it can't read today's data, or when an app or a later release needs the new one."
       }
     ],
     "preconditions": [
@@ -655,7 +656,8 @@
       "Staff shop on the new version first, then 1%, 10%, 50% and all customers, with an hour at each step",
       "A test customer asks for another customer's order every minute, and an answer stops the release",
       "A new checkout runs behind a flag that ends after 30 days",
-      "In December only urgent fixes go out, through the same steps with shorter waits"
+      "In December only urgent fixes go out, through the same steps with shorter waits",
+      "In October the new version takes the load of last December's busiest hour, with a third of its servers switched off"
     ],
     "Bank with a Weekly Close": [
       "The complete new version is tested with staff accounts on Saturday, and customers move to it on Sunday morning",
@@ -667,7 +669,7 @@
       "The app waits until the server version it needs is past its three days, then goes to a small share of phones, because nobody can call an app back",
       "New features have flags on the server, so a fault is turned off without a new app",
       "The web service checks each right itself, whatever the app shows",
-      "It serves the last three versions of the app, and refuses one with a serious flaw (SP-050)"
+      "It serves the last three versions of the app, refuses one with a serious flaw (SP-050), and is repaired forward once an app needs its new version"
     ],
     "Small Software Company": [
       "Two copies of the application stand behind one load balancer, and a reviewed script moves the share",
@@ -677,6 +679,7 @@
     ],
     "Developing Areas": [
       "Settings now go out in steps like software. After two outages in late 2025, Cloudflare [built a system](https://blog.cloudflare.com/code-orange-fail-small-complete/) that releases its internal settings gradually, measures the effect and takes a bad one back by itself.",
+      "Some faults show after the last step. On 29 October 2025 a faulty setting at [Azure Front Door](https://techcommunity.microsoft.com/blog/azurenetworkingblog/-/4479416) passed every health check, because the servers worked on it only later. By then it had also replaced the last good copy. Microsoft has since added stages and longer waits. Keep several good copies, so that a release can't overwrite the only one.",
       "AI agents have begun to judge releases. [A plugin for Argo Rollouts](https://github.com/argoproj-labs/rollouts-plugin-metric-ai) asks an agent to read the canary's metrics and logs, and the answer decides whether the release goes on. Treat that answer as one more check. Your own limits still stop the release, because a line in a log can mislead a model (SP-047).",
       "Security fixes are getting releases of their own. From 11 December 2027 [the EU's Cyber Resilience Act](https://publications.europa.eu/resource/celex/32024R2847) has makers of products with digital elements provide security updates separately from new functions, where that's technically feasible. It makes a return safer, because a faulty feature no longer takes the fix away.",
       "Flag services have become a part of production that can fail. On 20 October 2025 [LaunchDarkly](https://launchdarkly.com/blog/what-happened-what-we-learned-and-how-were-improving/) was hit by an outage at AWS. A change meant to relieve it then sent traffic by an older route with empty caches, and its streaming service was overloaded for hours. Ask how long your servers can work without a rented service (SP-042).",
@@ -725,11 +728,6 @@
       "note": "Changes of format in two phases, and a test that upgrades and downgrades with both versions running."
     },
     {
-      "title": "Amazon Builders' Library: Automating safe, hands-off deployments",
-      "url": "https://builder.aws.com/content/3ErTKQOTKc5NIw031UePBPxTQ6I/automating-safe-hands-off-deployments",
-      "note": "Waits, sample sizes and alarms that undo a release, and the same pipeline for flags and settings."
-    },
-    {
       "title": "Martin Fowler's site: Parallel Change",
       "url": "https://martinfowler.com/bliki/ParallelChange.html",
       "note": "Expand, migrate and contract, by Danilo Sato, with its use in databases and releases."
@@ -750,19 +748,9 @@
       "note": "An agent that reads the canary's data and answers whether to go on."
     },
     {
-      "title": "ClickUp: What happened with our feature flag configuration",
-      "url": "https://clickup.com/blog/april-27th-update/",
-      "note": "Email addresses and an API token in flag rules that browsers could fetch."
-    },
-    {
       "title": "Vercel: React2Shell security bulletin",
       "url": "https://vercel.com/kb/bulletin/react2shell",
       "note": "Older versions that stay reachable after production is patched, and how to close them."
-    },
-    {
-      "title": "Inngest: Incident report, July 2026",
-      "url": "https://www.inngest.com/blog/2026-07-23-incident-rca-july-2026",
-      "note": "A flag provider out of reach, and new containers that fell back to defaults."
     },
     {
       "title": "LaunchDarkly: Service disruption of 20 October 2025",
@@ -783,6 +771,16 @@
       "title": "Cyber Resilience Act, Regulation (EU) 2024/2847",
       "url": "https://publications.europa.eu/resource/celex/32024R2847",
       "note": "Annex I, Part II, point 2: security updates apart from functionality updates. Article 71 has the dates."
+    },
+    {
+      "title": "The Register: Microsoft's email outage of November 2026",
+      "url": "https://www.theregister.com/saas/2026/11/16/microsoft-blames-monster-email-outage-on-software-defect-introduced-in-july-fix/5310026",
+      "note": "Quotes Microsoft's report on a fault that hid for months, showed at high load and spread from server to server."
+    },
+    {
+      "title": "Microsoft: Azure Front Door after the outages of October 2025",
+      "url": "https://techcommunity.microsoft.com/blog/azurenetworkingblog/-/4479416",
+      "note": "A faulty setting that passed each health check and replaced the last good copy, and what changed afterwards."
     }
   ],
   "relatedPatterns": [
@@ -1671,17 +1669,19 @@
     },
     {
       "id": "T-SRR-018",
-      "name": "The return overloads the old version",
-      "description": "The old version was cut to two servers to save money. All users come back within a minute, with empty caches and repeated requests, and it stops as well. Here it keeps its full size to the end, the return is practised with real traffic, and the router limits repeated requests.",
+      "name": "Servers fail one after another at full load",
+      "description": "The release passes every step. On a busy day, with some servers away for repair, it runs out of memory, and each server that stops pushes its users onto the next. A return can do the same, when the old version was cut to two servers. Here both versions keep their full size and are loaded as on the busiest day with servers missing, and the router limits how much traffic may move.",
       "mitigatedBy": [
         "SC-05",
         "CP-10",
         "CP-04",
-        "CM-02"
+        "CM-02",
+        "CA-07",
+        "SA-11"
       ],
       "stoppedBy": [],
       "status": "partially-mitigated",
-      "reason": "Real demand can be higher than in any practice, above all when users have waited."
+      "reason": "A test can't try every mix of load, hardware and repair work. A fault that hides for months has to be repaired forward, because the old version is gone."
     }
   ]
 }

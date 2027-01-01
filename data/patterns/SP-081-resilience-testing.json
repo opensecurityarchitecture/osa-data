@@ -1,0 +1,1662 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-081",
+  "slug": "resilience-testing",
+  "title": "Resilience Testing",
+  "summary": "Chaos engineering, fault injection and disaster recovery tests, run safely",
+  "description": "How to cause failures on purpose, to learn what a service and its people do before a real failure shows it. It covers chaos engineering, fault injection, game days and disaster recovery tests. Each test has a stated result, a limit on the harm and an approval. The tool that causes failures has few rights, and every command it sends to production passes a gate that someone outside the test can close. A timer on each server undoes most failures when the gate goes silent, and the plan names a way back for the rest. A few servers are cut off from one security control at a time, to see whether it refuses or allows. The pattern also covers a week of work on the standby site, the return and the second test of each repair. Maps 40 NIST 800-53 controls to the steps where they act. Use it to start such tests, or to make the ones you run safer.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-081",
+  "metadata": {
+    "version": "0.1",
+    "release": "27.01",
+    "classification": "Incident Response & Resilience",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2027-01-01",
+    "dateModified": "2027-01-01",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in January 2027, because many OSA patterns ask for a rehearsal and none said how to cause a failure safely. Built from NIST SP 800-53 and SP 800-84, the EU's technical standards under DORA, the UK regulators' guidance on scenario testing, the EDPB's guidelines on personal data breaches, AWS's documentation of its fault injection service, a published study of production failures, and the accounts that Dropbox, Wikimedia, GitHub, Facebook, Cloudflare, the Tokyo Stock Exchange and the SEC have published."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-081-resilience-testing.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "people",
+        "name": "Teams and approvers",
+        "trust": "Author never approves or holds the stop",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "control",
+        "name": "Test control",
+        "trust": "Can cause outages; idle between tests",
+        "icon": "osa_target"
+      },
+      {
+        "id": "trial",
+        "name": "Test environment",
+        "trust": "Built like production; made-up customers",
+        "icon": "osa_test"
+      },
+      {
+        "id": "independent",
+        "name": "Independent stop",
+        "trust": "Own sign-in and network; fails closed",
+        "icon": "osa_power"
+      },
+      {
+        "id": "live",
+        "name": "Production",
+        "trust": "Takes fault commands only from the gate",
+        "icon": "osa_server_application",
+        "protected": true
+      }
+    ],
+    "components": [
+      {
+        "id": "service-owner",
+        "name": "Service Owner",
+        "zone": "people",
+        "kind": "actor",
+        "role": "service-owner",
+        "description": "Approves each test of the service, accepts the most harm it may do, and has each finding repaired.",
+        "answersFor": [
+          "CA-05",
+          "CM-03",
+          "CP-02",
+          "RA-03",
+          "SA-09"
+        ]
+      },
+      {
+        "id": "test-lead",
+        "name": "Test Lead",
+        "zone": "people",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Writes the plan, runs the fault tool and keeps it patched, and reports the result.",
+        "answersFor": [
+          "CM-04",
+          "CM-07",
+          "CM-08",
+          "CP-04",
+          "SC-07",
+          "SC-08",
+          "SI-02"
+        ]
+      },
+      {
+        "id": "stop-holder",
+        "name": "Stop Holder",
+        "zone": "people",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Watches what customers get during the test and ends it, without a part in writing or running it.",
+        "answersFor": [
+          "CA-07",
+          "SI-17"
+        ]
+      },
+      {
+        "id": "security-architect",
+        "name": "Security Architect",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Decides which failures of security controls to test, and whether each control should refuse or allow when it fails.",
+        "answersFor": [
+          "CA-02",
+          "SC-24",
+          "SI-06"
+        ]
+      },
+      {
+        "id": "identity-administrator",
+        "name": "Identity Administrator",
+        "zone": "people",
+        "kind": "actor",
+        "role": "identity-administrator",
+        "description": "Gives the fault tool and the gate their identities, and limits what each test may touch and for how long.",
+        "answersFor": [
+          "AC-02",
+          "AC-03",
+          "AC-05",
+          "AC-06",
+          "IA-02",
+          "IA-09",
+          "SC-17"
+        ]
+      },
+      {
+        "id": "on-call-engineer",
+        "name": "On-call Engineer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "administrator",
+        "description": "Responds to each failure as to a real one, runs the service from the standby and leads the return.",
+        "answersFor": [
+          "CM-02",
+          "CP-03",
+          "CP-07",
+          "CP-09",
+          "CP-10",
+          "SI-07"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "people",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Compares every alarm during a test with the record of the test, and treats the rest as real.",
+        "answersFor": [
+          "AU-02",
+          "AU-05",
+          "AU-06",
+          "AU-09",
+          "IR-03",
+          "IR-04",
+          "SI-04"
+        ]
+      },
+      {
+        "id": "privacy-officer",
+        "name": "Privacy Officer",
+        "zone": "people",
+        "kind": "actor",
+        "role": "privacy-officer",
+        "description": "Agrees what a test may do to personal data, and decides who has to be told when it does more.",
+        "answersFor": [
+          "IR-06",
+          "PM-25",
+          "RA-08"
+        ]
+      },
+      {
+        "id": "register",
+        "name": "Test register",
+        "zone": "control",
+        "kind": "data-asset",
+        "type": "action-register",
+        "icon": "osa_checklist",
+        "description": "Holds each plan with its approval, limits and result, and each finding with its owner and date."
+      },
+      {
+        "id": "fault-tool",
+        "name": "Fault tool",
+        "zone": "control",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_target",
+        "description": "Stops servers, cuts links, fills disks and slows answers, as a plan says. It reaches production through the gate alone."
+      },
+      {
+        "id": "test-copy",
+        "name": "Test copy",
+        "zone": "trial",
+        "kind": "system",
+        "type": "test-environment",
+        "icon": "osa_server_application",
+        "description": "The same application, rules and alerts as production, with made-up customers."
+      },
+      {
+        "id": "test-gate",
+        "name": "Test gate",
+        "zone": "independent",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_power",
+        "description": "Passes the commands that match an approved plan, renews the timers on the servers, and ends the test when the stop holder closes it."
+      },
+      {
+        "id": "outside-checks",
+        "name": "Outside checks",
+        "zone": "independent",
+        "kind": "service",
+        "type": "outside-check",
+        "icon": "osa_health",
+        "description": "Use the service as a customer would, from outside, and compare the tested share with the rest."
+      },
+      {
+        "id": "logs",
+        "name": "Log archive",
+        "zone": "independent",
+        "kind": "data-asset",
+        "type": "log-store",
+        "icon": "osa_log",
+        "description": "The record of every command, alarm and measurement, kept where neither the fault tool nor the gate can change it."
+      },
+      {
+        "id": "live-service",
+        "name": "Live service",
+        "zone": "live",
+        "kind": "system",
+        "type": "business-application",
+        "icon": "osa_server_application",
+        "description": "The servers and databases that customers use. A test touches a small share of them."
+      },
+      {
+        "id": "undo-timer",
+        "name": "Undo timer",
+        "zone": "live",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_clock",
+        "description": "Runs on each tested server and removes the failure by itself when the gate stops renewing it."
+      },
+      {
+        "id": "security-controls",
+        "name": "Security controls",
+        "zone": "live",
+        "kind": "system",
+        "type": "own",
+        "icon": "osa_shield_check",
+        "description": "The sign-in service, log collection, certificate service, firewall management and password vault that production relies on."
+      },
+      {
+        "id": "standby-site",
+        "name": "Standby site",
+        "zone": "live",
+        "kind": "system",
+        "type": "standby-environment",
+        "icon": "osa_site-data-centre",
+        "description": "A second place that can carry the whole service, with its own backups, jobs and certificates."
+      }
+    ],
+    "routes": [
+      {
+        "from": "control",
+        "to": "live",
+        "through": "test-gate"
+      }
+    ],
+    "map": [
+      "undo-timer live-service security-controls standby-site . .",
+      "test-copy fault-tool test-gate outside-checks logs .",
+      ". register . . . .",
+      "security-architect . identity-administrator stop-holder . on-call-engineer",
+      ". service-owner test-lead security-operations . privacy-officer"
+    ],
+    "phases": [
+      {
+        "id": "plan",
+        "name": "Plan and approve"
+      },
+      {
+        "id": "prepare",
+        "name": "Prepare a safe test"
+      },
+      {
+        "id": "test",
+        "name": "Cause and measure the failure"
+      },
+      {
+        "id": "return",
+        "name": "Return and repair"
+      }
+    ],
+    "flows": [
+      {
+        "id": "choose",
+        "phase": "plan",
+        "from": "security-architect",
+        "to": "register",
+        "does": "List the failures to test",
+        "note": "Past incidents, shared parts, each security control; known faults fixed first",
+        "icon": "osa_risk",
+        "controls": [
+          "RA-03",
+          "CP-02",
+          "CM-08",
+          "CA-02",
+          "SA-09",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Pick an incident from last year. Expect its failure on the list, with the date of its last test or a reason to leave it out."
+      },
+      {
+        "id": "predict",
+        "phase": "plan",
+        "from": "test-lead",
+        "to": "register",
+        "does": "State the result and the limits",
+        "note": "Customer measure, expected alert, longest time, most harm, value that ends it",
+        "icon": "osa_target",
+        "controls": [
+          "CP-04",
+          "CM-04",
+          "SC-24",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Ask an engineer who didn't write the plan when the test ends. Expect the same time and value that its author gives."
+      },
+      {
+        "id": "approve",
+        "phase": "plan",
+        "from": "service-owner",
+        "to": "register",
+        "does": "Approve each live test",
+        "note": "Target, window, limits signed by the owner; Privacy Officer for personal data",
+        "icon": "osa_approval",
+        "controls": [
+          "CM-03",
+          "AC-05",
+          "RA-08",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Approve a plan with the account that wrote it. Expect a refusal."
+      },
+      {
+        "id": "limit",
+        "phase": "prepare",
+        "from": "identity-administrator",
+        "to": "test-gate",
+        "does": "Limit what a test can touch",
+        "note": "Allow-list of servers, fault types and hours per plan; rights expire by machine",
+        "icon": "osa_policy",
+        "controls": [
+          "AC-02",
+          "AC-03",
+          "AC-06",
+          "CM-07",
+          "SI-02",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "An hour after a test window, use the fault tool's identity. Expect it refused, and no rights left to remove by hand.",
+        "see": "SP-037"
+      },
+      {
+        "id": "try-copy",
+        "phase": "prepare",
+        "from": "fault-tool",
+        "to": "test-copy",
+        "does": "Try the failure on a copy",
+        "note": "mTLS; same build and alerts; effect of the fault measured on the server",
+        "icon": "osa_test",
+        "controls": [
+          "CP-04",
+          "CM-04",
+          "PM-25",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Name a server that doesn't exist as the target. Expect the test to end as failed, since no effect was measured."
+      },
+      {
+        "id": "tell",
+        "phase": "prepare",
+        "from": "test-lead",
+        "to": "security-operations",
+        "does": "Tell the duty teams",
+        "note": "Test number, hours, targets, source address; blind test: one person per team",
+        "icon": "osa_phone",
+        "controls": [
+          "IR-03",
+          "IR-04"
+        ],
+        "test": "Ask the analyst on duty which tests run today. Expect the number, the targets and the hours within a minute.",
+        "see": "SP-031"
+      },
+      {
+        "id": "try-stop",
+        "phase": "prepare",
+        "from": "stop-holder",
+        "to": "test-gate",
+        "does": "Try the stop before each test",
+        "note": "Harmless fault, tool process killed, gate closed: server normal in 90 seconds",
+        "icon": "osa_power",
+        "controls": [
+          "SI-17",
+          "CP-10",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Cut the fault tool off the network during a harmless fault, then close the gate. Expect the server back to normal in 90 seconds."
+      },
+      {
+        "id": "start",
+        "phase": "test",
+        "from": "fault-tool",
+        "to": "test-gate",
+        "does": "Start the approved test",
+        "note": "mTLS; plan number, target, fault and time match; command logged before it passes",
+        "icon": "osa_shield_check",
+        "controls": [
+          "IA-09",
+          "AC-03",
+          "SC-07",
+          "SC-08",
+          "AU-02"
+        ],
+        "test": "Send a command for a server that isn't in the plan. Expect a refusal, a record and an alert."
+      },
+      {
+        "id": "cause",
+        "phase": "test",
+        "from": "test-gate",
+        "to": "live-service",
+        "does": "Cause a failure in a small share",
+        "note": "Server confirms its undo timer first; one server or 1% of requests, then more",
+        "icon": "osa_lightning",
+        "controls": [
+          "CP-04",
+          "AC-06",
+          "SC-07",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Send the gate's command with another certificate. Expect a refusal. Stop one server of three. Expect orders to stay within the limit."
+      },
+      {
+        "id": "block",
+        "phase": "test",
+        "from": "live-service",
+        "to": "security-controls",
+        "does": "Block one security control",
+        "note": "Rule on tested servers cuts off sign-in, logs, CA or vault; timer removes it",
+        "icon": "osa_padlock",
+        "controls": [
+          "SI-06",
+          "SI-17",
+          "SC-24",
+          "CA-02",
+          "AU-05"
+        ],
+        "test": "Cut a tested server off from MFA and sign in with a test account. Expect the answer you wrote down, and an alert within five minutes.",
+        "see": "SP-074"
+      },
+      {
+        "id": "measure",
+        "phase": "test",
+        "from": "outside-checks",
+        "to": "stop-holder",
+        "does": "Measure what customers get",
+        "note": "Completed orders and delay every 10 seconds, tested share against the rest; TLS",
+        "icon": "osa_dashboard",
+        "controls": [
+          "CA-07",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Add a delay of two seconds to a test copy. Expect the stop holder to see it within 30 seconds, without the fault tool's help.",
+        "see": "SP-075"
+      },
+      {
+        "id": "undo",
+        "phase": "test",
+        "from": "undo-timer",
+        "to": "live-service",
+        "does": "Stop the test, undo the failure",
+        "note": "Gate closed, limit passed or no renewal for 60 seconds: server removes the fault",
+        "icon": "osa_clock",
+        "controls": [
+          "SI-17",
+          "CP-10"
+        ],
+        "test": "Kill the gate's process while a link is cut. Expect the link back within 90 seconds, with nobody signing in to the server."
+      },
+      {
+        "id": "sort",
+        "phase": "test",
+        "from": "security-operations",
+        "to": "logs",
+        "does": "Separate the test from an attack",
+        "note": "Time, target, fault type against the gate's record; no match: real, test stops",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-06",
+          "AU-09",
+          "IR-04",
+          "IR-06",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "During a test, try ten wrong passwords on a server outside the plan. Expect an incident to be opened and the test stopped.",
+        "see": "SP-036"
+      },
+      {
+        "id": "standby",
+        "phase": "return",
+        "from": "on-call-engineer",
+        "to": "standby-site",
+        "does": "Run on the standby for a week",
+        "note": "Own backups, each job once, certificate renewal, a weekend; data copied back",
+        "icon": "osa_site-data-centre",
+        "controls": [
+          "CP-07",
+          "CP-04",
+          "CP-09",
+          "CP-03",
+          "SC-17",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "On day three, restore a file from a backup that the standby made itself. Expect it to open, with yesterday's work in it.",
+        "see": "SP-074"
+      },
+      {
+        "id": "return",
+        "phase": "return",
+        "from": "standby-site",
+        "to": "live-service",
+        "does": "Return and compare the data",
+        "note": "One site writes, or a rule settles double changes; totals and settings match",
+        "icon": "osa_lifecycle",
+        "controls": [
+          "CP-10",
+          "SI-07",
+          "CM-02"
+        ],
+        "test": "Place ten test orders in the week at the standby. Expect each one at the main site after the return, once."
+      },
+      {
+        "id": "repair",
+        "phase": "return",
+        "from": "service-owner",
+        "to": "register",
+        "does": "Repair and test again",
+        "note": "Owner and date per finding; closed by the same failure repeated; results kept",
+        "icon": "osa_checklist",
+        "controls": [
+          "CA-05",
+          "CP-04",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Pick a finding that was closed last quarter. Expect the record of a second test with the same failure, and its result."
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps choose a failure, state the expected result and get approval. The next limit the tool, try the failure on a copy and try the stop. Then the gate lets the failure through to a small share of production, while outside checks measure what customers get. The week on the standby, the return and the repairs come last. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "Nobody knows whether a fallback works until something fails. A resilience test causes the failure at a time you choose, and shows what the service and its people do. Such tests have several names. Fault injection is the technique: stop a server, cut a link, slow an answer. Chaos engineering states the expected result first, and often tests in production. In a game day the whole team responds. A disaster recovery test moves the service to its standby and back.\n\nThese tests find behaviour that nobody has written down. In 2021 [Dropbox](https://dropbox.tech/infrastructure/disaster-readiness-test-failover-blackhole-sjc) pulled the network cables out of one of its two data centres in Dallas, and expected the other to carry on. Customers were affected, so the team plugged the cables back in after about four minutes. Services in the second building had depended on the first. Later that year Dropbox unplugged its main data centre for 30 minutes, and its service stayed up.\n\nThe tool that causes failures can also take production down, by mistake or in an attacker's hands. So each of its commands to production goes through a gate with its own sign-in, which passes what an approved plan allows. Someone outside the test can close the gate at any moment. A timer on each tested server removes the failure when the gate goes silent, so the stop works when the tool has crashed. Some failures, such as a server that is switched off, need a way back of their own.\n\nSecurity controls fail too. The pattern cuts a few servers off from the sign-in service, the logs, the certificate service, the firewall's management or the vault, one at a time. It checks that the control refuses or allows as you decided, and that somebody notices. This is often called security chaos engineering.\n\nSP-035 and SP-073 imitate an attacker. This pattern causes failures in your own systems. SP-074 builds the standby, and SP-078 rehearses the loss of people, buildings and suppliers.\n\nThe intervals, percentages and time limits here are OSA's recommendations, unless the text names a source.",
+    "keyControlAreas": [
+      "List the failures to test (RA-03, CP-02, CM-08, CA-02, SA-09): Take them from past incidents, the shared parts that SP-074 lists, and your security controls. Start on a few machines: in [a study of 198 failures](https://www.usenix.org/conference/osdi14/technical-sessions/presentation/yuan) of five data systems, 98% could be repeated on three or fewer. In October 2020 [a storage unit failed at the Tokyo Stock Exchange](https://www.jpx.co.jp/english/corporate/news/news-releases/0020/b5b4pj000003xrsa-att/InvestigationReport.pdf), and its partner didn't take over. The switch had been tested with a different kind of failure, so copy real ones closely. Ask suppliers which tests their terms allow.",
+      "State the result and the limits (CP-04, CM-04, SC-24): Write one sentence before the test: when this fails, customers notice this much, for this long, and this alert comes. Then write the limits: the most servers, the longest time, and the value that ends the test, such as a fall in completed orders. Describe the way back, and a second one by hand. For a security control, write whether it refuses or allows when it can't answer (SP-074).",
+      "Approve each live test (CM-03, AC-05, RA-08): A test in production is a change, and gets the same approval. Its author can neither approve it nor hold the stop. [The PRA](https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/supervisory-statement/2021/ss121-march-22.pdf) says that a scenario test should pose no material risk of disruption, and asks UK banks and insurers to assess that risk before they test live systems. A test may slow customers down. It may not lose, change or repeat their records. [The EDPB](https://www.edpb.europa.eu/system/files/documents/2023-04/edpb_guidelines_202209_personal_data_breach_notification_v2.0_en.pdf) says that a security incident which makes personal data unavailable is a breach, and that planned maintenance isn't. The Privacy Officer decides which one your test is, and a test that overruns is an incident.",
+      "Limit what a test can touch (AC-02, AC-03, AC-06, CM-07, SI-02): Treat the fault tool as an administrator (SP-037). Each plan gets rights to its own servers, kinds of failure and hours, and they end by themselves. Keep backups and safety systems off every list. In September 2025 [JFrog published four flaws in Chaos Mesh](https://jfrog.com/blog/chaotic-deputy-critical-vulnerabilities-in-chaos-mesh-lead-to-kubernetes-cluster-takeover/), a tool for Kubernetes: anyone inside the cluster could give it commands without a sign-in. Fix such a tool within the times of SP-038, and switch it off between tests. Guard the gate more closely still. A server trusts it only during its own test, accepts a short list of failures, and ends each one after a longest time that the gate can't raise.",
+      "Try the failure on a copy (CP-04, CM-04, PM-25, IA-09): Use the same build, rules and alerts as production, with made-up customers. Measure the failure itself: [AWS warns](https://aws.amazon.com/blogs/architecture/resilience-testing-your-agents-on-amazon-bedrock-agentcore/) that one of its experiments ends as successful and does nothing when a name is misspelt. Try the limits, the alerts and the way back here as well.",
+      "Tell the duty teams (IR-03, IR-04): Give the on-call engineer, security operations and customer support the test's number, hours, targets and source address. Keep the calendar to those who need it: it tells an attacker when a control is away. Everyone responds as usual, and no alert is muted. When announced tests have gone well, leave one unannounced, known to the service owner, the stop holder and one person in each team. Put a test off while an incident is open.",
+      "Try the stop before each test (SI-17, AC-05, IA-02): The stop holder needs nobody's agreement to end a test. [NIST](https://csrc.nist.gov/pubs/sp/800/84/final) wants any member of the test team able to end one when people or data are at risk. [AWS's safety lever](https://docs.aws.amazon.com/fis/latest/userguide/safety-lever.html) ends all experiments in one account and region. But the tool may be what failed. In October 2021 [a Facebook command](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/), meant to measure spare network capacity, disconnected all its data centres. The check that should have refused it had a fault, and the engineers' tools and reserve network were down too. So the gate has its own sign-in, network and certificates.",
+      "Start the approved test (IA-09, AC-03, SC-07, SC-08, AU-02): The gate holds its own copy of each signed plan, and refuses a command that doesn't match. Both ends show a certificate. Servers accept fault commands from the gate alone. The gate records each command before passing it on. In the cloud, the gate can be a role with a time limit, run from another account.",
+      "Cause a failure in a small share (CP-04, AC-06): Begin with one server or 1% of requests, and add more while the measure holds. The [Principles of Chaos Engineering](https://principlesofchaos.org/) prefer real traffic, and ask you to keep the harm small. In June 2023 [GitHub tested its second internet edge](https://blog.github.com/news-insights/company-news/github-availability-report-june-2023/) with live traffic, and a wrong network setting took it down in parts of North and South America for about 32 minutes. Test when your experts are at work, outside the busiest hours.",
+      "Block one security control (SI-06, SI-17, CA-02, AU-05): Put a rule on the tested servers that cuts them off from the control. The other servers keep it, and the timer removes the rule. Try this on the copy first, and repair a control that lets people in there before a live test. In production, a test account tries what the control should stop, while security operations watch those servers through a second record. Did an alert reach a person within five minutes? Could the repair team still sign in? After two outages in late 2025, [Cloudflare](https://blog.cloudflare.com/fail-small-resilience-plan/) wrote that its own access checks had slowed the repair.",
+      "Measure what customers get (CA-07): Outside checks use the service as a customer would (SP-075), and report to the stop holder without the fault tool. The gate reads the same figures. It closes at the limit, and also when the figures stop coming.",
+      "Stop the test, undo the failure (SI-17, CP-10): The server confirms its timer before the failure starts, and the gate renews it every 20 seconds. Without a renewal for 60 seconds, the server removes the failure. [AWS's tool](https://docs.aws.amazon.com/fis/latest/userguide/fis-actions-reference.html) does much the same when it moves traffic out of a zone: the move expires after one minute. A server that is off can't start itself, so order its restart from the platform beforehand. A cut made on a router needs a timer there. Leave room on a disk you fill: AWS warns that [a full one](https://docs.aws.amazon.com/fis/latest/userguide/actions-ssm-agent.html) can keep its stop command from finishing. Leave the gate's own path open when you cut a network, or the test ends within a minute. Choose failures that a restart clears, in case the timer fails. For a deleted server, the plan names the replacement.",
+      "Separate the test from an attack (SI-04, AU-06, AU-09, IR-04, IR-06): Compare each alarm with the gate's record. One that doesn't match is real, and the test stops. Someone could also plan a test to hide a theft, so look hard at any test of logs or alerts. When a test harms customers or their data, open an incident. Legal deadlines may apply (SP-036).",
+      "Run on the standby for a week (CP-07, CP-04, CP-09, CP-03, SC-17): Most exercises can return the same day. Once a year, stay for a week, to see whether the standby makes backups you can restore, runs each job once, renews its certificates and gets through a weekend. [EU rules under DORA](https://op.europa.eu/en/publication-detail/-/publication/dc25b21e-328d-11ef-a61b-01aa75ed71a1/language-en) have most financial firms test that critical functions run from the second site for long enough, and that normal work can be restored. [Dropbox](https://dropbox.tech/infrastructure/disaster-readiness-test-failover-blackhole-sjc) went from one hour to more than a month. [Wikimedia](https://wikitech.wikimedia.org/wiki/Switch_Datacenter) swaps its two data centres every six months. Keep copying the data back, because the main site is your standby now. After the return, keep the week's backups: the main site has none for those days.",
+      "Return and compare the data (CP-10, SI-07, CM-02): Give the return its own plan, approval and limits (SP-074 has the stages). List which site writes for each system. Where both write all the time, agree beforehand which change wins when a record changed twice. Then compare the two kinds, because an order can be at one site and its payment at the other. In October 2018 [GitHub](https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/) couldn't go straight back after a break of 43 seconds, because each site held writes that the other lacked. Check which site is running before you stop one. In January 2023, [the SEC found](https://www.sec.gov/files/litigation/admin/2026/34-104934.pdf), staff at the New York Stock Exchange sent the backup system's stop commands to the main one. Both ran for over an hour, and the wrong data stayed: 2,824 securities opened without their auction. Compare settings too: no test rule or right stays behind.",
+      "Repair and test again (CA-05, CP-04): Talk the test through on the same day. Each finding gets an owner, a date and a second test with the same failure, and closes when that test passes. [The FCA](https://www.fca.org.uk/firms/operational-resilience/insights-observations) expects repeated tests as evidence that a weakness is resolved."
+    ],
+    "assumptions": "You have a test environment that is built like production, and a service whose normal behaviour you can measure. SP-074 has given the service a fallback and decided how each security control fails. Backups have been restored at least once. Someone watches the alerts while a test runs, and senior management accepts that a test may cause a small, agreed amount of harm.",
+    "typicalChallenges": "Owners fear a test in production and agree to one on a quiet Sunday, when few people are there and little is running. The test environment has drifted away from production, so its results say little. Nobody measures what customers get, so nobody can say when to stop. The people who know the system best are also the ones who repair it, and they want to step in before the test has shown anything. A test that ends badly can cost the programme its support. Findings pile up when each repair competes with new features. Old systems may have no undo at all.",
+    "indications": "Use this pattern for a service whose failure would hurt customers, once it has a fallback, alerts and backups. It helps when you have a disaster recovery plan that nobody has run, when a supervisor asks for evidence, when you have just changed a shared part such as sign-in, or when your engineers already cause failures with a tool that nobody else controls. A small team can use its cloud provider's roles as the gate, and add the week on the standby later. Keep the limits, the copy, the timer, and a second person who approves and holds the stop.",
+    "contraIndications": "Repair the weaknesses you know about first, because a test of them tells you nothing new. Wait until you can measure what customers get and have tried a restore (SP-056). Where a failure could injure someone, as with medical devices or plant controllers (SP-023), test on a copy. To find out how far an attacker gets, use SP-035. DORA counts penetration tests as resilience testing too, and the firms that an authority selects also need SP-073. For crisis exercises with executives and offices, use SP-078.",
+    "threatResistance": "The pattern stops an attacker with a stolen password from causing an outage with the fault tool, and a stranger on the network from sending a fault command. It limits how far a test can spread and how long it lasts, even when the tool has crashed. It shows which security controls fail open, and which ones lock out the people who would repair them. Some harm remains possible. Someone who takes over the gate can stop the servers in the current test. Production has links that no copy has, so a few customers may notice a test before it ends. A test also covers only the failures that somebody thought of.",
+    "tradeOffs": [
+      {
+        "choice": "Test in production",
+        "gain": "Real traffic, real settings and the people on duty show faults that a copy hides.",
+        "cost": "Customers can be hurt, and a contract or a supervisor may limit the risk you can take.",
+        "advice": "Do it for a service that customers use every day, after the same test has passed on a copy. Stay on the copy where a failure could injure someone or lose a record."
+      },
+      {
+        "choice": "Return from the standby on the same day",
+        "gain": "The exercise fits into one working day, and the return carries a few hours of new data.",
+        "cost": "Backups, weekly jobs, certificate renewals and the night shift at the standby stay untested.",
+        "advice": "Do it for the first exercises and for the frequent ones. Stay for a week once a year, and over a month end when the service has work that runs then."
+      },
+      {
+        "choice": "Leave a test unannounced",
+        "gain": "You see how long people take to notice, whom they call and what they try first.",
+        "cost": "Someone may take a step that does harm, such as a move that nobody needed, and people who feel tricked will trust the next test less.",
+        "advice": "Announce the first rounds. Then leave one test a year unannounced, for a failure whose harm you have already measured, and thank the people who found it."
+      },
+      {
+        "choice": "Let a machine run small tests every day",
+        "gain": "A change that breaks a fallback shows within a day, and nobody has to plan each test.",
+        "cost": "The fault tool holds rights more often, and people who see small failures every day may stop reading the alerts.",
+        "advice": "Do it in the test environment with each release. In production, choose failures that have passed by hand several times, give each run its own short window, and keep a stop holder on duty."
+      }
+    ],
+    "preconditions": [
+      {
+        "kind": "building-block",
+        "statement": "The service has a fallback or a standby, and each security control has a decided behaviour for the day it fails.",
+        "pattern": "SP-074"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Checks from outside measure what customers get.",
+        "pattern": "SP-075"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Someone watches the alerts while a test runs.",
+        "pattern": "SP-031"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Privileged roles need a phishing-resistant sign-in, and emergency accounts are ready.",
+        "pattern": "SP-037"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Backups are kept where a test can't reach them, and a restore has been tried.",
+        "pattern": "SP-056"
+      },
+      {
+        "kind": "environment",
+        "statement": "A test environment is built from the same code as production."
+      },
+      {
+        "kind": "environment",
+        "statement": "Senior management accepts a small, agreed amount of harm from a test."
+      }
+    ]
+  },
+  "examples": {
+    "Bank with Two Data Centres": [
+      "Payments move to the second data centre for a week each year, over a weekend and a month end",
+      "The customer website runs at both centres all the time, so its orders are compared with the payments before and after the return",
+      "The stop holder comes from the crisis team, and watches completed payments on a screen that the test team doesn't run",
+      "Each quarter the test copy is cut off from the certificate service, and once a year two production servers are, for ten minutes"
+    ],
+    "Online Shop on Kubernetes": [
+      "An admission rule accepts experiments in one namespace, with a number from an approved plan and an end time",
+      "Network rules close the fault tool's own ports to every other pod, because a call there would bypass the admission rule",
+      "A test of the search service starts with 1% of visitors, and a check outside the cluster ends it when completed orders fall",
+      "No tests run in production from mid-November to the end of the January sales"
+    ],
+    "Hospital Group": [
+      "Patient monitors, the pharmacy and the emergency department are on a list that no test may touch",
+      "The loss of the patient record system is tested on a copy with made-up patients, and nurses from two wards use the read-only fallback",
+      "Live tests cover the appointment website and staff mail, at hours that the wards agreed to"
+    ],
+    "Small Software Company": [
+      "One engineer writes and runs a test each month, and the other approves it, grants the rights for the hour and holds the stop",
+      "Each test is a script that sets a timer on the server first, then stops a program and leaves the server running",
+      "Plans and results are one page each, next to the code",
+      "Once a year the service runs in a second cloud region for a day, and for a week when that has gone well"
+    ],
+    "Developing Areas": [
+      "AI agents need such tests as well. In November 2026 [AWS described one](https://aws.amazon.com/blogs/architecture/resilience-testing-your-agents-on-amazon-bedrock-agentcore/) that makes an agent's tools fail. Without an instruction for that case, the agent answered from its training as if the tools had worked, and every error measure stayed at zero. AWS advises a separate copy of the agent for these tests.",
+      "Supervisors want results from real tests. [The FCA](https://www.fca.org.uk/firms/operational-resilience/insights-observations) says that scenario testing should move on from judgement at a desk to measured data, such as failover tests, and [the EU's rules under DORA](https://op.europa.eu/en/publication-detail/-/publication/dc25b21e-328d-11ef-a61b-01aa75ed71a1/language-en) have firms report what the tests found to their management body.",
+      "Providers are testing how their own parts fail. After its outages in late 2025, [Cloudflare](https://blog.cloudflare.com/fail-small-resilience-plan/) said it would review and test the failure of every system that handles traffic, and remove the loops that lock its staff out of their repair tools.",
+      "Cloud platforms now include fault tools. [The Chaos Mesh flaws of 2025](https://jfrog.com/blog/chaotic-deputy-critical-vulnerabilities-in-chaos-mesh-lead-to-kubernetes-cluster-takeover/) also affected Azure Chaos Studio, which uses it. Look for such a tool in your own clusters, and find out who may use it.",
+      "Public certificates last for less and less time, and SP-057 has the dates. A week on the standby is therefore more likely to include a renewal, and to show one that fails."
+    ]
+  },
+  "references": [
+    {
+      "title": "Principles of Chaos Engineering",
+      "url": "https://principlesofchaos.org/",
+      "note": "The method: a measured normal state, a prediction, real traffic and as little harm as possible."
+    },
+    {
+      "title": "NIST SP 800-84: Guide to Test, Training, and Exercise Programs",
+      "url": "https://csrc.nist.gov/pubs/sp/800/84/final",
+      "note": "Who may end a test, and when to use a copy. Published in 2006."
+    },
+    {
+      "title": "Delegated Regulation (EU) 2024/1774, Article 25",
+      "url": "https://op.europa.eu/en/publication-detail/-/publication/dc25b21e-328d-11ef-a61b-01aa75ed71a1/language-en",
+      "note": "How financial firms under DORA test their continuity plans: the move, a sufficient time at the second site, and the return."
+    },
+    {
+      "title": "PRA Supervisory Statement SS1/21: Operational resilience",
+      "url": "https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/supervisory-statement/2021/ss121-march-22.pdf",
+      "note": "Section 6 on scenario testing, and the risk that a test of live systems brings."
+    },
+    {
+      "title": "FCA: Operational resilience, insights and observations",
+      "url": "https://www.fca.org.uk/firms/operational-resilience/insights-observations",
+      "note": "Harder tests in steps, and a repeated test as evidence that a weakness is resolved."
+    },
+    {
+      "title": "EDPB Guidelines 9/2022 on personal data breach notification",
+      "url": "https://www.edpb.europa.eu/system/files/documents/2023-04/edpb_guidelines_202209_personal_data_breach_notification_v2.0_en.pdf",
+      "note": "When personal data that nobody can reach counts as a breach."
+    },
+    {
+      "title": "AWS: Safety levers for Fault Injection Service",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/safety-lever.html",
+      "note": "One switch that ends all experiments in one account and region."
+    },
+    {
+      "title": "AWS: Actions that run on servers in Fault Injection Service",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/actions-ssm-agent.html",
+      "note": "Scripts that undo a fault, and the full disk that can keep a stop from finishing."
+    },
+    {
+      "title": "AWS: Fault Injection Service actions reference",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/fis-actions-reference.html",
+      "note": "A move out of a zone that is set to expire after one minute."
+    },
+    {
+      "title": "JFrog: Vulnerabilities in Chaos Mesh, September 2025",
+      "url": "https://jfrog.com/blog/chaotic-deputy-critical-vulnerabilities-in-chaos-mesh-lead-to-kubernetes-cluster-takeover/",
+      "note": "CVE-2025-59358 to CVE-2025-59361: commands without a sign-in, and code on any part of the cluster."
+    },
+    {
+      "title": "GitHub: Availability report, June 2023",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-june-2023/",
+      "note": "A live test of a second internet edge that caused an outage."
+    },
+    {
+      "title": "GitHub: October 21 post-incident analysis (2018)",
+      "url": "https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/",
+      "note": "Why it couldn't go straight back, and its decision to test failures on purpose."
+    },
+    {
+      "title": "SEC: Order against the New York Stock Exchange (2026)",
+      "url": "https://www.sec.gov/files/litigation/admin/2026/34-104934.pdf",
+      "note": "A backup system left running after maintenance, and the morning of 24 January 2023."
+    },
+    {
+      "title": "Facebook: More details about the October 4 outage (2021)",
+      "url": "https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/",
+      "note": "A command that cut off every data centre, a check that failed to refuse it, and tools that were down as well."
+    },
+    {
+      "title": "Dropbox: Unplugging a data centre to test disaster readiness",
+      "url": "https://dropbox.tech/infrastructure/disaster-readiness-test-failover-blackhole-sjc",
+      "note": "A test ended after four minutes, limits agreed in advance, and stays at the second site that grew to over a month."
+    },
+    {
+      "title": "Wikimedia: Switch Datacenter",
+      "url": "https://wikitech.wikimedia.org/wiki/Switch_Datacenter",
+      "note": "Two swaps a year, with each data centre in the lead for six months."
+    },
+    {
+      "title": "JPX: Investigation report on the system failure of 1 October 2020",
+      "url": "https://www.jpx.co.jp/english/corporate/news/news-releases/0020/b5b4pj000003xrsa-att/InvestigationReport.pdf",
+      "note": "A switch between storage units that had been tested with another kind of failure."
+    },
+    {
+      "title": "Cloudflare: Code Orange, Fail Small (2025)",
+      "url": "https://blog.cloudflare.com/fail-small-resilience-plan/",
+      "note": "Parts that should have let traffic pass, and access checks that slowed the repair."
+    },
+    {
+      "title": "AWS: Resilience testing your agents on Amazon Bedrock AgentCore (2026)",
+      "url": "https://aws.amazon.com/blogs/architecture/resilience-testing-your-agents-on-amazon-bedrock-agentcore/",
+      "note": "Failing tools inside an AI agent, and an experiment that succeeds without doing anything."
+    },
+    {
+      "title": "Yuan and others: Simple Testing Can Prevent Most Critical Failures (OSDI 2014)",
+      "url": "https://www.usenix.org/conference/osdi14/technical-sessions/presentation/yuan",
+      "note": "A study of 198 failures, and how few machines it takes to repeat them."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-023",
+    "SP-028",
+    "SP-031",
+    "SP-034",
+    "SP-035",
+    "SP-036",
+    "SP-037",
+    "SP-038",
+    "SP-056",
+    "SP-057",
+    "SP-073",
+    "SP-074",
+    "SP-075",
+    "SP-078",
+    "SP-080"
+  ],
+  "relatedPatternNames": [
+    "Industrial Control Systems",
+    "Secure DevOps Pipeline",
+    "Security Monitoring and Response",
+    "Cyber Resilience",
+    "Offensive Security Testing",
+    "Incident Response",
+    "Privileged User Management",
+    "Vulnerability Management and Patching",
+    "Backup and Recovery Vault",
+    "Workload Identity, Secrets and Certificates",
+    "Threat-Led Penetration Testing",
+    "High Availability and Disaster Recovery",
+    "Service Monitoring and Observability",
+    "Business Continuity",
+    "Safe Release and Rollback"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-023": "SP-023 protects plants and machines, where a failure can injure someone. This pattern keeps such systems off the list for live tests.",
+    "SP-028": "SP-028 builds, tests and releases each change. This pattern gives it small failures to run in the test environment with each release.",
+    "SP-031": "SP-031 collects the records and answers the alerts. This pattern tells its team about each test, and checks that alerts still come when a control or the log store is away.",
+    "SP-034": "SP-034 rehearses recovery after a destructive attack, when nothing can be trusted. This pattern causes single failures in systems you still trust.",
+    "SP-035": "SP-035 imitates an attacker, with outside testers and written permission. This pattern causes failures, and uses its own staff, tool and gate.",
+    "SP-036": "SP-036 runs the incident. This pattern hands over when an alarm doesn't match the test, or when a test harms customers or their data.",
+    "SP-037": "SP-037 covers privileged roles and emergency accounts. This pattern applies them to the fault tool and the gate.",
+    "SP-038": "SP-038 sets the times to fix flaws. This pattern keeps the fault tool to them, because a flaw there can stop production.",
+    "SP-056": "SP-056 keeps the backups and tests each restore. This pattern checks that the standby makes its own during a week in use.",
+    "SP-057": "SP-057 issues and renews certificates and keeps the secrets. This pattern cuts servers off from that service to see what stops, and watches a renewal at the standby.",
+    "SP-073": "SP-073 runs the attack tests that financial authorities ask for. This pattern gives supervisors evidence about failures and recovery.",
+    "SP-074": "SP-074 builds the standby, decides how each control fails, and moves the service there and back. This pattern causes the failure, limits the harm and says how long to stay.",
+    "SP-075": "SP-075 measures the service from outside and pages a person. This pattern uses its figures to decide when a test ends.",
+    "SP-078": "SP-078 rehearses the loss of people, buildings and suppliers. This pattern causes failures in the systems themselves.",
+    "SP-080": "SP-080 puts a new version in front of users in steps, and takes it back when it fails. This pattern causes failures on purpose, in steps."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-03",
+      "name": "Access Enforcement",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-05",
+      "name": "Response to Audit Logging Process Failures",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-02",
+      "name": "Control Assessments",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CA-05",
+      "name": "Plan of Action and Milestones",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CA-07",
+      "name": "Continuous Monitoring",
+      "family": "CA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-04",
+      "name": "Impact Analyses",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-02",
+      "name": "Contingency Plan",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-03",
+      "name": "Contingency Training",
+      "family": "CP",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CP-04",
+      "name": "Contingency Plan Testing",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-07",
+      "name": "Alternate Processing Site",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "CP-09",
+      "name": "System Backup",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-03",
+      "name": "Incident Response Testing",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-06",
+      "name": "Incident Reporting",
+      "family": "IR",
+      "emphasis": "standard",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "PM-25",
+      "name": "Minimization of Personally Identifiable Information Used in Testing, Training, and Research",
+      "family": "PM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-03",
+      "name": "Risk Assessment",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "RA-08",
+      "name": "Privacy Impact Assessments",
+      "family": "RA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "SA-09",
+      "name": "External System Services",
+      "family": "SA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-17",
+      "name": "Public Key Infrastructure Certificates",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-24",
+      "name": "Fail in Known State",
+      "family": "SC",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-06",
+      "name": "Security and Privacy Function Verification",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-17",
+      "name": "Fail-safe Procedures",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 4,
+    "AU": 4,
+    "CA": 3,
+    "CM": 5,
+    "CP": 6,
+    "IA": 2,
+    "IR": 3,
+    "PM": 1,
+    "RA": 2,
+    "SA": 1,
+    "SC": 4,
+    "SI": 5
+  },
+  "threats": [
+    {
+      "id": "T-RES-001",
+      "name": "A test takes down the live service",
+      "description": "The failure spreads further than the plan said, to other teams' systems or a supplier's. In June 2023 a test of GitHub's second internet edge stopped the site for parts of the Americas. Here the list of parts shows who shares them, and the failure is tried on a copy first. It starts in a small share of production, with a limit on the harm to customers, and a timer on the server undoes it.",
+      "mitigatedBy": [
+        "CP-04",
+        "CM-03",
+        "CM-04",
+        "CM-08",
+        "SA-09",
+        "AC-03",
+        "AC-06",
+        "CA-07",
+        "SI-17",
+        "CP-10"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Production has links that no copy has, and suppliers share parts that they don't tell you about. Some customers can still be hurt until the limit is reached."
+    },
+    {
+      "id": "T-RES-002",
+      "name": "An attacker stops production with the fault tool",
+      "description": "An attacker has the password of an engineer who runs tests, and orders the fault tool to shut down every server. Here the sign-in takes a hardware key. Servers obey the gate alone, and it passes a command when it matches a plan that a second person has approved, for the servers and hours in it. It refuses the rest and raises an alert.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-02",
+        "AC-03",
+        "AC-05",
+        "AC-06",
+        "SC-07",
+        "CM-03",
+        "AU-02",
+        "SI-04"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-02"
+          ]
+        },
+        {
+          "controls": [
+            "AC-03",
+            "AC-05",
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1529"
+        }
+      ]
+    },
+    {
+      "id": "T-RES-003",
+      "name": "A flaw in the fault tool gives away its power",
+      "description": "An attacker on one server calls the control port of the fault tool, which asks for no sign-in, as in the Chaos Mesh flaws of September 2025. They can then stop other servers or run code on them. Here the tool stands on a network of its own, and servers accept commands from the gate alone. Flaws are fixed within the times of SP-038, and the tool is off between tests.",
+      "mitigatedBy": [
+        "SC-07",
+        "CM-07",
+        "SI-02",
+        "AC-06"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "partially-mitigated",
+      "reason": "Some tools need a part of their own on each server, and a flaw in that part is within reach.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1210"
+        }
+      ]
+    },
+    {
+      "id": "T-RES-004",
+      "name": "A forged command reaches a server",
+      "description": "An attacker on the network sends a server a fault command that looks like one from the gate, or changes a real one on its way. Here both ends prove who they are with a certificate, and the link is encrypted.",
+      "mitigatedBy": [
+        "IA-09",
+        "SC-08",
+        "SC-07"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "IA-09",
+            "SC-08"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1557"
+        }
+      ]
+    },
+    {
+      "id": "T-RES-005",
+      "name": "The failure stays when the tool dies",
+      "description": "The fault tool crashes or loses its connection while a link is cut, so nobody can tell it to undo the failure. Here each server removes the failure itself when no renewal has come for 60 seconds. A server that the test switches off has its restart ordered beforehand. The stop is tried before each test, with the tool cut off.",
+      "mitigatedBy": [
+        "SI-17",
+        "CP-10",
+        "CP-04",
+        "CA-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The timer may fail on a full disk or a frozen server, and can't mend a cut made elsewhere in the network. Someone then has to do it by hand."
+    },
+    {
+      "id": "T-RES-006",
+      "name": "A real attack is taken for the test",
+      "description": "Alarms come in during a test, and the analyst on duty closes them all as part of it. One belongs to an attacker. Here each alarm is compared with the gate's record of time, target and kind of failure. One that doesn't match is real, and the test stops.",
+      "mitigatedBy": [
+        "SI-04",
+        "IR-04",
+        "IR-03",
+        "AU-02",
+        "AU-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An attack on a tested server, in the same minutes and with the same signs, still looks like the test."
+    },
+    {
+      "id": "T-RES-007",
+      "name": "An insider hides behind a test",
+      "description": "Someone who may run tests plans one for the log store, and steals data while nothing is recorded. Here another person approves the plan, the gate writes a record that the tool can't change, and a second record runs while logging is blocked.",
+      "mitigatedBy": [
+        "AC-05",
+        "CM-03",
+        "AU-02",
+        "AU-09",
+        "AU-05",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An approver who signs without asking why lets the plan through, and the second record shows it only afterwards.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1685"
+        }
+      ]
+    },
+    {
+      "id": "T-RES-008",
+      "name": "A security control fails open, unnoticed",
+      "description": "The MFA service can't be reached, and a product's default is to let people in without it. No alert comes. An attacker who can block the service then needs a password alone. Here each control is blocked in a test, a test account tries what it should stop, and the answer is compared with the decision.",
+      "mitigatedBy": [
+        "SI-06",
+        "SI-17",
+        "SC-24",
+        "CA-02",
+        "AU-05",
+        "CM-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An update or an administrator can change the behaviour the day after the test."
+    },
+    {
+      "id": "T-RES-009",
+      "name": "A failed control locks out the people who repair it",
+      "description": "The sign-in service or the network fails, and every repair tool needs it. Facebook's engineers had to travel to the data centres in October 2021. Here the on-call team works while the sign-in service is blocked, and uses the emergency accounts in the test.",
+      "mitigatedBy": [
+        "CP-04",
+        "CP-02",
+        "CP-03",
+        "AC-02",
+        "SI-06",
+        "IR-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some loops show only when several parts fail together."
+    },
+    {
+      "id": "T-RES-010",
+      "name": "A test leaves a weakness behind",
+      "description": "A firewall rule, a check that was switched off or a right given for the test stays when the test ends. An attacker finds it months later. Here rights end by themselves, the server removes the failure, and settings are compared with the baseline before the test is closed.",
+      "mitigatedBy": [
+        "CM-02",
+        "AC-02",
+        "SI-07",
+        "SI-17"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A change to something the baseline leaves out stays unseen."
+    },
+    {
+      "id": "T-RES-011",
+      "name": "A test passes without a failure",
+      "description": "The tool reports success, but the name of the target was wrong and nothing failed. The team now trusts a fallback that nobody has seen working. Here the effect of the failure is measured, on the copy and in production.",
+      "mitigatedBy": [
+        "CP-04",
+        "CA-07",
+        "CA-02",
+        "CM-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A failure can take effect in part, and look complete in the one place that was measured."
+    },
+    {
+      "id": "T-RES-012",
+      "name": "The test differs from the real failure",
+      "description": "On 1 October 2020 a storage unit at the Tokyo Stock Exchange failed, and its partner didn't take over. That switch had been tested with another kind of failure, and the setting behind it relied on a manual that was wrong. Here the list copies real incidents, and each part is made to fail in several ways.",
+      "mitigatedBy": [
+        "RA-03",
+        "CP-04",
+        "CM-08",
+        "CP-02"
+      ],
+      "stoppedBy": [],
+      "status": "residual",
+      "reason": "Nobody can think of every failure, and real ones often come several at a time."
+    },
+    {
+      "id": "T-RES-013",
+      "name": "Both sites run after the return",
+      "description": "After a test or maintenance the standby keeps running beside the main site, and both send data. The SEC found this at the New York Stock Exchange in January 2023, where the wrong data stayed after the standby was stopped. Here the return has its own plan and approval. A check from outside shows which site answers, and a second person decides on a check that failed.",
+      "mitigatedBy": [
+        "CP-10",
+        "CM-03",
+        "CA-07",
+        "AC-05",
+        "SI-07"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "People can still misread a check late at night, so plan the return for working hours."
+    },
+    {
+      "id": "T-RES-014",
+      "name": "The standby works for an hour and fails later",
+      "description": "A short test passes. In a real disaster the standby makes no backups, a weekly job never runs, and a certificate ends on the third day. Here the service stays on the standby for a week each year, with its own backups, jobs, renewals and weekend shift.",
+      "mitigatedBy": [
+        "CP-07",
+        "CP-04",
+        "CP-09",
+        "CP-03",
+        "SC-17"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Work that runs monthly or yearly falls outside most weeks."
+    },
+    {
+      "id": "T-RES-015",
+      "name": "A finding is never repaired",
+      "description": "The test shows a weakness, everyone agrees that it matters, and a year later the real failure finds it again. Here each finding has an owner and a date, and closes when a second test with the same failure passes.",
+      "mitigatedBy": [
+        "CA-05",
+        "CP-04",
+        "RA-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An owner can still put the repair off, and the register shows that to management."
+    },
+    {
+      "id": "T-RES-016",
+      "name": "A test harms customers or their records",
+      "description": "A payment is taken twice, or a record is lost, because the test stopped a service halfway through its work or the return wrote one site's record over the other's. Here the plan rules such losses out, the first try uses a copy with made-up customers, and a backup has been restored. Each system has one site that writes, or a rule for records that changed at both. The Privacy Officer agrees to any test that touches personal data. A test that overruns becomes an incident.",
+      "mitigatedBy": [
+        "RA-08",
+        "PM-25",
+        "CM-03",
+        "CM-04",
+        "CP-09",
+        "CP-10",
+        "SI-07",
+        "IR-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The comparison after the test finds a wrong record only when the harm is done."
+    },
+    {
+      "id": "T-RES-017",
+      "name": "Someone takes over the test gate",
+      "description": "Every tested server obeys the gate. An attacker takes it through its administrator's account and stops servers with it. Here that account needs a hardware key, and the gate has a network of its own. Each server trusts it only during its own test, accepts a short list of failures, and ends each one after a longest time that the gate can't raise. The gate's record is kept where the gate can't change it.",
+      "mitigatedBy": [
+        "IA-02",
+        "AC-02",
+        "AC-03",
+        "AC-06",
+        "CM-07",
+        "SC-07",
+        "SI-17",
+        "AU-09",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The servers in the current plan can still be stopped. An attacker with the accounts of an author and an approver can also have a plan of their own approved.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        }
+      ]
+    },
+    {
+      "id": "T-RES-018",
+      "name": "An attacker uses the minutes without a control",
+      "description": "Someone who has read the calendar of tests waits until the sign-in check or the log store is cut off, and acts then. Here the tested servers alone lose the control, for a few minutes, and the timer brings it back. A control that let people in on the copy is repaired before it is tested live. Security operations watch those servers through a second record, and few people see the calendar.",
+      "mitigatedBy": [
+        "AC-03",
+        "AC-06",
+        "SC-24",
+        "SI-17",
+        "AU-05",
+        "SI-04"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "On a tested server the attacker still has those minutes, and the second record may be read only afterwards."
+    }
+  ]
+}

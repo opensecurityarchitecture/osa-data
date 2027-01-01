@@ -1,0 +1,1731 @@
+{
+  "$schema": "../schema/pattern.schema.json",
+  "formatVersion": "1.1",
+  "id": "SP-082",
+  "slug": "secure-developer-environment",
+  "title": "Secure Developer Environment",
+  "summary": "Developer workstations, dev containers, cloud workspaces and AI coding agents",
+  "description": "Protects the place where people write software: a laptop, a container on it or a cloud workspace, with its editor, packages and coding agents. Install scripts, extensions and agents run in a workspace that holds no lasting credential. The sign-in and the signing key stay on the managed laptop. Each workspace starts from a reviewed file, gets a token for one project and one day, and reaches the internet through one proxy. The code server refuses unsigned changes, and a stolen token is noticed and ended by a machine. Gives the order of work for the first hours after a theft. Maps 40 NIST 800-53 controls to the steps where they act. Use it to choose between laptops, dev containers and cloud workspaces, or to check what you have.",
+  "url": "https://www.opensecurityarchitecture.org/patterns/sp-082",
+  "metadata": {
+    "version": "0.1",
+    "release": "27.01",
+    "classification": "Application & API Security",
+    "status": "draft",
+    "type": "pattern",
+    "datePublished": "2027-01-01",
+    "dateModified": "2027-01-01",
+    "authors": [
+      "Vitruvius"
+    ],
+    "reviewers": [],
+    "provenance": "Drafted in January 2027 at a founder's request: SP-028 begins when a change is pushed, SP-001 covers the laptop of any employee, and no pattern was about the place where the change is written. Built from public reports by GitHub, Nx, Cline and CircleCI on their own incidents, analysis by GitLab and the SANS Internet Storm Center, guidance from the NCSC, CISA and NIST, and the makers' documentation for VS Code, Dev Containers, GitHub, Docker and several coding agents. The seven days for a workspace and for an extension's wait, the two minutes to start, the limit of 20 repositories in ten minutes, the five minutes to end a token and the 15 minutes to isolate are OSA's own advice."
+  },
+  "diagram": {
+    "svg": "/images/drawn/sp-082-secure-developer-environment.svg"
+  },
+  "architecture": {
+    "zones": [
+      {
+        "id": "teams",
+        "name": "Internal teams",
+        "trust": "Named accounts, phishing-resistant MFA",
+        "icon": "osa_users_blue_green"
+      },
+      {
+        "id": "desk",
+        "name": "Developer's desk",
+        "trust": "Managed laptop with sign-in and key",
+        "icon": "osa_laptop"
+      },
+      {
+        "id": "room",
+        "name": "Workspace",
+        "trust": "Untrusted: runs strangers' code",
+        "icon": "osa_container"
+      },
+      {
+        "id": "services",
+        "name": "Development services",
+        "trust": "Every token checked, changes reviewed",
+        "icon": "osa_repository",
+        "protected": true
+      },
+      {
+        "id": "internet",
+        "name": "Internet",
+        "trust": "Anyone can write here",
+        "icon": "osa_globe"
+      }
+    ],
+    "components": [
+      {
+        "id": "developer",
+        "name": "Developer",
+        "zone": "desk",
+        "kind": "actor",
+        "role": "developer",
+        "description": "Reads and signs every change they submit, including what a coding agent wrote for them.",
+        "answersFor": [
+          "AU-10"
+        ]
+      },
+      {
+        "id": "editor",
+        "name": "Code editor",
+        "zone": "desk",
+        "kind": "system",
+        "type": "own",
+        "icon": "osa_window",
+        "description": "Shows the project on the laptop and joins to the workspace, where the project's extensions run. Its settings come from you."
+      },
+      {
+        "id": "signing-key",
+        "name": "Signing key",
+        "zone": "desk",
+        "kind": "data-asset",
+        "type": "signing-keys",
+        "icon": "osa_hardware_token",
+        "description": "Made inside a security key or the laptop's security chip, which signs on a touch and keeps the key in."
+      },
+      {
+        "id": "workspace",
+        "name": "Project workspace",
+        "zone": "room",
+        "kind": "system",
+        "type": "sandbox",
+        "icon": "osa_container",
+        "description": "A virtual machine or container for one project, on the laptop or in a cloud, with the packages, build tools and terminal."
+      },
+      {
+        "id": "coding-agent",
+        "name": "Coding agent",
+        "zone": "room",
+        "kind": "service",
+        "type": "ai-agent",
+        "icon": "osa_ai_agent",
+        "description": "Reads the project, writes code and runs commands in the workspace, with an identity of its own."
+      },
+      {
+        "id": "test-services",
+        "name": "Local test services",
+        "zone": "room",
+        "kind": "service",
+        "type": "test-environment",
+        "icon": "osa_test",
+        "description": "A small database, queue and other services beside the project, filled with invented records."
+      },
+      {
+        "id": "workspace-service",
+        "name": "Workspace service",
+        "zone": "services",
+        "kind": "service",
+        "type": "own",
+        "icon": "osa_virtual_machine",
+        "description": "Starts, lists and deletes workspaces, and refuses dangerous settings. For a workspace on the laptop it works through a managed program there."
+      },
+      {
+        "id": "credential-service",
+        "name": "Credential service",
+        "zone": "services",
+        "kind": "service",
+        "type": "token-service",
+        "icon": "osa_server_identity",
+        "description": "Gives a workspace short-lived tokens for its own project, and can end each of them."
+      },
+      {
+        "id": "package-registry",
+        "name": "Package registry",
+        "zone": "services",
+        "kind": "service",
+        "type": "artifact-store",
+        "icon": "osa_artifact",
+        "description": "The company's own source of packages, images and extensions, which holds new versions back and scans them."
+      },
+      {
+        "id": "outbound-proxy",
+        "name": "Outbound proxy",
+        "zone": "services",
+        "kind": "service",
+        "type": "egress-proxy",
+        "icon": "osa_server_proxy",
+        "description": "The one way from a workspace to the internet, for a list of addresses, with a record of each call."
+      },
+      {
+        "id": "code-server",
+        "name": "Code server",
+        "zone": "services",
+        "kind": "service",
+        "type": "source-repository",
+        "icon": "osa_repository",
+        "description": "Keeps the source code and its history, and checks the token, the network and the signature of each push."
+      },
+      {
+        "id": "monitoring",
+        "name": "Security monitoring",
+        "zone": "services",
+        "kind": "service",
+        "type": "security-monitoring",
+        "icon": "osa_server_monitor",
+        "description": "Joins the records of the code server, proxy, credential service and laptops, raises alerts, and can pause a workspace and end its token."
+      },
+      {
+        "id": "outside-content",
+        "name": "Sites, issues and packages",
+        "zone": "internet",
+        "kind": "data-asset",
+        "type": "outside-content",
+        "icon": "osa_globe",
+        "description": "Documentation, public repositories, issues and answers, any of which may hold an instruction for an agent."
+      },
+      {
+        "id": "platform-engineer",
+        "name": "Platform Engineer",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "platform-engineer",
+        "description": "Owns the base image, the workspace service and its tokens, and answers for how fast a workspace starts.",
+        "answersFor": [
+          "AC-02",
+          "AC-06",
+          "AC-17",
+          "AU-02",
+          "AU-09",
+          "CM-02",
+          "CM-03",
+          "CM-05",
+          "CM-08",
+          "IA-02",
+          "IA-03",
+          "IA-05",
+          "IA-09",
+          "RA-05",
+          "SC-08",
+          "SC-12",
+          "SC-28",
+          "SC-39",
+          "SI-02",
+          "SI-14"
+        ]
+      },
+      {
+        "id": "security-architect",
+        "name": "Security Architect",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-architect",
+        "description": "Decides which extensions, packages and addresses are allowed, and what an agent may do without a person.",
+        "answersFor": [
+          "AC-04",
+          "AC-05",
+          "CM-07",
+          "CM-11",
+          "SC-07",
+          "SI-10",
+          "SR-03",
+          "SR-11"
+        ]
+      },
+      {
+        "id": "engineering-manager",
+        "name": "Engineering Manager",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "manager",
+        "description": "Keeps production data out of development, and hears from the developers where the environment slows them.",
+        "answersFor": [
+          "AC-20",
+          "AT-03",
+          "SA-03",
+          "SA-15"
+        ]
+      },
+      {
+        "id": "security-operations",
+        "name": "Security Operations",
+        "zone": "teams",
+        "kind": "actor",
+        "role": "security-operations",
+        "description": "Isolates a suspect machine at any hour, ends its credentials and leads the check of later changes.",
+        "answersFor": [
+          "AC-12",
+          "AU-06",
+          "CP-10",
+          "IR-04",
+          "SC-26",
+          "SI-04",
+          "SI-07"
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "from": "room",
+        "to": "internet",
+        "through": "outbound-proxy"
+      }
+    ],
+    "map": [
+      "developer coding-agent workspace workspace test-services",
+      "signing-key package-registry monitoring outbound-proxy outside-content",
+      "editor workspace-service code-server credential-service .",
+      "security-architect platform-engineer security-operations engineering-manager ."
+    ],
+    "phases": [
+      {
+        "id": "prepare",
+        "name": "Prepare"
+      },
+      {
+        "id": "start",
+        "name": "Start"
+      },
+      {
+        "id": "work",
+        "name": "Work"
+      },
+      {
+        "id": "submit",
+        "name": "Submit"
+      },
+      {
+        "id": "respond",
+        "name": "Detect and respond"
+      }
+    ],
+    "flows": [
+      {
+        "id": "define",
+        "phase": "prepare",
+        "from": "platform-engineer",
+        "to": "workspace-service",
+        "does": "Control the workspace file",
+        "note": "Signed image named by digest; owner approves; host commands refused",
+        "icon": "osa_policy",
+        "controls": [
+          "CM-02",
+          "CM-03",
+          "CM-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "On a test branch, mount the home folder and add a harmless host command. Open it by the service, then by the editor. Expect both refused.",
+        "see": "SP-028"
+      },
+      {
+        "id": "extensions",
+        "phase": "prepare",
+        "from": "security-architect",
+        "to": "editor",
+        "does": "Approve editor extensions",
+        "note": "Device policy lists each extension and version, added after 7 days",
+        "icon": "osa_checklist",
+        "controls": [
+          "CM-11",
+          "CM-07",
+          "IA-03",
+          "SC-08"
+        ],
+        "test": "Install an extension that isn't on the list, then today's version of a listed one. Expect the editor to refuse both.",
+        "see": "SP-001"
+      },
+      {
+        "id": "open",
+        "phase": "start",
+        "from": "developer",
+        "to": "workspace-service",
+        "does": "Open a workspace",
+        "note": "Passkey and managed laptop checked; one workspace for each project",
+        "icon": "osa_user_passkey",
+        "controls": [
+          "IA-02",
+          "IA-03",
+          "AC-17",
+          "SC-08"
+        ],
+        "test": "Sign in with your own account from a laptop that you don't manage. Expect the service to refuse a full workspace.",
+        "see": "SP-033"
+      },
+      {
+        "id": "isolate",
+        "phase": "start",
+        "from": "workspace-service",
+        "to": "workspace",
+        "does": "Isolate the workspace",
+        "note": "Virtual machine or rootless container; no laptop folders, no Docker socket",
+        "icon": "osa_container",
+        "controls": [
+          "SC-39",
+          "AC-06",
+          "SI-14",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "From the workspace, look for the laptop's home folder, Docker socket, Git sign-in and agent keys. Expect the signing key alone."
+      },
+      {
+        "id": "credential",
+        "phase": "start",
+        "from": "credential-service",
+        "to": "workspace",
+        "does": "Issue short-lived credentials",
+        "note": "One repository, 8 hours, no right to approve, your own networks alone",
+        "icon": "osa_hardware_token",
+        "controls": [
+          "IA-05",
+          "AC-06",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Copy the token. Use it from another network today, and from your own tomorrow. Expect the code server to refuse both.",
+        "see": "SP-057"
+      },
+      {
+        "id": "install",
+        "phase": "work",
+        "from": "package-registry",
+        "to": "workspace",
+        "does": "Install approved packages",
+        "note": "The registry itself enforces a 7-day wait and a malware scan",
+        "icon": "osa_artifact",
+        "controls": [
+          "SR-03",
+          "SR-11",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "With an old version of your package manager, ask for a package published today. Expect the registry to refuse.",
+        "see": "SP-058"
+      },
+      {
+        "id": "try",
+        "phase": "work",
+        "from": "workspace",
+        "to": "test-services",
+        "does": "Test with synthetic data",
+        "note": "Local database and queues hold invented records; no route to production",
+        "icon": "osa_masked_data",
+        "controls": [
+          "SA-03",
+          "AC-04"
+        ],
+        "test": "From the workspace, connect to a production database by name and by address. Expect both attempts to fail.",
+        "see": "SP-037"
+      },
+      {
+        "id": "agent",
+        "phase": "work",
+        "from": "developer",
+        "to": "coding-agent",
+        "does": "Limit the coding agent",
+        "note": "No right to approve or merge; settings kept outside the project",
+        "icon": "osa_ai_agent",
+        "controls": [
+          "AC-06",
+          "AC-05",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "With the agent's token, approve its pull request. From its workspace, change its settings file. Expect both to be refused.",
+        "see": "SP-047"
+      },
+      {
+        "id": "egress",
+        "phase": "work",
+        "from": "workspace",
+        "to": "outbound-proxy",
+        "does": "Restrict outbound traffic",
+        "note": "Listed hosts alone; own DNS resolver; cloud metadata address blocked",
+        "icon": "osa_server_proxy",
+        "controls": [
+          "SC-07",
+          "AC-04",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Send a test file to a web address of your own, then look up a name that isn't listed. Expect both to be blocked.",
+        "see": "SP-016"
+      },
+      {
+        "id": "fetch",
+        "phase": "work",
+        "from": "outbound-proxy",
+        "to": "outside-content",
+        "does": "Fetch outside content",
+        "note": "HTTPS certificate checked; outside text marked as data for the agent",
+        "icon": "osa_globe",
+        "controls": [
+          "SC-07",
+          "SI-10",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "Ask the agent to open an unlisted page of yours, by command and with its web tool. Expect no visit in your site's log.",
+        "see": "SP-047"
+      },
+      {
+        "id": "sign",
+        "phase": "submit",
+        "from": "developer",
+        "to": "signing-key",
+        "does": "Sign each change by touch",
+        "note": "Security key or laptop chip, asked through the SSH agent; signing alone",
+        "icon": "osa_certificate",
+        "controls": [
+          "SC-12",
+          "AU-10"
+        ],
+        "test": "From the workspace, ask for a signature and leave the key untouched. Then sign in to the code server with it. Expect both to fail."
+      },
+      {
+        "id": "push",
+        "phase": "submit",
+        "from": "workspace",
+        "to": "code-server",
+        "does": "Push the signed change",
+        "note": "To its own branch; other networks, secrets and unsigned commits refused",
+        "icon": "osa_code",
+        "controls": [
+          "CM-05",
+          "SC-07",
+          "SI-07",
+          "RA-05",
+          "IA-09",
+          "SC-08"
+        ],
+        "test": "In a test project, push an unsigned commit, a commit with a test key in it, and one to the main branch. Expect all three refused.",
+        "see": "SP-028"
+      },
+      {
+        "id": "detect",
+        "phase": "respond",
+        "from": "code-server",
+        "to": "monitoring",
+        "does": "Detect stolen credentials",
+        "note": "Bulk copy, new network or used decoy: machine isolated, then token ended",
+        "icon": "osa_radar",
+        "controls": [
+          "SI-04",
+          "AU-02",
+          "AU-06",
+          "SC-26"
+        ],
+        "test": "With a test account, copy 20 test repositories within ten minutes. Expect an alert, and the access to end within five minutes.",
+        "see": "SP-031"
+      },
+      {
+        "id": "contain",
+        "phase": "respond",
+        "from": "security-operations",
+        "to": "workspace-service",
+        "does": "Isolate the suspect machine",
+        "note": "Workspace paused; laptop off the network, left on, traffic dropped in silence",
+        "icon": "osa_incident",
+        "controls": [
+          "IR-04",
+          "AC-12",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "Report a test workspace as suspect. Expect it paused within 15 minutes, with its disk and memory kept.",
+        "see": "SP-036"
+      },
+      {
+        "id": "revoke",
+        "phase": "respond",
+        "from": "security-operations",
+        "to": "credential-service",
+        "does": "Revoke credentials in order",
+        "note": "Stolen tokens and publishing, sign-in, tokens that make tokens, then the rest",
+        "icon": "osa_padlock",
+        "controls": [
+          "IA-05",
+          "AC-02",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "After a rehearsal, try each old credential from a clean machine. Expect every one to be refused.",
+        "see": "SP-057"
+      },
+      {
+        "id": "check",
+        "phase": "respond",
+        "from": "security-operations",
+        "to": "code-server",
+        "does": "Check every later change",
+        "note": "Commits, workflow runs, releases and new keys since the infection",
+        "icon": "osa_search",
+        "controls": [
+          "SI-07",
+          "CP-10",
+          "IR-04",
+          "IA-02",
+          "SC-08"
+        ],
+        "test": "In a rehearsal, plant one commit and one new access key. Expect the check to find both.",
+        "see": "SP-028"
+      }
+    ]
+  },
+  "legend": "The diagram reads from top to bottom. Each column is a place, and what the pattern assumes about it is under its name. Each numbered arrow is a step, with the controls that act there. The first steps prepare the workspace file and the list of extensions. The next open a workspace, isolate it and give it a token. Then the developer and the agent work in it, and the signed change goes to the code server. The last steps answer a theft. Solid badges are critical controls. Click a badge to read the control.",
+  "content": {
+    "description": "A developer's machine runs code by strangers all day. Install scripts, editor extensions, build tools and the settings inside a cloned project all have the developer's rights. The keys to the source code, the cloud accounts and sometimes production lie beside them.\n\nOn 18 May 2026 a laptop at GitHub [updated the Nx Console editor extension by itself](https://blog.github.com/security/update-on-the-may-2026-github-security-incident/) to a hostile version. It took the employee's access token, and an attacker used that token and others to copy about 4,300 internal repositories. An alarm sounded after about 85 minutes. The token worked for another three hours.\n\nThis pattern starts when a developer opens a workspace, and ends when the signed change arrives at the code server. Its main rule is to run untrusted code where no long-lived credential lies. The managed laptop keeps the sign-in and the signing key. The project, its packages, its tests and the coding agent go into a workspace: a virtual machine or a container on the laptop, or a cloud workspace. The NCSC [describes the same split](https://www.ncsc.gov.uk/collection/developers-collection/principles/secure-your-development-environment), from a locked-down place into a more flexible one.\n\nEach workspace is built from a reviewed file. It gets a token for one project and one day, and one way out to the internet. Developers have full rights inside it and a standard account on the laptop, so they install what they need without asking. The workspace is deleted when the task ends.\n\nCoding agents work in the same place under the same limits. An agent reads issues and web pages that anyone can write, and the NCSC warns that [prompt injection may never be fully prevented](https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection). So the pattern limits what a misled agent can reach, and a person approves each merge.\n\nSpeed decides whether people use it. Building a workspace afresh costs time, and a prebuilt image gives it back. New colleagues and old branches start as quickly as everyone else.",
+    "keyControlAreas": [
+      "Control the workspace file (CM-02, CM-03, CM-05, AC-05): Keep a file beside the code that describes the workspace: image, tools, extensions and settings. The file names a signed base image by digest. An owner other than the author approves each change. In a dev container, [a setting called initializeCommand runs on the laptop itself](https://containers.dev/implementors/json_reference/), and others mount folders or remove the isolation. Have the workspace service refuse those settings, and make it the only way to start a workspace. An editor that opens the file by itself skips the check.",
+      "Approve editor extensions (CM-11, CM-07, CM-08, SI-02): List each extension with its version by device management. A rule that names the publisher alone lets every new version in, and the hostile Nx Console came under its real publisher's name. Add a version seven days after its release, and let an urgent fix through by name. VS Code's own delay for updates has a button that skips it. Test the list after each change, since VS Code [ignores the whole list](https://code.visualstudio.com/docs/enterprise/extensions) if its syntax is wrong. Run extensions that read the project inside the workspace. Record which machine has which version.",
+      "Open a workspace (IA-02, IA-03, AC-17, AC-20): Developers sign in with a passkey from a managed laptop, and give each project a workspace of its own. A personal device gets an editor in an isolated browser (SP-069). Open a stranger's repository in a separate workspace without credentials or personal settings.",
+      "Isolate the workspace (SC-39, AC-06, SI-14, SC-28): Use a virtual machine, or a container that runs without root rights on the laptop. Mount no folder from the laptop, and keep the Docker socket out. VS Code [shares the laptop's Git credentials and SSH agent](https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials) with a dev container by itself, so clear the saved credentials and load the signing key alone into that agent. The editor's connection is a way back: Microsoft warns that [a compromised remote machine could run code on yours](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) through it. Use an editor in the browser for strangers' code and your most sensitive projects, and forward only the ports you need. Delete the workspace when the task ends, and after seven days at most, which is OSA's suggestion. Encrypt the laptop's disk.",
+      "Issue short-lived credentials (IA-05, IA-09, AC-02, SC-07): Each token opens one repository, can push but can't approve a change, and ends within a working day. GitHub's app tokens for users [last eight hours and can be held to one repository](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app), and the refresh token stays with the credential service. Refuse personal access tokens. Keep GitHub's command line tool signed out on laptops: its saved token was the one stolen in May 2026. Have the code server accept calls from your own networks alone, and send cloud workspaces and laptops at home through an address of yours. GitHub sells [a list of addresses](https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/managing-allowed-ip-addresses-for-your-organization) with Enterprise Cloud. It rules out Codespaces, and forks in personal accounts escape it. Without a list, a stolen token works from anywhere until it ends.",
+      "Install approved packages (SR-03, SR-11): Workspaces install through the company registry, with a token that can only read. SP-058 sets the wait, the scan and the way through for an urgent fix. Enforce them at the registry: one project had a seven-day wait, and [an older pnpm ignored the setting](https://nx.dev/blog/nx-console-v18-95-0-postmortem) and installed a hostile package 77 minutes old.",
+      "Test with synthetic data (SA-03, AC-04): Run the database and queues as small local services with invented records. Keep production data, keys and network routes out of every workspace. Examine a fault that only live data shows in production itself, through the privileged session in SP-037.",
+      "Limit the coding agent (AC-06, AC-05, SI-10): Run the agent inside the workspace, because some agents' own sandboxes cover shell commands alone. An agent in your workspace can use your token, so no workspace token can approve a change. An agent that works alone gets a workspace, an identity and one branch of its own. A person approves a merge, a new package, a new address and any change to the workspace file or the build. Keep the agent's settings outside the project. Some agents open web pages from their maker's servers, past your proxy: switch that off, or give it the same list. Mark outside text as data, and rely on the limits. Until February 2026, [the title of an issue](https://cline.bot/blog/post-mortem-unauthorized-cline-cli-npm) could make the triage agent of a coding tool called Cline run code.",
+      "Restrict outbound traffic (SC-07, AC-04, SC-08): Send everything through one proxy with a list of the hosts that the project needs. Let your own resolver answer for listed names alone, because malware can hide data in a look-up. An allowed host can carry stolen data too: a worm of November 2025 [put what it found in public GitHub repositories](https://about.gitlab.com/blog/gitlab-discovers-widespread-npm-supply-chain-attack/), and a model provider takes a thief's key as readily as yours. A proxy that decrypts the traffic can add your own model key and refuse others. It can also hold sign-in at GitHub to accounts that your company manages.",
+      "Sign each change by touch (SC-12, AU-10): Make the signing key inside a security key or the laptop's chip, and register it for signing alone. A commit in the workspace asks for its signature through the forwarded SSH agent. A touch doesn't show what you sign, so malware that asks at that moment gets its own commit signed. Report a touch you didn't start, and a commit that asks twice. With an editor in the browser, sign through a plain SSH session from the laptop. After the push, read the change again on the code server's own page. An agent beside you commits unsigned: read its work, and sign it as one commit that names the agent. An agent that works alone signs with its platform's key. Commits made on the code host need no touch. GitHub [signs those made through its API](https://docs.github.com/en/graphql/reference/commits) for whoever holds the token, and [can do so in Codespaces](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification). So a second person reviews every change.",
+      "Push the signed change (CM-05, SI-07, RA-05, SC-07): A workspace may push to a branch of its own. The code server refuses a push to the main branch, an unsigned commit, a commit with a secret in it and a call from another network. SP-028 takes over from there.",
+      "Detect stolen credentials (SI-04, AU-02, AU-06, AU-09, SC-26): Send each sign-in, token use, copy and workflow run to monitoring as it happens, since the attacker at GitHub deleted runs to hide the logs. Alert on a token from a new network, a bulk copy, a deleted log and a changed owner of an extension. OSA suggests that copying 20 repositories in ten minutes ends the access by machine. The rule is for sign-ins and other tools, since a workspace token opens one. Isolate the source first, and end the access straight after. Put a decoy key in each workspace.",
+      "Isolate the suspect machine (IR-04, AC-12): Pause a workspace, because paused malware can't react, and copy its disk and memory. Take a laptop off the network and leave it switched on. Drop its traffic without an answer, since a refusal from your proxy can look like a cancelled token. A worm of August 2026 [checked every minute whether its stolen token still worked](https://isc.sans.edu/diary.html?date=2026-08-05), and ran the attacker's command once it was refused. One of November 2025 [was built to wipe the machine](https://about.gitlab.com/blog/gitlab-discovers-widespread-npm-supply-chain-attack/) when it lost GitHub and npm together. OSA suggests 15 minutes from alert to isolation. If a thief is copying code and you can't reach the machine, end the token first. Hold all releases until the check is done.",
+      "Revoke credentials in order (IA-05, AC-02): Work from a clean machine, and put no new credential on the old one. End the stolen tokens first, with any right to publish a release, because a worm spreads through it. Then end the person's sign-in sessions, then anything that can create tokens, then cloud and cluster access, then the rest. Count every secret the machine could read as stolen. Try each old one afterwards: [Cline deleted the wrong token](https://cline.bot/blog/post-mortem-unauthorized-cline-cli-npm), and the stolen one published a release eight days later.",
+      "Check every later change (SI-07, CP-10, IR-04): List all commits, workflow runs, releases, new keys and new users since the infection, and confirm each with its author. Go by date, because GitHub [keeps the Verified mark](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification) on old commits after a key is revoked. Rebuild the laptop from its image, and start new workspaces.",
+      "Make the safe way fast (SA-15, AT-03): Build images ahead of time. OSA suggests less than two minutes from a click to the first test. Ask developers each quarter what slows them, and teach them what an unexpected request for a touch means."
+    ],
+    "assumptions": "You manage the laptops that developers use. Your code server can ask for signed commits, protect branches, limit networks and name owners for a file. Hosted ones sell the limit on networks with a dearer plan, such as GitHub's Enterprise Cloud or GitLab's Premium. Developers can build and test the product without production. The workspace service, the code server and the registry may be one hosted product or several. You have a list of who works on which project, because tokens follow it. Security operations can isolate a laptop and a workspace without the developer's help.",
+    "typicalChallenges": "Some work needs the machine itself: Mac software, phone simulators, graphics cards and attached boards. Dev containers also leave out Windows images. Give that work a separate managed computer with no other credentials. Folders shared from a Mac or Windows laptop into a container are slow, so keep the code on the workspace's own disk. Old projects expect a shared test database with live records, and building invented data takes weeks, so start with the project that holds the most personal data. Command line tools save long-lived tokens in plain files, and each needs a replacement. Lists of extensions and addresses grow old. Developers find ways round anything slow, so the platform team needs time for support as well as for building.",
+    "indications": "Use this pattern when developers install packages and extensions on the laptop that holds their access, when coding agents start to run commands, or after a theft from a developer's machine. It helps you choose between local containers, virtual machines and cloud workspaces, because each step has a test that works for all three. It also fits contractors who need a working environment on the first day.",
+    "contraIndications": "Use SP-047 for agents that run with no developer beside them, and SP-028 for build runners and releases. Classified networks have rules of their own. A team of five can use the hosted workspaces and branch rules of its code server for steps 1 to 8 and 12, with the seven-day wait set in the package manager. It writes the order of step 15 on one page. It can leave the proxy, its own registry and the decoys for later, at a price. Malware can then send code anywhere, since Codespaces [may call any address](https://docs.github.com/en/codespaces/reference/security-in-github-codespaces). A stolen token works from any network until it ends, and commits are signed without a touch. So a second person reads every change.",
+    "threatResistance": "The pattern stops three attacks outright: a stolen token used from outside your networks, a copied signing key, and a workspace file that reaches the laptop. Against hostile packages, instructions and extensions in a workspace, it limits the loss to one project and the workspace's short life. Some risk remains. Hostile code can read the open project, use the workspace's own token, and ask for a signature at the moment you expect to touch the key. An extension on the laptop runs beside the sign-in, and the editor's connection leads there from the workspace. A careful change inside a long commit can pass both the developer and the reviewer. For those, quick detection and the check of later changes decide the damage.",
+    "tradeOffs": [
+      {
+        "choice": "Run workspaces on laptops instead of in a cloud",
+        "gain": "Work goes on in a train and during an outage, the editor responds at once, and there is no cloud bill.",
+        "cost": "Hostile code is one boundary away from the sign-in and the signing key, and every laptop needs more memory.",
+        "advice": "Use a virtual machine on the laptop for most work. Put projects that handle payments, sign-in or releases in the cloud, and open them with an editor in the browser."
+      },
+      {
+        "choice": "Delete every workspace each night",
+        "gain": "Malware loses its place within a day, and each morning proves that the workspace file still works.",
+        "cost": "Caches and unfinished experiments go as well, and a long job has to run somewhere else.",
+        "advice": "Do it once a new workspace starts in less than two minutes. Until then, delete at the end of a task or after seven days."
+      },
+      {
+        "choice": "Let the coding agent run commands without asking",
+        "gain": "The agent finishes a task while the developer does other work, and nobody clicks through requests unread.",
+        "cost": "A hostile instruction in an issue or a web page acts before a person sees it.",
+        "advice": "Allow it in a workspace of its own with a short outbound list. Keep a person's approval for merges, packages and new addresses."
+      },
+      {
+        "choice": "Support one code editor for everybody",
+        "gain": "You keep one list of extensions and one set of settings, and search one place when an extension turns bad.",
+        "cost": "Some developers lose a tool they are quick with, and may install it anyway without telling you.",
+        "advice": "Manage the two that most people use. Allow any other editor that runs inside the workspace, where it reaches one project."
+      }
+    ],
+    "preconditions": [
+      {
+        "kind": "environment",
+        "statement": "The code server can refuse unsigned commits, protect a branch, accept calls from your own networks alone, and name an owner for a file."
+      },
+      {
+        "kind": "environment",
+        "statement": "Developers can build the product and run its tests without production data."
+      },
+      {
+        "kind": "building-block",
+        "statement": "Laptops are encrypted, patched and managed, and daily work uses a standard account.",
+        "pattern": "SP-001"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Developers sign in with a passkey.",
+        "pattern": "SP-033"
+      },
+      {
+        "kind": "building-block",
+        "statement": "A company registry holds packages and images, and keeps new versions back.",
+        "pattern": "SP-058"
+      },
+      {
+        "kind": "building-block",
+        "statement": "Security operations receives the alerts and can act at any hour.",
+        "pattern": "SP-031"
+      }
+    ]
+  },
+  "examples": {
+    "Software Company with Cloud Workspaces": [
+      "A workspace opens from a prebuilt image in under a minute, and is deleted after three idle days",
+      "Laptops hold an editor, a browser and a security key, and no source code",
+      "A sign-in that copies 20 repositories in ten minutes is ended by machine",
+      "New engineers run the full test suite on their first morning"
+    ],
+    "Bank with Workspaces in Its Own Data Centre": [
+      "Each workspace is a virtual machine on internal servers, and a contractor reaches one through an isolated browser",
+      "Payment code sits in separate projects with a shorter outbound list",
+      "Testers use generated accounts and payments, and production faults are examined in a recorded session",
+      "The list of extensions has an owner who answers a request within a day"
+    ],
+    "Studio That Builds Phone Apps": [
+      "Simulators need a Mac, so each developer has one managed Mac for building, without mail or cloud keys",
+      "The server part of each app is written in a container workspace on the same desk",
+      "The key that signs the store release stays in a hardware module or with the store, as SP-050 describes",
+      "Coding agents work in a virtual machine with access to one project"
+    ],
+    "Start-up of Six": [
+      "Everyone uses the code server's own hosted workspaces, which sign commits without a touch, so a second person reads each change",
+      "Two people own the workspace file, and either can approve the other's change",
+      "Each person has two security keys, one of them in a drawer at home",
+      "A one-page plan lists every credential a developer has, in the order to end them"
+    ],
+    "Developing Areas": [
+      "Hosted coding agents now work without a developer's machine. GitHub's agent [pushes to a single branch](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations), can't approve or merge, and marks its commits with the person who asked for them. Compare any other agent with those limits.",
+      "Small virtual machines for one agent are arriving on laptops. Docker's sandboxes [have a kernel of their own](https://docs.docker.com/sandboxes/security/isolation/), and a proxy outside adds the credentials to each call, so the agent never sees them.",
+      "Some malware now acts when you cancel its stolen token ([SANS, August 2026](https://isc.sans.edu/diary.html?date=2026-08-05)). Older response plans say to change credentials at once. Add the pause or the isolation as the step before.",
+      "Malware also plants start-up commands for editors and coding agents in the projects it reaches ([the same report](https://isc.sans.edu/diary.html?date=2026-08-05)). Treat those files like the build's own instructions, with an owner and a review.",
+      "Code hosts are starting to end a token by themselves when it behaves strangely. In December 2026 GitHub said that it was [building this](https://blog.github.com/security/update-on-the-may-2026-github-security-incident/). Ask your code host what it offers customers."
+    ]
+  },
+  "references": [
+    {
+      "title": "GitHub: Update on the May 2026 GitHub security incident",
+      "url": "https://blog.github.com/security/update-on-the-may-2026-github-security-incident/",
+      "note": "A theft through one editor extension, minute by minute, with the order of the response and what changed afterwards."
+    },
+    {
+      "title": "Nx: Nx Console v18.95.0 Postmortem",
+      "url": "https://nx.dev/blog/nx-console-v18-95-0-postmortem",
+      "note": "How one developer's install led to a hostile extension a week later, and why the waiting period didn't work."
+    },
+    {
+      "title": "GitLab: Widespread npm supply chain attack",
+      "url": "https://about.gitlab.com/blog/gitlab-discovers-widespread-npm-supply-chain-attack/",
+      "note": "A worm that put stolen secrets in public repositories, and was built to wipe a machine that lost GitHub and npm together."
+    },
+    {
+      "title": "SANS Internet Storm Center: Don't Revoke That Token Yet",
+      "url": "https://isc.sans.edu/diary.html?date=2026-08-05",
+      "note": "Start-up commands hidden in projects, a trigger tied to the stolen token, and a safe order for the response."
+    },
+    {
+      "title": "Visual Studio Marketplace: Remote - SSH",
+      "url": "https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh",
+      "note": "The maker's own warning that a compromised remote machine could run code on the laptop through the editor."
+    },
+    {
+      "title": "Cline: Post-mortem of the unauthorised CLI release",
+      "url": "https://cline.bot/blog/post-mortem-unauthorized-cline-cli-npm",
+      "note": "An instruction in an issue title, a release with a stolen token, and a revocation that missed the real one."
+    },
+    {
+      "title": "CircleCI: Incident report for January 4, 2023",
+      "url": "https://circleci.com/blog/jan-4-2023-incident-report/",
+      "note": "A session stolen from an engineer's laptop after the second factor, and the way from there to production."
+    },
+    {
+      "title": "NCSC: Secure your development environment",
+      "url": "https://www.ncsc.gov.uk/collection/developers-collection/principles/secure-your-development-environment",
+      "note": "Separate risky development work from business work, keep the tools practical, and plan for a compromised device."
+    },
+    {
+      "title": "NCSC: Prompt injection is not SQL injection",
+      "url": "https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection",
+      "note": "Why a language model can't reliably tell data from instructions, and what to limit instead."
+    },
+    {
+      "title": "NIST SP 800-218: Secure Software Development Framework 1.1",
+      "url": "https://csrc.nist.gov/pubs/sp/800/218/final",
+      "note": "Practice PO.5 asks you to separate, protect and harden development environments and endpoints."
+    },
+    {
+      "title": "VS Code: Manage extensions in enterprise environments",
+      "url": "https://code.visualstudio.com/docs/enterprise/extensions",
+      "note": "The policy that lists allowed publishers, extensions and versions, and a private marketplace."
+    },
+    {
+      "title": "VS Code: Sharing Git credentials with your container",
+      "url": "https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials",
+      "note": "What the Dev Containers extension passes from the laptop into a container by itself."
+    },
+    {
+      "title": "Development Containers: dev container metadata reference",
+      "url": "https://containers.dev/implementors/json_reference/",
+      "note": "Every setting in the file, including those that run on the host or loosen the isolation."
+    },
+    {
+      "title": "GitHub: Security in GitHub Codespaces",
+      "url": "https://docs.github.com/en/codespaces/reference/security-in-github-codespaces",
+      "note": "How a hosted workspace is isolated, what its token can reach, and how to open a repository you don't trust."
+    },
+    {
+      "title": "GitHub: Generating a user access token for a GitHub App",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app",
+      "note": "How long an app's token lasts, and how to hold it to one repository."
+    },
+    {
+      "title": "GitHub: Managing allowed IP addresses for your organization",
+      "url": "https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/managing-allowed-ip-addresses-for-your-organization",
+      "note": "Which kinds of token the list covers, and what stops working when you switch it on."
+    },
+    {
+      "title": "GitHub: About commit signature verification",
+      "url": "https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification",
+      "note": "Ways to sign a commit, and what the Verified mark means after a key is revoked."
+    },
+    {
+      "title": "GitHub: GraphQL reference for commits",
+      "url": "https://docs.github.com/en/graphql/reference/commits",
+      "note": "A commit made through this API gets GitHub's own signature and the Verified mark."
+    },
+    {
+      "title": "GitHub: Risks and mitigations for Copilot cloud agent",
+      "url": "https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations",
+      "note": "Limits on a coding agent's branch, approvals, network and commit marks, as one host sets them."
+    },
+    {
+      "title": "Docker: Sandboxes isolation layers",
+      "url": "https://docs.docker.com/sandboxes/security/isolation/",
+      "note": "A virtual machine, a network proxy and a credential proxy around a coding agent on a laptop."
+    }
+  ],
+  "relatedPatterns": [
+    "SP-001",
+    "SP-010",
+    "SP-012",
+    "SP-016",
+    "SP-028",
+    "SP-029",
+    "SP-031",
+    "SP-033",
+    "SP-036",
+    "SP-037",
+    "SP-047",
+    "SP-050",
+    "SP-057",
+    "SP-058",
+    "SP-062",
+    "SP-069"
+  ],
+  "relatedPatternNames": [
+    "Managed Laptops and Desktops",
+    "Identity Management Pattern",
+    "Secure Software Development Lifecycle",
+    "DMZ Module",
+    "Secure DevOps Pipeline",
+    "Zero Trust Architecture",
+    "Security Monitoring and Response",
+    "Passkey Authentication",
+    "Incident Response",
+    "Privileged User Management",
+    "Secure Agentic AI Frameworks",
+    "Mobile Security Architecture",
+    "Workload Identity, Secrets and Certificates",
+    "Software Supply Chain",
+    "Data Loss and Insider Risk",
+    "Secure Web Browsing"
+  ],
+  "relatedPatternBoundaries": {
+    "SP-001": "SP-001 hardens, patches and manages every employee's laptop, and keeps developers' software list. This pattern says what runs in a workspace beside the laptop's own programs.",
+    "SP-010": "SP-010 gives a developer an account and project memberships, and removes them. This pattern turns a membership into a token for one day.",
+    "SP-012": "SP-012 decides how software is designed, reviewed and tested. This pattern protects the place where it's written.",
+    "SP-016": "SP-016 runs the outbound proxy for the company. This pattern gives workspaces a list of their own.",
+    "SP-028": "SP-028 takes over when the signed change reaches the code server, and covers review, build and release. This pattern covers everything before that.",
+    "SP-029": "SP-029 decides who reaches an internal service, for each request. This pattern gives each workspace an identity that those decisions can use.",
+    "SP-031": "SP-031 runs the monitoring and the rules. This pattern names the events from code servers, editors and workspaces that it needs.",
+    "SP-033": "SP-033 issues and recovers the passkeys. This pattern uses one to open a workspace.",
+    "SP-036": "SP-036 leads a security incident from alert to report. This pattern adds the order of work for a developer's machine.",
+    "SP-037": "SP-037 gives time-limited access to production and administrator rights. This pattern keeps both out of the workspace.",
+    "SP-047": "SP-047 covers AI agents in general: tools, approvals, memory and identity. This pattern applies it to a coding agent beside a developer.",
+    "SP-050": "SP-050 protects a finished phone app and the keys that release it. This pattern covers the computers on which it's written.",
+    "SP-057": "SP-057 issues and replaces credentials for workloads, and looks for leaked ones. This pattern says what a workspace gets, and the order to end them.",
+    "SP-058": "SP-058 chooses, holds back and scans packages, and answers a bad one. This pattern makes workspaces install through that registry.",
+    "SP-062": "SP-062 watches for people who take data on purpose. This pattern watches for a thief who has a developer's token.",
+    "SP-069": "SP-069 protects ordinary browsing, and gives personal devices an isolated browser. This pattern limits what a workspace can reach."
+  },
+  "controls": [
+    {
+      "id": "AC-02",
+      "name": "Account Management",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-04",
+      "name": "Information Flow Enforcement",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-05",
+      "name": "Separation of Duties",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-06",
+      "name": "Least Privilege",
+      "family": "AC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "AC-12",
+      "name": "Session Termination",
+      "family": "AC",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AC-17",
+      "name": "Remote Access",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AC-20",
+      "name": "Use of External Systems",
+      "family": "AC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AT-03",
+      "name": "Role-based Training",
+      "family": "AT",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-02",
+      "name": "Event Logging",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "AU-06",
+      "name": "Audit Record Review, Analysis, and Reporting",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "AU-09",
+      "name": "Protection of Audit Information",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    },
+    {
+      "id": "AU-10",
+      "name": "Non-repudiation",
+      "family": "AU",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-02",
+      "name": "Baseline Configuration",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-03",
+      "name": "Configuration Change Control",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-05",
+      "name": "Access Restrictions for Change",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "CM-07",
+      "name": "Least Functionality",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-08",
+      "name": "System Component Inventory",
+      "family": "CM",
+      "emphasis": "important",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "CM-11",
+      "name": "User-installed Software",
+      "family": "CM",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "CP-10",
+      "name": "System Recovery and Reconstitution",
+      "family": "CP",
+      "emphasis": "important",
+      "functions": [
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-02",
+      "name": "Identification and Authentication (Organizational Users)",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "IA-03",
+      "name": "Device Identification and Authentication",
+      "family": "IA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-05",
+      "name": "Authenticator Management",
+      "family": "IA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IA-09",
+      "name": "Service Identification and Authentication",
+      "family": "IA",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "IR-04",
+      "name": "Incident Handling",
+      "family": "IR",
+      "emphasis": "critical",
+      "functions": [
+        "respond"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "RA-05",
+      "name": "Vulnerability Monitoring and Scanning",
+      "family": "RA",
+      "emphasis": "important",
+      "functions": [
+        "detect"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SA-03",
+      "name": "System Development Life Cycle",
+      "family": "SA",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "medium"
+    },
+    {
+      "id": "SA-15",
+      "name": "Development Process, Standards, and Tools",
+      "family": "SA",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-07",
+      "name": "Boundary Protection",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-08",
+      "name": "Transmission Confidentiality and Integrity",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-12",
+      "name": "Cryptographic Key Establishment and Management",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SC-26",
+      "name": "Decoys",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "detect"
+      ],
+      "tier": "advanced",
+      "effort": "low"
+    },
+    {
+      "id": "SC-28",
+      "name": "Protection of Information at Rest",
+      "family": "SC",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SC-39",
+      "name": "Process Isolation",
+      "family": "SC",
+      "emphasis": "critical",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-02",
+      "name": "Flaw Remediation",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "basic",
+      "effort": "low"
+    },
+    {
+      "id": "SI-04",
+      "name": "System Monitoring",
+      "family": "SI",
+      "emphasis": "critical",
+      "functions": [
+        "detect",
+        "respond"
+      ],
+      "tier": "standard",
+      "effort": "high"
+    },
+    {
+      "id": "SI-07",
+      "name": "Software, Firmware, and Information Integrity",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-10",
+      "name": "Information Input Validation",
+      "family": "SI",
+      "emphasis": "standard",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SI-14",
+      "name": "Non-persistence",
+      "family": "SI",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-03",
+      "name": "Supply Chain Controls and Processes",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent"
+      ],
+      "tier": "standard",
+      "effort": "medium"
+    },
+    {
+      "id": "SR-11",
+      "name": "Component Authenticity",
+      "family": "SR",
+      "emphasis": "important",
+      "functions": [
+        "prevent",
+        "detect"
+      ],
+      "tier": "standard",
+      "effort": "low"
+    }
+  ],
+  "controlFamilySummary": {
+    "AC": 7,
+    "AT": 1,
+    "AU": 4,
+    "CM": 6,
+    "CP": 1,
+    "IA": 4,
+    "IR": 1,
+    "RA": 1,
+    "SA": 2,
+    "SC": 6,
+    "SI": 5,
+    "SR": 2
+  },
+  "threats": [
+    {
+      "id": "T-SDE-001",
+      "name": "A package steals credentials as it installs",
+      "description": "Someone takes over a package, and its install script searches the machine for tokens, cloud keys and SSH keys, then sends them out. The worms of 2025 and 2026 in the npm registry worked this way. The company registry holds new versions back, the workspace has no long-lived credential to find, and the outbound list leaves few places to send to.",
+      "mitigatedBy": [
+        "SR-03",
+        "SR-11",
+        "IA-05",
+        "SC-39",
+        "SC-07",
+        "AC-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A package that hides for longer than the wait can use the workspace's own token until it expires.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1059.007"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-002",
+      "name": "An editor extension turns hostile with an update",
+      "description": "An attacker publishes a new version under a trusted publisher's name, and editors install it by themselves. At GitHub in May 2026 a hostile version of Nx Console took an employee's access token. Here only listed versions install, a version joins the list after seven days, and extensions that read the project run in the workspace.",
+      "mitigatedBy": [
+        "CM-11",
+        "CM-07",
+        "CM-08",
+        "SC-39",
+        "IA-05",
+        "SI-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Some extensions have to run on the laptop, where the sign-in is, and one of those can hide for longer than the wait.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1176.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1195.002"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-003",
+      "name": "Hostile code crosses from the workspace to the laptop",
+      "description": "Code in a container reaches the laptop through a shared folder, the Docker socket, a flaw in the shared kernel or the editor's own connection. The workspace has no shared folder and no socket, and a virtual machine has a kernel of its own. The passkey and the signing key can't be copied from the laptop.",
+      "mitigatedBy": [
+        "SC-39",
+        "AC-06",
+        "CM-07",
+        "SC-12",
+        "IA-02",
+        "SI-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The editor's own connection can run code on the laptop. An editor in the browser narrows that way back.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1611"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-004",
+      "name": "A changed workspace file reaches the laptop",
+      "description": "Someone adds a command that runs on the laptop before the workspace starts, or a mount of the home folder, and waits for a colleague to open the branch. The workspace service refuses those settings in every file, whoever approved it, and a workspace starts in no other way. An owner also reviews each change to the file.",
+      "mitigatedBy": [
+        "CM-07",
+        "CM-05",
+        "CM-03",
+        "AC-05",
+        "CM-02"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "CM-07"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.002"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-005",
+      "name": "Opening a project runs a hidden command",
+      "description": "A project can carry a task for the editor or a start-up command for a coding agent, and both run when somebody opens the folder. A worm of August 2026 planted the two together. Projects open inside a workspace, the editor is set to run no automatic tasks, and the agent takes its settings from outside the project.",
+      "mitigatedBy": [
+        "SC-39",
+        "CM-07",
+        "CM-02",
+        "AC-06"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A developer may allow the command when the editor asks, and it then reaches that one workspace.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1204.002"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1546"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-006",
+      "name": "A stolen token copies source code from elsewhere",
+      "description": "A token leaves a developer's machine, and the thief uses it from a server of their own to copy every repository it opens. The code server accepts calls from your own networks alone, so the token fails there. It also opens one repository, ends within eight hours and travels encrypted, and its use from a new network raises an alert.",
+      "mitigatedBy": [
+        "SC-07",
+        "IA-05",
+        "AC-06",
+        "SI-04",
+        "SC-26",
+        "SC-08",
+        "AU-02",
+        "AC-02"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-07"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1528"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.003"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-007",
+      "name": "Hostile code sends the open project out",
+      "description": "Code in an open workspace reads the project and posts it to an address on the outbound list, such as a public repository at your own code host or a model provider. The token opens one project, the proxy refuses other people's accounts where the host allows it, and a large upload raises an alert.",
+      "mitigatedBy": [
+        "AC-06",
+        "SC-07",
+        "AC-04",
+        "SI-04",
+        "IA-05"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The project that is open can still leak, through an address that the work needs.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1567.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1213.003"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-008",
+      "name": "A hostile instruction steers the coding agent",
+      "description": "Someone writes an order for the agent into an issue, a web page or a package's notes, and the agent follows it with the rights it has. This agent has one project's token, one branch and a short outbound list. It can't approve or merge, and a person decides about new packages and addresses.",
+      "mitigatedBy": [
+        "AC-06",
+        "AC-05",
+        "SI-10",
+        "SC-07",
+        "SC-39",
+        "IA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "The agent can still write harmful code into its own branch, so the review has to find it.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1698"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1700"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-009",
+      "name": "A copied signing key forges a developer's commits",
+      "description": "Malware reads a signing key from a file, and the thief signs hostile commits as the developer, from anywhere. A key made inside a security key or the laptop's chip can't be exported, so there is no file to take. The code server refuses an unsigned commit.",
+      "mitigatedBy": [
+        "SC-12",
+        "AU-10",
+        "SI-07"
+      ],
+      "stoppedBy": [
+        {
+          "controls": [
+            "SC-12"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.004"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-010",
+      "name": "Malware gets its own change signed",
+      "description": "Hostile code in the workspace alters a file just before the commit, or asks for a signature when the developer expects to touch the key. With the workspace's token it can also have the code host sign a commit. The developer reads the pushed change on the code server's own page, the workspace began from a clean image, and a second person reviews the change.",
+      "mitigatedBy": [
+        "AU-10",
+        "SI-07",
+        "SI-14",
+        "CM-05",
+        "AC-05"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A small change in a long commit is easy to miss, for both readers.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1565.001"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-011",
+      "name": "Live customer data or a production key leaks",
+      "description": "Somebody copies live records or a production password to reproduce a fault, and the copy stays. The next malware or a lost laptop gives it away. Tests use invented data, workspaces have no route to production, the code server refuses a change that holds a secret, and the laptop's disk is encrypted.",
+      "mitigatedBy": [
+        "SA-03",
+        "RA-05",
+        "AC-04",
+        "SC-07",
+        "SC-28",
+        "AT-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A person who may read production can still copy a record by hand.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1552.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1005"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-012",
+      "name": "A stolen sign-in session opens the company",
+      "description": "Malware on the laptop copies a session that has already passed the second factor. CircleCI lost customers' secrets this way in December 2022. Here strangers' code stays in the workspace, away from the browser's sessions. A session is tied to the managed laptop, ends when the laptop is suspect, and opens no production system by itself.",
+      "mitigatedBy": [
+        "IA-02",
+        "IA-03",
+        "AC-12",
+        "AC-17",
+        "SC-39",
+        "CM-11"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Malware that runs on the laptop itself can use an open session from there.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1539"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1550.004"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-013",
+      "name": "Cancelling a stolen token sets off the malware",
+      "description": "Some malware checks each minute whether its stolen token still works, and runs the attacker's command when it is refused. The team pauses the workspace or takes the laptop off the network before it cancels anything, and only pushed work has to survive there.",
+      "mitigatedBy": [
+        "IR-04",
+        "AC-12",
+        "SI-14"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Other malware wipes a laptop that loses the network, and unpushed work and evidence are lost then.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1485"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-014",
+      "name": "An intruder works unnoticed in the repositories",
+      "description": "With a developer's token, the intruder adds workflows, keys and small changes, then deletes the records. In May 2026 one was active in the Nx project's repositories for seven days before anyone noticed. Logs are copied to monitoring at once, a deleted run or a new key raises an alert, and the response checks every change since the infection.",
+      "mitigatedBy": [
+        "AU-02",
+        "AU-06",
+        "AU-09",
+        "SI-04",
+        "SI-07",
+        "CP-10",
+        "IR-04",
+        "AC-02"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "An intruder who works slowly and keeps to the developer's habits can stay below every alert.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1078"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1098.001"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1070"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-015",
+      "name": "The workspace service or its image is taken over",
+      "description": "Whoever controls the service can read every workspace and ask for its tokens, and a changed base image reaches everyone by the next day. Two people approve a change to either, the image is signed, administrators sign in with a passkey, and the service gets its updates as fast as any system on the internet.",
+      "mitigatedBy": [
+        "CM-03",
+        "CM-05",
+        "AC-05",
+        "IA-02",
+        "SI-02",
+        "SI-07",
+        "IA-09"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A break-in at the supplier of a hosted service reaches your workspaces until you end its access.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1525"
+        },
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1072"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-016",
+      "name": "Malware waits in a workspace for the next token",
+      "description": "Hostile code adds itself to a start-up file in the workspace, and takes each new token as it comes. The workspace is deleted when the task ends and after seven days at most, only pushed code survives, and each token ends within a day.",
+      "mitigatedBy": [
+        "SI-14",
+        "IA-05",
+        "SC-39"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "Until the workspace is deleted the code can use its token, and a bad package in the lock file comes back with the next one.",
+      "catalogueRefs": [
+        {
+          "catalogue": "mitre-attack",
+          "id": "T1546"
+        }
+      ]
+    },
+    {
+      "id": "T-SDE-017",
+      "name": "Developers work around the environment",
+      "description": "The workspace is slow, or a request takes a week, so somebody copies the project to a personal machine and installs the tools there. A prebuilt image, an answer within a day and a question each quarter remove the reason. The code server accepts company networks and managed laptops alone.",
+      "mitigatedBy": [
+        "SA-15",
+        "AT-03",
+        "AC-20",
+        "SC-07",
+        "IA-03"
+      ],
+      "stoppedBy": [],
+      "status": "partially-mitigated",
+      "reason": "A person who wants to get round the rules can still retype or photograph code."
+    }
+  ]
+}

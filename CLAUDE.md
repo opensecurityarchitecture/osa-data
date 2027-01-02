@@ -48,7 +48,8 @@ data/
 ├── archimate/                           # ArchiMate views of patterns
 ├── framework-coverage/                  # One file per framework: its clauses and the controls mapped to each
 ├── framework-numbers.json               # The permanent number of each framework (FM-001), retired ones included
-├── versions.json                        # Every version of every pattern and mapping, with what changed. scripts/versions.py writes it
+├── versions.json                        # Every version of every pattern, every mapping and the threat catalogue, with what changed. scripts/versions.py writes it
+├── threat-catalogue.json                # The Threat Catalogue. Generated from osa-strategy's docs/research/threat-catalogue/, not edited here
 ├── mitre-attack/                        # ATT&CK Enterprise and CTID's SP 800-53 mapping. Generated, not edited
 ├── nist/
 │   └── sp800-53-rev5.json               # SP 800-53 Release 5.2.0 as NIST publishes it. Generated, not edited
@@ -171,12 +172,21 @@ Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`,
 - `scripts/pattern_open_items.json` holds the exceptions. `open` is for gaps waiting to be fixed: it is empty, and never add to it. `kept` is for a finding that is right as it stands, with the reason. `--prune` takes off what has been fixed.
 - A fault that repeats across patterns is a rule waiting to be written. Measure it on all of them first, and set the limit where the library is.
 
+## Threat Catalogue
+
+`data/threat-catalogue.json` holds every kind of threat with one permanent number (TH-001), its links to five published catalogues and the reason for its entry (asked for by Russell on 2 January 2027). It is a draft, 0.x, until the founders have reviewed it.
+
+- It is built from `entries.txt` in osa-strategy, `docs/research/threat-catalogue/`. Change that file, run its `build.py SOURCES OSA-DATA --publish`, then `python3 scripts/versions.py` here. `decisions.md` beside it is the log of why it is as it is.
+- A number stays with its threat for good. One that goes is listed in `retired` with the reason, and is never used again.
+- `exact` is for a source entry that covers the whole of ours and no more. `tests/test_threat_catalogue.py` checks the numbers, the links and the figures.
+
 ## Versions
 
 Every pattern and framework mapping has a version, such as SP-026 3.0 or FM-028 4.0 (asked for by Russell on 26 December 2026). People cite it in audits, and programs use it to see that something has changed.
 
 - The first number goes up when the facts change: a pattern's controls, their weight, its steps or its threats, or a mapping's clauses, matches or coverage figures. The second goes up when anything else a reader sees changes. A draft is 0.x, and becomes 1.0 when it leaves draft.
-- Run `python3 scripts/versions.py` before you commit a change to a pattern or a mapping. It compares the files with `origin/main`, writes `metadata.version` and `metadata.dateModified`, and adds the entry to `data/versions.json`. Run it again after a further change: it measures from `origin/main` each time, so one pull request makes one version.
+- The threat catalogue has versions of the same kind: the first number goes up for its threats, names and links.
+- Run `python3 scripts/versions.py` before you commit a change to a pattern, a mapping or the catalogue. It compares the files with `origin/main`, writes `metadata.version` and `metadata.dateModified`, and adds the entry to `data/versions.json`. Run it again after a further change: it measures from `origin/main` each time, so one pull request makes one version.
 - Give the reason where the change alone doesn't tell it: `python3 scripts/versions.py --why FM-028 "Rated again from the 2023 edition."` The site prints it, so write it for a reader.
 - After another pull request has changed the same item, merge `main` into your branch and run the script again.
 - CI runs `scripts/versions.py --check` and fails a change that has no new version.

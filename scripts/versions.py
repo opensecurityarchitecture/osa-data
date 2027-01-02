@@ -185,14 +185,19 @@ def catalogue_changes(before: dict, after: dict) -> tuple:
     links = [i for i in both if new[i]["sources"] != old[i]["sources"] or new[i].get("osa") != old[i].get("osa")]
     says = [f"{count(len(now), 'threat has', 'threats have')} a new number, with the family in it."] if now else []
     says.append(came_and_went(added, removed, "threat"))
-    for items, one, many in ((renamed, "threat renamed", "threats renamed"), (links, "threat with other links", "threats with other links")):
+    controls = [i for i in both if new[i].get("controls") != old[i].get("controls")]
+    first = controls and not any(t.get("controls") for t in old.values())   # version 0.3 brought them
+    if first:
+        says.append("The main controls for each threat.")
+    for items, one, many in ((renamed, "threat renamed", "threats renamed"), (links, "threat with other links", "threats with other links"),
+                             ([] if first else controls, "threat with other controls", "threats with other controls")):
         if items:
             says.append(count(len(items), one, many) + (f" ({listed(items)})." if len(items) <= 6 else "."))
     words = [name for field, name in ENTRY_PARTS.items() if any(new[i][field] != old[i][field] for i in both)]
     about = lambda c: {k: v for k, v in c.items() if k not in ("threats", "figures", "metadata", "retired")}  # noqa: E731
     if about(before) != about(after):
         words.append("notes on the sources")
-    return given(threats_added=added, threats_removed=removed, threats_renamed=renamed, threats_renumbered=now, links_changed=links), words, says
+    return given(threats_added=added, threats_removed=removed, threats_renamed=renamed, threats_renumbered=now, links_changed=links, threat_controls_changed=[] if first else controls), words, says
 
 
 def status_changes(before: dict, after: dict) -> tuple:

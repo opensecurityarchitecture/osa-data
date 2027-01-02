@@ -179,6 +179,8 @@ Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`,
 
 - It is built from `entries.txt` in osa-strategy, `docs/research/threat-catalogue/`. Change that file, run its `build.py SOURCES OSA-DATA --publish`, then `python3 scripts/versions.py` here. `decisions.md` beside it is the log of why it is as it is.
 - A number stays with its threat for good. One that goes is listed in `retired` with the reason, and is never used again.
+- `controls` has the main controls for each threat, the most important first, from `controls.txt` beside `entries.txt`. Two readers chose them without seeing each other's list. Base controls only, and no policy (`-01`), because those stand behind everything. `alsoIn` names a published map with the same link.
+- `python3 scripts/pattern_tools.py threats SP-NNN` puts a pattern beside the catalogue. A main control that the pattern lacks is a question: add it, or know why it isn't needed. The other way round it only proposes: in January 2027, 8 of the 28 threats it proposed for three patterns were ones their authors had named.
 - `exact` is for a source entry that covers the whole of ours and no more. `tests/test_threat_catalogue.py` checks the numbers, the links and the figures.
 
 ## Versions

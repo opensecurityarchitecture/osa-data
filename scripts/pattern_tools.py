@@ -7,6 +7,7 @@ Help for writing a pattern. check_patterns.py says what is wrong with one.
     python3 scripts/pattern_tools.py fill SP-063     write what follows from the rest: control names, counts, titles, the manifest
     python3 scripts/pattern_tools.py links SP-063    open every reference and print what it serves
     python3 scripts/pattern_tools.py icons [word]    how the patterns use each icon, or those that match a word
+    python3 scripts/pattern_tools.py threats SP-063  the pattern beside the Threat Catalogue: main controls it lacks, and threats to consider
 
 It needs the standard library, and curl for `links`.
 """
@@ -133,6 +134,25 @@ def links(pid: str) -> None:
     print("\nA 403 or 202 can be a site that turns scripts away: open that one in a browser.")
 
 
+def beside_the_catalogue(pattern: dict, entries: list) -> tuple:
+    """(each threat it names with the main controls it lacks, the other threats whose main controls it has in full)"""
+    own, named = {c["id"] for c in pattern["controls"]}, {t["catalogueId"] for t in pattern.get("threats", []) if t.get("catalogueId")}
+    lacks = {e["id"]: [c["id"] for c in e["controls"] if c["id"] not in own] for e in entries}
+    return {i: lacks[i] for i in lacks if i in named}, [i for i in lacks if not lacks[i] and i not in named]
+
+
+def threats(pid: str) -> None:
+    entries = read(rules.CATALOGUE)["threats"]
+    names, size = {e["id"]: e["name"] for e in entries}, {e["id"]: len(e["controls"]) for e in entries}
+    named, more = beside_the_catalogue(read(file_of(pid)), entries)
+    print(f"{pid} names {len(named)} threats of the catalogue. Main controls it lacks:")
+    for i, lacking in named.items():
+        print(f"  {i} {names[i]}: " + (f"{', '.join(lacking)} ({size[i] - len(lacking)} of {size[i]} there)" if lacking else "none"))
+    print(f"It has every main control for {len(more)} more. Does the threat strike one of its parts?")
+    for i in more:
+        print(f"  {i} {names[i]}")
+
+
 def icon_use() -> dict:
     use = collections.defaultdict(lambda: {"steps": set(), "places and parts": set()})
     for pattern in rules.load_patterns().values():
@@ -155,7 +175,8 @@ def icon_list(word: str = "") -> None:
 
 
 def main() -> None:
-    commands = {"limits": (limits, 0, 0), "new": (new, 2, 2), "fill": (fill, 1, 1), "links": (links, 1, 1), "icons": (icon_list, 0, 1)}
+    commands = {"limits": (limits, 0, 0), "new": (new, 2, 2), "fill": (fill, 1, 1), "links": (links, 1, 1), "icons": (icon_list, 0, 1),
+                "threats": (threats, 1, 1)}
     name, *words = sys.argv[1:] or [""]
     if name not in commands or not commands[name][1] <= len(words) <= commands[name][2]:
         sys.exit(__doc__)

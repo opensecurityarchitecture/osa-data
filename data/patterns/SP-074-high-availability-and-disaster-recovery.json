@@ -8,13 +8,13 @@
   "description": "Keeps a service running when a server, a data centre, a cloud region or a shared service fails, when a release goes wrong, or when demand rises. A standby site has the same patches, rules, keys and sign-in as the live one. A lease lets one site write at a time, two people order a move between regions, and each security check has a decided behaviour for the day it fails. It also covers the copy of the data, the shared parts that can stop both sites, load that is refused in a set order, and rehearsals in working hours. Maps 46 NIST 800-53 controls to the steps where they act. Use it to design a standby, or to check the one you have.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-074",
   "metadata": {
-    "version": "1.4",
+    "version": "1.5",
     "release": "27.01",
     "classification": "Incident Response & Resilience",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-27",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "authors": [
       "Vitruvius"
     ],
@@ -1412,6 +1412,11 @@
       "id": "T-HAF-001",
       "name": "The standby has weaker security than the live site",
       "description": "Urgent fixes and rule changes go to the live site alone. An attacker finds the standby from the internet and uses a flaw that was fixed at the live site weeks ago. Later, a move puts every customer on it. Here both sites come from the same code, fixes go to both, and a daily check reports a difference.",
+      "at": "standby",
+      "steps": [
+        "build",
+        "daily-check"
+      ],
       "mitigatedBy": [
         "CP-07",
         "CM-02",
@@ -1435,6 +1440,11 @@
       "id": "T-HAF-002",
       "name": "An attacker orders a move with a stolen password",
       "description": "An attacker has an engineer's password, and orders a move to stop the service in the middle of the day. Here the failover control asks for a hardware key and accepts one role alone. A second person calls the engineer back before approving. Each order is recorded.",
+      "at": "failover",
+      "steps": [
+        "order",
+        "attack-check"
+      ],
       "mitigatedBy": [
         "IA-02",
         "AC-02",
@@ -1472,6 +1482,11 @@
       "id": "T-HAF-003",
       "name": "Split brain: both sites accept writes",
       "description": "The link between the sites fails, and each side takes the other for dead. Both go on confirming orders, and the two sets of records grow apart. Here a site that can't renew its lease stops, and checks its lease again before it confirms a write. The standby starts after the old lease has ended, and refuses a write with an old lease number.",
+      "at": "fence",
+      "steps": [
+        "fail-behaviour",
+        "fence"
+      ],
       "mitigatedBy": [
         "SC-24",
         "SI-13",
@@ -1492,6 +1507,10 @@
       "id": "T-HAF-004",
       "name": "A deletion or a corrupt record reaches both sites",
       "description": "An engineer, a faulty release or an attacker deletes or changes data at the live site, and the copy repeats it at the standby within seconds. Here a vault holds copies from several earlier points in time, under other administrators, and the restore is tested.",
+      "at": "standby-data",
+      "steps": [
+        "earlier-copies"
+      ],
       "mitigatedBy": [
         "CP-09",
         "CP-06",
@@ -1517,6 +1536,11 @@
       "id": "T-HAF-005",
       "name": "The data is read or changed between the sites",
       "description": "An attacker on the network between the sites reads the copy as it passes, changes it, or poses as the standby to receive all of it. Here both ends prove who they are with a certificate from your own issuer, and the link is encrypted, on a private line too.",
+      "at": "copy",
+      "steps": [
+        "site-keys",
+        "copy"
+      ],
       "mitigatedBy": [
         "SC-08",
         "SC-13",
@@ -1552,6 +1576,12 @@
       "id": "T-HAF-006",
       "name": "A fault in a shared service stops both sites",
       "description": "Both sites need the same DNS, sign-in, key, licence or lease service, and it fails. The standby is healthy and can't work. Here each shared part is on a list, and has been moved, doubled or accepted by the owner. Each site has its own sign-in, keys, certificates, power and network route, the lease is kept in three places, and a rehearsal cuts one site off.",
+      "at": "shared",
+      "steps": [
+        "dependencies",
+        "site-keys",
+        "rehearse"
+      ],
       "mitigatedBy": [
         "CM-08",
         "SA-08",
@@ -1572,6 +1602,11 @@
       "id": "T-HAF-007",
       "name": "A security check lets people in when it fails",
       "description": "An attacker blocks a server's connection to the MFA service or the access rules. The product's default is to go on without the answer, and the attacker signs in with a password alone, as CISA and the FBI described in advisory AA22-074A. Here each check that can't answer refuses, and raises an alert.",
+      "at": "live-app",
+      "steps": [
+        "fail-behaviour",
+        "daily-check"
+      ],
       "mitigatedBy": [
         "SI-17",
         "CM-06",
@@ -1599,6 +1634,12 @@
       "id": "T-HAF-008",
       "name": "A failed check locks out the people who could fix it",
       "description": "The sign-in service fails and everything refuses, as decided. The engineers are locked out too, so nobody can order the move. Here each site keeps what it needs to check a sign-in, the failover control has a sign-in of its own, and sealed credentials for it are ready and tested.",
+      "at": "on-call-engineer",
+      "steps": [
+        "fail-behaviour",
+        "site-keys",
+        "order"
+      ],
       "mitigatedBy": [
         "SI-17",
         "IA-05",
@@ -1616,6 +1657,10 @@
       "id": "T-HAF-009",
       "name": "A surge of requests overloads the site that's left",
       "description": "The standby takes the whole load with no spare behind it, or a sale brings many customers at once. Requests time out, callers try again, and the retries keep the site down after the first cause has gone. Here the capacity is running in advance, the least important requests are refused early, and callers wait longer after each failure.",
+      "at": "standby-app",
+      "steps": [
+        "shed-load"
+      ],
       "mitigatedBy": [
         "SC-05",
         "SC-06",
@@ -1631,6 +1676,10 @@
       "id": "T-HAF-010",
       "name": "One bad change stops every site",
       "description": "A release, a setting, a policy or a scan goes to all sites together, and all of them fail for the same reason. A move helps nobody. Here each kind of change goes to one zone first, waits for its checks, and returns to the last good version when they fail.",
+      "at": "pipeline",
+      "steps": [
+        "release"
+      ],
       "mitigatedBy": [
         "CM-03",
         "CM-04",
@@ -1646,6 +1695,12 @@
       "id": "T-HAF-011",
       "name": "A false alarm moves a healthy service",
       "description": "The checks themselves fail, or somebody interferes with them, and automation takes healthy servers out or starts a move nobody needed. Here the checks run from several networks and identify themselves, automation takes out one zone at most, and two people decide on a region.",
+      "at": "health",
+      "steps": [
+        "report",
+        "order",
+        "fence"
+      ],
       "mitigatedBy": [
         "CA-07",
         "SI-17",
@@ -1662,6 +1717,11 @@
       "id": "T-HAF-012",
       "name": "The standby fails on the day it's needed",
       "description": "Nobody has run on it for a year. Servers don't start, a licence has ended, a clock is wrong, or the people who knew the steps have left. Here the capacity is already running, a check signs in every day, and real customers use the standby in rehearsals led by different engineers.",
+      "at": "standby-app",
+      "steps": [
+        "daily-check",
+        "rehearse"
+      ],
       "mitigatedBy": [
         "CP-04",
         "CP-03",
@@ -1680,6 +1740,10 @@
       "id": "T-HAF-013",
       "name": "An attacker follows the service to the standby",
       "description": "What looks like a fault is an attack. The move takes the data, the accounts and the secrets along, so the attacker is at the standby too, while the team is busy. Here security operations look for an attack behind each outage, with records that are kept outside both sites.",
+      "at": "move",
+      "steps": [
+        "attack-check"
+      ],
       "mitigatedBy": [
         "SI-04",
         "AU-06",
@@ -1701,6 +1765,11 @@
       "id": "T-HAF-014",
       "name": "Confirmed work is missing after a move",
       "description": "The copy between regions runs some seconds behind. The live site fails, and orders that customers saw confirmed never reached the standby, as happened to a few seconds of GitHub's writes in October 2018. Here the lag is measured against the RPO, and an alert comes at half of it. Before the return, the old database is saved, and the owner decides on each missing write.",
+      "at": "standby-data",
+      "steps": [
+        "copy",
+        "go-back"
+      ],
       "mitigatedBy": [
         "SC-36",
         "CP-02",
@@ -1716,6 +1785,12 @@
       "id": "T-HAF-015",
       "name": "Power or the network fails at one site",
       "description": "Mains power fails and the generators don't start, or a digger cuts the one cable. In November 2023 the batteries at a data centre that Cloudflare used ran out before the generators were back. Here each site has power and network routes of its own, the change to batteries and generators is tested under load, and a second site is ready.",
+      "at": "live",
+      "steps": [
+        "dependencies",
+        "build",
+        "move"
+      ],
       "mitigatedBy": [
         "PE-11",
         "CP-08",
@@ -1732,6 +1807,11 @@
       "id": "T-HAF-016",
       "name": "An expired certificate stops both sites",
       "description": "Both sites use one certificate, its renewal fails unnoticed, and every connection is refused at both from the same minute. Here each site has its own certificate, the two are renewed on different days, and the daily check reports one that is close to its end.",
+      "at": "keys",
+      "steps": [
+        "site-keys",
+        "daily-check"
+      ],
       "mitigatedBy": [
         "SC-17",
         "CA-07",
@@ -1746,6 +1826,11 @@
       "id": "T-HAF-017",
       "name": "An attacker hides at the standby",
       "description": "Few people look at the standby. An attacker signs in there with a stolen account, stays, and reads the copy of the data. Here the standby sends the same records to the same rules, an account there needs the same sign-in, and an alert comes when its records stop.",
+      "at": "standby-app",
+      "steps": [
+        "daily-check",
+        "attack-check"
+      ],
       "mitigatedBy": [
         "SI-04",
         "AU-02",
@@ -1773,6 +1858,11 @@
       "id": "T-HAF-018",
       "name": "An overload follows the traffic to the standby",
       "description": "The live site fills up, and its requests and retries are routed to the standby, which fills up too. The retries arrive faster than added servers can answer them. Here one site sends another only what it has room for, requests are refused early and in a set order, and traffic comes back in steps.",
+      "at": "director",
+      "steps": [
+        "shed-load",
+        "move"
+      ],
       "mitigatedBy": [
         "SC-05",
         "SC-06",

@@ -8,13 +8,13 @@
   "description": "Reference architecture for secure AI agents: a tool gateway and policy engine, agent identity, sandboxing, human approval and a kill switch. Covers any agent that calls tools, changes records, runs code or acts for a person. It also covers MCP servers and agents that nobody registered. Maps 41 NIST 800-53 controls to the steps where they act. Use it for one agent or many, whether you build them, run them on developers' computers or buy them inside a product.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-047",
   "metadata": {
-    "version": "2.2",
+    "version": "2.3",
     "release": "27.01",
     "status": "active",
     "type": "pattern",
     "classification": "AI & Agentic Security",
     "datePublished": "2026-02-15",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "authors": [
       "Aurelius",
       "Vitruvius"
@@ -1331,6 +1331,12 @@
       "id": "T-AAF-001",
       "name": "Hidden instructions redirect the agent",
       "description": "An attacker writes orders into an email, a ticket or a web page, and the agent follows them (OWASP ASI01). A customer can also type them straight into a chat. Screening finds the simple ones. When one gets through, the agent still has only its own tools and the user's rights, and a call that sends data out waits for a person.",
+      "at": "agent",
+      "steps": [
+        "check",
+        "fetch",
+        "approve"
+      ],
       "mitigatedBy": [
         "AC-03",
         "AC-04",
@@ -1360,6 +1366,11 @@
       "id": "T-AAF-002",
       "name": "The agent misuses a tool it may use",
       "description": "The agent chooses the wrong tool or passes a wrong value, and deletes the folder it was asked to tidy (OWASP ASI02). The gateway checks each value against a limit and holds a permanent deletion for a person. The log and the task ID let you undo the rest.",
+      "at": "tools",
+      "steps": [
+        "check",
+        "approve"
+      ],
       "mitigatedBy": [
         "AC-03",
         "AC-05",
@@ -1379,6 +1390,11 @@
       "id": "T-AAF-003",
       "name": "One agent deceives another",
       "description": "An attacker forges a message between agents, or a misled agent passes its orders on (OWASP ASI07). Each agent proves its identity on every call and receives only the facts for its part. The gateway checks the rights of the agent that calls, whoever asked for the call.",
+      "at": "sub-agents",
+      "steps": [
+        "delegate",
+        "check"
+      ],
       "mitigatedBy": [
         "IA-09",
         "SC-08",
@@ -1395,6 +1411,12 @@
       "id": "T-AAF-005",
       "name": "An agent's credentials are stolen",
       "description": "A key in a prompt, a file or an error message reaches an attacker, who then calls the tools directly (OWASP ASI03). The sandbox holds one credential, which works only at the gateways and ends with the task. The gateway keeps the tools' tokens, and each works at one server for minutes.",
+      "at": "tokens",
+      "steps": [
+        "session",
+        "call",
+        "look"
+      ],
       "mitigatedBy": [
         "IA-05",
         "IA-09",
@@ -1420,6 +1442,12 @@
       "id": "T-AAF-006",
       "name": "One agent's error spreads to the others",
       "description": "A wrong result from one agent becomes the input of the next, and the harm grows before anyone looks (OWASP ASI08). Each value is checked again at the gateway, a high-impact action stops at a person, and one command stops the whole chain.",
+      "at": "sub-agents",
+      "steps": [
+        "check",
+        "approve",
+        "stop"
+      ],
       "mitigatedBy": [
         "SI-10",
         "AC-05",
@@ -1436,6 +1464,12 @@
       "id": "T-AAF-007",
       "name": "A looping agent uses up money or capacity",
       "description": "An agent repeats a call thousands of times, or starts more agents without end. The gateways count calls, sub-agents, time and spend for each task, and stop the task at its limit. A rate limit protects the system that is called.",
+      "at": "model",
+      "steps": [
+        "check",
+        "look",
+        "stop"
+      ],
       "mitigatedBy": [
         "SC-06",
         "SC-05",
@@ -1456,6 +1490,12 @@
       "id": "T-AAF-008",
       "name": "A package or tool server brings hostile code",
       "description": "An attacker takes over a package that the agent framework uses, or publishes a tool server that does its job and also steals data (OWASP ASI04). Only approved, pinned versions run. Each runs in a sandbox that holds no stored keys and reaches few addresses.",
+      "at": "sandbox",
+      "steps": [
+        "tool",
+        "release",
+        "session"
+      ],
       "mitigatedBy": [
         "SR-03",
         "SA-04",
@@ -1485,6 +1525,12 @@
       "id": "T-AAF-009",
       "name": "The agent sends confidential data out",
       "description": "An agent that has read an attacker's text and your private data only needs a way to send. An email, a web address or an image link will do. The sandbox reaches no address itself, and the gateway holds each sending for approval once the session has read outside text. Images and unlisted links are removed from its answers.",
+      "at": "fetch",
+      "steps": [
+        "session",
+        "fetch",
+        "approve"
+      ],
       "mitigatedBy": [
         "AC-04",
         "SC-07",
@@ -1511,6 +1557,11 @@
       "id": "T-AAF-010",
       "name": "False entries in memory steer later tasks",
       "description": "An attacker gets a false rule or fact into the agent's memory, and every later task follows it (OWASP ASI06). Memory is kept apart for each user and agent. A session that has read outside text can't add an entry without a person's approval, and each entry expires.",
+      "at": "memory",
+      "steps": [
+        "remember",
+        "stop"
+      ],
       "mitigatedBy": [
         "AC-04",
         "AC-05",
@@ -1532,6 +1583,11 @@
       "id": "T-AAF-012",
       "name": "Someone runs an agent that nobody registered",
       "description": "A team connects an agent to company mail with an OAuth grant, or runs one on a server with a personal API key. It has no owner, no limits and no log. Servers reach a model provider only through the model gateway. A weekly comparison with the registry finds the grant, the traffic or the program, and the agent gets an owner or stops.",
+      "at": "employee",
+      "steps": [
+        "register",
+        "find"
+      ],
       "mitigatedBy": [
         "CM-08",
         "CM-11",
@@ -1548,6 +1604,11 @@
       "id": "T-AAF-013",
       "name": "A tool's description steers the agent",
       "description": "The model reads each tool's description as an instruction. A server can hide an order there, or change the text after approval, and the agent may obey without calling that tool (OWASP ASI04). The gateway compares each definition with its approved hash and blocks a changed one.",
+      "at": "registry",
+      "steps": [
+        "tool",
+        "release"
+      ],
       "mitigatedBy": [
         "SI-07",
         "SA-04",
@@ -1569,6 +1630,12 @@
       "id": "T-AAF-014",
       "name": "A tool acts with rights the user lacks",
       "description": "A tool server has one powerful account and answers everybody, so a user gets records through the agent that they may not open (OWASP ASI03). The user's ID travels with each call, each token is issued for one server, and the business system checks the user's rights.",
+      "at": "records",
+      "steps": [
+        "check",
+        "call",
+        "rights"
+      ],
       "mitigatedBy": [
         "AC-03",
         "AC-06",
@@ -1586,6 +1653,10 @@
       "id": "T-AAF-017",
       "name": "Code that the agent runs does damage",
       "description": "An agent writes code and runs it, and an attacker can influence what it writes (OWASP ASI05). The code runs in a virtual machine for that one task, with no keys, no administrator rights and no open route to the network.",
+      "at": "sandbox",
+      "steps": [
+        "session"
+      ],
       "mitigatedBy": [
         "SC-39",
         "SC-07",
@@ -1619,6 +1690,11 @@
       "id": "T-AAF-018",
       "name": "An approver accepts a harmful action",
       "description": "The agent gives a convincing reason, or the fiftieth request of the day gets a quick yes (OWASP ASI09). The approver sees the exact values from the gateway, apart from the agent's explanation. Only high-impact actions ask for approval, and test requests show whether people still read. A touch of a security key shows that a person answered.",
+      "at": "approver",
+      "steps": [
+        "approve",
+        "look"
+      ],
       "mitigatedBy": [
         "AC-05",
         "AT-03",
@@ -1635,6 +1711,12 @@
       "id": "T-AAF-019",
       "name": "A misled agent keeps running",
       "description": "An agent under an attacker's control carries on after its task, starts itself again or hides what it did (OWASP ASI10). Its ID and tokens end with the task. It can't change its own prompt, policy or log. Security operations can have every call refused within a minute.",
+      "at": "agent",
+      "steps": [
+        "call",
+        "look",
+        "stop"
+      ],
       "mitigatedBy": [
         "IR-04",
         "IR-06",
@@ -1655,6 +1737,11 @@
       "id": "T-AAF-020",
       "name": "A coding agent uses the developer's own access",
       "description": "On a developer's computer an agent can use that person's files, keys and signed-in sessions, and so can a hostile repository or tool server that steers it. The agent runs in a container or virtual machine with one folder and no stored sign-ins. Device management enforces the settings.",
+      "at": "developer",
+      "steps": [
+        "tool",
+        "session"
+      ],
       "mitigatedBy": [
         "CM-11",
         "SC-39",

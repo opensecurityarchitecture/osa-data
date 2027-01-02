@@ -8,13 +8,13 @@
   "description": "Protects an application built from cloud functions: small pieces of code that the platform starts for a request, a message, a new file or a set time. Each function has a role of its own and a named source for its trigger. It checks every event, drops repeats and keeps nothing for the next caller. Limits hold back a flood, and records leave before the copy is gone. Maps 41 NIST 800-53 controls to the steps where they act. Use it on AWS, Google Cloud, Azure or your own Knative cluster, for a whole application or a few functions that join other systems.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-066",
   "metadata": {
-    "version": "1.0",
-    "release": "26.12",
+    "version": "1.1",
+    "release": "27.01",
     "classification": "Cloud & Platform Security",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-26",
-    "dateModified": "2026-12-26",
+    "dateModified": "2027-01-02",
     "authors": [
       "Vitruvius"
     ],
@@ -1331,6 +1331,11 @@
       "id": "T-SLS-001",
       "name": "A hostile event runs a command",
       "description": "Someone uploads a file whose name holds a shell command, or puts a query into a form field. The function builds a command from it and runs it with its own role. Here each event is checked first, and its fields are passed as parameters.",
+      "at": "function",
+      "steps": [
+        "check",
+        "read"
+      ],
       "mitigatedBy": [
         "SI-10",
         "SA-11",
@@ -1356,6 +1361,11 @@
       "id": "T-SLS-002",
       "name": "A stranger calls a function directly",
       "description": "A function's own web address was left open. Anyone who finds it can start the function and miss every check at the gateway. Here the address is off, or accepts the gateway's identity alone.",
+      "at": "request",
+      "steps": [
+        "trigger",
+        "request"
+      ],
       "mitigatedBy": [
         "AC-03",
         "IA-09",
@@ -1382,6 +1392,11 @@
       "id": "T-SLS-003",
       "name": "Another account's source starts a function",
       "description": "A policy lets the provider's storage service start the function and names no account. An attacker points a bucket of their own at it and sends events. This is the confused deputy: the service is allowed, and acts for the wrong customer. Here the policy names the source and its account.",
+      "at": "sources",
+      "steps": [
+        "trigger",
+        "check"
+      ],
       "mitigatedBy": [
         "AC-03",
         "CM-06",
@@ -1406,6 +1421,12 @@
       "id": "T-SLS-004",
       "name": "Stolen credentials are used elsewhere",
       "description": "An attacker reads a function's temporary credentials, often through a flaw in its code, and uses them from elsewhere. In an attack of May 2022 that Unit 42 reported, they were used to send phishing mail. Here the role is small, sensitive data accepts it from one network only, and use from outside raises an alert.",
+      "at": "detect",
+      "steps": [
+        "role",
+        "detect",
+        "stop"
+      ],
       "mitigatedBy": [
         "AC-06",
         "SC-07",
@@ -1435,6 +1456,10 @@
       "id": "T-SLS-005",
       "name": "One shared role opens everything",
       "description": "All functions run with one role that may do anything to any table. A flaw in the least important function then opens the whole application. Here each has its own role, or its own app where the platform gives an app one identity.",
+      "at": "role",
+      "steps": [
+        "role"
+      ],
       "mitigatedBy": [
         "AC-06",
         "CM-03",
@@ -1465,6 +1490,10 @@
       "id": "T-SLS-006",
       "name": "Secrets are read from a function's settings",
       "description": "A database password sits in an environment variable. A support tool, a contractor or an attacker with read access to the settings sees it. Here the settings hold a reference, and the value stays in the secrets store.",
+      "at": "secret",
+      "steps": [
+        "secret"
+      ],
       "mitigatedBy": [
         "IA-05",
         "AC-06",
@@ -1484,6 +1513,11 @@
       "id": "T-SLS-007",
       "name": "A caller sees another customer's data",
       "description": "A function keeps the last user's record in a global variable or a temporary file. The next caller gets the same copy, and the record with it. Here user data stays in local variables, and sensitive functions take one caller at a time.",
+      "at": "clear",
+      "steps": [
+        "read",
+        "clear"
+      ],
       "mitigatedBy": [
         "SC-04",
         "SA-11",
@@ -1497,6 +1531,11 @@
       "id": "T-SLS-008",
       "name": "A harmful package runs in the function",
       "description": "A package or a layer from another account is altered by an attacker. It runs with the function's role, reads each event and sends the data out. Here packages are pinned by hash, layers are your own copies, and the network permits listed destinations only.",
+      "at": "packages",
+      "steps": [
+        "submit",
+        "deploy"
+      ],
       "mitigatedBy": [
         "SR-03",
         "SR-04",
@@ -1528,6 +1567,11 @@
       "id": "T-SLS-009",
       "name": "A function is changed around the pipeline",
       "description": "Someone uploads code by hand, widens a role, adds a trigger or writes to the storage that holds the code. Any of these gives them the function. Here the pipeline alone holds the right to deploy, and a daily check compares what runs with the repository.",
+      "at": "pipeline",
+      "steps": [
+        "deploy",
+        "detect"
+      ],
       "mitigatedBy": [
         "CM-05",
         "CM-03",
@@ -1564,6 +1608,10 @@
       "id": "T-SLS-010",
       "name": "An old runtime or package has a known flaw",
       "description": "The provider stops fixing a language version, and the function runs on without a warning. Or a flaw is found in a package, which the provider doesn't patch for you. A flaw in React Server Components (CVE-2025-55182) was published on 3 December 2025, and two days later CISA listed it as used in attacks. Here each function is listed with its runtime and packages, and replaced before the end date.",
+      "at": "runtime",
+      "steps": [
+        "deploy"
+      ],
       "mitigatedBy": [
         "SI-02",
         "SA-22",
@@ -1585,6 +1633,12 @@
       "id": "T-SLS-011",
       "name": "A flood or a loop uses capacity and money",
       "description": "An attacker sends millions of requests, or a function triggers itself. The platform starts more and more copies, the bill grows, and other functions in the account find no room. Here each has a limit, and vital functions have a reserve.",
+      "at": "limits",
+      "steps": [
+        "limits",
+        "fail",
+        "detect"
+      ],
       "mitigatedBy": [
         "SC-05",
         "SC-06",
@@ -1609,6 +1663,10 @@
       "id": "T-SLS-012",
       "name": "An event is processed twice or too late",
       "description": "A queue delivers an order twice, and the customer pays twice. Or an old address arrives after the new one and replaces it. An attacker who can send an event again does the same on purpose. Here the ID of each event is saved with its result, and an older version is dropped.",
+      "at": "once",
+      "steps": [
+        "once"
+      ],
       "mitigatedBy": [
         "SC-23",
         "SC-24",
@@ -1622,6 +1680,10 @@
       "id": "T-SLS-013",
       "name": "Failed events leak or get lost",
       "description": "Events that failed wait for months in a queue that nobody watches and many can read. Or the platform drops them, and nobody notices the missing orders. Here they have few readers, an alert and a deletion date.",
+      "at": "failed",
+      "steps": [
+        "fail"
+      ],
       "mitigatedBy": [
         "SC-28",
         "SI-12",
@@ -1643,6 +1705,10 @@
       "id": "T-SLS-014",
       "name": "A workflow stops halfway or keeps data",
       "description": "The third step fails, and the money taken in the first is never returned. Or the workflow's history shows each customer's details to anyone who can open it. Here every change has an undo step, and the history holds record IDs.",
+      "at": "workflow",
+      "steps": [
+        "join"
+      ],
       "mitigatedBy": [
         "SC-24",
         "AC-06",
@@ -1657,6 +1723,10 @@
       "id": "T-SLS-015",
       "name": "No evidence is left after an attack",
       "description": "The copy that was attacked is gone before anyone looks. Its log was sampled, or the platform never recorded who started it. Here each run sends its record to another account while it runs.",
+      "at": "logs",
+      "steps": [
+        "log"
+      ],
       "mitigatedBy": [
         "AU-12",
         "AU-02",
@@ -1678,6 +1748,10 @@
       "id": "T-SLS-016",
       "name": "Traffic is read or changed on its way",
       "description": "Someone on the network reads an event or a query between a source, a function and the database, or answers in place of one of them. Here both ends of each connection prove who they are, and the traffic is encrypted.",
+      "at": "read",
+      "steps": [
+        "read"
+      ],
       "mitigatedBy": [
         "IA-09",
         "SC-08"
@@ -1696,6 +1770,11 @@
       "id": "T-SLS-017",
       "name": "A forgotten function stays open",
       "description": "A test function or an old version keeps its trigger, its role and an outdated package. Nobody watches it, so an attacker can use it for months. Here each function has an owner, and unused ones are removed.",
+      "at": "trigger",
+      "steps": [
+        "trigger",
+        "request"
+      ],
       "mitigatedBy": [
         "CM-08",
         "CM-07",

@@ -15,6 +15,7 @@ Each pattern names the controls that matter for a kind of system, says which are
 - **132 framework coverage files** in `data/framework-coverage/`. For each clause of a framework: the controls that address it, a coverage estimate, the rationale and the gaps.
 - **NIST's own text** in `data/nist/sp800-53-rev5.json`: every control and enhancement of SP 800-53 Release 5.2.0 with its name, statement, discussion, related controls and baselines, built from NIST's published files.
 - **MITRE ATT&CK Enterprise** in `data/mitre-attack/`: tactics, techniques, groups, mitigations and detection strategies from MITRE's STIX data, and CTID's mapping of SP 800-53 Rev 5 controls to the techniques they mitigate.
+- **The Threat Catalogue** in `data/threat-catalogue.json`: every kind of threat with one permanent number, a plain description, the reason for its entry, and links to MITRE ATT&CK, CAPEC, ATLAS, the BSI's elementary threats and VERIS. It's a draft, open for review. Each source's notice and licence are in the file.
 - **Threat intelligence rules** in `data/threat-intelligence/`. They sort the products in CISA's catalogue of exploited vulnerabilities into six kinds of system, name the ATT&CK techniques, controls and patterns for each, and tag ATT&CK groups with the industries MITRE's descriptions name. A workflow counts new CVE records, CISA's entries and leak-site posts each morning, and the reports the Swiss BACS receives each week, and writes the figures to the `threat-data` branch.
 - **Policy templates** in `data/templates/policies/`: an information security policy and an acceptable use policy, each statement tagged with its SP 800-53 controls.
 - **ArchiMate views** in `data/archimate/`, starting with SP-030, and earlier releases of patterns in `data/patterns/archive/`.
@@ -50,7 +51,8 @@ data/
 │   └── _catalog.json
 ├── framework-coverage/   # one file per framework
 ├── framework-numbers.json  # the permanent number of each framework, such as FM-001
-├── versions.json         # every version of each pattern and mapping, and what it changed
+├── versions.json         # every version of each pattern, each mapping and the threat catalogue, and what it changed
+├── threat-catalogue.json # the Threat Catalogue: TH-001 and on, with links to five published catalogues
 ├── nist/                 # SP 800-53 as NIST publishes it, generated
 ├── mitre-attack/         # ATT&CK Enterprise and CTID's SP 800-53 mapping, generated
 ├── threat-intelligence/  # rules for the threat figures; the daily figures are on the threat-data branch

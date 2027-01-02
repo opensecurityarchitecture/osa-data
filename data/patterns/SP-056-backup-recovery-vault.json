@@ -8,13 +8,13 @@
   "description": "Keeps a copy of your data and systems where an attacker in full control of production can't reach it, and shows how to rebuild from that copy. The vault locks each copy for a fixed time and has its own sign-in and keys. After an attack, the team restores into a clean room and tests each service before it returns to its users. Maps 32 NIST 800-53 controls across contingency planning, access control, identification and system integrity. Use it when ransomware or a destructive attack could stop the business, or when a regulator asks for proof that you can recover.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-056",
   "metadata": {
-    "version": "1.2",
+    "version": "1.3",
     "release": "27.01",
     "classification": "Incident Response & Resilience",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-23",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "authors": [
       "Vitruvius"
     ],
@@ -1020,6 +1020,11 @@
       "id": "T-BRV-001",
       "name": "Attacker destroys the backups, then encrypts production",
       "description": "The attacker holds an administrator account and looks for every copy they can reach. They delete snapshots, wipe the backup catalogue, turn off versioning, and only then encrypt production. The vault has no route from production, and its storage refuses to change or delete a copy until the lock ends.",
+      "at": "locked-store",
+      "steps": [
+        "pull",
+        "lock"
+      ],
       "mitigatedBy": [
         "CP-09",
         "CP-06",
@@ -1060,6 +1065,11 @@
       "id": "T-BRV-002",
       "name": "Production administrator's account opens the vault",
       "description": "The attacker steals a domain or cloud administrator's sign-in and tries it on the vault. The vault keeps its own accounts outside the company directory, asks for phishing-resistant sign-in, and accepts no management traffic from production.",
+      "at": "vault-keys",
+      "steps": [
+        "pull",
+        "open"
+      ],
       "mitigatedBy": [
         "IA-02",
         "AC-02",
@@ -1095,6 +1105,12 @@
       "id": "T-BRV-003",
       "name": "A keeper of the vault turns against the organisation",
       "description": "Someone with real access shortens the retention period, removes the other keepers or closes the account that holds the copies. Changes need two people, the lock outlasts any one of them, and the log goes to a team that the keepers can't silence.",
+      "at": "keepers",
+      "steps": [
+        "lock",
+        "alert",
+        "open"
+      ],
       "mitigatedBy": [
         "AC-05",
         "AC-03",
@@ -1126,6 +1142,11 @@
       "id": "T-BRV-004",
       "name": "Backups stop, or their settings change, and nobody notices",
       "description": "A copy job fails, or an attacker disables it and waits for the good copies to age out. The team learns of it on the day of the restore. An alert follows every missed copy and every change to retention, encryption or access, and a rehearsal proves the copies are there.",
+      "at": "backup-server",
+      "steps": [
+        "alert",
+        "prove"
+      ],
       "mitigatedBy": [
         "SI-04",
         "AU-06",
@@ -1157,6 +1178,11 @@
       "id": "T-BRV-005",
       "name": "Encryption keys are lost with production",
       "description": "The copies survive, and the key that opens them sat in a key store the attacker destroyed. The vault has a key store of its own and an offline copy of its keys, and the rehearsal uses them.",
+      "at": "vault-keys",
+      "steps": [
+        "lock",
+        "prove"
+      ],
       "mitigatedBy": [
         "SC-12",
         "CP-06",
@@ -1181,6 +1207,11 @@
       "id": "T-BRV-006",
       "name": "The restored copy is infected or altered",
       "description": "The attacker was inside before the copy was made, so the copy carries their tools or their changes to the data. The team picks a copy from before the break-in, restores into the clean room, scans it and compares it with a known good state.",
+      "at": "rebuilt-services",
+      "steps": [
+        "restore",
+        "test"
+      ],
       "mitigatedBy": [
         "CP-09",
         "SI-03",
@@ -1205,6 +1236,12 @@
       "id": "T-BRV-007",
       "name": "The attacker returns after the restore",
       "description": "Services return with the same flaw, the same passwords or a forgotten administrator account, and the attacker uses them again. The team rebuilds from trusted images, changes every credential and closes the way in. A service returns once the commander releases it and its owner agrees.",
+      "at": "services",
+      "steps": [
+        "rebuild",
+        "restore",
+        "test"
+      ],
       "mitigatedBy": [
         "IA-05",
         "SI-02",
@@ -1234,6 +1271,11 @@
       "id": "T-BRV-008",
       "name": "Nobody can sign in, so nothing can be restored",
       "description": "The attack takes the company directory with it. Administrators, services and the backup tool all needed it. The vault's keepers sign in without the directory, emergency credentials are stored offline, and the directory is the first service the clean room rebuilds.",
+      "at": "directory",
+      "steps": [
+        "open",
+        "rebuild"
+      ],
       "mitigatedBy": [
         "IA-02",
         "IA-05",
@@ -1271,6 +1313,11 @@
       "id": "T-BRV-009",
       "name": "A flaw in the backup software gives control",
       "description": "Backup servers hold credentials for the systems they copy, and criminals have used flaws in several backup products in ransomware attacks. Patch the backup service and the vault first, scan both, and close the management interfaces you don't use.",
+      "at": "backup-server",
+      "steps": [
+        "pull",
+        "test"
+      ],
       "mitigatedBy": [
         "SI-02",
         "RA-05",
@@ -1295,6 +1342,12 @@
       "id": "T-BRV-010",
       "name": "Someone steals a copy from the vault or on its way there",
       "description": "A vault gathers the company's most valuable data in one place. The attacker copies it from the storage, or poses as the backup service to read it on the way. Both ends of the transfer prove who they are, the link and the copies are encrypted, and the storage lets only the restore service read them.",
+      "at": "locked-store",
+      "steps": [
+        "pull",
+        "lock",
+        "alert"
+      ],
       "mitigatedBy": [
         "SC-28",
         "SC-08",
@@ -1335,6 +1388,12 @@
       "id": "T-BRV-011",
       "name": "Recovery takes longer than the business can last",
       "description": "The copies are good, and the team restores them in the wrong order, waits for people who aren't there, builds old servers by hand, or finds that the network can't move the data in time. A ranked list of services, builds from code and a timed rehearsal show the gap while there's time to close it.",
+      "at": "release",
+      "steps": [
+        "prove",
+        "release",
+        "practise"
+      ],
       "mitigatedBy": [
         "CP-02",
         "CP-03",
@@ -1351,6 +1410,11 @@
       "id": "T-BRV-012",
       "name": "The company that holds the copies fails or shuts the account",
       "description": "The vault runs at a supplier, and the supplier has an outage, goes out of business or closes the account after a billing dispute or a forged request. The contract sets out how to get the copies back, account closure needs a check outside the service, and one full copy lives somewhere else.",
+      "at": "vault",
+      "steps": [
+        "prove",
+        "practise"
+      ],
       "mitigatedBy": [
         "SA-09",
         "CP-06",
@@ -1370,6 +1434,11 @@
       "id": "T-BRV-013",
       "name": "A copy that was never tested fails to restore",
       "description": "The backup reports success for years. On the day, a database comes back incomplete, a file format has no reader, or a setting was never copied. A sample restored every week and a critical service every month find the fault while production still runs.",
+      "at": "locked-store",
+      "steps": [
+        "copy",
+        "prove"
+      ],
       "mitigatedBy": [
         "CP-04",
         "CP-09",
@@ -1383,6 +1452,11 @@
       "id": "T-BRV-014",
       "name": "Only one person knows how to rebuild a service",
       "description": "An experienced engineer built the server years ago and has kept it going since. On the day of the attack they're ill, on holiday or gone. Code in the vault, a written procedure and a deputy who has done the rebuild take their place.",
+      "at": "platform-engineer",
+      "steps": [
+        "build",
+        "practise"
+      ],
       "mitigatedBy": [
         "CM-02",
         "CP-02",

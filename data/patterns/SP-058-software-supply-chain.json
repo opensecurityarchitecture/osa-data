@@ -8,13 +8,13 @@
   "description": "Controls the software you didn't write, from the moment it comes in to the moment you run it or ship it. Packages, images, build tools and suppliers' updates come through one registry with rules. Each build runs on a clean machine and signs what it made, with a record of its source and a list of its parts. Production runs only what it can verify, and one search shows where any component went. Maps 36 NIST 800-53 controls across supply chain, configuration, integrity and incident response. Use it when your teams install open source packages, publish software of their own, or take updates from suppliers.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-058",
   "metadata": {
-    "version": "1.2",
+    "version": "1.3",
     "release": "27.01",
     "classification": "Supply Chain & Third-Party Risk",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-23",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "authors": [
       "Vitruvius"
     ],
@@ -1112,6 +1112,12 @@
       "id": "T-SSC-001",
       "name": "A package you use is compromised",
       "description": "An attacker steals a maintainer's account and publishes a new version that copies passwords and keys from every machine that installs it. Here a new version waits a week in the registry, where scanners and researchers have time to find the change. Install scripts are blocked, and build machines can reach only the places they need.",
+      "at": "fetch",
+      "steps": [
+        "rules",
+        "fetch",
+        "install"
+      ],
       "mitigatedBy": [
         "SR-03",
         "SI-03",
@@ -1137,6 +1143,11 @@
       "id": "T-SSC-002",
       "name": "A look-alike package gets installed",
       "description": "The name has one letter wrong, or matches one of your internal packages, or was invented by a coding assistant and then registered by an attacker. The registry refuses a component that fails its checks, internal names are reserved, and developers know to confirm a name with its publisher.",
+      "at": "approved",
+      "steps": [
+        "rules",
+        "fetch"
+      ],
       "mitigatedBy": [
         "SR-11",
         "SR-03",
@@ -1165,6 +1176,11 @@
       "id": "T-SSC-003",
       "name": "An outsider's change alters a release build",
       "description": "Someone opens a pull request that nobody accepts, yet the build runs it and it leaves altered files in a shared cache. The next release picks them up and publishes them under your name. Outside changes run on separate machines, with no shared cache and no identity that can publish, and few people can change how the build works.",
+      "at": "build-service",
+      "steps": [
+        "change",
+        "clean"
+      ],
       "mitigatedBy": [
         "SC-39",
         "SA-15",
@@ -1196,6 +1212,12 @@
       "id": "T-SSC-004",
       "name": "A build tool or action is altered",
       "description": "Attackers move a version tag on a popular build action or scanner to code that prints or copies your secrets. The build names each tool by its hash, so the altered code never matches. A job that runs outside tools has few secrets to lose, and nowhere unexpected to send them.",
+      "at": "build-service",
+      "steps": [
+        "rules",
+        "install",
+        "clean"
+      ],
       "mitigatedBy": [
         "SI-07",
         "SR-03",
@@ -1230,6 +1252,11 @@
       "id": "T-SSC-005",
       "name": "A supplier ships an altered update",
       "description": "The attacker reaches the supplier's own build, so the update arrives with a genuine signature. You try it on a few systems first, the software can reach only what it needs, and an alert follows any new connection. The contract says how quickly the supplier has to tell you.",
+      "at": "update",
+      "steps": [
+        "update",
+        "report"
+      ],
       "mitigatedBy": [
         "SR-06",
         "SA-04",
@@ -1255,6 +1282,11 @@
       "id": "T-SSC-006",
       "name": "An unauthorised change enters your source",
       "description": "An attacker with a developer's password, or a developer with a grudge, adds a few lines that open a way in. Developers sign in with phishing-resistant authentication, every change needs a second person, and the history shows who wrote and who approved it.",
+      "at": "source",
+      "steps": [
+        "change",
+        "approve"
+      ],
       "mitigatedBy": [
         "CM-03",
         "AC-05",
@@ -1279,6 +1311,11 @@
       "id": "T-SSC-007",
       "name": "A release is swapped after it was built",
       "description": "The attacker gains access to the registry, or to the link that carries a release, and replaces a good image with their own. Production checks the signature, the builder and the source before it runs anything, so the replacement is refused.",
+      "at": "releases",
+      "steps": [
+        "sign",
+        "admit"
+      ],
       "mitigatedBy": [
         "CM-14",
         "SI-07",
@@ -1309,6 +1346,12 @@
       "id": "T-SSC-008",
       "name": "A publishing credential is stolen",
       "description": "An attacker finds a publishing token or a signing key and uses it to release software as you. Release jobs use a short-lived identity, the signing key stays in a key service, and nothing goes out until a person approves it.",
+      "at": "releases",
+      "steps": [
+        "clean",
+        "sign",
+        "approve"
+      ],
       "mitigatedBy": [
         "SC-12",
         "IA-05",
@@ -1345,6 +1388,11 @@
       "id": "T-SSC-009",
       "name": "A new flaw can't be located",
       "description": "A serious flaw in a common library makes the news, and attackers start looking for it within hours. Teams spend days searching by hand. Here one search of the parts lists gives the answer, tests show whether the new version works, and the team knows whom it has to tell.",
+      "at": "running",
+      "steps": [
+        "sign",
+        "match"
+      ],
       "mitigatedBy": [
         "CM-08",
         "RA-05",
@@ -1372,6 +1420,11 @@
       "id": "T-SSC-010",
       "name": "A component is abandoned or disappears",
       "description": "The only maintainer stops, so flaws stay open, or the package is deleted and every build fails. The registry keeps a copy of everything in use. Components without support are on a list to replace, starting with the ones your main services need.",
+      "at": "approved",
+      "steps": [
+        "rules",
+        "rebuild"
+      ],
       "mitigatedBy": [
         "SA-22",
         "CP-09",
@@ -1386,6 +1439,11 @@
       "id": "T-SSC-011",
       "name": "A developer's own machine is infected",
       "description": "A package or an editor extension runs on a laptop that holds keys to the source, the cloud and the public registry. Extensions and packages come from the approved list, the keys on the machine are few and soon expire, and the machine reports what it does.",
+      "at": "developers",
+      "steps": [
+        "rules",
+        "change"
+      ],
       "mitigatedBy": [
         "CM-11",
         "AT-03",
@@ -1415,6 +1473,11 @@
       "id": "T-SSC-012",
       "name": "The clean-up misses a copy",
       "description": "The team removes the bad version from the code, while a cache, an old image or a laptop still has it, and the keys it copied still work. The records show each job and machine that installed it. Each of those is rebuilt from a clean copy, and every secret it could read is changed.",
+      "at": "running",
+      "steps": [
+        "block",
+        "rebuild"
+      ],
       "mitigatedBy": [
         "IR-04",
         "AU-02",

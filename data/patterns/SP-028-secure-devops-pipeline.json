@@ -8,13 +8,13 @@
   "description": "Security architecture for CI/CD pipelines, DevSecOps practices, and software delivery automation. Covers who may change the pipeline, separate runners for unreviewed and reviewed code, and short-lived credentials in place of stored keys. Covers scanning, signing with provenance, the deployment gate, infrastructure as code and the response to a compromised pipeline. Maps 41 NIST 800-53 controls to the steps where they act. Use it if you build and deploy your own software or infrastructure, on a hosted CI platform or on your own.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-028",
   "metadata": {
-    "version": "2.2",
+    "version": "2.3",
     "release": "27.01",
     "classification": "Application & API Security",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-02-06",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "authors": [
       "Aurelius",
       "Vitruvius"
@@ -1352,6 +1352,12 @@
       "id": "T-DSO-001",
       "name": "A third-party action turns hostile",
       "description": "An attacker takes over an action, plugin or scanner that your jobs call, and moves its version tags to code that steals credentials. It happened to tj-actions in March 2025 and to Trivy's scanner action a year later. Your jobs run each action at a fixed commit from an allow-list, so a moved tag changes nothing. The test and build jobs hold no secrets and reach only listed hosts.",
+      "at": "pipeline-definition",
+      "steps": [
+        "pin",
+        "roles",
+        "clean-build"
+      ],
       "mitigatedBy": [
         "SR-03",
         "CM-07",
@@ -1380,6 +1386,12 @@
       "id": "T-DSO-006",
       "name": "A pull request runs hostile code with secrets",
       "description": "Some triggers run an outsider's change with the repository's own secrets and rights. Here every unreviewed change runs on a separate runner with a read-only token and no secrets. Risky triggers are blocked for the whole organisation, and a scan of the workflow files finds unsafe ones.",
+      "at": "test-runner",
+      "steps": [
+        "rules",
+        "roles",
+        "test"
+      ],
       "mitigatedBy": [
         "SC-39",
         "AC-06",
@@ -1402,6 +1414,12 @@
       "id": "T-DSO-003",
       "name": "An attacker changes the pipeline definition",
       "description": "With a stolen developer or bot account, an attacker adds a workflow that collects every secret it can reach. In December 2026 HashiCorp reported hostile activity in its CI systems that exposed automation credentials, and it removed all bots from its GitHub organisation. Its bulletin doesn't say how the attacker got in. Here workflow files need the approval of a second engineer, bots follow the same rules as people, and secrets are bound to a protected environment that a new branch can't use.",
+      "at": "pipeline-definition",
+      "steps": [
+        "rules",
+        "submit",
+        "investigate"
+      ],
       "mitigatedBy": [
         "CM-05",
         "CM-03",
@@ -1430,6 +1448,13 @@
       "id": "T-DSO-002",
       "name": "Logs, images or state files reveal a secret",
       "description": "A job prints a secret in its log, leaves it in an image, or writes it to an infrastructure tool's state or plan file in clear text. Masking in logs fails once the value has been transformed. Short-lived credentials leave few secrets to take, and each remaining one is bound to a single environment. Scans look for copies, and state files are encrypted in a store that only the deployment service can read.",
+      "at": "secrets-store",
+      "steps": [
+        "test",
+        "credential",
+        "investigate",
+        "revoke"
+      ],
       "mitigatedBy": [
         "IA-05",
         "IA-09",
@@ -1453,6 +1478,13 @@
       "id": "T-DSO-005",
       "name": "A stolen pipeline credential is used elsewhere",
       "description": "An attacker copies a deployment credential and uses it from their own machine, or registers a repository name that you gave up and requests one. A credential lasts an hour at most. Each role trusts one repository ID, branch, environment and workflow, can't create users or keys, and raises an alert when it's used from an unknown network.",
+      "at": "credentials",
+      "steps": [
+        "roles",
+        "credential",
+        "investigate",
+        "revoke"
+      ],
       "mitigatedBy": [
         "IA-09",
         "IA-05",
@@ -1483,6 +1515,11 @@
       "id": "T-DSO-016",
       "name": "A hostile job takes over a shared runner",
       "description": "A self-hosted runner that serves many jobs lets one of them leave code for the next, read its credentials or explore your network. A mounted Docker socket or a privileged container gives it the whole host. Each job has a machine of its own that is destroyed afterwards, and runners have no route to production.",
+      "at": "build-runner",
+      "steps": [
+        "test",
+        "clean-build"
+      ],
       "mitigatedBy": [
         "SI-14",
         "SC-39",
@@ -1512,6 +1549,11 @@
       "id": "T-DSO-008",
       "name": "The runner image is poisoned",
       "description": "Every build starts from the same image, so one hostile tool inside it reaches every release. The image is built and signed in the pipeline, fixed by its digest, scanned and rebuilt with current patches. The list of runners shows which image each one uses.",
+      "at": "build-runner",
+      "steps": [
+        "pin",
+        "clean-build"
+      ],
       "mitigatedBy": [
         "CM-02",
         "CM-14",
@@ -1535,6 +1577,11 @@
       "id": "T-DSO-017",
       "name": "A poisoned cache reaches the release build",
       "description": "In May 2026 a pull request to TanStack filled the shared build cache, and the release job restored it. The attacker published 84 package versions with the project's own identity. Here release builds never restore a cache that an unreviewed job could write, and the job that runs the project's code has no right to publish.",
+      "at": "clean-build",
+      "steps": [
+        "test",
+        "clean-build"
+      ],
       "mitigatedBy": [
         "SC-39",
         "SI-14",
@@ -1566,6 +1613,12 @@
       "id": "T-DSO-004",
       "name": "A release is replaced after the build",
       "description": "Someone with access to the registry, or to the traffic, swaps a finished release for another. The registry refuses to overwrite a version, only the signing service can write to it, and production accepts a digest only with a matching signature.",
+      "at": "registry",
+      "steps": [
+        "sign",
+        "store",
+        "deploy"
+      ],
       "mitigatedBy": [
         "SI-07",
         "CM-14",
@@ -1595,6 +1648,13 @@
       "id": "T-DSO-018",
       "name": "A hostile release carries a valid signature",
       "description": "An attacker whose code runs inside your build gets the result signed by your platform. The provenance is true, the policy accepts it and the release is hostile. Isolated builds keep unreviewed code away from the release. The signing key stays out of reach, so the attacker can't sign anything outside the pipeline, and an alert follows when a failed run publishes.",
+      "at": "signing",
+      "steps": [
+        "clean-build",
+        "sign",
+        "deploy",
+        "investigate"
+      ],
       "mitigatedBy": [
         "SC-39",
         "SI-14",
@@ -1621,6 +1681,13 @@
       "id": "T-DSO-010",
       "name": "A release skips the checks",
       "description": "Someone switches off a failing scan, uses an administrator's bypass or deploys from a laptop. The rules apply to administrators too, and the author can't decide that a release needs no approval. Only the deployment service can reach production, and the admission policy refuses a release that the pipeline didn't sign. The deployment role can't change that policy. Each change to a rule raises an alert.",
+      "at": "deployment",
+      "steps": [
+        "rules",
+        "approve",
+        "deploy",
+        "drift"
+      ],
       "mitigatedBy": [
         "CM-14",
         "CM-05",
@@ -1644,6 +1711,12 @@
       "id": "T-DSO-009",
       "name": "An insider releases a hidden change",
       "description": "A developer or an administrator adds hostile code and moves it to production alone. Every change needs an independent approval, a major release needs the Service Owner's as well, and neither developers nor administrators can change the records.",
+      "at": "application-code",
+      "steps": [
+        "submit",
+        "approve",
+        "investigate"
+      ],
       "mitigatedBy": [
         "AC-05",
         "CM-03",
@@ -1666,6 +1739,11 @@
       "id": "T-DSO-007",
       "name": "Production is changed outside the pipeline",
       "description": "Someone edits a setting in the cloud console, by mistake, to save time or to open a way in. People have no standing right to change production. A daily comparison with the code finds each difference, and it is reversed or put through review.",
+      "at": "production-platform",
+      "steps": [
+        "drift",
+        "log"
+      ],
       "mitigatedBy": [
         "CM-06",
         "CM-02",
@@ -1688,6 +1766,11 @@
       "id": "T-DSO-012",
       "name": "Pipeline logs are altered or deleted",
       "description": "An attacker who controls the CI platform deletes the runs that would show what happened. Each event goes at once to a write-once store in a separate account, and an attempt to delete one raises an alert.",
+      "at": "log-store",
+      "steps": [
+        "log",
+        "investigate"
+      ],
       "mitigatedBy": [
         "AU-09",
         "AU-11",
@@ -1720,6 +1803,11 @@
       "id": "T-DSO-019",
       "name": "An attacker returns after the clean-up",
       "description": "Trivy's maintainers disclosed a first attack on 1 March 2026 and replaced their credentials over several days. They think the attacker may have read the new ones in that time. Hostile versions followed on 19 March. A poisoned cache, runner image or release can survive a clean-up in the same way. Here every credential is revoked before a new one is issued, runners and caches are deleted, and each release since the intrusion is blocked and rebuilt.",
+      "at": "credentials",
+      "steps": [
+        "revoke",
+        "replace"
+      ],
       "mitigatedBy": [
         "IR-04",
         "IA-05",
@@ -1743,6 +1831,10 @@
       "id": "T-DSO-020",
       "name": "The pipeline is down when a fix is urgent",
       "description": "A compromise or a provider's outage stops every release, including the one that closes a flaw. You keep a second way to build and release, with the same signing and approval, and you practise with it. The response plan says who may use it.",
+      "at": "release",
+      "steps": [
+        "replace"
+      ],
       "mitigatedBy": [
         "CP-02",
         "CP-10",

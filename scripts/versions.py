@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Give every pattern and framework mapping a version, and record what each version changed.
+"""Give every pattern, every framework mapping and the threat catalogue a version, and record what each version changed.
 
-Run it before you commit a change to a pattern or a mapping:
+Run it before you commit a change to one of them:
 
     python3 scripts/versions.py                          compares with origin/main and writes the versions
     python3 scripts/versions.py --why SP-069 "Why it changed, in a sentence."
     python3 scripts/versions.py --check <commit>         what CI runs: fails when a version is missing or wrong
 
 A version has two numbers. The first goes up when the facts change: a pattern's controls,
-steps or threats, or a mapping's clauses, matches or coverage figures. The second goes up
-when anything else a reader sees has changed. A draft stays at 0.x, and becomes 1.0 when it
+steps or threats, a mapping's clauses, matches or coverage figures, or the catalogue's
+threats, names or links. The second goes up when anything else a reader sees has changed. A draft stays at 0.x, and becomes 1.0 when it
 leaves draft. A change is measured from the commit you compare with, so running the script
 twice gives the same answer.
 
@@ -32,10 +32,11 @@ ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "data" / "versions.json"
 NUMBERS = ROOT / "data" / "framework-numbers.json"
 FOLDERS = ("data/patterns", "data/framework-coverage")
+CATALOGUE = "data/threat-catalogue.json"
 ABOUT = (
-    "Every version of every pattern (SP) and framework mapping (FM), the newest first. The first number goes up when the "
-    "facts change: a pattern's controls, steps or threats, or a mapping's clauses, matches or coverage figures. The second "
-    "goes up when anything else a reader sees changes. A draft is 0.x. `says` is what changed, `changes` is the same for a "
+    "Every version of every pattern (SP), framework mapping (FM) and the threat catalogue, the newest first. The first number "
+    "goes up when the facts change: a pattern's controls, steps or threats, a mapping's clauses, matches or coverage figures, "
+    "or the catalogue's threats, names or links. The second goes up when anything else a reader sees changes. A draft is 0.x. `says` is what changed, `changes` is the same for a "
     "program, and `why` is the reason where somebody gave one. An earlier version has the `commit` and the `file` that hold it. "
     "The record of changes before 27 December 2026 was worked out from this repository's history. There a pattern has one version "
     "for each edition, and a mapping has one for each time it changed. scripts/versions.py writes this file."
@@ -51,12 +52,14 @@ PARTS = {
     "contraIndications": "when not to use it", "threatResistance": "resistance against threats",
     "preconditions": "preconditions", "reviewers": "reviewers", "contributors": "contributors", "authors": "authors",
 }
+# The parts of a threat in the catalogue that only reword it
+ENTRY_PARTS = {"definition": "descriptions", "rationale": "reasons", "group": "groups", "kind": "kinds"}
 CLAUSE_PARTS = {"title": "titles", "rationale": "reasons", "gaps": "gaps", "section": "headings"}
 RUN = "Run python3 scripts/versions.py"
 
 
 def number_of(item: dict) -> str:
-    """SP-026 for a pattern, FM-028 for a mapping."""
+    """SP-026 for a pattern, FM-028 for a mapping, threat-catalogue for the catalogue."""
     return item.get("framework_number") or item.get("id") or ""
 
 
@@ -132,7 +135,7 @@ def mapping_changes(before: dict, after: dict) -> tuple:
         words.append("other details")
     if rest(before) != rest(after) or notes(before) != notes(after):
         words.append("notes on the mapping")
-    return facts, words, [s for s in says if s]
+    return facts, words, says
 
 
 def given(**facts) -> dict:
@@ -170,6 +173,28 @@ def threat_changes(before: dict, after: dict) -> tuple:
     return given(threats_added=added, threats_removed=removed), [says]
 
 
+def catalogue_changes(before: dict, after: dict) -> tuple:
+    """(the facts that changed, the words that changed, the sentences that say so), for the threat catalogue"""
+    old, new = ({t["id"]: t for t in c["threats"]} for c in (before, after))
+    # Version 0.1 numbered the threats without their family. The same threat keeps its place in the comparison
+    now = {t["was"]: i for i, t in new.items() if "was" in t and t["was"] in old}
+    old = {now.get(i, i): t for i, t in old.items()}
+    added, removed = [i for i in new if i not in old], [i for i in old if i not in new]
+    both = [i for i in new if i in old]
+    renamed = [i for i in both if new[i]["name"] != old[i]["name"]]
+    links = [i for i in both if new[i]["sources"] != old[i]["sources"] or new[i].get("osa") != old[i].get("osa")]
+    says = [f"{count(len(now), 'threat has', 'threats have')} a new number, with the family in it."] if now else []
+    says.append(came_and_went(added, removed, "threat"))
+    for items, one, many in ((renamed, "threat renamed", "threats renamed"), (links, "threat with other links", "threats with other links")):
+        if items:
+            says.append(count(len(items), one, many) + (f" ({listed(items)})." if len(items) <= 6 else "."))
+    words = [name for field, name in ENTRY_PARTS.items() if any(new[i][field] != old[i][field] for i in both)]
+    about = lambda c: {k: v for k, v in c.items() if k not in ("threats", "figures", "metadata", "retired")}  # noqa: E731
+    if about(before) != about(after):
+        words.append("notes on the sources")
+    return given(threats_added=added, threats_removed=removed, threats_renamed=renamed, threats_renumbered=now, links_changed=links), words, says
+
+
 def status_changes(before: dict, after: dict) -> tuple:
     was, now = (p.get("metadata", {}).get("status") for p in (before, after))
     if was == now or "deprecated" not in (was, now):
@@ -192,7 +217,7 @@ def pattern_changes(before: dict, after: dict) -> tuple:
         says += sentences
         if found:
             words = [w for w in words if w != part]
-    return facts, list(dict.fromkeys(words)), [s for s in says if s]
+    return facts, list(dict.fromkeys(words)), says
 
 
 def flat(pattern: dict) -> dict:
@@ -211,7 +236,9 @@ def throughout(before: dict, after: dict, parts: int) -> str:
 
 def what_changed(before: dict, after: dict) -> tuple:
     """(facts, says): both empty when a reader would see no change."""
-    facts, words, says = (mapping_changes if is_mapping(after) else pattern_changes)(before, after)
+    compare = mapping_changes if is_mapping(after) else catalogue_changes if after["id"] == "threat-catalogue" else pattern_changes
+    facts, words, says = compare(before, after)
+    says = [s for s in says if s]
     draft = [m.get("metadata", {}).get("status") == "draft" for m in (before, after)]
     if draft == [True, False]:
         who = after["metadata"].get("reviewers") or []
@@ -252,17 +279,16 @@ def commit_named(name: str) -> str:
 def items_here() -> dict:
     """{number: (path, item)} for the files as they are now."""
     found = {}
-    for folder in FOLDERS:
-        for path in sorted((ROOT / folder).glob("*.json")):
-            if not path.name.startswith("_"):
-                item = json.loads(path.read_text(encoding="utf-8"))
-                found[number_of(item)] = (path.relative_to(ROOT).as_posix(), item)
+    for path in [p for folder in FOLDERS for p in sorted((ROOT / folder).glob("*.json"))] + [ROOT / CATALOGUE]:
+        if not path.name.startswith("_"):
+            item = json.loads(path.read_text(encoding="utf-8"))
+            found[number_of(item)] = (path.relative_to(ROOT).as_posix(), item)
     return found
 
 
 def items_at(commit: str) -> dict:
     """The same, as a commit has them."""
-    names = [n for folder in FOLDERS for n in git("ls-tree", "--name-only", commit, folder + "/").splitlines()
+    names = [n for place in [folder + "/" for folder in FOLDERS] + [CATALOGUE] for n in git("ls-tree", "--name-only", commit, place).splitlines()
              if n.endswith(".json") and not Path(n).name.startswith("_")]
     out = subprocess.run(["git", "-C", str(ROOT), "cat-file", "--batch"], input="\n".join(f"{commit}:{n}" for n in names).encode(),
                          capture_output=True, check=True).stdout
@@ -310,7 +336,7 @@ def stamp(path: str, version: str, date: str) -> None:
     text = file.read_text(encoding="utf-8")
     item = json.loads(text)
     wanted = {"version": version, "dateModified": date}
-    if not is_mapping(item) and item["metadata"].get("dateModified") != date:
+    if number_of(item).startswith("SP") and item["metadata"].get("dateModified") != date:
         wanted["release"] = f"{date[2:4]}.{date[5:7]}"
     start = re.search(r'^( *)"metadata": \{\n( *)', text, re.M)
     end = text.index(f"\n{start.group(1)}}}", start.end())
@@ -416,7 +442,7 @@ def main() -> int:
     words = sys.argv[1:]
     if words[:1] == ["--check"] and len(words) == 2:
         problems = check(commit_named(words[1]))
-        print("\n".join(problems) or f"{len(items_here())} patterns and mappings, each with its version")
+        print("\n".join(problems) or f"{len(items_here())} patterns, mappings and the threat catalogue, each with its version")
         return bool(problems)
     base, reasons = "origin/main", {}
     while words:

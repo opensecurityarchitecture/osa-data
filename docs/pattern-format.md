@@ -30,6 +30,23 @@ So `[{"controls": ["AC-02", "IA-02"]}, {"controls": ["SC-07"]}]` reads: AC-02 an
 
 A relation between patterns took no new field. `content.preconditions` already names each pattern this one relies on.
 
+Since January 2027 a threat may also name its entry in OSA's Threat Catalogue, with `catalogueId`. It's optional while the patterns are brought over, a few at a time. Where one threat of a pattern has it, they all do.
+
+### How to choose a `catalogueId`
+
+- Read the entry's name and definition, and ask what happens to the victim. Take the entry that says it most closely.
+- One threat has one entry. A threat that fits two joins two events: split it, and give the new one the next number of the pattern.
+- The steps that an attack goes through don't each need an entry. Take the one at the place where the threat strikes (`at`).
+- The number names the family, as a control's does: `TH-PH-05` is in Physical attack.
+- `catalogueRefs` keeps the ATT&CK ids of this very case. The entry's own links are wider.
+- When no entry fits, write to the team or open an issue. Don't bend the nearest one.
+
+### How to write a threat
+
+A good story says five things in two to four short sentences: who or what starts it, the weakness it needs, what happens (with the attack's common name, where it has one), what is lost, and what the pattern does about it. The order comes from AWS's grammar for threat statements ([Threat Composer](https://github.com/awslabs/threat-composer)).
+
+"A visitor leaves a device shaped like a memory stick, and a colleague plugs it in. It tells the computer that it's a keyboard, and types commands within seconds (BadUSB). Here the computer refuses any device whose model isn't on your list."
+
 ## 1.0 (December 2026)
 
 The pattern with its model: zones, components, steps, routes and the map in `architecture`, the controls with their emphasis, the threats with the controls that act against them, and a sentence for each related pattern.

@@ -45,6 +45,7 @@ RESERVED = PATTERNS / "_reserved.json"
 ABBREVIATIONS = ROOT / "data" / "abbreviations.json"
 ICONS = ROOT / "data" / "icons.json"
 PART_TYPES = ROOT / "data" / "part-types.json"
+CATALOGUE = ROOT / "data" / "threat-catalogue.json"
 OWN = "own"
 
 # SP-000 is the style guide and SP-999 tests the page's rendering. Nobody applies a deprecated pattern
@@ -73,8 +74,9 @@ AREAS = (
 )
 FOUNDERS = {"Aurelius", "Vinylwasp", "Spinoza", "Vitruvius"}
 
-# How much a pattern holds, from the 56 there were in December 2026: fewest and most
-SIZES = {"controls": (25, 50), "threats": (10, 18), "references": (8, 20), "zones": (3, 5), "steps": (8, 16), "actors": (4, 10)}
+# How much a pattern holds, from the 56 there were in December 2026: fewest and most. Threats went up to 18 until January 2027,
+# when those that joined two events were split
+SIZES = {"controls": (25, 50), "threats": (10, 22), "references": (8, 20), "zones": (3, 5), "steps": (8, 16), "actors": (4, 10)}
 WORDS = {"description": (230, 450), "keyControlAreas": (700, 1450), "assumptions": (30, 110), "typicalChallenges": (50, 140),
          "indications": (30, 100), "contraIndications": (30, 120), "threatResistance": (50, 130)}
 LONGEST_SENTENCE = 45
@@ -109,6 +111,7 @@ RULES = {
     "length": "each section has the length its readers are used to (WORDS in check_patterns.py)",
     "control-fields": "every control says what it does (functions), who starts with it (tier) and what it takes (effort)",
     "text-names-controls": "every control is named in a key control area",
+    "threat-catalogued": "where one threat names its entry in OSA's Threat Catalogue (catalogueId), they all do, and the catalogue has each of them",
     "threat-status": "every threat says whether the pattern stops it (status)",
     "related-boundaries": "relatedPatternBoundaries says for each related pattern, and for no other, where the hand-over is",
     "format": "a pattern that uses a field of a later format says so in formatVersion (docs/pattern-format.md)",
@@ -186,6 +189,12 @@ def icons() -> frozenset:
 def part_types() -> frozenset:
     """The types in data/part-types.json, and `own` for a part that no other pattern has."""
     return frozenset(json.loads(PART_TYPES.read_text(encoding="utf-8"))["types"]) | {OWN}
+
+
+@functools.cache
+def catalogued() -> frozenset:
+    """The numbers in OSA's Threat Catalogue. A retired one isn't among them."""
+    return frozenset(t["id"] for t in json.loads(CATALOGUE.read_text(encoding="utf-8"))["threats"])
 
 
 @functools.cache
@@ -302,6 +311,8 @@ def form_findings(pattern: dict) -> dict:
 
     found["control-fields"] |= {f"{c['id']} {field}" for c in controls for field in ("functions", "tier", "effort") if not c.get(field)}
     found["text-names-controls"] |= {c["id"] for c in controls} - controls_in(content.get("keyControlAreas", []))
+    if any("catalogueId" in t for t in threats):
+        found["threat-catalogued"] |= {f"{t.get('id', 'no id')} {t.get('catalogueId', 'names none')}" for t in threats if t.get("catalogueId") not in catalogued()}
     found["threat-status"] |= {t.get("id", "no id") for t in threats if not t.get("status")}
     found["related-boundaries"] |= {i for i in related ^ set(boundaries)} | {i for i in related if not boundaries.get(i)}
 

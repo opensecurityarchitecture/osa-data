@@ -9,13 +9,13 @@
   "description": "Security architecture for protecting email while it travels between organisations. Covers encryption that an attacker can't remove, a check on the receiving server, published policies (MTA-STS, DANE and TLS reporting), enforced TLS with named partners and sender authentication (SPF, DKIM and DMARC). It includes outsourced filtering and the response when delivery fails. Maps 40 NIST 800-53 controls to the mail gateway, the DNS records and the people who run them. Use it if your organisation exchanges business mail over the internet, with its own gateway or a supplier's.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-020",
   "metadata": {
-    "version": "3.1",
-    "release": "26.12",
+    "version": "3.2",
+    "release": "27.01",
     "classification": "Data & Information Protection",
     "status": "published",
     "type": "pattern",
     "datePublished": "2010-04-27",
-    "dateModified": "2026-12-28",
+    "dateModified": "2027-01-02",
     "authors": [
       "Aurelius",
       "Vitruvius"
@@ -1293,6 +1293,12 @@
       "id": "T-ET-001",
       "name": "Mail is read on the network between two servers",
       "description": "Someone with access to a network on the route copies the traffic. TLS makes a copy useless wherever both servers offer it, and named partners and domains with a policy get no mail without it. The log shows which destinations still receive clear text.",
+      "at": "others",
+      "steps": [
+        "named",
+        "others",
+        "record"
+      ],
       "mitigatedBy": [
         "SC-08",
         "SC-13",
@@ -1315,6 +1321,12 @@
       "id": "T-ET-003",
       "name": "An attacker removes the encryption",
       "description": "SMTP offers TLS in clear text, so an attacker on the route can delete the offer, and the sending server carries on without it. A partner setting, a DANE record or an MTA-STS policy in enforce mode tells the gateway to hold the mail. Your own policy protects the mail that others send to you.",
+      "at": "named",
+      "steps": [
+        "lookup",
+        "named",
+        "others"
+      ],
       "mitigatedBy": [
         "AC-04",
         "SC-08",
@@ -1342,6 +1354,12 @@
       "id": "T-ET-002",
       "name": "Someone poses as the receiving server",
       "description": "The attacker answers in place of the real mail server, with a certificate of any kind, and encryption hides nothing from them. The gateway checks the certificate against the agreed name, the MTA-STS policy or the signed DANE record before it sends the message.",
+      "at": "partner-server",
+      "steps": [
+        "agree",
+        "lookup",
+        "named"
+      ],
       "mitigatedBy": [
         "IA-09",
         "SC-08",
@@ -1364,6 +1382,11 @@
       "id": "T-ET-009",
       "name": "A forged DNS answer redirects mail",
       "description": "A false MX answer sends mail to the attacker's server, which holds a valid certificate for its own name. Signed records let the gateway refuse the false answer. An MTA-STS policy lists the real servers, so another name fails.",
+      "at": "recipient-records",
+      "steps": [
+        "records",
+        "lookup"
+      ],
       "mitigatedBy": [
         "SC-20",
         "SC-21",
@@ -1385,6 +1408,12 @@
       "id": "T-ET-004",
       "name": "An attacker gets a certificate for your mail server",
       "description": "A certificate authority is deceived into issuing one, and the attacker's server passes the MTA-STS check. Authorities now validate DNSSEC and read your CAA record before they issue. DANE names your own key, so another valid certificate fails there.",
+      "at": "authority",
+      "steps": [
+        "records",
+        "renew",
+        "reports"
+      ],
       "mitigatedBy": [
         "SC-17",
         "SC-20",
@@ -1406,6 +1435,12 @@
       "id": "T-ET-010",
       "name": "Someone changes your mail records",
       "description": "With a stolen password for the DNS service, an attacker points your MX record at a server of their own and changes the policy to match. A long max_age in the false policy keeps senders away from your real server after you recover, until you publish the right policy with a new id. Administrators use a second factor, a second person approves each change, and a check from outside compares the live records with the repository.",
+      "at": "dns",
+      "steps": [
+        "records",
+        "policy",
+        "investigate"
+      ],
       "mitigatedBy": [
         "IA-02",
         "CM-03",
@@ -1435,6 +1470,11 @@
       "id": "T-ET-011",
       "name": "The policy file is lost or taken over",
       "description": "The web host closes, or its certificate expires, and senders that hold no copy treat your domain as one without a policy. If the name still points to a service you gave up, a stranger can claim it and serve a policy that stops your incoming mail. The host is in the inventory, its certificate renews by machine, and the file is checked from outside.",
+      "at": "policy-host",
+      "steps": [
+        "policy",
+        "renew"
+      ],
       "mitigatedBy": [
         "CM-08",
         "CM-06",
@@ -1456,6 +1496,11 @@
       "id": "T-ET-008",
       "name": "Someone weakens the TLS settings without approval",
       "description": "An administrator, or an intruder with an administrator's account, sets a partner back to optional TLS, and nothing visible changes. Few people hold the right, each change needs another person, and an alert follows any clear-text delivery to a named partner.",
+      "at": "gateway",
+      "steps": [
+        "investigate",
+        "exception"
+      ],
       "mitigatedBy": [
         "CM-03",
         "CM-05",
@@ -1488,6 +1533,11 @@
       "id": "T-ET-012",
       "name": "An attacker causes a fault so that you relax the check",
       "description": "The attacker breaks the TLS handshake with one partner, and the mail waits. Under pressure to deliver, someone switches the check off, and the attacker reads what follows. You call the partner and test from another network first. You enter a partner's new name or key after a call, and the check stays on. An exception keeps the encryption, needs a second person and ends by itself.",
+      "at": "exception",
+      "steps": [
+        "hold",
+        "exception"
+      ],
       "mitigatedBy": [
         "CM-03",
         "CM-05",
@@ -1515,6 +1565,12 @@
       "id": "T-ET-005",
       "name": "A failed check stops wanted mail",
       "description": "A certificate expires, a server name changes, or a new key goes live before its TLSA record. On a partner's server the fault holds your outgoing mail, and you see it in the queue. On your own server it stops mail from every sender who enforces your policy, and only the daily reports or a check from outside show it. Renewal runs by machine, and each partner's contact is in the register.",
+      "at": "hold",
+      "steps": [
+        "renew",
+        "reports",
+        "hold"
+      ],
       "mitigatedBy": [
         "SC-24",
         "CP-02",
@@ -1534,6 +1590,10 @@
       "id": "T-ET-006",
       "name": "The filtering supplier's staff or an intruder there reads your mail",
       "description": "TLS ends at the supplier's gateway, so its staff, or whoever breaks in, can open the messages it handles. The contract limits who may do so, gives you the access log and sets a short retention. Queues and quarantine are encrypted at rest.",
+      "at": "supplier",
+      "steps": [
+        "limit"
+      ],
       "mitigatedBy": [
         "SA-09",
         "AC-02",
@@ -1564,6 +1624,10 @@
       "id": "T-ET-013",
       "name": "A message is delivered past the filter",
       "description": "The attacker ignores your MX record and sends straight to the address of your cloud mail service. The message lands without a scan, sometimes in a colleague's name. The mail system accepts only connections with the gateway's certificate, and refuses the rest.",
+      "at": "mail-system",
+      "steps": [
+        "pass"
+      ],
       "mitigatedBy": [
         "SC-07",
         "IA-09",
@@ -1594,6 +1658,12 @@
       "id": "T-ET-014",
       "name": "A stranger sends mail in your domain's name",
       "description": "The mail protocol lets anyone write your address in the From line. SPF lists your servers, DKIM signs your messages, and a DMARC policy asks receivers to quarantine or refuse the rest. Your own gateway applies the same check to mail that comes in, and scans what passes.",
+      "at": "other-servers",
+      "steps": [
+        "records",
+        "sign",
+        "check"
+      ],
       "mitigatedBy": [
         "IA-09",
         "SI-07",
@@ -1620,6 +1690,11 @@
       "id": "T-ET-015",
       "name": "A service that may send for you is misused",
       "description": "A newsletter or billing service is on your SPF list, and an attacker sends through its account, so the message passes as yours. Each service has its own DKIM key, the inventory names its owner, and the DMARC reports show a sudden rise. You withdraw one key and leave the others in place.",
+      "at": "outside",
+      "steps": [
+        "records",
+        "reports"
+      ],
       "mitigatedBy": [
         "CM-08",
         "SC-12",
@@ -1646,6 +1721,10 @@
       "id": "T-ET-007",
       "name": "A flaw in the gateway software is exploited",
       "description": "The gateway parses mail from anyone on the internet, and a flaw in the mail software or its TLS library gives an attacker every message that passes. Scans from outside find old versions, fixes go in at the speed SP-038 sets, and the gateway can reach only what it needs.",
+      "at": "gateway",
+      "steps": [
+        "investigate"
+      ],
       "mitigatedBy": [
         "SI-02",
         "RA-05",

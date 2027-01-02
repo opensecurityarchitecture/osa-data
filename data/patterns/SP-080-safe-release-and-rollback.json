@@ -8,13 +8,13 @@
   "description": "Puts a new version in front of users in steps, by blue/green deployment, canary release or feature flag, and gets back safely when it fails. This is also called progressive delivery. Both versions meet the same policy, the old one has an end date, and some versions may never return. The traffic switch, the flag console and the list of versions that may run are guarded like production. The pattern also covers access decisions on the server, database changes that suit both versions, and the limits that let a machine stop a release. Maps 40 NIST 800-53 controls to the steps where they act. Use it to design your releases, or to check the way back you have.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-080",
   "metadata": {
-    "version": "0.2",
+    "version": "0.3",
     "release": "27.01",
     "classification": "Application & API Security",
     "status": "draft",
     "type": "pattern",
     "datePublished": "2027-01-01",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "authors": [
       "Vitruvius"
     ],
@@ -1312,6 +1312,13 @@
       "id": "T-SRR-001",
       "name": "A faulty release or setting reaches every user at once",
       "description": "A release passes its tests and fails on real traffic, or a flag holds a value that the program can't read. Every server has it within minutes. Here releases, settings and flags all go to staff first, then to 1% of the users. Both versions are compared at each step, and three failed checks send the traffic back.",
+      "at": "widen",
+      "steps": [
+        "limits",
+        "compare",
+        "widen",
+        "return"
+      ],
       "mitigatedBy": [
         "CM-03",
         "CA-07",
@@ -1330,6 +1337,10 @@
       "id": "T-SRR-002",
       "name": "False flag values are sent to the servers",
       "description": "An attacker on the internal network poses as the flag service, or changes its answers on the way. The servers turn off a limit or open an unfinished feature. Here both ends prove who they are with a certificate, and the link is encrypted. Each server refuses a value of the wrong kind and keeps its last good one.",
+      "at": "default",
+      "steps": [
+        "default"
+      ],
       "mitigatedBy": [
         "IA-09",
         "SC-08",
@@ -1361,6 +1372,12 @@
       "id": "T-SRR-003",
       "name": "A thief with a password moves traffic or changes a flag",
       "description": "An attacker has an engineer's password. In the flag console or the release controller, the attacker sends traffic to another version or opens an unfinished feature, and no release shows it. Here both ask for a passkey, and a second person approves each flag change and each skipped step.",
+      "at": "controller",
+      "steps": [
+        "roles",
+        "limits",
+        "record"
+      ],
       "mitigatedBy": [
         "IA-02",
         "AC-05",
@@ -1390,6 +1407,11 @@
       "id": "T-SRR-004",
       "name": "An engineer changes production without a review",
       "description": "An engineer with real rights opens the cloud console or the cluster's command line and moves traffic, or changes the admission policy to let an old version in. The release controller never hears of it. Here the role that writes code can do neither, and the other ways are closed. The platform's own records raise an alert on a change without a release number.",
+      "at": "platform-engineer",
+      "steps": [
+        "roles",
+        "record"
+      ],
       "mitigatedBy": [
         "CM-05",
         "AC-05",
@@ -1414,6 +1436,12 @@
       "id": "T-SRR-005",
       "name": "A return brings back a flaw that attackers are using",
       "description": "A release fixes a serious flaw and fails for another reason, so a machine or a tired engineer goes back. The flaw is open again, and attackers who read the advisory scan for it. Here the kept versions are matched to new flaws each day, and the rule at the edge is on before the release starts. The release controller sends no traffic to a version that the list blocks.",
+      "at": "return",
+      "steps": [
+        "blocked",
+        "shield",
+        "return"
+      ],
       "mitigatedBy": [
         "SI-02",
         "CM-07",
@@ -1437,6 +1465,11 @@
       "id": "T-SRR-006",
       "name": "The old version is attacked at its own address",
       "description": "All users have moved on. The old version still answers at an address of its own, with last month's flaw and a valid password for the database, and a scan finds it. Here only the router can reach either version, and after three days the old one is stopped and its keys are revoked.",
+      "at": "old",
+      "steps": [
+        "blocked",
+        "remove"
+      ],
       "mitigatedBy": [
         "SC-07",
         "SI-02",
@@ -1464,6 +1497,11 @@
       "id": "T-SRR-007",
       "name": "An attacker chooses the version with the flaw",
       "description": "The router sends a request to one version when a header or a cookie names it. An attacker sets that header and reaches the old version, whose flaw the new one has fixed, or the new one, which has a fresh mistake. Here the router drops such a header from outside, the cookie is signed, and a version without a share gets nobody. A rule at the edge blocks the known attack on either.",
+      "at": "pin",
+      "steps": [
+        "shield",
+        "pin"
+      ],
       "mitigatedBy": [
         "SI-10",
         "SC-23",
@@ -1485,6 +1523,10 @@
       "id": "T-SRR-008",
       "name": "A user turns on a hidden feature in the app",
       "description": "A flag in the browser or phone app hides an unfinished or paid feature. The user changes it with the browser's own tools, or calls the service directly. Here the server checks the user, the role and the flag on each call, and refuses.",
+      "at": "app",
+      "steps": [
+        "decide"
+      ],
       "mitigatedBy": [
         "AC-03",
         "SA-11",
@@ -1503,6 +1545,11 @@
       "id": "T-SRR-009",
       "name": "Flag rules reveal customers, keys or plans",
       "description": "The app fetches the flag rules to work out its flags. Anyone can fetch them too, with the customers' addresses, a key or the name of an unannounced product inside. Here a check refuses personal data and keys in a rule, and the server works out the flags and sends each user the results alone.",
+      "at": "flag",
+      "steps": [
+        "flag",
+        "decide"
+      ],
       "mitigatedBy": [
         "AC-22",
         "AC-03",
@@ -1523,6 +1570,11 @@
       "id": "T-SRR-010",
       "name": "The flag service fails and a check turns off",
       "description": "The flag service can't be reached. A restarted server finds no values, and uses a default that someone chose years ago. A limit on sign-in attempts is off, or all traffic takes an old route. Here each server keeps the last values on its disk, each default is the safe one, and no flag controls sign-in, access checks or logging.",
+      "at": "flags",
+      "steps": [
+        "limits",
+        "default"
+      ],
       "mitigatedBy": [
         "SI-17",
         "SC-24",
@@ -1539,6 +1591,12 @@
       "id": "T-SRR-011",
       "name": "The sample says too little and a fault passes",
       "description": "The new version gets 40 requests in the quiet of the night, none of them uses the new code, and no alarm goes off. The release goes on to everyone. Here a step needs 500 requests and an hour, missing data means a pause, and someone checks that the new part was used.",
+      "at": "compare",
+      "steps": [
+        "limits",
+        "compare",
+        "widen"
+      ],
       "mitigatedBy": [
         "CA-07",
         "CM-03",
@@ -1553,6 +1611,11 @@
       "id": "T-SRR-012",
       "name": "An attacker forces a return with false errors",
       "description": "An attacker sends thousands of broken requests, hoping that the new version looks worse and the traffic goes back to the version with the flaw. Here each user counts once, both versions get the same share of hostile traffic, and the comparison looks at the difference. The machine orders one return at most, never to a blocked version, and the edge rule is already on.",
+      "at": "return",
+      "steps": [
+        "shield",
+        "compare"
+      ],
       "mitigatedBy": [
         "CA-07",
         "SC-05",
@@ -1574,6 +1637,11 @@
       "id": "T-SRR-013",
       "name": "A hostile release stays quiet while it's watched",
       "description": "An attacker has hidden code in a release that is signed and approved. It behaves well at 1%, and begins its work when it serves everyone. Here probes, outbound connections and the number of log records are compared, and a suspect version is blocked.",
+      "at": "pipeline",
+      "steps": [
+        "limits",
+        "compare"
+      ],
       "mitigatedBy": [
         "SI-04",
         "CA-07",
@@ -1596,6 +1664,10 @@
       "id": "T-SRR-014",
       "name": "The new version runs with weaker rules",
       "description": "To save time, a team starts its canary with administrator rights or without network rules, because it has only 1% of the traffic. An attacker among the 1% takes it over. Here the same admission policy checks every version, refuses one that lacks a setting, and lets nothing start when it can't answer.",
+      "at": "admission",
+      "steps": [
+        "admit"
+      ],
       "mitigatedBy": [
         "CM-06",
         "CM-02",
@@ -1624,6 +1696,11 @@
       "id": "T-SRR-015",
       "name": "The database change leaves no way back",
       "description": "The release renames a column or changes a format. The old version can't read the result, so when the release fails the team has to repair it while the service is down. Here a structure grows first and shrinks in a later release, and the old version is tested on the new structure. Past the point of no return the old version is blocked, so no machine sends users to it.",
+      "at": "extend",
+      "steps": [
+        "extend",
+        "keep"
+      ],
       "mitigatedBy": [
         "CM-04",
         "SA-08",
@@ -1640,6 +1717,11 @@
       "id": "T-SRR-016",
       "name": "A return damages the newest data",
       "description": "The old version serves users again and saves records that the new one wrote. It drops the fields it doesn't know, and orders lose their new delivery details. Nobody notices for days. Here the old version leaves unknown fields alone, a test proves it before the release, and totals are compared after a return.",
+      "at": "keep",
+      "steps": [
+        "return",
+        "keep"
+      ],
       "mitigatedBy": [
         "SI-10",
         "CM-04",
@@ -1655,6 +1737,11 @@
       "id": "T-SRR-017",
       "name": "Forgotten code starts to run again",
       "description": "A flag from years ago still has code behind it. Someone uses its name again, or one server has missed the release, and the old code starts to trade, send or delete. Here each flag has an end date, its code goes with it, a name is used once, and the versions on all servers are compared with the release.",
+      "at": "remove",
+      "steps": [
+        "flag",
+        "remove"
+      ],
       "mitigatedBy": [
         "CM-03",
         "CM-08",
@@ -1671,6 +1758,12 @@
       "id": "T-SRR-018",
       "name": "Servers fail one after another at full load",
       "description": "The release passes every step. On a busy day, with some servers away for repair, it runs out of memory, and each server that stops pushes its users onto the next. A return can do the same, when the old version was cut to two servers. Here both versions keep their full size and are loaded as on the busiest day with servers missing, and the router limits how much traffic may move.",
+      "at": "new",
+      "steps": [
+        "limits",
+        "compare",
+        "widen"
+      ],
       "mitigatedBy": [
         "SC-05",
         "CP-10",

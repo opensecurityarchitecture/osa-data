@@ -8,13 +8,13 @@
   "description": "Protects a shared log of events that many teams' applications write to and read from, on Kafka, Pulsar or a cloud provider's own service. Each application has its own identity and its own list of topics. Connectors run apart, consumers check an event before they act, and quotas cap the load of each team. It also covers schemas, replay of old events, copies to other regions and partners, the record of who read what, and how to make one person's data unreadable in a log. Maps 41 NIST 800-53 controls to the steps where they act. Use it to build an event platform, or to check the one you have.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-065",
   "metadata": {
-    "version": "1.0",
-    "release": "26.12",
+    "version": "1.1",
+    "release": "27.01",
     "classification": "Cloud & Platform Security",
     "status": "active",
     "type": "pattern",
     "datePublished": "2026-12-26",
-    "dateModified": "2026-12-26",
+    "dateModified": "2027-01-02",
     "authors": [
       "Vitruvius"
     ],
@@ -1337,6 +1337,12 @@
       "id": "T-ESP-001",
       "name": "A stranger reads an open cluster",
       "description": "A team starts a cluster with its default settings: no sign-in, no encryption and no access rules. An attacker scans the internet, finds the broker's port and reads every topic. The brokers of this platform have no public address, refuse a client without an identity and deny a topic that has no rule. A daily check finds a setting that was changed back.",
+      "at": "topics",
+      "steps": [
+        "defaults",
+        "write",
+        "read"
+      ],
       "mitigatedBy": [
         "CM-06",
         "SC-07",
@@ -1365,6 +1371,12 @@
       "id": "T-ESP-002",
       "name": "A forged token opens the cluster",
       "description": "The broker takes tokens, and one setting that turns on the signature check is missing. An attacker on any machine that can reach the broker writes a token that names an administrator. The broker checks the signature, the issuer and the audience of each token. A test with a forged token runs after every upgrade, and a daily check compares the settings with the code.",
+      "at": "write",
+      "steps": [
+        "defaults",
+        "detect",
+        "block"
+      ],
       "mitigatedBy": [
         "IA-09",
         "CM-06",
@@ -1388,6 +1400,12 @@
       "id": "T-ESP-003",
       "name": "A shared password reads every topic",
       "description": "Ten applications share one account with a wildcard rule, and its password is in a code repository. An attacker finds the password and reads every topic back to the oldest event, from a machine of their own. Here each application has a short-lived credential of its own, a list of topics and a private route to the broker.",
+      "at": "producer",
+      "steps": [
+        "isolate",
+        "write",
+        "read"
+      ],
       "mitigatedBy": [
         "IA-05",
         "IA-09",
@@ -1422,6 +1440,12 @@
       "id": "T-ESP-004",
       "name": "A team reads data that its owner never approved",
       "description": "A new application needs one field of the customer topic, and gets the whole topic through a rule with a wildcard. The producer's team never hears of it. The owner approves each reader by name, a second person reviews the rule, and new topics are closed until a reader is listed.",
+      "at": "consumer",
+      "steps": [
+        "register",
+        "access",
+        "read"
+      ],
       "mitigatedBy": [
         "AC-03",
         "AC-06",
@@ -1438,6 +1462,10 @@
       "id": "T-ESP-005",
       "name": "The connector interface gives up database passwords",
       "description": "An attacker inside the network finds the connectors' administration interface, which asks for no sign-in in its default state. They read the settings of every connector, or start one that copies a database to them. Only the pipeline can reach the interface, each team has a separate worker group, and the plug-ins come from an approved list.",
+      "at": "connectors",
+      "steps": [
+        "isolate"
+      ],
       "mitigatedBy": [
         "SC-07",
         "SC-39",
@@ -1466,6 +1494,10 @@
       "id": "T-ESP-006",
       "name": "A database copy publishes a private column",
       "description": "A developer adds a column with a national ID number to a table. The connector copies whole tables, so the column reaches every reader of the topic within seconds. Here the connector copies listed columns, and its database account can't read other tables. The owner approves a new field first.",
+      "at": "copy",
+      "steps": [
+        "copy"
+      ],
       "mitigatedBy": [
         "AC-06",
         "AC-16",
@@ -1481,6 +1513,11 @@
       "id": "T-ESP-007",
       "name": "A forged event triggers a payment",
       "description": "An attacker takes over a small application and writes an event that approves a refund, in the name of the order service. The payment service would act on it. The broker lets only the order service write to that topic, and the payment service checks the order service's signature on each event. It drops a copy of an old signed event as a repeat.",
+      "at": "check",
+      "steps": [
+        "write",
+        "check"
+      ],
       "mitigatedBy": [
         "SI-07",
         "AC-03",
@@ -1516,6 +1553,10 @@
       "id": "T-ESP-008",
       "name": "An event is handled twice or out of order",
       "description": "A network fault makes the producer send an event again, or a restarted consumer reads the last ones a second time. The customer is charged twice, or an old address replaces a new one. The consumer saves each event's ID with its result, drops a repeat and holds an event whose sequence number is too high.",
+      "at": "processing",
+      "steps": [
+        "check"
+      ],
       "mitigatedBy": [
         "SI-10",
         "SI-17",
@@ -1529,6 +1570,11 @@
       "id": "T-ESP-009",
       "name": "One malformed event stops a consumer",
       "description": "An event that the consumer can't read arrives at the front of its partition. The consumer fails, restarts and meets the same event again, while the rest waits behind it. The broker or a gateway refuses most of these events. After three tries the consumer moves the event to a restricted topic and alerts the owner.",
+      "at": "failed",
+      "steps": [
+        "schema",
+        "check"
+      ],
       "mitigatedBy": [
         "SI-10",
         "SI-17",
@@ -1549,6 +1595,11 @@
       "id": "T-ESP-010",
       "name": "One team's load stops the other teams",
       "description": "An application reads a year of events at full speed, or a faulty loop writes millions. The brokers run out of network or memory, and orders stop for everyone. Each identity has a quota for bytes and requests, and an identity without one gets a low default. Where the platform has no such quota, a busy team has a stream or project of its own.",
+      "at": "access",
+      "steps": [
+        "access",
+        "schema"
+      ],
       "mitigatedBy": [
         "SC-05",
         "SI-04",
@@ -1568,6 +1619,11 @@
       "id": "T-ESP-011",
       "name": "A flaw in the platform is attacked before the fix",
       "description": "An attacker uses a new flaw in a broker, a connector or a client library. Some flaws do harm without an attacker: in April 2026 the Kafka project reported that its Java producer could deliver an event to the wrong topic. Several of Kafka's flaws of October 2026 worked before any access rule was checked, and one could exhaust a broker's memory before sign-in. The private network keeps strangers away, a parts list shows which versions run, and updates go out one broker at a time.",
+      "at": "stream",
+      "steps": [
+        "isolate",
+        "block"
+      ],
       "mitigatedBy": [
         "SI-02",
         "RA-05",
@@ -1594,6 +1650,11 @@
       "id": "T-ESP-012",
       "name": "A deleted person stays readable in the stream",
       "description": "You delete a customer from the database and tell them so. The events of the past year still carry the name and address, in the topic, the mirror and the archive. Destroying the person's key makes the encrypted fields unreadable in all of them, and the events expire on schedule.",
+      "at": "keys",
+      "steps": [
+        "encrypt",
+        "erase"
+      ],
       "mitigatedBy": [
         "SI-18",
         "SC-12",
@@ -1609,6 +1670,12 @@
       "id": "T-ESP-013",
       "name": "An old password is found by replay",
       "description": "Months ago an application wrote a password or a token into an event by mistake. A new reader, or an attacker with its identity, starts from the oldest event and finds it. Short retention limits how far back anyone can read, a scan looks for such values, and the owner changes the password at its source.",
+      "at": "schema",
+      "steps": [
+        "schema",
+        "record",
+        "erase"
+      ],
       "mitigatedBy": [
         "SI-12",
         "AC-03",
@@ -1630,6 +1697,11 @@
       "id": "T-ESP-014",
       "name": "An administrator reads personal data on the brokers",
       "description": "Someone with administrator rights on the brokers, or an attacker with that account, opens the stored files and looks for people's details. No access rule for topics applies there, and disk encryption doesn't stop them. The personal fields are encrypted before they reach the broker, and the key service has other administrators.",
+      "at": "topics",
+      "steps": [
+        "encrypt",
+        "decrypt"
+      ],
       "mitigatedBy": [
         "SC-28",
         "SC-12",
@@ -1651,6 +1723,11 @@
       "id": "T-ESP-015",
       "name": "An attacker deletes topics or cuts their retention",
       "description": "An attacker with one administrator's account deletes topics, or sets their retention to a minute. A mirror may repeat the change. Here a change goes through reviewed code with a second approver, and nobody holds standing rights to make one directly. A locked copy of the configuration and the vital topics brings them back.",
+      "at": "config",
+      "steps": [
+        "access",
+        "block"
+      ],
       "mitigatedBy": [
         "AC-05",
         "CM-03",
@@ -1673,6 +1750,10 @@
       "id": "T-ESP-016",
       "name": "A mirror or a partner keeps data without your rules",
       "description": "A mirror is set to copy every topic, so new ones go to another region or a partner unnoticed. There the access rules, the retention and the log may differ. The link has a list of topics and an identity that can read nothing else, and someone checks the rules at the other end.",
+      "at": "mirror",
+      "steps": [
+        "copy-out"
+      ],
       "mitigatedBy": [
         "AC-04",
         "AC-20",
@@ -1689,6 +1770,10 @@
       "id": "T-ESP-017",
       "name": "Nobody can say who read a topic",
       "description": "After a theft, the brokers' log shows refusals only, or one shared account, or nothing older than a week. You then have to treat every event as taken. The log names each reader and its group. It goes to a separate account where the platform's administrators can't change it, and its owner tests it.",
+      "at": "access-log",
+      "steps": [
+        "record"
+      ],
       "mitigatedBy": [
         "AU-12",
         "AU-02",

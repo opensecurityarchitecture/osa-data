@@ -8,13 +8,13 @@
   "description": "Security architecture for a regulated firm that issues and services tokens standing for real assets, such as securities, fund units, deposits and stablecoins, on a blockchain. Covers the law for each kind of asset, the contract and its release, the issuer's powers to mint, freeze and recover, and the signing path that shows approvers what they really sign. Then covers custody, price data, bridges, the daily match with the firm's books and recovery after a theft. Maps 41 NIST 800-53 controls to those steps. For architects and security leads at issuers, banks, fund managers and custodians.",
   "url": "https://www.opensecurityarchitecture.org/patterns/sp-051",
   "metadata": {
-    "version": "0.2",
-    "release": "26.12",
+    "version": "0.3",
+    "release": "27.01",
     "classification": "Data & Information Protection",
     "status": "draft",
     "type": "pattern",
     "datePublished": "2026-03-10",
-    "dateModified": "2026-12-26",
+    "dateModified": "2027-01-02",
     "authors": [
       "Spinoza",
       "Vitruvius"
@@ -1326,6 +1326,12 @@
       "id": "T-DLT-001",
       "name": "Approvers sign a transaction that differs from the screen",
       "description": "The attacker changes the wallet software, so the screen shows a routine transfer while the keys sign another. Bybit lost about $1.5 billion this way in February 2025, through its wallet supplier's web page. Here a second decoder on a separate device shows the real call, and each key share refuses a delegatecall and any contract or function that isn't listed.",
+      "at": "checker",
+      "steps": [
+        "decode",
+        "approve",
+        "sign"
+      ],
       "mitigatedBy": [
         "SC-11",
         "SI-07",
@@ -1359,6 +1365,12 @@
       "id": "T-DLT-011",
       "name": "An issuer's key is stolen or misused",
       "description": "With the mint key an attacker creates tokens that no asset stands behind, and sells them within hours. In March 2026 attackers in Resolv's cloud gave themselves the right to use its signing key, minted 80 million tokens and took about $25 million. No limit on the chain stopped them. Here the keys sit in a separate system, each has one power, the mint key needs a quorum, and the contract refuses more than its cap.",
+      "at": "issuer-keys",
+      "steps": [
+        "keys",
+        "sign",
+        "cap"
+      ],
       "mitigatedBy": [
         "SC-12",
         "SC-13",
@@ -1390,6 +1402,12 @@
       "id": "T-DLT-002",
       "name": "A flaw in the contract lets an attacker take tokens",
       "description": "A function that lacks a check, or calls another contract before it updates the balance, is used to drain funds. Anyone can read and call the contract. Each rule is tested and the main ones are proved, reviewers check the exact version, and a repaired version can be released.",
+      "at": "token",
+      "steps": [
+        "release",
+        "cap",
+        "pause"
+      ],
       "mitigatedBy": [
         "SA-11",
         "CA-08",
@@ -1413,6 +1431,12 @@
       "id": "T-DLT-009",
       "name": "A contract is replaced with a hostile version",
       "description": "Whoever controls the upgrade can swap the rules or appoint a new agent. Upgrades and new roles follow the signing path, need the largest quorum and take effect after a delay, and an alert reaches people while it runs.",
+      "at": "roles",
+      "steps": [
+        "release",
+        "approve",
+        "alert"
+      ],
       "mitigatedBy": [
         "CM-03",
         "AC-05",
@@ -1435,6 +1459,10 @@
       "id": "T-DLT-003",
       "name": "The contract acts on a false price or event",
       "description": "An attacker moves the price in a small trading pool with a borrowed sum, or a source sends a wrong fund value. Tokens are then issued or redeemed at the wrong price. Two signed sources must agree, old or sudden values are refused, and minting and redemption stop.",
+      "at": "price",
+      "steps": [
+        "price"
+      ],
       "mitigatedBy": [
         "SI-10",
         "SI-17",
@@ -1455,6 +1483,10 @@
       "id": "T-DLT-004",
       "name": "A bridge releases tokens on a false message",
       "description": "The attacker convinces the bridge that tokens were burned on another chain. KelpDAO lost about $292 million this way in April 2026, when its single verifier read altered chain nodes. Two independent verifiers have to sign, each chain has a cap, and the hourly total covers every chain.",
+      "at": "bridge",
+      "steps": [
+        "cross"
+      ],
       "mitigatedBy": [
         "AC-04",
         "AC-03",
@@ -1481,6 +1513,11 @@
       "id": "T-DLT-007",
       "name": "The tokens and the real asset no longer match",
       "description": "The asset is sold, pledged or never bought, and the tokens keep trading. The custodian signs for the holding before each mint, and three totals are compared every hour. A difference reaches a person within that hour. If the custodian fails, minting stops and the assets move to a second one.",
+      "at": "balance-check",
+      "steps": [
+        "asset",
+        "compare"
+      ],
       "mitigatedBy": [
         "SI-07",
         "SI-10",
@@ -1504,6 +1541,11 @@
       "id": "T-DLT-008",
       "name": "Someone who isn't approved holds the token",
       "description": "A buyer calls the contract directly and skips the checks on your website, or uses another person's identity. The contract itself refuses every address off the list, and an address joins after an identity check and a signature from the wallet.",
+      "at": "approved-list",
+      "steps": [
+        "enrol",
+        "transfer"
+      ],
       "mitigatedBy": [
         "AC-03",
         "IA-08",
@@ -1518,6 +1560,11 @@
       "id": "T-DLT-010",
       "name": "A false employee or contractor reaches code or keys",
       "description": "A remote worker with a borrowed identity passes the interview and waits. Identity is checked in person, for contractors as well, and the work needs a second person at each point: review, approval and key share.",
+      "at": "developer",
+      "steps": [
+        "release",
+        "approve"
+      ],
       "mitigatedBy": [
         "PS-03",
         "PS-07",
@@ -1545,6 +1592,11 @@
       "id": "T-DLT-012",
       "name": "A pause, freeze or forced transfer is misused",
       "description": "An insider seizes a holder's tokens, a criminal sends a forged court order, or a thief uses the on-call key to halt the token. Compliance checks each order with the court on a number it already has. A transfer needs two approvals. The on-call key can move nothing and has a daily limit on freezes, and the owner key can remove it.",
+      "at": "pause",
+      "steps": [
+        "approve",
+        "alert"
+      ],
       "mitigatedBy": [
         "AC-05",
         "AC-06",
@@ -1572,6 +1624,11 @@
       "id": "T-DLT-013",
       "name": "An issuer's key is lost",
       "description": "A fire, a departure or a failed device leaves too few shares, and nobody can mint, freeze or upgrade. A leaver's share is replaced the same day, backup shares are kept in two places and a restore is tested every year. The owner key can appoint a new key for any other power.",
+      "at": "keys",
+      "steps": [
+        "keys",
+        "recover"
+      ],
       "mitigatedBy": [
         "CP-09",
         "SC-12",
@@ -1588,6 +1645,11 @@
       "id": "T-DLT-014",
       "name": "Client tokens are stolen from custody",
       "description": "An attacker takes the keys to a client's wallet, or tricks the client into signing. Client keys are separate from the issuer's, large amounts need an offline share, and the issuer can freeze the balance and move it to a new wallet.",
+      "at": "client-keys",
+      "steps": [
+        "sign",
+        "pause"
+      ],
       "mitigatedBy": [
         "SC-12",
         "AC-05",
@@ -1614,6 +1676,10 @@
       "id": "T-DLT-015",
       "name": "The chain or rollup stops or changes its rules",
       "description": "A rollup's operator goes offline or leaves out your transactions, or a chain upgrade changes how the contract behaves. You know who can do this, you have tested the forced route through the main chain, and the register can rebuild the token elsewhere.",
+      "at": "chain",
+      "steps": [
+        "recover"
+      ],
       "mitigatedBy": [
         "CP-02",
         "SA-09",
@@ -1635,6 +1701,10 @@
       "id": "T-DLT-016",
       "name": "Holders and trades are exposed on the chain",
       "description": "An observer links one wallet to one fund and follows its positions for years. The chain carries addresses and no names, and the person behind each is in the register alone.",
+      "at": "transfer",
+      "steps": [
+        "law"
+      ],
       "mitigatedBy": [
         "AC-04",
         "RA-03"
@@ -1653,6 +1723,12 @@
       "id": "T-DLT-017",
       "name": "The response is too slow or destroys evidence",
       "description": "The first false mint comes at night, and nobody on call can pause the token. Resolv took almost three hours from the first false mint to a full pause. Here one person can stop it at once, the drill has been run unannounced, and exchanges, police and the regulator are on a tested contact list.",
+      "at": "alert",
+      "steps": [
+        "alert",
+        "pause",
+        "recover"
+      ],
       "mitigatedBy": [
         "IR-03",
         "IR-04",

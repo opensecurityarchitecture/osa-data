@@ -176,11 +176,15 @@ def threat_changes(before: dict, after: dict) -> tuple:
 def catalogue_changes(before: dict, after: dict) -> tuple:
     """(the facts that changed, the words that changed, the sentences that say so), for the threat catalogue"""
     old, new = ({t["id"]: t for t in c["threats"]} for c in (before, after))
+    # Version 0.1 numbered the threats without their family. The same threat keeps its place in the comparison
+    now = {t["was"]: i for i, t in new.items() if "was" in t and t["was"] in old}
+    old = {now.get(i, i): t for i, t in old.items()}
     added, removed = [i for i in new if i not in old], [i for i in old if i not in new]
     both = [i for i in new if i in old]
     renamed = [i for i in both if new[i]["name"] != old[i]["name"]]
     links = [i for i in both if new[i]["sources"] != old[i]["sources"] or new[i].get("osa") != old[i].get("osa")]
-    says = [came_and_went(added, removed, "threat")]
+    says = [f"{count(len(now), 'threat has', 'threats have')} a new number, with the family in it."] if now else []
+    says.append(came_and_went(added, removed, "threat"))
     for items, one, many in ((renamed, "threat renamed", "threats renamed"), (links, "threat with other links", "threats with other links")):
         if items:
             says.append(count(len(items), one, many) + (f" ({listed(items)})." if len(items) <= 6 else "."))
@@ -188,7 +192,7 @@ def catalogue_changes(before: dict, after: dict) -> tuple:
     about = lambda c: {k: v for k, v in c.items() if k not in ("threats", "figures", "metadata", "retired")}  # noqa: E731
     if about(before) != about(after):
         words.append("notes on the sources")
-    return given(threats_added=added, threats_removed=removed, threats_renamed=renamed, links_changed=links), words, says
+    return given(threats_added=added, threats_removed=removed, threats_renamed=renamed, threats_renumbered=now, links_changed=links), words, says
 
 
 def status_changes(before: dict, after: dict) -> tuple:

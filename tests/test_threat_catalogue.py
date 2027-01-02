@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import pattern_tools  # noqa: E402
 import versions  # noqa: E402
 
 BOOK = json.loads((ROOT / versions.CATALOGUE).read_text(encoding="utf-8"))
@@ -56,7 +57,30 @@ class TheCatalogue(unittest.TestCase):
                 where[s["catalogue"], s["id"]].append(s["relation"])
         self.assertEqual([k for k, found in where.items() if found.count("exact") > 1], [])
 
+    def test_each_threat_has_its_main_controls(self):
+        controls = {c["id"]: c for f in (ROOT / "data/controls").glob("[A-Z]*.json") for c in [json.loads(f.read_text(encoding="utf-8"))]}
+        for t in THREATS:
+            with self.subTest(t["id"]):
+                ids = [c["id"] for c in t["controls"]]
+                self.assertEqual(len(set(ids)), len(ids))
+                self.assertTrue(1 <= len(ids) <= 8)
+                for c in t["controls"]:
+                    control = controls[c["id"]]
+                    self.assertFalse(control["withdrawn"])
+                    self.assertIn(control["function"], ("preventative", "detective", "corrective"))
+                    self.assertLessEqual(set(c.get("alsoIn", ["CTID"])), {"CTID", "ATT&CK ICS"})
+        # A policy stands behind every control, so it is no threat's main one
+        self.assertEqual([t["id"] for t in THREATS if any(c["id"].endswith("-01") for c in t["controls"])], [])
+
+    def test_a_pattern_beside_the_catalogue(self):
+        entries = [{"id": "TH-A", "controls": [{"id": "AC-02"}, {"id": "AC-03"}]}, {"id": "TH-B", "controls": [{"id": "AC-02"}]}, {"id": "TH-C", "controls": [{"id": "CP-09"}]}]
+        pattern = {"controls": [{"id": "AC-02"}], "threats": [{"catalogueId": "TH-A"}]}
+        self.assertEqual(pattern_tools.beside_the_catalogue(pattern, entries), ({"TH-A": ["AC-03"]}, ["TH-B"]))
+
     def test_the_figures_are_counted(self):
+        links = [c for t in THREATS for c in t["controls"]]
+        by_hand = BOOK["figures"]["controls"]["addedByHand"]
+        self.assertEqual(BOOK["figures"]["controls"], {"addedByHand": by_hand, "links": len(links), "different": len({c["id"] for c in links}), "linksAlsoPublished": sum("alsoIn" in c for c in links)})
         self.assertEqual((BOOK["figures"]["entries"], BOOK["figures"]["ownToOSA"]), (len(THREATS), sum("osa" in t for t in THREATS)))
         self.assertEqual([s["catalogue"] for s in BOOK["sources"]], list(IDS))
         for s in BOOK["sources"]:
@@ -76,6 +100,9 @@ class ItsVersion(unittest.TestCase):
         self.assertEqual(self.after(lambda t: t.pop(0)), ("2.0", "1 threat removed (TH-SE-01)."))
         self.assertEqual(self.after(lambda t: t[1].update(name="Another name")), ("2.0", "1 threat renamed (TH-SE-02)."))
         self.assertEqual(self.after(lambda t: t[2]["sources"].pop()), ("2.0", "1 threat with other links (TH-SE-03)."))
+
+    def test_another_control_raises_the_first_number(self):
+        self.assertEqual(self.after(lambda t: t[0]["controls"].pop()), ("2.0", "1 threat with other controls (TH-SE-01)."))
 
     def test_a_new_number_is_the_same_threat(self):
         def number(threats):

@@ -52,7 +52,7 @@ data/
 ├── framework-coverage/   # one file per framework
 ├── framework-numbers.json  # the permanent number of each framework, such as FM-001
 ├── versions.json         # every version of each pattern, each mapping and the threat catalogue, and what it changed
-├── threat-catalogue.json # the Threat Catalogue: TH-001 and on, with links to five published catalogues
+├── threat-catalogue.json # the Threat Catalogue: TH-SE-01 and on, with links to five published catalogues and the main controls
 ├── nist/                 # SP 800-53 as NIST publishes it, generated
 ├── mitre-attack/         # ATT&CK Enterprise and CTID's SP 800-53 mapping, generated
 ├── threat-intelligence/  # rules for the threat figures; the daily figures are on the threat-data branch

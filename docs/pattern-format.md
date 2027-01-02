@@ -39,6 +39,7 @@ Since January 2027 a threat may also name its entry in OSA's Threat Catalogue, w
 - The steps that an attack goes through don't each need an entry. Take the one at the place where the threat strikes (`at`).
 - The number names the family, as a control's does: `TH-PH-05` is in Physical attack.
 - `catalogueRefs` keeps the ATT&CK ids of this very case. The entry's own links are wider.
+- The entry has the main controls for the threat. `python3 scripts/pattern_tools.py threats SP-NNN` lists those the pattern lacks. Add one where the design uses it, and leave it where another part of the pattern does its work.
 - When no entry fits, write to the team or open an issue. Don't bend the nearest one.
 
 ### How to write a threat

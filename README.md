@@ -12,7 +12,7 @@ Each pattern names the controls that matter for a kind of system, says which are
 
 - **84 pattern files** in `data/patterns/`: SP-000 to SP-082 and SP-999. SP-000 is the guide to writing a pattern and SP-999 is a rendering test.
 - **317 controls** in `data/controls/`: NIST SP 800-53 Rev 5, across 20 families. That is all 300 controls of Release 5.2.0 and the 17 withdrawn ones that OSA's older patterns still name. Each control file lists its clauses in every framework under `compliance_mappings`, and NIST's enhancements of the control under `enhancements`, each with its statement and baselines. Frameworks are mapped to the controls, not to the enhancements. The 17 controls NIST has withdrawn are marked `withdrawn`, with the controls they moved into under `incorporated_into`. NIST's Rev 4 catalogue already lists 15 of them as withdrawn, and Rev 5 withdrew AU-15 and SC-19.
-- **132 framework coverage files** in `data/framework-coverage/`. For each clause of a framework: the controls that address it, a coverage estimate, the rationale and the gaps.
+- **133 framework coverage files** in `data/framework-coverage/`. For each clause of a framework: the controls that address it, a coverage estimate, the rationale and the gaps.
 - **NIST's own text** in `data/nist/sp800-53-rev5.json`: every control and enhancement of SP 800-53 Release 5.2.0 with its name, statement, discussion, related controls and baselines, built from NIST's published files.
 - **MITRE ATT&CK Enterprise** in `data/mitre-attack/`: tactics, techniques, groups, mitigations and detection strategies from MITRE's STIX data, and CTID's mapping of SP 800-53 Rev 5 controls to the techniques they mitigate.
 - **The Threat Catalogue** in `data/threat-catalogue.json`: every kind of threat with one permanent number, a plain description, the reason for its entry, and links to MITRE ATT&CK, CAPEC, ATLAS, the BSI's elementary threats and VERIS. It's a draft, open for review. Each source's notice and licence are in the file.
@@ -26,6 +26,8 @@ Each pattern names the controls that matter for a kind of system, says which are
 [CLAUDE.md](CLAUDE.md) documents the data model and the conventions for patterns and diagrams.
 
 ## Where the mappings come from
+
+For [ISO/IEC 27701:2025](data/framework-coverage/iso-27701-2025.json), OSA rates the 29 shared controls as a whole. The [SGS tables on pages 8–9](https://www.sgs.com/-/media/sgscorp/documents/corporate/white-papers/sgs-ba-the-key-changes-in-isoiec-27701-2025-en.cdn.en.pdf#page=8) identify each counterpart in ISO/IEC 27002:2022. OSA takes all the NIST pairs from the matching [ISO/IEC 27001:2022 entry](data/framework-coverage/iso-27001-2022.json) and adds the pairs supported by its examples. For the 49 controller and processor controls, each estimate covers one example backed by two public sources. The estimates cannot establish conformity with the standard.
 
 The mappings to ISO/IEC 27001:2022, ISO/IEC 27002:2022 and NIST CSF 2.0 take every pair from crosswalks registered in NIST's catalogue (OLIR). NIST SP 800-171 Rev 3 and the SSDF follow NIST's own references to SP 800-53. The HIPAA Security Rule and NERC CIP take OLIR crosswalks as their base, and the clauses OSA adds beyond them are recorded in the coverage file, under `metadata.crosswalk_check`, and marked on the site.
 

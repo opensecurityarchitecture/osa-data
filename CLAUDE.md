@@ -155,6 +155,7 @@ Fields of format 1.1 (December 2026, `docs/pattern-format.md`), which join a pat
 Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`, November 2026). Every pattern has had them since December 2026, apart from `implementations`, which waits for the first report:
 
 - `threats[].catalogueRefs` — the threat's entries in a named catalogue: `mitre-attack` by default, `capec` or `bsi-elementary` as well. The validator checks ATT&CK ids against `data/mitre-attack/enterprise-attack.json`
+- `threats[].catalogueId` — the entry in OSA's Threat Catalogue, such as `TH-PH-05`. In three patterns as a pilot since January 2027. How to choose one: `docs/pattern-format.md`
 - `threats[].status` — `mitigated`, `partially-mitigated` or `residual`; the last two need `reason`
 - `threats[].at` and `threats[].steps` — where the threat strikes (the id of a component, step or zone) and the steps against it. The website draws them as a layer over the map. SP-026 has them as a trial since December 2026; `model-threats` in `check_patterns.py` checks them
 - `controls[].functions` (`prevent`, `detect`, `respond`), `controls[].tier` (`basic`, `standard`, `advanced`) and `controls[].effort` (`low`, `medium`, `high`)
@@ -174,7 +175,7 @@ Fields from the quality dimensions (review deck at `/decks/quality-dimensions/`,
 
 ## Threat Catalogue
 
-`data/threat-catalogue.json` holds every kind of threat with one permanent number (TH-001), its links to five published catalogues and the reason for its entry (asked for by Russell on 2 January 2027). It is a draft, 0.x, until the founders have reviewed it.
+`data/threat-catalogue.json` holds every kind of threat with one permanent number that names its family (TH-SE-01), its links to five published catalogues and the reason for its entry (asked for by Russell on 2 January 2027). It is a draft, 0.x, until the founders have reviewed it.
 
 - It is built from `entries.txt` in osa-strategy, `docs/research/threat-catalogue/`. Change that file, run its `build.py SOURCES OSA-DATA --publish`, then `python3 scripts/versions.py` here. `decisions.md` beside it is the log of why it is as it is.
 - A number stays with its threat for good. One that goes is listed in `retired` with the reason, and is never used again.

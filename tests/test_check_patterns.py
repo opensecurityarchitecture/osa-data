@@ -43,7 +43,7 @@ MODEL = {
 
 
 # The rules on the form the library took in December 2026
-FORM = {"area", "size", "length", "control-fields", "text-names-controls", "threat-status", "related-boundaries", "patterns-in-use",
+FORM = {"area", "size", "length", "control-fields", "text-names-controls", "threat-status", "threat-catalogued", "related-boundaries", "patterns-in-use",
         "plain-words", "sentence-length", "addresses", "dates", "authors", "model", "model-tests", "model-parts", "model-icons", "model-tile"}
 
 
@@ -297,7 +297,7 @@ class Form(unittest.TestCase):
     def test_size(self):
         self.model["flows"] = self.model["flows"][:7]
         self.pattern["threats"] = self.pattern["threats"][:9]
-        self.expect("size", "steps: 7, and the limits are 8 and 16", "threats: 9, and the limits are 10 and 18")
+        self.expect("size", "steps: 7, and the limits are 8 and 16", "threats: 9, and the limits are 10 and 22")
 
     def test_length_and_sentences(self):
         self.pattern["content"]["assumptions"] = "The vault " + "and the backup server " * 28 + "work."
@@ -311,6 +311,14 @@ class Form(unittest.TestCase):
         areas = self.pattern["content"]["keyControlAreas"]
         self.pattern["content"]["keyControlAreas"] = [area.replace(second["id"], "") for area in areas]
         self.expect("text-names-controls", second["id"])
+
+    def test_a_threat_with_a_number_the_catalogue_lacks(self):
+        first, *others = self.pattern["threats"]
+        for threat in self.pattern["threats"]:
+            threat["catalogueId"] = "TH-SE-01"
+        others[0]["catalogueId"] = "TH-250"   # a number of version 0.1, without its family
+        del others[1]["catalogueId"]
+        self.expect("threat-catalogued", f"{others[0]['id']} TH-250", f"{others[1]['id']} names none")
 
     def test_a_threat_without_a_status(self):
         del self.pattern["threats"][0]["status"]

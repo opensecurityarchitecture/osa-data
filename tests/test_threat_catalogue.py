@@ -19,10 +19,19 @@ IDS = {"ATT&CK": r"T\d{4}(\.\d{3})?", "CAPEC": r"CAPEC-\d+", "ATLAS": r"AML\.T\d
 
 class TheCatalogue(unittest.TestCase):
     def test_each_number_and_name_is_there_once_and_no_number_is_missing(self):
-        numbers = [t["id"] for t in THREATS] + list(BOOK["retired"])
-        self.assertEqual(sorted(numbers), [f"TH-{n:03d}" for n in range(1, len(numbers) + 1)])
+        for family in BOOK["families"]:
+            mine = [t["id"] for t in THREATS if t["family"] == family["code"]]
+            self.assertEqual(mine, sorted(mine))   # a new one comes last
+            numbers = sorted(mine + [i for i in BOOK["retired"] if i.startswith(f"TH-{family['code']}-")])
+            self.assertEqual(numbers, [f"TH-{family['code']}-{n:02d}" for n in range(1, len(numbers) + 1)])
         names = [t["name"].lower() for t in THREATS]
         self.assertEqual(len(set(names)), len(names))
+
+    def test_a_family_has_one_kind_and_a_code_no_control_family_has(self):
+        controls = {c["id"][:2] for c in json.loads((ROOT / "data/controls/_manifest.json").read_text(encoding="utf-8"))["controls"]}
+        codes = [f["code"] for f in BOOK["families"]]
+        self.assertEqual((len(set(codes)), set(codes) & controls), (len(codes), set()))
+        self.assertEqual({(t["family"], t["group"], t["kind"]) for t in THREATS}, {(f["code"], f["name"], f["kind"]) for f in BOOK["families"]})
 
     def test_each_threat_has_its_parts(self):
         for t in THREATS:
@@ -64,9 +73,14 @@ class ItsVersion(unittest.TestCase):
         return (versions.next_version(version, new, facts) if says else None), says
 
     def test_a_threat_or_a_name_or_a_link_raises_the_first_number(self):
-        self.assertEqual(self.after(lambda t: t.pop(0)), ("2.0", "1 threat removed (TH-001)."))
-        self.assertEqual(self.after(lambda t: t[1].update(name="Another name")), ("2.0", "1 threat renamed (TH-002)."))
-        self.assertEqual(self.after(lambda t: t[2]["sources"].pop()), ("2.0", "1 threat with other links (TH-003)."))
+        self.assertEqual(self.after(lambda t: t.pop(0)), ("2.0", "1 threat removed (TH-SE-01)."))
+        self.assertEqual(self.after(lambda t: t[1].update(name="Another name")), ("2.0", "1 threat renamed (TH-SE-02)."))
+        self.assertEqual(self.after(lambda t: t[2]["sources"].pop()), ("2.0", "1 threat with other links (TH-SE-03)."))
+
+    def test_a_new_number_is_the_same_threat(self):
+        def number(threats):
+            threats[0].update(id="TH-SE-77", was="TH-SE-01")
+        self.assertEqual(self.after(number), ("2.0", "1 threat has a new number, with the family in it."))
 
     def test_words_raise_the_second(self):
         self.assertEqual(self.after(lambda t: t[1].update(definition="In other words.")), ("1.4", "Changed: descriptions."))
@@ -75,7 +89,7 @@ class ItsVersion(unittest.TestCase):
     def test_a_draft_stays_at_0(self):
         new = copy.deepcopy(BOOK)
         new["metadata"]["status"] = "draft"
-        self.assertEqual(versions.next_version("0.1", new, {"threats_added": ["TH-257"]}), "0.2")
+        self.assertEqual(versions.next_version("0.1", new, {"threats_added": ["TH-SE-99"]}), "0.2")
 
 
 if __name__ == "__main__":

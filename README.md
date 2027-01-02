@@ -27,7 +27,7 @@ Each pattern names the controls that matter for a kind of system, says which are
 
 ## Where the mappings come from
 
-For [ISO/IEC 27701:2025](data/framework-coverage/iso-27701-2025.json), OSA estimates coverage of one example for each of the 78 Annex A controls. Each entry cites a public guide and a second source that illustrates the activity. The estimates apply to those examples. They cannot establish conformity with the standard.
+For [ISO/IEC 27701:2025](data/framework-coverage/iso-27701-2025.json), OSA rates the 29 shared controls as a whole. The [SGS tables on pages 8–9](https://www.sgs.com/-/media/sgscorp/documents/corporate/white-papers/sgs-ba-the-key-changes-in-isoiec-27701-2025-en.cdn.en.pdf#page=8) identify each counterpart in ISO/IEC 27002:2022. OSA takes all the NIST pairs from the matching [ISO/IEC 27001:2022 entry](data/framework-coverage/iso-27001-2022.json) and adds the pairs supported by its examples. For the 49 controller and processor controls, each estimate covers one example backed by two public sources. The estimates cannot establish conformity with the standard.
 
 The mappings to ISO/IEC 27001:2022, ISO/IEC 27002:2022 and NIST CSF 2.0 take every pair from crosswalks registered in NIST's catalogue (OLIR). NIST SP 800-171 Rev 3 and the SSDF follow NIST's own references to SP 800-53. The HIPAA Security Rule and NERC CIP take OLIR crosswalks as their base, and the clauses OSA adds beyond them are recorded in the coverage file, under `metadata.crosswalk_check`, and marked on the site.
 
